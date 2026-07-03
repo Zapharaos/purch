@@ -1,0 +1,141 @@
+package purchases
+
+import (
+	"strings"
+
+	sq "github.com/Masterminds/squirrel"
+	"github.com/Zapharaos/purch-backend/internal/utils"
+	"github.com/google/uuid"
+)
+
+// Default and maximum page sizes for the list endpoint.
+const (
+	DefaultLimit = 25
+	MaxLimit     = 200
+)
+
+// sortableColumns whitelists the columns a client may sort by, guarding against
+// SQL injection through the sort parameter.
+var sortableColumns = map[string]string{
+	"purchasedAt":   "purchased_at",
+	"createdAt":     "created_at",
+	"priceCents":    "price_cents",
+	"cashbackCents": "cashback_cents",
+	"status":        "status",
+}
+
+// ListFilter holds every supported filter, sort and pagination option for the
+// purchases list. All zero-value fields are treated as "no filter".
+type ListFilter struct {
+	Statuses    []string
+	CategoryIDs []uuid.UUID
+	TagIDs      []uuid.UUID
+	BrandID     *uuid.UUID
+	PlatformID  *uuid.UUID
+	BrokerID    *uuid.UUID
+	DateFrom    *utils.Date
+	DateTo      *utils.Date
+	MinPrice    *int64
+	MaxPrice    *int64
+	Refunded    *bool // true: refunded_cents > 0, false: refunded_cents = 0
+	Search      string
+
+	Limit   uint64
+	Offset  uint64
+	SortBy  string // API field name (see sortableColumns)
+	SortDir string // "asc" or "desc"
+}
+
+// Normalize clamps pagination and resolves sort defaults.
+func (f *ListFilter) Normalize() {
+	if f.Limit == 0 {
+		f.Limit = DefaultLimit
+	}
+	if f.Limit > MaxLimit {
+		f.Limit = MaxLimit
+	}
+	if _, ok := sortableColumns[f.SortBy]; !ok {
+		f.SortBy = "purchasedAt"
+	}
+	if strings.ToLower(f.SortDir) != "asc" {
+		f.SortDir = "desc"
+	}
+}
+
+// orderBy returns the safe "column dir" ORDER BY clause.
+func (f ListFilter) orderBy() string {
+	col := sortableColumns[f.SortBy]
+	if col == "" {
+		col = "purchased_at"
+	}
+	return col + " " + f.SortDir
+}
+
+// conditions builds the WHERE conditions shared by list, count and stats. The
+// purchase table is assumed to be the primary (unaliased) table.
+func (f ListFilter) conditions(userID uuid.UUID) sq.And {
+	conds := sq.And{
+		sq.Eq{"user_id": userID},
+		sq.Eq{"deleted_at": nil},
+	}
+
+	if len(f.Statuses) > 0 {
+		conds = append(conds, sq.Eq{"status": f.Statuses})
+	}
+	if f.BrandID != nil {
+		conds = append(conds, sq.Eq{"brand_id": *f.BrandID})
+	}
+	if f.PlatformID != nil {
+		conds = append(conds, sq.Eq{"platform_id": *f.PlatformID})
+	}
+	if f.BrokerID != nil {
+		conds = append(conds, sq.Eq{"broker_id": *f.BrokerID})
+	}
+	if f.DateFrom != nil && !f.DateFrom.IsZero() {
+		conds = append(conds, sq.GtOrEq{"purchased_at": *f.DateFrom})
+	}
+	if f.DateTo != nil && !f.DateTo.IsZero() {
+		conds = append(conds, sq.LtOrEq{"purchased_at": *f.DateTo})
+	}
+	if f.MinPrice != nil {
+		conds = append(conds, sq.GtOrEq{"price_cents": *f.MinPrice})
+	}
+	if f.MaxPrice != nil {
+		conds = append(conds, sq.LtOrEq{"price_cents": *f.MaxPrice})
+	}
+	if f.Refunded != nil {
+		if *f.Refunded {
+			conds = append(conds, sq.Gt{"refunded_cents": 0})
+		} else {
+			conds = append(conds, sq.Eq{"refunded_cents": 0})
+		}
+	}
+	if s := strings.TrimSpace(f.Search); s != "" {
+		like := "%" + s + "%"
+		conds = append(conds, sq.Or{
+			sq.ILike{"label": like},
+			sq.ILike{"order_number": like},
+			sq.ILike{"note": like},
+		})
+	}
+	if len(f.CategoryIDs) > 0 {
+		conds = append(conds, linkSubquery("purchase_category_links", f.CategoryIDs))
+	}
+	if len(f.TagIDs) > 0 {
+		conds = append(conds, linkSubquery("purchase_tag_links", f.TagIDs))
+	}
+
+	return conds
+}
+
+// linkSubquery builds an "id IN (SELECT purchase_id FROM <table> WHERE reference_id
+// IN (…))" condition matching purchases linked to any of the given reference ids.
+// table is an internal constant, never user input.
+func linkSubquery(table string, ids []uuid.UUID) sq.Sqlizer {
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]interface{}, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	return sq.Expr("id IN (SELECT purchase_id FROM "+table+" WHERE reference_id IN ("+placeholders+"))", args...)
+}

@@ -8,6 +8,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/database"
+	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/migrations"
 	"github.com/Zapharaos/purch-backend/migrations/seeds"
@@ -79,6 +80,9 @@ func initPostgresRepositories() {
 	roles.ReplaceGlobals(roles.NewPostgresRepository(db))
 	users.ReplaceGlobals(users.NewPostgresRepository(db))
 	events.ReplaceGlobals(events.NewPostgresRepository(db))
+
+	// Purchases
+	purchases.ReplaceGlobals(purchases.NewPostgresRepository(db))
 }
 
 func createSuperUser() {

@@ -10,6 +10,37 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/me", func(r chi.Router) {
 			r.Group(router.buildUserAccount())
 		})
+		r.Route("/purchases", func(r chi.Router) {
+			r.Group(router.buildPurchases())
+		})
+		r.Route("/references", func(r chi.Router) {
+			r.Group(router.buildReferences())
+		})
+	}
+}
+
+// buildPurchases contains the CRUD, listing and stats routes for the
+// authenticated user's purchases. All routes are scoped to the current user.
+func (router *Router) buildPurchases() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListPurchases)
+		r.Post("/", handlers.CreatePurchase)
+		// Static route registered before the "/{id}" param route.
+		r.Get("/stats", handlers.GetPurchaseStats)
+		r.Get("/{id}", handlers.GetPurchase)
+		r.Patch("/{id}", handlers.PatchPurchase)
+		r.Delete("/{id}", handlers.DeletePurchase)
+	}
+}
+
+// buildReferences contains CRUD routes for the reusable references (brands,
+// platforms, brokers, categories, tags) used to annotate purchases.
+func (router *Router) buildReferences() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/{kind}", handlers.ListReferences)
+		r.Post("/{kind}", handlers.CreateReference)
+		r.Put("/{kind}/{id}", handlers.UpdateReference)
+		r.Delete("/{kind}/{id}", handlers.DeleteReference)
 	}
 }
 
