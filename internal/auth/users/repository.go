@@ -1,0 +1,90 @@
+package users
+
+//go:generate go tool mockgen -source=repository.go -destination=mocks/mock_repository.go -package=mocks
+
+import (
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type Repository interface {
+	Get(uuid uuid.UUID) (User, bool, error)
+	GetByEmail(email string) (User, bool, error)
+	Create(user UserFormRegister) (uuid.UUID, error)
+	Exists(email string) (bool, error)
+	Update(user User) error
+	UpdateSelf(userUUID uuid.UUID, updateData UserUpdateSelf) error
+
+	UpdateWithPassword(user UserFormPasswords) error
+	GetAll() ([]User, error)
+	Authenticate(email string, password Password) (User, bool, error)
+	SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.UUID) error
+
+	GetUsersByRoleID(roleUUID uuid.UUID) ([]User, error)
+	AddUsersRole(userUUIDs []uuid.UUID, id uuid.UUID) error
+	RemoveUsersRole(userUUIDs []uuid.UUID, roleUUID uuid.UUID) error
+	GetCount() (int64, error)
+
+	Search(query string, limit uint64) ([]User, error)
+
+	UpdateLastActivity(userID uuid.UUID) error
+
+	// Delete removes the user row. Related rows are handled by ON DELETE
+	// CASCADE / SET NULL constraints.
+	Delete(userID uuid.UUID) error
+
+	// UpdateLastLoginCountry stores the country from the current login.
+	UpdateLastLoginCountry(userID uuid.UUID, country string) error
+
+	// SetSoftLock sets a temporary account lock expiring at `until`.
+	SetSoftLock(userID uuid.UUID, until time.Time) error
+
+	// --- User sessions (per-device JWT tracking) ---
+
+	// CreateUserSession records a newly issued JWT as a trackable session row.
+	CreateUserSession(session UserSession) error
+
+	// ListActiveUserSessions returns all non-expired sessions for a user ordered
+	// by last_seen_at descending. Revoked sessions are included so the UI can
+	// show recently terminated devices.
+	ListActiveUserSessions(userID uuid.UUID) ([]UserSession, error)
+
+	// TouchUserSession updates last_seen_at on a session. Best-effort; errors
+	// should only be logged.
+	TouchUserSession(jti uuid.UUID) error
+
+	// RevokeUserSession marks a session as revoked scoped to userID. Returns
+	// the session's expires_at so the caller can set a Redis TTL.
+	// Returns sql.ErrNoRows if the session does not exist or is already revoked.
+	RevokeUserSession(jti, userID uuid.UUID) (expiresAt time.Time, err error)
+
+	// RevokeUserSessionAdmin revokes any session by JTI with no user scope.
+	// For admin use only. Returns expires_at for the Redis TTL.
+	RevokeUserSessionAdmin(jti uuid.UUID) (expiresAt time.Time, err error)
+}
+
+var (
+	_globalRepositoryMu sync.RWMutex
+	_globalRepository   Repository
+)
+
+// R is used to access the global repository singleton
+func R() Repository {
+	_globalRepositoryMu.RLock()
+	defer _globalRepositoryMu.RUnlock()
+
+	repository := _globalRepository
+	return repository
+}
+
+// ReplaceGlobals affect a new repository to the global repository singleton
+func ReplaceGlobals(repository Repository) func() {
+	_globalRepositoryMu.Lock()
+	defer _globalRepositoryMu.Unlock()
+
+	prev := _globalRepository
+	_globalRepository = repository
+	return func() { ReplaceGlobals(prev) }
+}

@@ -1,0 +1,161 @@
+package app
+
+import (
+	"time"
+
+	"github.com/Zapharaos/purch-backend/internal/auth/events"
+	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
+	"github.com/Zapharaos/purch-backend/internal/auth/roles"
+	"github.com/Zapharaos/purch-backend/internal/auth/users"
+	"github.com/Zapharaos/purch-backend/internal/database"
+	"github.com/Zapharaos/purch-backend/internal/utils"
+	"github.com/Zapharaos/purch-backend/migrations"
+	"github.com/Zapharaos/purch-backend/migrations/seeds"
+	"github.com/google/uuid"
+	"github.com/spf13/viper"
+	"go.uber.org/zap"
+)
+
+// InitPostgres init the postgres database.
+func InitPostgres() bool {
+	tz := viper.GetString("timezone")
+	if tz != "" {
+		// we want to check if the timezone is valid
+		_, err := time.LoadLocation(tz)
+		if err != nil {
+			zap.L().Warn("Error loading timezone, not using selected timezone in the database", zap.String("timezone", tz), zap.Error(err))
+			tz = ""
+		} else {
+			zap.L().Info("Using timezone for database connection", zap.String("timezone", tz))
+		}
+	}
+
+	// Connect to Postgres
+	postgres := database.NewPostgresDB(database.NewSqlDatabase(database.SqlCredentials{
+		Host:     viper.GetString("postgres.hostname"),
+		Port:     viper.GetString("postgres.port"),
+		User:     viper.GetString("postgres.username"),
+		Password: viper.GetString("postgres.password"),
+		DbName:   viper.GetString("postgres.dbname"),
+		TimeZone: tz,
+	}))
+
+	// Verify connection
+	if !postgres.IsHealthy() {
+		return false
+	}
+
+	database.DB().SetPostgres(postgres)
+
+	// Migrate the database
+	if viper.GetBool("postgres.migrate_on_startup") {
+		zap.L().Info("Migrating database")
+		if err := migrations.Migrate(postgres.DB.DB); err != nil {
+			zap.L().Fatal("Error migrating database", zap.Error(err))
+		}
+	} else {
+		zap.L().Info("Skipping database migration")
+	}
+
+	// Seed the database with initial data
+	if viper.GetBool("postgres.seed_on_startup") {
+		zap.L().Info("Seeding database with initial data")
+		if err := seeds.Seed(postgres.DB.DB); err != nil {
+			zap.L().Fatal("Error seeding database", zap.Error(err))
+		}
+	} else {
+		zap.L().Info("Skipping database seeding")
+	}
+
+	return true
+}
+
+// initPostgresRepositories initializes the repositories. (postgres)
+func initPostgresRepositories() {
+	db := database.DB().Postgres().DB
+
+	// Auth
+	permissions.ReplaceGlobals(permissions.NewPostgresRepository(db))
+	roles.ReplaceGlobals(roles.NewPostgresRepository(db))
+	users.ReplaceGlobals(users.NewPostgresRepository(db))
+	events.ReplaceGlobals(events.NewPostgresRepository(db))
+}
+
+func createSuperUser() {
+	if viper.GetBool("auth.superuser.create_on_startup") {
+		zap.L().Info("Creating superuser if not exists")
+
+		username := viper.GetString("auth.superuser.username")
+
+		// Check if the username is provided
+		if username == "" {
+			zap.L().Error("Superuser username is not set in configuration (auth.superuser.username). Please set it to create a superuser.")
+			return
+		}
+
+		// Check if superuser exists before creating
+		exists, err := users.R().Exists(username)
+		if err != nil {
+			zap.L().Error("Error checking if superuser exists", zap.Error(err))
+			return
+		}
+		if exists {
+			zap.L().Info("Superuser already exists, skipping creation", zap.String("username", username))
+			return
+		}
+
+		pwd := viper.GetString("auth.superuser.password")
+
+		user := users.UserFormRegister{
+			User: users.User{
+				Email:       username,
+				FirstName:   username,
+				LastName:    username,
+				DateOfBirth: utils.NewDate(1900, 1, 1),
+			},
+			Passwords: users.Passwords{
+				Password: users.Password(pwd),
+			},
+		}
+
+		// We must find the super_admin role
+		superAdminRole, found, err := roles.R().GetByName("super_admin")
+		if err != nil {
+			zap.L().Error("Error retrieving super_admin role, normally this role should be added by the seed."+
+				"Please check your seed configuration (auth.superuser.create_on_startup) or create the role manually.",
+				zap.Error(err))
+			return
+		} else if !found {
+			zap.L().Error("super_admin role not found, please check your seed configuration (auth.superuser.create_on_startup) or create the role manually.")
+			return
+		}
+
+		userId, err := users.R().Create(user)
+		if err != nil {
+			zap.L().Error("Error creating superuser", zap.Error(err))
+		} else {
+			zap.L().Info("Superuser created successfully", zap.String("username", username))
+		}
+
+		// Assign the super_admin role to the user
+		if err = users.R().SetUserRoles(userId, []uuid.UUID{superAdminRole.Id}); err != nil {
+			zap.L().Error("Error assigning super_admin role to superuser", zap.Error(err))
+		}
+
+	} else {
+		zap.L().Info("Skipping superuser creation")
+	}
+}
+
+// InitRedis init the redis database.
+func InitRedis() bool {
+	// Connect to Redis
+	redis := database.NewRedisDB()
+
+	// Verify connection
+	if redis.IsHealthy() {
+		database.DB().SetRedis(redis)
+		return true
+	}
+	return false
+}
