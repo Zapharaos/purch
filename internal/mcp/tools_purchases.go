@@ -1,0 +1,528 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/Zapharaos/purch-backend/internal/purchases"
+	"github.com/Zapharaos/purch-backend/internal/utils"
+	"github.com/google/uuid"
+)
+
+// --- inputs / outputs --------------------------------------------------------
+
+type purchaseIDInput struct {
+	ID string `json:"id" jsonschema:"The purchase id (UUID)"`
+}
+
+type purchaseOutput struct {
+	Purchase purchaseDTO `json:"purchase"`
+}
+
+type purchaseListInput struct {
+	Statuses      []string `json:"statuses,omitempty" jsonschema:"Filter by one or more workflow statuses (see purchase_vocabulary)"`
+	Brand         string   `json:"brand,omitempty" jsonschema:"Filter by brand name (exact, case-insensitive)"`
+	Platform      string   `json:"platform,omitempty" jsonschema:"Filter by platform name"`
+	Broker        string   `json:"broker,omitempty" jsonschema:"Filter by broker name"`
+	Categories    []string `json:"categories,omitempty" jsonschema:"Match purchases having ANY of these category names"`
+	Tags          []string `json:"tags,omitempty" jsonschema:"Match purchases having ANY of these tag names"`
+	DateFrom      string   `json:"dateFrom,omitempty" jsonschema:"Earliest purchase date, YYYY-MM-DD"`
+	DateTo        string   `json:"dateTo,omitempty" jsonschema:"Latest purchase date, YYYY-MM-DD"`
+	MinPriceCents *int64   `json:"minPriceCents,omitempty" jsonschema:"Minimum price paid, in cents"`
+	MaxPriceCents *int64   `json:"maxPriceCents,omitempty" jsonschema:"Maximum price paid, in cents"`
+	Refunded      *bool    `json:"refunded,omitempty" jsonschema:"true = only refunded (refunded > 0); false = only not refunded"`
+	Query         string   `json:"query,omitempty" jsonschema:"Free-text search over label, order number and note"`
+	SortBy        string   `json:"sortBy,omitempty" jsonschema:"Sort field: purchasedAt, createdAt, priceCents, cashbackCents or status (default purchasedAt)"`
+	SortDir       string   `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
+	Limit         uint64   `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
+	Offset        uint64   `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
+}
+
+type purchaseListOutput struct {
+	Items  []purchaseDTO `json:"items"`
+	Total  int64         `json:"total"`
+	Limit  uint64        `json:"limit"`
+	Offset uint64        `json:"offset"`
+}
+
+type purchaseCreateInput struct {
+	Label            string   `json:"label,omitempty" jsonschema:"Short human label for the purchase"`
+	Brand            string   `json:"brand,omitempty" jsonschema:"Brand name; created automatically if it does not exist"`
+	Platform         string   `json:"platform,omitempty" jsonschema:"Platform/store name; created if new"`
+	Broker           string   `json:"broker,omitempty" jsonschema:"Cashback broker/intermediary name; created if new"`
+	Categories       []string `json:"categories,omitempty" jsonschema:"Category names; created if new"`
+	Tags             []string `json:"tags,omitempty" jsonschema:"Tag names; created if new"`
+	Currency         string   `json:"currency,omitempty" jsonschema:"ISO 4217 currency, 3 letters (default EUR)"`
+	PriceCents       int64    `json:"priceCents,omitempty" jsonschema:"Amount paid, in cents (e.g. 1999 = 19.99)"`
+	RetailPriceCents int64    `json:"retailPriceCents,omitempty" jsonschema:"Reference retail price, in cents"`
+	CashbackCents    int64    `json:"cashbackCents,omitempty" jsonschema:"Expected cashback, in cents"`
+	RefundedCents    int64    `json:"refundedCents,omitempty" jsonschema:"Amount already refunded, in cents"`
+	Status           string   `json:"status,omitempty" jsonschema:"Workflow status (default ordered); see purchase_vocabulary"`
+	PurchasedAt      string   `json:"purchasedAt" jsonschema:"Purchase date, YYYY-MM-DD (required)"`
+	ExpectedRefundAt string   `json:"expectedRefundAt,omitempty" jsonschema:"Expected refund date, YYYY-MM-DD"`
+	OrderNumber      string   `json:"orderNumber,omitempty" jsonschema:"Order/reference number at the platform"`
+	Link             string   `json:"link,omitempty" jsonschema:"URL to the order/product"`
+	PaymentMethod    string   `json:"paymentMethod,omitempty" jsonschema:"Payment method / card used"`
+	Note             string   `json:"note,omitempty" jsonschema:"Free-form note"`
+}
+
+type purchasePatchInput struct {
+	ID               string    `json:"id" jsonschema:"The purchase id (UUID) to update"`
+	Label            *string   `json:"label,omitempty"`
+	Brand            *string   `json:"brand,omitempty" jsonschema:"Set brand by name (created if new); empty string clears it"`
+	Platform         *string   `json:"platform,omitempty" jsonschema:"Set platform by name; empty string clears it"`
+	Broker           *string   `json:"broker,omitempty" jsonschema:"Set broker by name; empty string clears it"`
+	Categories       *[]string `json:"categories,omitempty" jsonschema:"Replace the category set with these names; empty array clears all"`
+	Tags             *[]string `json:"tags,omitempty" jsonschema:"Replace the tag set with these names; empty array clears all"`
+	Currency         *string   `json:"currency,omitempty"`
+	PriceCents       *int64    `json:"priceCents,omitempty" jsonschema:"Amount paid, in cents"`
+	RetailPriceCents *int64    `json:"retailPriceCents,omitempty" jsonschema:"Retail price, in cents"`
+	CashbackCents    *int64    `json:"cashbackCents,omitempty" jsonschema:"Expected cashback, in cents"`
+	RefundedCents    *int64    `json:"refundedCents,omitempty" jsonschema:"Refunded amount, in cents"`
+	Status           *string   `json:"status,omitempty" jsonschema:"New workflow status; see purchase_vocabulary"`
+	PurchasedAt      *string   `json:"purchasedAt,omitempty" jsonschema:"Purchase date, YYYY-MM-DD"`
+	ExpectedRefundAt *string   `json:"expectedRefundAt,omitempty" jsonschema:"Expected refund date YYYY-MM-DD; empty string clears"`
+	OrderNumber      *string   `json:"orderNumber,omitempty"`
+	Link             *string   `json:"link,omitempty"`
+	PaymentMethod    *string   `json:"paymentMethod,omitempty"`
+	Note             *string   `json:"note,omitempty"`
+}
+
+type deleteOutput struct {
+	Deleted bool `json:"deleted"`
+}
+
+type vocabularyOutput struct {
+	Statuses        []string `json:"statuses"`
+	ReferenceKinds  []string `json:"referenceKinds"`
+	AttachmentTypes []string `json:"attachmentTypes"`
+	SortFields      []string `json:"sortFields"`
+	Notes           string   `json:"notes"`
+}
+
+// --- handlers ----------------------------------------------------------------
+
+func toolPurchaseList(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchaseListInput) (*mcpsdk.CallToolResult, purchaseListOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, purchaseListOutput{}, errUnauthenticated
+	}
+
+	filter, matchable, err := in.toFilter(user.ID)
+	if err != nil {
+		return nil, purchaseListOutput{}, err
+	}
+	filter.Normalize()
+	if !matchable {
+		return nil, purchaseListOutput{Items: []purchaseDTO{}, Total: 0, Limit: filter.Limit, Offset: filter.Offset}, nil
+	}
+
+	items, total, err := purchases.R().List(user.ID, filter)
+	if err != nil {
+		return nil, purchaseListOutput{}, err
+	}
+	names, err := loadSingleRefNames(user.ID)
+	if err != nil {
+		return nil, purchaseListOutput{}, err
+	}
+
+	dtos := make([]purchaseDTO, 0, len(items))
+	for _, p := range items {
+		dtos = append(dtos, toPurchaseDTO(p, names))
+	}
+	return nil, purchaseListOutput{Items: dtos, Total: total, Limit: filter.Limit, Offset: filter.Offset}, nil
+}
+
+func toolPurchaseGet(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchaseIDInput) (*mcpsdk.CallToolResult, purchaseOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, purchaseOutput{}, errUnauthenticated
+	}
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		return nil, purchaseOutput{}, fmt.Errorf("invalid id %q", in.ID)
+	}
+
+	p, found, err := purchases.R().Get(user.ID, id)
+	if err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if !found {
+		return nil, purchaseOutput{}, errors.New("purchase not found")
+	}
+	names, err := loadSingleRefNames(user.ID)
+	if err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	return nil, purchaseOutput{Purchase: toPurchaseDTO(p, names)}, nil
+}
+
+func toolPurchaseCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchaseCreateInput) (*mcpsdk.CallToolResult, purchaseOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, purchaseOutput{}, errUnauthenticated
+	}
+
+	input := purchases.PurchaseInput{
+		Label:            in.Label,
+		Currency:         in.Currency,
+		PriceCents:       in.PriceCents,
+		RetailPriceCents: in.RetailPriceCents,
+		CashbackCents:    in.CashbackCents,
+		RefundedCents:    in.RefundedCents,
+		Status:           in.Status,
+		OrderNumber:      in.OrderNumber,
+		Link:             in.Link,
+		PaymentMethod:    in.PaymentMethod,
+		Note:             in.Note,
+	}
+
+	var err error
+	if input.PurchasedAt, err = parseDate(in.PurchasedAt); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if input.ExpectedRefundAt, err = parseDate(in.ExpectedRefundAt); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if input.BrandID, err = resolveCreate(user.ID, purchases.KindBrand, in.Brand); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if input.PlatformID, err = resolveCreate(user.ID, purchases.KindPlatform, in.Platform); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if input.BrokerID, err = resolveCreate(user.ID, purchases.KindBroker, in.Broker); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if input.CategoryIDs, err = resolveCreateMany(user.ID, purchases.KindCategory, in.Categories); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if input.TagIDs, err = resolveCreateMany(user.ID, purchases.KindTag, in.Tags); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+
+	input.Normalize()
+	if ok, err := input.IsValid(); !ok {
+		return nil, purchaseOutput{}, err
+	}
+
+	id, err := purchases.R().Create(user.ID, input)
+	if err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	return getPurchaseOutput(user.ID, id)
+}
+
+func toolPurchasePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchasePatchInput) (*mcpsdk.CallToolResult, purchaseOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, purchaseOutput{}, errUnauthenticated
+	}
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		return nil, purchaseOutput{}, fmt.Errorf("invalid id %q", in.ID)
+	}
+
+	var patch purchases.PurchasePatch
+	if in.Label != nil {
+		patch.Label = utils.Optional[string]{Present: true, Value: *in.Label}
+	}
+	if err := patchRef(user.ID, purchases.KindBrand, in.Brand, &patch.BrandID); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if err := patchRef(user.ID, purchases.KindPlatform, in.Platform, &patch.PlatformID); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if err := patchRef(user.ID, purchases.KindBroker, in.Broker, &patch.BrokerID); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if in.Categories != nil {
+		ids, err := resolveCreateMany(user.ID, purchases.KindCategory, *in.Categories)
+		if err != nil {
+			return nil, purchaseOutput{}, err
+		}
+		patch.CategoryIDs = utils.Optional[[]uuid.UUID]{Present: true, Value: ids}
+	}
+	if in.Tags != nil {
+		ids, err := resolveCreateMany(user.ID, purchases.KindTag, *in.Tags)
+		if err != nil {
+			return nil, purchaseOutput{}, err
+		}
+		patch.TagIDs = utils.Optional[[]uuid.UUID]{Present: true, Value: ids}
+	}
+	if in.Currency != nil {
+		patch.Currency = utils.Optional[string]{Present: true, Value: *in.Currency}
+	}
+	patchInt64(in.PriceCents, &patch.PriceCents)
+	patchInt64(in.RetailPriceCents, &patch.RetailPriceCents)
+	patchInt64(in.CashbackCents, &patch.CashbackCents)
+	patchInt64(in.RefundedCents, &patch.RefundedCents)
+	if in.Status != nil {
+		patch.Status = utils.Optional[string]{Present: true, Value: *in.Status}
+	}
+	if in.PurchasedAt != nil {
+		d, err := parseDate(*in.PurchasedAt)
+		if err != nil {
+			return nil, purchaseOutput{}, err
+		}
+		patch.PurchasedAt = utils.Optional[utils.Date]{Present: true, Value: d}
+	}
+	if in.ExpectedRefundAt != nil {
+		d, err := parseDate(*in.ExpectedRefundAt)
+		if err != nil {
+			return nil, purchaseOutput{}, err
+		}
+		patch.ExpectedRefundAt = utils.Optional[utils.Date]{Present: true, Value: d}
+	}
+	patchString(in.OrderNumber, &patch.OrderNumber)
+	patchString(in.Link, &patch.Link)
+	patchString(in.PaymentMethod, &patch.PaymentMethod)
+	patchString(in.Note, &patch.Note)
+
+	if ok, err := patch.IsValid(); !ok {
+		return nil, purchaseOutput{}, err
+	}
+	if err := purchases.R().Patch(user.ID, id, patch); err != nil {
+		if errors.Is(err, purchases.ErrNotFound) {
+			return nil, purchaseOutput{}, errors.New("purchase not found")
+		}
+		return nil, purchaseOutput{}, err
+	}
+	return getPurchaseOutput(user.ID, id)
+}
+
+func toolPurchaseDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchaseIDInput) (*mcpsdk.CallToolResult, deleteOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, deleteOutput{}, errUnauthenticated
+	}
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		return nil, deleteOutput{}, fmt.Errorf("invalid id %q", in.ID)
+	}
+	if err := purchases.R().Delete(user.ID, id); err != nil {
+		if errors.Is(err, purchases.ErrNotFound) {
+			return nil, deleteOutput{}, errors.New("purchase not found")
+		}
+		return nil, deleteOutput{}, err
+	}
+	return nil, deleteOutput{Deleted: true}, nil
+}
+
+func toolPurchaseStats(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchaseListInput) (*mcpsdk.CallToolResult, purchases.Stats, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, purchases.Stats{}, errUnauthenticated
+	}
+	filter, matchable, err := in.toFilter(user.ID)
+	if err != nil {
+		return nil, purchases.Stats{}, err
+	}
+	if !matchable {
+		return nil, purchases.Stats{}, nil
+	}
+	stats, err := purchases.R().Stats(user.ID, filter)
+	if err != nil {
+		return nil, purchases.Stats{}, err
+	}
+	return nil, stats, nil
+}
+
+func toolPurchaseVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ struct{}) (*mcpsdk.CallToolResult, vocabularyOutput, error) {
+	return nil, vocabularyOutput{
+		Statuses: []string{
+			purchases.StatusOrdered, purchases.StatusPaid, purchases.StatusReceived,
+			purchases.StatusCashbackRequested, purchases.StatusRefunded, purchases.StatusClosed,
+			purchases.StatusCancelled, purchases.StatusDisputed,
+		},
+		ReferenceKinds: []string{
+			purchases.KindBrand, purchases.KindPlatform, purchases.KindBroker,
+			purchases.KindCategory, purchases.KindTag,
+		},
+		AttachmentTypes: []string{
+			purchases.AttachmentInvoice, purchases.AttachmentPaymentProof,
+			purchases.AttachmentCashbackProof, purchases.AttachmentOther,
+		},
+		SortFields: []string{"purchasedAt", "createdAt", "priceCents", "cashbackCents", "status"},
+		Notes:      "All monetary amounts are integer cents. Dates are YYYY-MM-DD. References (brand/platform/broker/category/tag) are passed by name and auto-created.",
+	}, nil
+}
+
+// --- helpers -----------------------------------------------------------------
+
+// getPurchaseOutput loads a purchase and maps it to the tool output shape.
+func getPurchaseOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, purchaseOutput, error) {
+	p, found, err := purchases.R().Get(userID, id)
+	if err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if !found {
+		return nil, purchaseOutput{}, errors.New("purchase not found")
+	}
+	names, err := loadSingleRefNames(userID)
+	if err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	return nil, purchaseOutput{Purchase: toPurchaseDTO(p, names)}, nil
+}
+
+// toFilter converts the tool input into a repository ListFilter. The bool result
+// is false when a name-based reference filter matches nothing that exists, in
+// which case the caller should short-circuit to an empty result.
+func (in purchaseListInput) toFilter(userID uuid.UUID) (purchases.ListFilter, bool, error) {
+	f := purchases.ListFilter{
+		Statuses: in.Statuses,
+		Search:   in.Query,
+		MinPrice: in.MinPriceCents,
+		MaxPrice: in.MaxPriceCents,
+		Refunded: in.Refunded,
+		SortBy:   in.SortBy,
+		SortDir:  in.SortDir,
+		Limit:    in.Limit,
+		Offset:   in.Offset,
+	}
+
+	if in.DateFrom != "" {
+		d, err := parseDate(in.DateFrom)
+		if err != nil {
+			return f, false, err
+		}
+		f.DateFrom = &d
+	}
+	if in.DateTo != "" {
+		d, err := parseDate(in.DateTo)
+		if err != nil {
+			return f, false, err
+		}
+		f.DateTo = &d
+	}
+
+	singles := []struct {
+		name string
+		kind string
+		dst  **uuid.UUID
+	}{
+		{in.Brand, purchases.KindBrand, &f.BrandID},
+		{in.Platform, purchases.KindPlatform, &f.PlatformID},
+		{in.Broker, purchases.KindBroker, &f.BrokerID},
+	}
+	for _, s := range singles {
+		if s.name == "" {
+			continue
+		}
+		id, found, err := resolveExistingRef(userID, s.kind, s.name)
+		if err != nil {
+			return f, false, err
+		}
+		if !found {
+			return f, false, nil
+		}
+		idCopy := id
+		*s.dst = &idCopy
+	}
+
+	if len(in.Categories) > 0 {
+		ids, err := resolveExistingRefs(userID, purchases.KindCategory, in.Categories)
+		if err != nil {
+			return f, false, err
+		}
+		if len(ids) == 0 {
+			return f, false, nil
+		}
+		f.CategoryIDs = ids
+	}
+	if len(in.Tags) > 0 {
+		ids, err := resolveExistingRefs(userID, purchases.KindTag, in.Tags)
+		if err != nil {
+			return f, false, err
+		}
+		if len(ids) == 0 {
+			return f, false, nil
+		}
+		f.TagIDs = ids
+	}
+
+	return f, true, nil
+}
+
+// resolveCreate resolves (creating if needed) a single reference by name, or nil
+// when the name is empty.
+func resolveCreate(userID uuid.UUID, kind, name string) (*uuid.UUID, error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, nil
+	}
+	id, err := purchases.R().ResolveReference(userID, kind, name)
+	if err != nil {
+		return nil, err
+	}
+	return &id, nil
+}
+
+// resolveCreateMany resolves (creating if needed) a set of references by name.
+func resolveCreateMany(userID uuid.UUID, kind string, names []string) ([]uuid.UUID, error) {
+	ids := make([]uuid.UUID, 0, len(names))
+	for _, n := range names {
+		if strings.TrimSpace(n) == "" {
+			continue
+		}
+		id, err := purchases.R().ResolveReference(userID, kind, n)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// resolveExistingRefs maps a set of names to the ids that actually exist
+// (case-insensitive), skipping unknown names. Used for filters.
+func resolveExistingRefs(userID uuid.UUID, kind string, names []string) ([]uuid.UUID, error) {
+	refs, err := purchases.R().ListReferences(userID, kind)
+	if err != nil {
+		return nil, err
+	}
+	byName := make(map[string]uuid.UUID, len(refs))
+	for _, ref := range refs {
+		byName[strings.ToLower(ref.Name)] = ref.ID
+	}
+	ids := make([]uuid.UUID, 0, len(names))
+	for _, n := range names {
+		if id, ok := byName[strings.ToLower(strings.TrimSpace(n))]; ok {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
+// patchRef fills a single-valued reference patch field: nil pointer = untouched,
+// empty string = clear, non-empty = resolve (create if needed) and set.
+func patchRef(userID uuid.UUID, kind string, name *string, dst *utils.Optional[*uuid.UUID]) error {
+	if name == nil {
+		return nil
+	}
+	opt := utils.Optional[*uuid.UUID]{Present: true}
+	if strings.TrimSpace(*name) != "" {
+		id, err := purchases.R().ResolveReference(userID, kind, *name)
+		if err != nil {
+			return err
+		}
+		opt.Value = &id
+	}
+	*dst = opt
+	return nil
+}
+
+func patchInt64(src *int64, dst *utils.Optional[int64]) {
+	if src != nil {
+		*dst = utils.Optional[int64]{Present: true, Value: *src}
+	}
+}
+
+func patchString(src *string, dst *utils.Optional[string]) {
+	if src != nil {
+		*dst = utils.Optional[string]{Present: true, Value: *src}
+	}
+}

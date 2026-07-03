@@ -287,6 +287,10 @@ auth:
       #   scopes: ["openid", "profile", "email"]
 
 # MCP (Model Context Protocol) configuration
+#
+# The MCP server is exposed at POST /api/v1/mcp and is authenticated with dedicated
+# MCP tokens (NOT the JWT). Tokens are minted and revoked under /api/v1/user/mcp/tokens.
+# See docs/MCP.md for the tool catalogue and client setup.
 mcp:
 
   # Secret key used to hash MCP tokens (HMAC-SHA256). Tokens are never stored in

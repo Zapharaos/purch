@@ -1,0 +1,207 @@
+package mcp
+
+import (
+	"strings"
+	"time"
+
+	"github.com/Zapharaos/purch-backend/internal/purchases"
+	"github.com/Zapharaos/purch-backend/internal/utils"
+	"github.com/google/uuid"
+)
+
+// The DTOs below are the stable, agent-facing shapes returned by the tools. They
+// deliberately use plain types (string ids/dates, integer cents) rather than the
+// internal domain structs, so the generated JSON schemas are predictable and do
+// not leak custom-marshaling types (uuid.UUID, utils.Date).
+
+type referenceDTO struct {
+	ID    string `json:"id"`
+	Kind  string `json:"kind"`
+	Name  string `json:"name"`
+	Color string `json:"color,omitempty"`
+}
+
+type purchaseDTO struct {
+	ID         string   `json:"id"`
+	Label      string   `json:"label,omitempty"`
+	Brand      string   `json:"brand,omitempty"`
+	Platform   string   `json:"platform,omitempty"`
+	Broker     string   `json:"broker,omitempty"`
+	Categories []string `json:"categories"`
+	Tags       []string `json:"tags"`
+	Currency   string   `json:"currency"`
+
+	PriceCents       int64 `json:"priceCents"`
+	RetailPriceCents int64 `json:"retailPriceCents"`
+	CashbackCents    int64 `json:"cashbackCents"`
+	RefundedCents    int64 `json:"refundedCents"`
+	FinalCostCents   int64 `json:"finalCostCents"`
+	MarginCents      int64 `json:"marginCents"`
+
+	CashbackRate float64 `json:"cashbackRate"`
+	ROI          float64 `json:"roi"`
+
+	Status           string `json:"status"`
+	PurchasedAt      string `json:"purchasedAt,omitempty"`
+	ExpectedRefundAt string `json:"expectedRefundAt,omitempty"`
+	RefundedAt       string `json:"refundedAt,omitempty"`
+
+	OrderNumber   string `json:"orderNumber,omitempty"`
+	Link          string `json:"link,omitempty"`
+	PaymentMethod string `json:"paymentMethod,omitempty"`
+	Note          string `json:"note,omitempty"`
+
+	CreatedAt string `json:"createdAt"`
+	UpdatedAt string `json:"updatedAt"`
+}
+
+type attachmentDTO struct {
+	ID         string `json:"id"`
+	PurchaseID string `json:"purchaseId"`
+	Type       string `json:"type"`
+	FileName   string `json:"fileName"`
+	MimeType   string `json:"mimeType,omitempty"`
+	SizeBytes  int64  `json:"sizeBytes"`
+	CreatedAt  string `json:"createdAt"`
+}
+
+// --- mappers -----------------------------------------------------------------
+
+func toReferenceDTO(ref purchases.Reference) referenceDTO {
+	return referenceDTO{ID: ref.ID.String(), Kind: ref.Kind, Name: ref.Name, Color: ref.Color}
+}
+
+func toReferenceDTOs(refs []purchases.Reference) []referenceDTO {
+	out := make([]referenceDTO, 0, len(refs))
+	for _, ref := range refs {
+		out = append(out, toReferenceDTO(ref))
+	}
+	return out
+}
+
+func toAttachmentDTO(a purchases.Attachment) attachmentDTO {
+	return attachmentDTO{
+		ID:         a.ID.String(),
+		PurchaseID: a.PurchaseID.String(),
+		Type:       a.Type,
+		FileName:   a.FileName,
+		MimeType:   a.MimeType,
+		SizeBytes:  a.SizeBytes,
+		CreatedAt:  fmtTime(a.CreatedAt),
+	}
+}
+
+// toPurchaseDTO maps a purchase with its relations. names resolves the single-
+// valued reference ids (brand/platform/broker) to display names.
+func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string) purchaseDTO {
+	cats := make([]string, 0, len(p.Categories))
+	for _, c := range p.Categories {
+		cats = append(cats, c.Name)
+	}
+	tags := make([]string, 0, len(p.Tags))
+	for _, t := range p.Tags {
+		tags = append(tags, t.Name)
+	}
+	return purchaseDTO{
+		ID:               p.ID.String(),
+		Label:            p.Label,
+		Brand:            refName(names, p.BrandID),
+		Platform:         refName(names, p.PlatformID),
+		Broker:           refName(names, p.BrokerID),
+		Categories:       cats,
+		Tags:             tags,
+		Currency:         p.Currency,
+		PriceCents:       p.PriceCents,
+		RetailPriceCents: p.RetailPriceCents,
+		CashbackCents:    p.CashbackCents,
+		RefundedCents:    p.RefundedCents,
+		FinalCostCents:   p.FinalCostCents,
+		MarginCents:      p.MarginCents,
+		CashbackRate:     p.CashbackRate,
+		ROI:              p.ROI,
+		Status:           p.Status,
+		PurchasedAt:      fmtDate(p.PurchasedAt),
+		ExpectedRefundAt: fmtDate(p.ExpectedRefundAt),
+		RefundedAt:       fmtTimePtr(p.RefundedAt),
+		OrderNumber:      p.OrderNumber,
+		Link:             p.Link,
+		PaymentMethod:    p.PaymentMethod,
+		Note:             p.Note,
+		CreatedAt:        fmtTime(p.CreatedAt),
+		UpdatedAt:        fmtTime(p.UpdatedAt),
+	}
+}
+
+// loadSingleRefNames builds an id→name map for the user's brand/platform/broker
+// references, used to display names on returned purchases (3 queries, once per call).
+func loadSingleRefNames(userID uuid.UUID) (map[uuid.UUID]string, error) {
+	names := make(map[uuid.UUID]string)
+	for _, kind := range []string{purchases.KindBrand, purchases.KindPlatform, purchases.KindBroker} {
+		refs, err := purchases.R().ListReferences(userID, kind)
+		if err != nil {
+			return nil, err
+		}
+		for _, ref := range refs {
+			names[ref.ID] = ref.Name
+		}
+	}
+	return names, nil
+}
+
+// resolveExistingRef finds an existing reference id by name (case-insensitive)
+// WITHOUT creating it — used for filters, where a missing name means "no match".
+func resolveExistingRef(userID uuid.UUID, kind, name string) (uuid.UUID, bool, error) {
+	refs, err := purchases.R().ListReferences(userID, kind)
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	for _, ref := range refs {
+		if strings.EqualFold(ref.Name, name) {
+			return ref.ID, true, nil
+		}
+	}
+	return uuid.Nil, false, nil
+}
+
+// --- formatting helpers ------------------------------------------------------
+
+func fmtDate(d utils.Date) string {
+	if d.IsZero() {
+		return ""
+	}
+	return d.Time.Format(utils.DateLayout)
+}
+
+func fmtTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format(time.RFC3339)
+}
+
+func fmtTimePtr(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return fmtTime(*t)
+}
+
+func refName(names map[uuid.UUID]string, id *uuid.UUID) string {
+	if id == nil {
+		return ""
+	}
+	return names[*id]
+}
+
+// parseDate parses "YYYY-MM-DD" (empty → zero Date) reusing utils.Date semantics.
+func parseDate(s string) (utils.Date, error) {
+	var d utils.Date
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return d, nil
+	}
+	if err := d.UnmarshalJSON([]byte(`"` + s + `"`)); err != nil {
+		return d, err
+	}
+	return d, nil
+}

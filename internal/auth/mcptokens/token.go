@@ -1,0 +1,59 @@
+package mcptokens
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"time"
+
+	"github.com/Zapharaos/purch-backend/internal/utils"
+	"github.com/google/uuid"
+	"github.com/spf13/viper"
+)
+
+// TokenPrefix is prepended to every generated MCP token so it is recognizable
+// (and greppable) in client configs and logs.
+const TokenPrefix = "purch_mcp_"
+
+// tokenRandomLength is the number of random [A-Za-z0-9] characters after the prefix.
+const tokenRandomLength = 40
+
+var ErrTokenNameRequired = errors.New("mcp-token-name-required")
+var ErrTokenNotFound = errors.New("mcp-token-not-found")
+
+// MCPToken is a personal access token for the MCP endpoint. Only TokenHash is
+// persisted; the plaintext is shown to the user exactly once, at creation.
+type MCPToken struct {
+	ID         uuid.UUID  `json:"id" db:"id"`
+	UserID     uuid.UUID  `json:"userId" db:"user_id"`
+	Name       string     `json:"name" db:"name"`
+	TokenHash  string     `json:"-" db:"token_hash"`
+	CreatedAt  time.Time  `json:"createdAt" db:"created_at"`
+	ExpiresAt  *time.Time `json:"expiresAt,omitempty" db:"expires_at"`
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty" db:"last_used_at"`
+	RevokedAt  *time.Time `json:"revokedAt,omitempty" db:"revoked_at"`
+}
+
+// IsValid reports whether the token has the mandatory fields set.
+func (t MCPToken) IsValid() (bool, error) {
+	if t.Name == "" {
+		return false, ErrTokenNameRequired
+	}
+	return true, nil
+}
+
+// NewPlaintextToken returns a fresh, cryptographically random plaintext token.
+func NewPlaintextToken() string {
+	return TokenPrefix + utils.RandString(tokenRandomLength)
+}
+
+// HashToken returns the hex-encoded HMAC-SHA256 of raw, keyed with the configured
+// mcp.token_secret. The same input always maps to the same hash, so lookups are a
+// simple equality match on the stored hash.
+func HashToken(raw string) string {
+	secret := viper.GetString("mcp.token_secret")
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(raw))
+	return hex.EncodeToString(mac.Sum(nil))
+}

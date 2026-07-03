@@ -28,6 +28,10 @@ type Repository interface {
 	ListReferences(userID uuid.UUID, kind string) ([]Reference, error)
 	UpdateReference(userID uuid.UUID, ref Reference) error
 	DeleteReference(userID, id uuid.UUID) error
+	// ResolveReference returns the id of the user's reference of the given kind and
+	// name (case-insensitive), creating it if it does not exist yet. Used to accept
+	// references by name (e.g. from the MCP tools).
+	ResolveReference(userID uuid.UUID, kind, name string) (uuid.UUID, error)
 
 	// --- Attachments ---
 

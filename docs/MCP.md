@@ -1,0 +1,200 @@
+# MCP server — purchases
+
+Purch ships a [Model Context Protocol](https://modelcontextprotocol.io) server that
+exposes the **purchases** domain to LLM agents (Claude Desktop, the MCP Inspector,
+or any MCP-capable client). An agent can create, read, search, update and delete
+purchases, manage their references (brands / platforms / brokers / categories /
+tags) and read & write documents (invoices, payment/cashback proofs).
+
+Everything is scoped to the user who owns the MCP token: a token can only ever see
+and modify that user's own data.
+
+- **Endpoint:** `POST /api/v1/mcp` (Streamable HTTP, stateless, JSON responses)
+- **Auth:** a dedicated **MCP token** in the `Authorization: Bearer <token>` header
+- **Transport note:** the server does not use the JWT — MCP clients authenticate
+  with a long-lived MCP token instead.
+
+---
+
+## 1. Mint an MCP token
+
+MCP tokens are personal access tokens. They are hashed (HMAC-SHA256, keyed with
+`mcp.token_secret`) before storage — the plaintext is shown **once**, at creation.
+
+First log in to get a JWT, then create a token:
+
+```bash
+# 1. Login → JWT
+JWT=$(curl -s -X POST http://localhost:3000/api/v1/auth/token \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin","password":"admin"}' | jq -r .token)
+
+# 2. Create an MCP token (plaintext returned once)
+curl -s -X POST http://localhost:3000/api/v1/user/mcp/tokens \
+  -H "Authorization: Bearer $JWT" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Claude Desktop","expiresDays":365}'
+# → { "id": "...", "name": "Claude Desktop", "token": "purch_mcp_XXXX…", "expiresAt": "…" }
+```
+
+Management endpoints (JWT-authenticated):
+
+| Method & path | Purpose |
+|---|---|
+| `POST /api/v1/user/mcp/tokens` | Create a token. Body: `{ "name": string, "expiresDays"?: number }`. Returns the plaintext once. |
+| `GET /api/v1/user/mcp/tokens` | List your tokens (metadata only). |
+| `DELETE /api/v1/user/mcp/tokens/{id}` | Revoke a token. |
+
+`expiresDays` defaults to `mcp.default_expiry_days` and is clamped to
+`mcp.max_expiry_days` (see `config/config.yaml`). `0` means no expiry.
+
+---
+
+## 2. Connect a client
+
+### MCP Inspector (quickest sanity check)
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+Choose **Streamable HTTP**, URL `http://<host>:3000/api/v1/mcp`, and add an
+`Authorization` header with value `Bearer purch_mcp_…`. You should see the tool
+list; try `purchase_vocabulary`.
+
+### Claude Desktop
+
+Claude Desktop talks to remote HTTP servers through the `mcp-remote` bridge. In
+`claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "purch": {
+      "command": "npx",
+      "args": [
+        "mcp-remote",
+        "https://your-nas.example/api/v1/mcp",
+        "--header", "Authorization: Bearer purch_mcp_XXXX"
+      ]
+    }
+  }
+}
+```
+
+### Raw HTTP (for scripting / debugging)
+
+The endpoint speaks JSON-RPC 2.0. Example `tools/call`:
+
+```bash
+curl -s -X POST http://localhost:3000/api/v1/mcp \
+  -H "Authorization: Bearer $MCP_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{
+        "jsonrpc":"2.0","id":1,"method":"tools/call",
+        "params":{"name":"purchase_vocabulary","arguments":{}}
+      }'
+```
+
+---
+
+## 3. Conventions
+
+- **Money is integer cents.** `priceCents: 1999` means 19.99. This avoids
+  floating-point rounding. Applies to every `*Cents` field.
+- **Dates are `YYYY-MM-DD`** strings (e.g. `purchasedAt: "2026-07-03"`).
+- **References are passed by name and auto-created.** Passing
+  `brand: "Amazon"` or `categories: ["tech", "gift"]` resolves existing
+  references (case-insensitive) or creates them. You rarely need the reference
+  tools directly.
+- **Computed fields** are returned read-only on every purchase: `finalCostCents`
+  (price − cashback − refunded), `marginCents` (retail − finalCost),
+  `cashbackRate` and `roi` (percentages).
+- Call **`purchase_vocabulary`** to discover valid statuses, reference kinds,
+  attachment types and sortable fields.
+
+---
+
+## 4. Tool catalogue
+
+### Purchases
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `purchase_list` | Search/list with filters, sort, pagination | `statuses[]`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `dateFrom`, `dateTo`, `minPriceCents`, `maxPriceCents`, `refunded`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
+| `purchase_get` | Fetch one purchase with relations | `id` |
+| `purchase_create` | Create a purchase | `purchasedAt` (required), `label`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `currency`, `priceCents`, `retailPriceCents`, `cashbackCents`, `refundedCents`, `status`, `expectedRefundAt`, `orderNumber`, `link`, `paymentMethod`, `note` |
+| `purchase_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears a brand/platform/broker; `categories`/`tags` replace the whole set (`[]` clears) |
+| `purchase_delete` | Soft-delete | `id` |
+| `purchase_stats` | Aggregate totals over the same filters as list | same filter args as `purchase_list` (pagination/sort ignored) |
+| `purchase_vocabulary` | List valid statuses / kinds / types / sort fields | — |
+
+**Status workflow:** `ordered → paid → received → cashback_requested → refunded →
+closed`, plus `cancelled` and `disputed`. Setting the status to `refunded` without
+an explicit timestamp stamps the refund time automatically.
+
+### References
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `reference_list` | List references of a kind | `kind` |
+| `reference_create` | Create a reference (e.g. to set a color) | `kind`, `name`, `color?` |
+| `reference_update` | Rename / recolor | `id`, `name`, `color?` |
+| `reference_delete` | Delete (purchases keep their other data) | `id` |
+
+`kind` ∈ `brand`, `platform`, `broker`, `category`, `tag`.
+
+### Documents (attachments)
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `attachment_list` | List a purchase's documents | `purchaseId` |
+| `attachment_read` | Read bytes (base64) + metadata | `attachmentId` |
+| `attachment_upload` | Attach a base64 document | `purchaseId`, `fileName`, `contentBase64`, `type?`, `mimeType?` |
+| `attachment_delete` | Delete a document | `attachmentId` |
+
+`type` ∈ `invoice`, `payment_proof`, `cashback_proof`, `other` (default `other`).
+The per-file size limit is `storage.max_upload_mb` (default 10 MB); files larger
+than that are rejected by `attachment_read` — download them over the HTTP API
+(`GET /api/v1/user/purchases/{id}/attachments/{attachmentId}`) instead.
+
+---
+
+## 5. Example flow
+
+```jsonc
+// 1. Create a purchase with references by name
+purchase_create {
+  "label": "AirPods Pro", "brand": "Apple", "platform": "Amazon",
+  "broker": "iGraal", "categories": ["tech", "gift"],
+  "priceCents": 24900, "retailPriceCents": 27900, "cashbackCents": 1200,
+  "purchasedAt": "2026-07-03", "status": "paid"
+}
+// → { "purchase": { "id": "…", "finalCostCents": 23700, "marginCents": 4200, … } }
+
+// 2. Attach the invoice
+attachment_upload {
+  "purchaseId": "…", "fileName": "invoice.pdf", "type": "invoice",
+  "mimeType": "application/pdf", "contentBase64": "JVBERi0x…"
+}
+
+// 3. Mark it refunded later
+purchase_patch { "id": "…", "status": "refunded", "refundedCents": 1200 }
+
+// 4. See the totals
+purchase_stats { "statuses": ["refunded", "closed"] }
+```
+
+---
+
+## 6. Errors & security
+
+- Bad token / revoked / expired → **401** at the HTTP layer.
+- Tool-level problems (unknown id, invalid status, purchase not found, file too
+  large…) are returned as MCP tool errors so the agent can read the message and
+  self-correct.
+- Tokens are stored only as HMAC hashes; rotate `mcp.token_secret` to invalidate
+  every existing token at once.
+- All operations are user-scoped: an MCP token can never reach another user's
+  purchases or documents.

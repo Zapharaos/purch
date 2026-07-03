@@ -3,13 +3,11 @@ package handlers
 import (
 	"errors"
 	"net/http"
-	"path/filepath"
-	"strings"
 
+	"github.com/Zapharaos/purch-backend/internal/attachmentsvc"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/storage"
-	"github.com/google/uuid"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
 )
@@ -55,10 +53,6 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if storage.R() == nil {
-		render.Error(w, r, errors.New("storage backend not configured"), "")
-		return
-	}
 
 	maxBytes := maxUploadBytes()
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
@@ -83,42 +77,16 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	// Sanitize the client-supplied filename (strip any path components).
-	fileName := filepath.Base(strings.ReplaceAll(header.Filename, "\\", "/"))
-	if fileName == "" || fileName == "." {
-		fileName = "attachment"
-	}
-
-	attID := uuid.New()
-	key := "attachments/" + userID.String() + "/" + attID.String() + filepath.Ext(fileName)
-
-	size, err := storage.R().Save(key, file)
+	att, err := attachmentsvc.Upload(userID, purchaseID, attType, header.Filename, header.Header.Get("Content-Type"), file)
 	if err != nil {
-		render.Error(w, r, err, "Save attachment")
-		return
-	}
-
-	att := purchases.Attachment{
-		ID:         attID,
-		PurchaseID: purchaseID,
-		UserID:     userID,
-		Type:       attType,
-		FileName:   fileName,
-		StorageKey: key,
-		MimeType:   header.Header.Get("Content-Type"),
-		SizeBytes:  size,
-	}
-
-	if err := purchases.R().CreateAttachment(att); err != nil {
-		// Roll back the stored blob since the metadata insert failed.
-		if delErr := storage.R().Delete(key); delErr != nil {
-			zap.L().Warn("Failed to clean up orphaned attachment blob", zap.String("key", key), zap.Error(delErr))
-		}
-		if errors.Is(err, purchases.ErrNotFound) {
+		switch {
+		case errors.Is(err, purchases.ErrNotFound):
 			w.WriteHeader(http.StatusNotFound)
-			return
+		case errors.Is(err, attachmentsvc.ErrStorageUnavailable):
+			render.Error(w, r, err, "")
+		default:
+			render.Error(w, r, err, "Upload attachment")
 		}
-		render.Error(w, r, err, "Create attachment")
 		return
 	}
 
@@ -186,28 +154,23 @@ func DownloadAttachment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if storage.R() == nil {
-		render.Error(w, r, errors.New("storage backend not configured"), "")
-		return
-	}
 
-	att, found, err := purchases.R().GetAttachment(userID, attID)
+	att, rc, err := attachmentsvc.Open(userID, attID)
 	if err != nil {
-		render.Error(w, r, err, "Get attachment")
-		return
-	}
-	if !found || att.PurchaseID != purchaseID {
-		w.WriteHeader(http.StatusNotFound)
-		return
-	}
-
-	rc, err := storage.R().Open(att.StorageKey)
-	if err != nil {
-		zap.L().Error("Cannot open attachment blob", zap.String("key", att.StorageKey), zap.Error(err))
-		render.Error(w, r, nil, "")
+		if errors.Is(err, purchases.ErrAttachmentNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		render.Error(w, r, err, "Open attachment")
 		return
 	}
 	defer rc.Close()
+
+	// Guard against cross-purchase access via a mismatched path id.
+	if att.PurchaseID != purchaseID {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
 
 	render.StreamReader(w, r, rc, att.FileName, att.MimeType, att.SizeBytes)
 }

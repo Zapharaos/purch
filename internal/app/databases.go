@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/auth/events"
+	"github.com/Zapharaos/purch-backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
@@ -80,6 +81,7 @@ func initPostgresRepositories() {
 	roles.ReplaceGlobals(roles.NewPostgresRepository(db))
 	users.ReplaceGlobals(users.NewPostgresRepository(db))
 	events.ReplaceGlobals(events.NewPostgresRepository(db))
+	mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db))
 
 	// Purchases
 	purchases.ReplaceGlobals(purchases.NewPostgresRepository(db))

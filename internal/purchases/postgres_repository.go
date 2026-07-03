@@ -3,6 +3,8 @@ package purchases
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"strings"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/purch-backend/internal/utils"
@@ -392,6 +394,49 @@ func (r *PostgresRepository) DeleteReference(userID, id uuid.UUID) error {
 		return ErrReferenceNotFound
 	}
 	return nil
+}
+
+// ResolveReference returns the id of the (user, kind, name) reference, creating
+// it if missing. Matching is case-insensitive, consistent with the unique index
+// idx_purchase_references_unique on (user_id, kind, lower(name)).
+func (r *PostgresRepository) ResolveReference(userID uuid.UUID, kind, name string) (uuid.UUID, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return uuid.Nil, ErrReferenceNameRequired
+	}
+
+	// Fast path: already exists.
+	id, err := r.selectReferenceID(userID, kind, name)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, err
+	}
+
+	// Insert; DO NOTHING guards against a concurrent creator.
+	now := utils.GetNowTZ()
+	if _, err := r.conn.Exec(
+		`INSERT INTO `+refTable+` (id, user_id, kind, name, color, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, '', $5, $5)
+		 ON CONFLICT (user_id, kind, lower(name)) DO NOTHING`,
+		uuid.New(), userID, kind, name, now,
+	); err != nil {
+		return uuid.Nil, err
+	}
+
+	// Re-select to get the winning id (ours or the concurrent one).
+	return r.selectReferenceID(userID, kind, name)
+}
+
+// selectReferenceID looks up a reference id by (user, kind, lower(name)).
+func (r *PostgresRepository) selectReferenceID(userID uuid.UUID, kind, name string) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := r.conn.QueryRow(
+		`SELECT id FROM `+refTable+` WHERE user_id = $1 AND kind = $2 AND lower(name) = lower($3)`,
+		userID, kind, name,
+	).Scan(&id)
+	return id, err
 }
 
 // --- Attachments -------------------------------------------------------------

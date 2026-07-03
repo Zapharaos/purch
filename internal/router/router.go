@@ -7,6 +7,7 @@ import (
 
 	"github.com/Zapharaos/purch-backend/internal/auth"
 	"github.com/Zapharaos/purch-backend/internal/handlers"
+	mcpapi "github.com/Zapharaos/purch-backend/internal/mcp"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -58,6 +59,10 @@ func New(auth *auth.Auth) *Router {
 
 		// Public routes
 		r.Group(router.buildPublic(auth))
+
+		// MCP endpoint — authenticated via MCP tokens (not the JWT middleware).
+		mcpHandler := mcpapi.NewHandler()
+		r.With(mcpapi.Middleware).Handle("/mcp", mcpHandler)
 
 		// Build auth protected groups
 		r.Group(func(r chi.Router) {

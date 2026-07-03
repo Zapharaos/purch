@@ -16,6 +16,11 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/references", func(r chi.Router) {
 			r.Group(router.buildReferences())
 		})
+		r.Route("/mcp/tokens", func(r chi.Router) {
+			r.Get("/", handlers.ListMCPTokens)
+			r.Post("/", handlers.CreateMCPToken)
+			r.Delete("/{id}", handlers.RevokeMCPToken)
+		})
 	}
 }
 

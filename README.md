@@ -20,12 +20,18 @@ removed, along with the OTP and mailer layers.
 - **RBAC** — users, roles and permissions with an admin management API.
 - **User account** — self profile read/update/delete, password change,
   session listing/revocation, direct registration.
+- **Purchases** — per-user purchase tracking (prices, cashback, refunds, status
+  workflow, brands/platforms/brokers, multi categories & tags, attachments) with
+  CRUD, PATCH, filtered/paginated listing and aggregate stats.
+- **MCP** — a Model Context Protocol server exposing the purchases domain to LLM
+  agents, authenticated with dedicated MCP tokens. See [docs/MCP.md](docs/MCP.md).
 
 ## Removed vs. source
 
 Removed domains: announcements, ateliers, billing, breach, clients, datarights,
 deletions, emails, jobs, leads, legal, mailer, portal, prefs, secmon, stats,
-statuses, tags, tasks — plus `analytics`, `mcp`, OTP flows and the mailer.
+statuses, tasks — plus `analytics`, OTP flows and the mailer. (Purchases and an
+MCP server have since been added on top of the skeleton.)
 
 ## Layout
 
@@ -72,6 +78,28 @@ POST   /api/v1/user/me/logout
 PUT    /api/v1/user/me/password
 GET    /api/v1/user/me/sessions
 DELETE /api/v1/user/me/sessions/{jti}
+
+# purchases (Bearer, scoped to the current user)
+GET    /api/v1/user/purchases                 # filtered / paginated list
+POST   /api/v1/user/purchases
+GET    /api/v1/user/purchases/stats
+GET    /api/v1/user/purchases/{id}
+PATCH  /api/v1/user/purchases/{id}
+DELETE /api/v1/user/purchases/{id}
+GET    /api/v1/user/purchases/{id}/attachments
+POST   /api/v1/user/purchases/{id}/attachments
+GET    /api/v1/user/purchases/{id}/attachments/{attachmentId}   # download
+DELETE /api/v1/user/purchases/{id}/attachments/{attachmentId}
+GET    /api/v1/user/references/{kind}         # brand|platform|broker|category|tag
+POST   /api/v1/user/references/{kind}
+PUT    /api/v1/user/references/{kind}/{id}
+DELETE /api/v1/user/references/{kind}/{id}
+
+# MCP tokens (Bearer) + MCP endpoint (MCP token)
+GET    /api/v1/user/mcp/tokens
+POST   /api/v1/user/mcp/tokens                # returns the plaintext token once
+DELETE /api/v1/user/mcp/tokens/{id}
+POST   /api/v1/mcp                            # Model Context Protocol — see docs/MCP.md
 
 # admin (Bearer + permissions)
 /api/v1/admin/users/...

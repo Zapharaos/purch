@@ -1,0 +1,103 @@
+package mcp
+
+import (
+	"net/http"
+
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// serverVersion is advertised to MCP clients during initialize.
+const serverVersion = "1.0.0"
+
+// NewHandler builds the MCP server, registers every purchases tool and returns a
+// stateless Streamable-HTTP handler ready to be mounted in the router. Stateless
+// mode means each HTTP request is self-contained, so the per-request user injected
+// by Middleware is the one seen by the tool handlers.
+func NewHandler() http.Handler {
+	server := mcpsdk.NewServer(&mcpsdk.Implementation{
+		Name:    "purch",
+		Title:   "Purch — purchases & cashback tracker",
+		Version: serverVersion,
+	}, nil)
+
+	registerTools(server)
+
+	return mcpsdk.NewStreamableHTTPHandler(
+		func(*http.Request) *mcpsdk.Server { return server },
+		&mcpsdk.StreamableHTTPOptions{
+			Stateless:    true,
+			JSONResponse: true,
+		},
+	)
+}
+
+// registerTools wires every tool onto the server. Descriptions are written for an
+// LLM: they state what the tool does and the important conventions (cents, dates,
+// references by name).
+func registerTools(s *mcpsdk.Server) {
+	// Purchases
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "purchase_list",
+		Description: "List and search the user's purchases with filters (status, dates, price range, refunded, brand/platform/broker and category/tag names, free-text query), sorting and pagination. Returns a page of purchases plus the total match count.",
+	}, toolPurchaseList)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "purchase_get",
+		Description: "Get a single purchase by id, including its computed amounts (final cost, margin, cashback rate, ROI) and its categories and tags.",
+	}, toolPurchaseGet)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "purchase_create",
+		Description: "Create a purchase. Monetary fields are in integer cents; dates are YYYY-MM-DD; brand/platform/broker/category/tag are passed by name and created automatically if new. purchasedAt is required.",
+	}, toolPurchaseCreate)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "purchase_patch",
+		Description: "Partially update a purchase: only the provided fields change. Reference fields accept a name (created if new); an empty string clears a brand/platform/broker; categories/tags replace the whole set (empty array clears).",
+	}, toolPurchasePatch)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "purchase_delete",
+		Description: "Delete (soft-delete) a purchase by id.",
+	}, toolPurchaseDelete)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "purchase_stats",
+		Description: "Aggregate financial totals (spent, retail, cashback, refunded, net cost, margin) over the purchases matching the same filters as purchase_list. Pagination and sorting are ignored.",
+	}, toolPurchaseStats)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "purchase_vocabulary",
+		Description: "Return the controlled vocabularies: valid statuses, reference kinds, attachment types and sortable fields. Call this first if unsure which values are accepted.",
+	}, toolPurchaseVocabulary)
+
+	// References
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "reference_list",
+		Description: "List the user's references of a given kind (brand, platform, broker, category or tag), with their ids, names and colors.",
+	}, toolReferenceList)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "reference_create",
+		Description: "Create a reference (brand/platform/broker/category/tag). Usually unnecessary since purchase tools create references by name, but useful to set a color up front.",
+	}, toolReferenceCreate)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "reference_update",
+		Description: "Rename a reference or change its color, by id.",
+	}, toolReferenceUpdate)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "reference_delete",
+		Description: "Delete a reference by id. Purchases keep their other data; the removed reference is simply unlinked.",
+	}, toolReferenceDelete)
+
+	// Attachments (documents)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "attachment_list",
+		Description: "List the documents (invoices, payment/cashback proofs) attached to a purchase.",
+	}, toolAttachmentList)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "attachment_read",
+		Description: "Read a document's bytes, returned base64-encoded together with its file name and MIME type. Large files are rejected — download them via the HTTP API instead.",
+	}, toolAttachmentRead)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "attachment_upload",
+		Description: "Attach a document to a purchase by uploading base64-encoded bytes. type defaults to 'other'.",
+	}, toolAttachmentUpload)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "attachment_delete",
+		Description: "Delete a document (metadata and stored file) by attachment id.",
+	}, toolAttachmentDelete)
+}
