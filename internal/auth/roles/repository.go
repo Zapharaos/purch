@@ -20,6 +20,8 @@ type Repository interface {
 	GetAll() ([]Role, error)
 	GetCount() (int64, error)
 
+	GetDefaultRoles() ([]Role, error)
+
 	GetRolesByUserId(userUUID uuid.UUID) ([]Role, error)
 
 	SetRolePermissions(roleUUID uuid.UUID, permissionUUIDs []uuid.UUID) error

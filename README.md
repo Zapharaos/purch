@@ -12,8 +12,11 @@ removed, along with the OTP and mailer layers.
 - **App bootstrap** — logger, translations, Postgres + Redis init and health
   monitoring, GeoIP.
 - **Auth** — email/password login issuing a JWT, per-session tracking &
-  revocation, bulk token invalidation, soft-lock on repeated failures,
-  administrative account lock, and a login audit trail (`auth/events`).
+  revocation, bulk token invalidation, per-IP rate limiting, soft-lock on
+  repeated failures, and a login audit trail (`auth/events`).
+- **SSO (OIDC)** — backend-driven Authorization Code + PKCE login against any
+  OpenID Connect issuer (Authelia, Authentik, Keycloak…), with account linking
+  by email and JIT provisioning. See `auth/sso` and `auth.sso` in config.
 - **RBAC** — users, roles and permissions with an admin management API.
 - **User account** — self profile read/update/delete, password change,
   session listing/revocation, direct registration.
@@ -53,8 +56,13 @@ run on startup when enabled in config.
 
 ```
 GET    /api/v1/health
-POST   /api/v1/auth/token           # login → JWT
-POST   /api/v1/auth/register        # if auth.registration.enabled
+POST   /api/v1/auth/token                    # login → JWT
+POST   /api/v1/auth/register                 # if auth.registration.enabled
+
+# SSO / OIDC (if auth.sso.enabled)
+GET    /api/v1/auth/sso/{provider}/login     # → redirect to the IdP
+GET    /api/v1/auth/sso/{provider}/callback  # IdP redirect → front (?code=ticket)
+POST   /api/v1/auth/sso/exchange             # {code} → {token}
 
 # authenticated (Bearer)
 GET    /api/v1/user/me

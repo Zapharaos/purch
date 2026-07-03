@@ -314,22 +314,34 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 	// Successful login: clear the failed-attempt counter.
 	go clearFailedLoginCounter(context.WithoutCancel(r.Context()), credentials.Email)
 
-	// Geo-IP: look up country for audit / last-login baseline.
-	country := database.DB().GeoIP().CountryForIP(httputils.ClientIP(r))
-	go events.LogSuccess(r, found.Email, found.ID, country)
-	if country != "" {
-		go users.R().UpdateLastLoginCountry(found.ID, country)
-	}
-
-	token, err := a.GenerateToken(found)
+	token, err := a.CompleteLogin(r, found)
 	if err != nil {
 		zap.L().Error("GetToken.GenerateToken:", zap.Error(err))
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	go recordUserSession(r, token, found.ID, country)
 
 	render.JSON(w, r, token)
+}
+
+// CompleteLogin performs the post-authentication steps shared by every login
+// method (password, SSO): audit logging, last-login country update, JWT issuance
+// and session recording. It returns the issued token; the caller renders the
+// response (JSON for password login, redirect/handoff for SSO).
+func (a *Auth) CompleteLogin(r *http.Request, user users.User) (JwtToken, error) {
+	// Geo-IP: look up country for audit / last-login baseline.
+	country := database.DB().GeoIP().CountryForIP(httputils.ClientIP(r))
+	go events.LogSuccess(r, user.Email, user.ID, country)
+	if country != "" {
+		go users.R().UpdateLastLoginCountry(user.ID, country)
+	}
+
+	token, err := a.GenerateToken(user)
+	if err != nil {
+		return JwtToken{}, err
+	}
+	go recordUserSession(r, token, user.ID, country)
+	return token, nil
 }
 
 const failedLoginRedisPrefix = "failed-login:"

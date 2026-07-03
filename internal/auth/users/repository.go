@@ -15,6 +15,17 @@ type Repository interface {
 	Create(user UserFormRegister) (uuid.UUID, error)
 	Exists(email string) (bool, error)
 	Update(user User) error
+
+	// --- SSO (external OIDC identities) ---
+
+	// GetUserByIdentity returns the user linked to the given provider+subject.
+	GetUserByIdentity(provider, subject string) (User, bool, error)
+	// LinkIdentity attaches an external identity to an existing user (idempotent).
+	LinkIdentity(userID uuid.UUID, provider, subject, email string) error
+	// CreateSSOUser creates a password-less user and links the identity. Role
+	// assignment is left to the caller.
+	CreateSSOUser(u User, provider, subject string) (uuid.UUID, error)
+
 	UpdateSelf(userUUID uuid.UUID, updateData UserUpdateSelf) error
 
 	UpdateWithPassword(user UserFormPasswords) error

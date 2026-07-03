@@ -250,6 +250,30 @@ auth:
     # Default value: "admin"
     password: admin
 
+  # Single Sign-On via OpenID Connect (backend-driven Authorization Code + PKCE).
+  sso:
+
+    # Enable or disable SSO login. When disabled, /auth/sso/* routes are not mounted.
+    # Default value: false
+    enabled: false
+
+    # Front-end URL the callback redirects to with a one-time ?code= handoff.
+    # The SPA then POSTs that code to /auth/sso/exchange to obtain the JWT.
+    post_login_redirect: "http://localhost:4200/auth/callback"
+
+    # OIDC providers keyed by the {provider} used in the URL path.
+    # Add one block per issuer. The issuer must expose OIDC discovery
+    # (/.well-known/openid-configuration). LLDAP is NOT an issuer — put Authelia,
+    # Authentik, Keycloak, etc. in front of it.
+    providers: {}
+      # authelia:
+      #   issuer: "https://auth.example.com"
+      #   client_id: "purch-backend"
+      #   # Override in production via PURCH_AUTH_SSO_PROVIDERS_AUTHELIA_CLIENT_SECRET
+      #   client_secret: ""
+      #   redirect_url: "http://localhost:3000/api/v1/auth/sso/authelia/callback"
+      #   scopes: ["openid", "profile", "email"]
+
 # MCP (Model Context Protocol) configuration
 mcp:
 

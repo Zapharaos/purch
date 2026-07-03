@@ -110,6 +110,21 @@ func (r *PostgresRepository) GetAll() ([]Role, error) {
 	return dbutils.ScanAllStruct[Role](rows)
 }
 
+// GetDefaultRoles returns the roles flagged as added-by-default, used to
+// provision newly created accounts (e.g. JIT SSO sign-up).
+func (r *PostgresRepository) GetDefaultRoles() ([]Role, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(fields...).
+		From(table).
+		Where("is_added_by_default = ?", true).
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[Role](rows)
+}
+
 // GetRolesByUserId returns all the roles of a user in the repository
 func (r *PostgresRepository) GetRolesByUserId(userUUID uuid.UUID) ([]Role, error) {
 	rows, err := dbutils.NewStatement(r.conn).

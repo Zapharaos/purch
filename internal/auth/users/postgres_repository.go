@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -78,6 +79,83 @@ func (r *PostgresRepository) Create(user UserFormRegister) (uuid.UUID, error) {
 		return uuid.UUID{}, err
 	}
 
+	return newUUID, nil
+}
+
+// qualifiedPGFields returns the PGFields prefixed with the users table name, for
+// use in queries that JOIN another table also having an "id"/"email" column.
+func qualifiedPGFields() string {
+	cols := make([]string, len(PGFields))
+	for i, f := range PGFields {
+		cols[i] = PGTable + "." + f
+	}
+	return strings.Join(cols, ", ")
+}
+
+// GetUserByIdentity returns the user linked to the given external OIDC identity.
+func (r *PostgresRepository) GetUserByIdentity(provider, subject string) (User, bool, error) {
+	rows, err := r.conn.DB.Query(
+		`SELECT `+qualifiedPGFields()+`
+		 FROM `+PGTable+`
+		 INNER JOIN auth_identities ai ON ai.user_id = users.id
+		 WHERE ai.provider = $1 AND ai.subject = $2`,
+		provider, subject,
+	)
+	if err != nil {
+		return User{}, false, err
+	}
+	defer rows.Close()
+	return dbutils.ScanFirst(rows, r.Scan)
+}
+
+// LinkIdentity attaches an external OIDC identity to an existing user. It is a
+// no-op if the identity is already linked.
+func (r *PostgresRepository) LinkIdentity(userID uuid.UUID, provider, subject, email string) error {
+	_, err := r.conn.Exec(
+		`INSERT INTO auth_identities (user_id, provider, subject, email)
+		 VALUES ($1, $2, $3, $4)
+		 ON CONFLICT (provider, subject) DO NOTHING`,
+		userID, provider, subject, email,
+	)
+	return err
+}
+
+// CreateSSOUser creates a password-less user from an OIDC identity and links the
+// identity in a single transaction. Role assignment is left to the caller.
+func (r *PostgresRepository) CreateSSOUser(u User, provider, subject string) (uuid.UUID, error) {
+	newUUID := uuid.New()
+	now := utils.GetNowTZ()
+
+	var dob interface{}
+	if !u.DateOfBirth.IsZero() {
+		dob = u.DateOfBirth
+	}
+
+	tx, err := r.conn.BeginTx(context.Background(), nil)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if _, err = dbutils.NewTransactionStatement(tx).
+		Insert(PGTable).
+		Columns("id", "email", "first_name", "last_name", "date_of_birth", "updated_at", "created_at").
+		Values(newUUID, u.Email, u.FirstName, u.LastName, dob, now, now).
+		Exec(); err != nil {
+		return uuid.UUID{}, err
+	}
+
+	if _, err = tx.Exec(
+		`INSERT INTO auth_identities (user_id, provider, subject, email)
+		 VALUES ($1, $2, $3, $4)`,
+		newUUID, provider, subject, u.Email,
+	); err != nil {
+		return uuid.UUID{}, err
+	}
+
+	if err = tx.Commit(); err != nil {
+		return uuid.UUID{}, err
+	}
 	return newUUID, nil
 }
 

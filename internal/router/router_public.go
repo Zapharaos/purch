@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/auth"
+	"github.com/Zapharaos/purch-backend/internal/auth/sso"
 	"github.com/Zapharaos/purch-backend/internal/handlers"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/httprate"
@@ -40,6 +41,16 @@ func (router *Router) buildPublicAuth(auth *auth.Auth) func(r chi.Router) {
 			zap.L().Info("User registration enabled")
 		} else {
 			zap.L().Warn("User registration is disabled (auth.registration.enabled=false).")
+		}
+
+		// SSO (OIDC) — backend-driven Authorization Code + PKCE.
+		if sso.Enabled() {
+			r.Route("/sso", func(r chi.Router) {
+				r.With(httprate.LimitByIP(20, time.Minute)).Get("/{provider}/login", auth.SSOLogin)
+				r.With(httprate.LimitByIP(20, time.Minute)).Get("/{provider}/callback", auth.SSOCallback)
+				r.With(httprate.LimitByIP(20, time.Minute)).Post("/exchange", auth.SSOExchange)
+			})
+			zap.L().Info("SSO login enabled")
 		}
 	}
 }

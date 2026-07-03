@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/Zapharaos/lingo"
+	"github.com/Zapharaos/purch-backend/internal/auth/sso"
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/spf13/viper"
@@ -39,6 +40,7 @@ func Init(version, buildDate string) {
 	utils.RunInitWithTime(utils.InitLocale, "Initializing Locale")
 	utils.RunInitWithTime(initTranslations, "Initializing Translations")
 	utils.RunInitWithTime(database.DB().GeoIP().Init, "Initializing GeoIP")
+	utils.RunInitWithTime(sso.Init, "Initializing SSO")
 
 	// Initialize Postgres and repositories
 	utils.RunInitWithTime(func() {
