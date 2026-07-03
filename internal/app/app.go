@@ -1,11 +1,13 @@
 package app
 
 import (
+	"os"
 	"time"
 
 	"github.com/Zapharaos/lingo"
 	"github.com/Zapharaos/purch-backend/internal/auth/sso"
 	"github.com/Zapharaos/purch-backend/internal/database"
+	"github.com/Zapharaos/purch-backend/internal/storage"
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
@@ -41,6 +43,7 @@ func Init(version, buildDate string) {
 	utils.RunInitWithTime(initTranslations, "Initializing Translations")
 	utils.RunInitWithTime(database.DB().GeoIP().Init, "Initializing GeoIP")
 	utils.RunInitWithTime(sso.Init, "Initializing SSO")
+	utils.RunInitWithTime(initStorage, "Initializing Storage")
 
 	// Initialize Postgres and repositories
 	utils.RunInitWithTime(func() {
@@ -68,6 +71,20 @@ func Init(version, buildDate string) {
 	database.StartHealthMonitoring("Redis", 30*time.Second, database.DB().Redis(), func() {
 		InitRedis()
 	})
+}
+
+// initStorage wires the global file storage backend. Only a local disk backend
+// is available today; the base directory is created if missing.
+func initStorage() {
+	basePath := viper.GetString("storage.attachments_path")
+	if basePath == "" {
+		basePath = "data/attachments"
+	}
+	if err := os.MkdirAll(basePath, 0o750); err != nil {
+		zap.L().Error("Failed to create attachments storage directory", zap.String("path", basePath), zap.Error(err))
+	}
+	storage.ReplaceGlobals(storage.NewLocalStorage(basePath))
+	zap.L().Info("Storage initialized (local disk)", zap.String("path", basePath))
 }
 
 func initTranslations() {

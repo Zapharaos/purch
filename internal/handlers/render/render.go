@@ -163,6 +163,26 @@ func CopyFile(filePath string, dst io.Writer) error {
 	return err
 }
 
+// StreamReader streams the contents of src to the client as a file download with
+// the given file name and MIME type. When size >= 0 it is advertised via
+// Content-Length. The caller retains ownership of src (and must close it).
+func StreamReader(w http.ResponseWriter, r *http.Request, src io.Reader, fileName, mimeType string, size int64) {
+	if mimeType == "" {
+		mimeType = "application/octet-stream"
+	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Disposition", "attachment; filename="+strconv.Quote(fileName))
+	w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition")
+	w.Header().Set("Content-Type", mimeType)
+	if size >= 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+	}
+
+	if _, err := io.Copy(w, src); err != nil {
+		zap.L().Warn("StreamReader copy failed", zap.Error(err))
+	}
+}
+
 // StreamFile handle files streamed response with allows the download of a file in chunks
 func StreamFile(filePath, fileName string, w http.ResponseWriter, r *http.Request) {
 	file, err := os.Open(filePath)

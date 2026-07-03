@@ -16,7 +16,13 @@ const (
 	refTable          = "purchase_references"
 	categoryLinkTable = "purchase_category_links"
 	tagLinkTable      = "purchase_tag_links"
+	attachmentTable   = "purchase_attachments"
 )
+
+var attachmentFields = []string{
+	"id", "purchase_id", "user_id", "type", "file_name", "storage_key",
+	"mime_type", "size_bytes", "created_at",
+}
 
 // purchaseFields lists every persisted column, in the order used for both SELECT
 // and INSERT. Derived columns (deleted_at) and computed fields are excluded.
@@ -386,6 +392,82 @@ func (r *PostgresRepository) DeleteReference(userID, id uuid.UUID) error {
 		return ErrReferenceNotFound
 	}
 	return nil
+}
+
+// --- Attachments -------------------------------------------------------------
+
+// CreateAttachment inserts the metadata row only when the parent purchase is
+// owned by att.UserID and not soft-deleted (enforced by the INSERT ... SELECT).
+func (r *PostgresRepository) CreateAttachment(att Attachment) error {
+	result, err := r.conn.Exec(
+		`INSERT INTO `+attachmentTable+`
+		 (id, purchase_id, user_id, type, file_name, storage_key, mime_type, size_bytes)
+		 SELECT $1, $2, $3, $4, $5, $6, $7, $8
+		 WHERE EXISTS (
+		     SELECT 1 FROM `+table+`
+		     WHERE id = $2 AND user_id = $3 AND deleted_at IS NULL
+		 )`,
+		att.ID, att.PurchaseID, att.UserID, att.Type, att.FileName,
+		att.StorageKey, att.MimeType, att.SizeBytes,
+	)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ListAttachments returns the attachments of a purchase owned by the user.
+func (r *PostgresRepository) ListAttachments(userID, purchaseID uuid.UUID) ([]Attachment, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(attachmentFields...).
+		From(attachmentTable).
+		Where(sq.Eq{"purchase_id": purchaseID, "user_id": userID}).
+		OrderBy("created_at asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[Attachment](rows)
+}
+
+// GetAttachment returns a single attachment owned by the user.
+func (r *PostgresRepository) GetAttachment(userID, id uuid.UUID) (Attachment, bool, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(attachmentFields...).
+		From(attachmentTable).
+		Where(sq.Eq{"id": id, "user_id": userID}).
+		Query()
+	if err != nil {
+		return Attachment{}, false, err
+	}
+	defer rows.Close()
+	return dbutils.ScanFirstStruct[Attachment](rows)
+}
+
+// DeleteAttachment removes the row and returns the deleted record.
+func (r *PostgresRepository) DeleteAttachment(userID, id uuid.UUID) (Attachment, error) {
+	att, found, err := r.GetAttachment(userID, id)
+	if err != nil {
+		return Attachment{}, err
+	}
+	if !found {
+		return Attachment{}, ErrAttachmentNotFound
+	}
+	if _, err := dbutils.NewStatement(r.conn).
+		Delete(attachmentTable).
+		Where(sq.Eq{"id": id, "user_id": userID}).
+		Exec(); err != nil {
+		return Attachment{}, err
+	}
+	return att, nil
 }
 
 // --- Helpers -----------------------------------------------------------------

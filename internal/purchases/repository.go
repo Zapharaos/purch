@@ -28,6 +28,19 @@ type Repository interface {
 	ListReferences(userID uuid.UUID, kind string) ([]Reference, error)
 	UpdateReference(userID uuid.UUID, ref Reference) error
 	DeleteReference(userID, id uuid.UUID) error
+
+	// --- Attachments ---
+
+	// CreateAttachment inserts attachment metadata, but only if the parent
+	// purchase exists, is not deleted and belongs to att.UserID. Returns
+	// ErrNotFound otherwise.
+	CreateAttachment(att Attachment) error
+	ListAttachments(userID, purchaseID uuid.UUID) ([]Attachment, error)
+	GetAttachment(userID, id uuid.UUID) (Attachment, bool, error)
+	// DeleteAttachment removes the metadata row and returns the deleted record so
+	// the caller can delete the underlying blob. Returns ErrAttachmentNotFound if
+	// no matching attachment exists.
+	DeleteAttachment(userID, id uuid.UUID) (Attachment, error)
 }
 
 var (

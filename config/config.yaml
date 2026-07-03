@@ -73,6 +73,18 @@ logger:
 # Default value: "Europe/Paris"
 timezone: 'Europe/Paris'
 
+# File storage configuration (purchase attachments, invoices, proofs, …)
+storage:
+  # Directory where uploaded attachment files are stored (local disk backend).
+  # The directory is created on startup if it does not exist.
+  # In production, override via PURCH_STORAGE_ATTACHMENTS_PATH.
+  # Default value: "data/attachments"
+  attachments_path: "data/attachments"
+
+  # Maximum allowed size per uploaded attachment, in megabytes.
+  # Default value: 10
+  max_upload_mb: 10
+
 # Translations configuration
 translations:
 
