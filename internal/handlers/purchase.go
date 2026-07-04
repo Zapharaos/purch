@@ -269,6 +269,18 @@ func DeletePurchase(w http.ResponseWriter, r *http.Request) {
 //	@Tags			Purchases
 //	@Produce		json
 //	@Security		Bearer
+//	@Param			status		query		string	false	"comma-separated statuses"
+//	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
+//	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			brandId		query		string	false	"brand reference id"
+//	@Param			platformId	query		string	false	"platform reference id"
+//	@Param			brokerId	query		string	false	"broker reference id"
+//	@Param			dateFrom	query		string	false	"purchased_at from (YYYY-MM-DD)"
+//	@Param			dateTo		query		string	false	"purchased_at to (YYYY-MM-DD)"
+//	@Param			minPrice	query		integer	false	"minimum price in cents"
+//	@Param			maxPrice	query		integer	false	"maximum price in cents"
+//	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
+//	@Param			q			query		string	false	"free-text search (label, order number, note)"
 //	@Success		200	{object}	purchases.Stats			"aggregated stats"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"

@@ -19,8 +19,8 @@ import (
 //	@Produce	json
 //	@Param		user	body	users.UserFormRegister	true	"registration payload"
 //	@Success	201	{string}	string					"Created"
-//	@Failure	400	{object}	render.ErrorResponse	"Bad Request"
-//	@Failure	409	{object}	render.ErrorResponse	"email-already-exists"
+//	@Failure	400	{object}	render.ErrorResponse	"Bad Request (includes email-already-exists, password-invalid, confirmation-invalid…)"
+//	@Failure	404	{string}	string					"registration disabled (auth.registration.enabled=false)"
 //	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router		/api/v1/auth/register [post]
 func RegisterUser(w http.ResponseWriter, r *http.Request) {

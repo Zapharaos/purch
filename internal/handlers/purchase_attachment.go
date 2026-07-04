@@ -131,7 +131,7 @@ func ListAttachments(w http.ResponseWriter, r *http.Request) {
 //	@Summary		Download a purchase attachment
 //	@Description	Streams the file bytes of one of the authenticated user's attachments.
 //	@Tags			Purchases, Attachments
-//	@Produce		octet-stream
+//	@Produce		application/octet-stream
 //	@Security		Bearer
 //	@Param			id				path	string	true	"purchase id"		format(uuid)
 //	@Param			attachmentId	path	string	true	"attachment id"		format(uuid)

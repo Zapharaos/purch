@@ -108,7 +108,7 @@ func Conflict(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // Locked returns an HTTP status 423 (Locked) indicating that the resource is
-// currently subject to an RGPD Art. 18 restriction and write operations are blocked.
+// locked and write operations are blocked.
 func Locked(w http.ResponseWriter, r *http.Request, err error) {
 	resp := ErrorResponse{Title: "Locked"}
 	if err != nil {
@@ -119,8 +119,8 @@ func Locked(w http.ResponseWriter, r *http.Request, err error) {
 	JSON(w, r, resp)
 }
 
-// PaymentRequired returns an HTTP status 402 indicating that the advisor's plan
-// quota has been reached and the operation is blocked.
+// PaymentRequired returns an HTTP status 402 indicating that a quota has been
+// reached and the operation is blocked.
 func PaymentRequired(w http.ResponseWriter, r *http.Request, err error) {
 	resp := ErrorResponse{Title: "Payment Required"}
 	if err != nil {

@@ -4,8 +4,8 @@ app:
   # Default value: "development"
   env: "development"
 
-  # Base URL of the frontend application. All frontend paths (email links, portal,
-  # unsubscribe, etc.) are built as "{base_url}{path}".
+  # Base URL of the frontend application. Used to build absolute links (SSO
+  # login redirect, etc.).
   # IMPORTANT: In production, override this via PURCH_APP_BASE_URL.
   # Default value: "http://localhost:4200"
   base_url: "http://localhost:4200"
@@ -60,8 +60,7 @@ logger:
     max_backups: 5
 
     # Specify the maximum number of days to retain old log files.
-    # Access logs contain client IP addresses — CNIL guidance permits up to 6 months;
-    # 90 days is the standard defensible position (Art. 6(1)(f) legitimate interest).
+    # Access logs contain IP addresses; 90 days is a reasonable default.
     # Default value: 90
     max_age: 90
 
@@ -84,22 +83,6 @@ storage:
   # Maximum allowed size per uploaded attachment, in megabytes.
   # Default value: 10
   max_upload_mb: 10
-
-# Translations configuration
-translations:
-
-  # Specify the locale (BCP 47 language.Tag format)
-  # Default value: "fr-FR"
-  default_locale: 'fr-FR'
-
-  # Specify the path to the translations directory
-  # Default value: "config/translations"
-  config_path: 'config/translations'
-
-  # Specify the prefixes for the translation files
-  # Default value: ["active"]
-  file_prefixes:
-    - "active"
 
 # CORS configuration
 cors:
@@ -206,6 +189,12 @@ postgres:
 # Redis configuration
 redis:
 
+  # Enable Redis as the key-value backend (JWT revocation, SSO state, login throttle).
+  # When false (default) an in-process store is used — zero external deps, but state is
+  # lost on restart and not shared across replicas. Set to true for multi-instance deployments.
+  # Default value: false
+  enabled: false
+
   # Specify the Redis host
   # Use "redis" when running through Docker, "localhost" otherwise
   # Default value: "redis"
@@ -233,8 +222,8 @@ redis:
 auth:
   # Registration configuration
   registration:
-    # Enable or disable user registration (signup) and its associated OTP flows.
-    # When disabled, the /auth/register/* endpoints return 404.
+    # Enable or disable user registration (signup).
+    # When disabled, the /auth/register endpoint returns 404.
     # Login (/auth/token) is never affected by this setting.
     # Default value: true
     enabled: true
@@ -317,19 +306,6 @@ mcp:
 # Security configuration
 security:
 
-  # Email address that receives security monitor alerts (admin notifications).
-  # Leave empty to disable email notifications for security alerts.
-  # Default value: "" (disabled)
-  notify_email: ""
-
-  # Whether to send an email when a new IP address is detected — covers both
-  # advisor logins (self-alert) and client portal access (advisor notified).
-  # Disable when users have dynamic IPs (IPv6 privacy extensions, DHCP rotation)
-  # to avoid alert fatigue. Geo-blocking (country-change mid-session) remains
-  # active regardless of this flag.
-  # Default value: false
-  new_ip_email_enabled: false
-
   # Soft lock: temporarily lock an account after repeated failed login attempts.
   soft_lock:
 
@@ -345,26 +321,3 @@ security:
     # Default value: 30
     lock_duration_minutes: 30
 
-  # Background security monitor — scans for anomaly patterns at regular intervals.
-  monitor:
-
-    # Enable or disable the background monitor.
-    # Default value: true
-    enabled: true
-
-    # How often to run the checks. Expressed as a Golang duration.
-    # Default value: "5m"
-    schedule: "5m"
-
-    # Number of distinct email hashes from the same IP in 1 hour before a
-    # credential stuffing alert is fired.
-    # Default value: 10
-    credential_stuffing_threshold: 10
-
-    # Number of portal sessions geo-blocked in 1 hour before a spike alert is fired.
-    # Default value: 10
-    geo_block_spike_threshold: 10
-
-    # Number of Art. 15/20 access requests in 24 hours before a bulk export alert is fired.
-    # Default value: 5
-    bulk_export_threshold: 5

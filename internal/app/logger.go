@@ -82,8 +82,7 @@ func getLogWriter(production bool) zapcore.WriteSyncer {
 
 	maxAge := viper.GetInt("logger.rotation.max_age")
 	if maxAge <= 0 {
-		// 90 days: CNIL guidance allows up to 6 months for access logs containing client IPs;
-		// 90 days is the standard defensible position.
+		// 90 days is a reasonable default retention period for access logs.
 		maxAge = 90
 	}
 

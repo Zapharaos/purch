@@ -14,7 +14,7 @@ Apply the migration
 
 ```bash
 # Powershell
-goose -dir migrations postgres "host=localhost port=5432 user=postgres password=postgres dbname=zensus sslmode=disable" up
+goose -dir migrations postgres "host=localhost port=5432 user=postgres password=postgres dbname=purch sslmode=disable" up
 
 # Bash
 GOOSE_DRIVER=postgres GOOSE_DBSTRING="user=postgres dbname=postgres password=postgres host=localhost sslmode=disable" goose up

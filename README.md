@@ -1,9 +1,6 @@
 # Purch Backend
 
-Go backend scaffolded from the `zensus-backend` codebase, trimmed down to a
-minimal **auth + config** skeleton. All product/business domains
-(clients, ateliers, billing, portal, emails, data-rights, etc.) have been
-removed, along with the OTP and mailer layers.
+Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
 
 ## What's included
 
@@ -25,13 +22,6 @@ removed, along with the OTP and mailer layers.
   CRUD, PATCH, filtered/paginated listing and aggregate stats.
 - **MCP** — a Model Context Protocol server exposing the purchases domain to LLM
   agents, authenticated with dedicated MCP tokens. See [docs/MCP.md](docs/MCP.md).
-
-## Removed vs. source
-
-Removed domains: announcements, ateliers, billing, breach, clients, datarights,
-deletions, emails, jobs, leads, legal, mailer, portal, prefs, secmon, stats,
-statuses, tasks — plus `analytics`, OTP flows and the mailer. (Purchases and an
-MCP server have since been added on top of the skeleton.)
 
 ## Layout
 
