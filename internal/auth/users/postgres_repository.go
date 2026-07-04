@@ -18,7 +18,7 @@ import (
 
 const PGTable = "users"
 
-var PGFields = []string{"id", "email", "first_name", "last_name", "date_of_birth", "terms_id", "terms_accepted_at", "limited_at", "locked_until", "updated_at", "created_at"}
+var PGFields = []string{"id", "email", "first_name", "last_name", "locked_until", "updated_at", "created_at"}
 
 // PostgresRepository is a repository containing the user users data based on a PSQL database and
 // implementing the repository interface
@@ -72,8 +72,8 @@ func (r *PostgresRepository) Create(user UserFormRegister) (uuid.UUID, error) {
 
 	_, err = dbutils.NewStatement(r.conn).
 		Insert(PGTable).
-		Columns("id", "email", "first_name", "last_name", "date_of_birth", "updated_at", "created_at", "password").
-		Values(newUUID, user.Email, user.FirstName, user.LastName, user.DateOfBirth, now, now, hashedPassword).
+		Columns("id", "email", "first_name", "last_name", "updated_at", "created_at", "password").
+		Values(newUUID, user.Email, user.FirstName, user.LastName, now, now, hashedPassword).
 		Exec()
 	if err != nil {
 		return uuid.UUID{}, err
@@ -126,11 +126,6 @@ func (r *PostgresRepository) CreateSSOUser(u User, provider, subject string) (uu
 	newUUID := uuid.New()
 	now := utils.GetNowTZ()
 
-	var dob interface{}
-	if !u.DateOfBirth.IsZero() {
-		dob = u.DateOfBirth
-	}
-
 	tx, err := r.conn.BeginTx(context.Background(), nil)
 	if err != nil {
 		return uuid.UUID{}, err
@@ -139,8 +134,8 @@ func (r *PostgresRepository) CreateSSOUser(u User, provider, subject string) (uu
 
 	if _, err = dbutils.NewTransactionStatement(tx).
 		Insert(PGTable).
-		Columns("id", "email", "first_name", "last_name", "date_of_birth", "updated_at", "created_at").
-		Values(newUUID, u.Email, u.FirstName, u.LastName, dob, now, now).
+		Columns("id", "email", "first_name", "last_name", "updated_at", "created_at").
+		Values(newUUID, u.Email, u.FirstName, u.LastName, now, now).
 		Exec(); err != nil {
 		return uuid.UUID{}, err
 	}
@@ -196,7 +191,6 @@ func (r *PostgresRepository) UpdateSelf(userUUID uuid.UUID, updateData UserUpdat
 		Set("first_name", updateData.FirstName).
 		Set("last_name", updateData.LastName).
 		Set("email", updateData.Email).
-		Set("date_of_birth", updateData.DateOfBirth).
 		Set("updated_at", utils.GetNowTZ()).
 		Where("id = ?", userUUID).
 		Exec()
@@ -286,7 +280,7 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 
 	if rows.Next() {
 		var currentPass string
-		err = rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.DateOfBirth, &user.TermsID, &user.TermsAcceptedAt, &user.LimitedAt, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &currentPass)
+		err = rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &currentPass)
 
 		if err != nil {
 			zap.L().Error("couldn't Scan the retrieved data", zap.Error(err))
@@ -407,7 +401,7 @@ func (r *PostgresRepository) UpdateLastActivity(userID uuid.UUID) error {
 // Scan scans the current row of the given rows and returns a User
 func (r *PostgresRepository) Scan(rows *sql.Rows) (User, error) {
 	user := User{}
-	err := rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.DateOfBirth, &user.TermsID, &user.TermsAcceptedAt, &user.LimitedAt, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt)
+	err := rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt)
 	if err != nil {
 		return User{}, errors.New("couldn't Scan the retrieved data: " + err.Error())
 	}
@@ -496,4 +490,56 @@ func (r *PostgresRepository) RevokeUserSessionAdmin(jti uuid.UUID) (time.Time, e
 		RETURNING expires_at`, jti,
 	).Scan(&expiresAt)
 	return expiresAt, err
+}
+
+// RevokeAllUserSessions revokes every active (non-expired, non-revoked) session
+// for userID and returns the revoked entries so the caller can evict them from
+// the key-value store.
+func (r *PostgresRepository) RevokeAllUserSessions(userID uuid.UUID) ([]UserSession, error) {
+	rows, err := r.conn.DB.Query(`
+		UPDATE user_sessions SET revoked_at = NOW()
+		WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > NOW()
+		RETURNING jti, expires_at`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []UserSession
+	for rows.Next() {
+		var s UserSession
+		if err := rows.Scan(&s.JTI, &s.ExpiresAt); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+
+// IsSSO reports whether the user has at least one row in auth_identities.
+func (r *PostgresRepository) IsSSO(userID uuid.UUID) (bool, error) {
+	var exists bool
+	err := r.conn.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM auth_identities WHERE user_id = $1)`, userID,
+	).Scan(&exists)
+	return exists, err
+}
+
+// SetPassword replaces the stored password hash for a user (admin operation).
+func (r *PostgresRepository) SetPassword(userID uuid.UUID, password Password) error {
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), 12)
+	if err != nil {
+		return err
+	}
+	result, err := dbutils.NewStatement(r.conn).
+		Update(PGTable).
+		Set("password", string(hashedPassword)).
+		Set("updated_at", utils.GetNowTZ()).
+		Where("id = ?", userID).
+		Exec()
+	if err != nil {
+		return err
+	}
+	return dbutils.CheckRowAffected(result, 1)
 }

@@ -23,27 +23,23 @@ var (
 	ErrEmailAlreadyExists  = errors.New("email-already-exists")
 	ErrFirstNameRequired   = errors.New("firstname-required")
 	ErrLastNameRequired    = errors.New("lastname-required")
-	ErrCheckboxInvalid     = errors.New("checkbox-invalid")
 	ErrUserIDInvalid       = errors.New("user-id-invalid")
-	ErrDateOfBirthRequired = errors.New("date-of-birth-required")
-	ErrDateOfBirthFuture   = errors.New("date-of-birth-future")
-	ErrUserLimited         = errors.New("user-limited")
 	// ErrAccountLocked is returned by Authenticate when the account is under a
 	// temporary soft lock due to repeated failed login attempts.
 	ErrAccountLocked = errors.New("account-locked")
+	// ErrSSOEmailReadOnly is returned when an SSO user attempts to change their
+	// email, which is owned by the identity provider.
+	ErrSSOEmailReadOnly = errors.New("sso-email-read-only")
+	// ErrSSOPasswordNotAllowed is returned when an SSO user attempts to set a
+	// local password through the self-service flow.
+	ErrSSOPasswordNotAllowed = errors.New("sso-password-not-allowed")
 )
 
 type User struct {
-	ID              uuid.UUID  `json:"id"`
-	Email           string     `json:"email"`
-	FirstName       string     `json:"firstName"`
-	LastName        string     `json:"lastName"`
-	DateOfBirth     utils.Date `json:"dateOfBirth" swaggertype:"string" format:"date" example:"1990-01-15"`
-	TermsID         *uuid.UUID `json:"termsId,omitempty"`
-	TermsAcceptedAt *time.Time `json:"termsAcceptedAt,omitempty"`
-	// LimitedAt records when the account was restricted.
-	// Non-nil means the account is currently restricted (write operations blocked).
-	LimitedAt *time.Time `json:"limitedAt,omitempty"`
+	ID          uuid.UUID  `json:"id"`
+	Email       string     `json:"email"`
+	FirstName   string     `json:"firstName"`
+	LastName    string     `json:"lastName"`
 	// LockedUntil is set when a soft lock is active due to repeated failed logins.
 	// Not serialized to JSON — callers should only expose the lock status, not the exact time.
 	LockedUntil *time.Time `json:"-"`
@@ -60,8 +56,6 @@ func (u *User) FullName() string {
 // * Email must be valid
 // * FirstName must not be empty
 // * LastName must not be empty
-// * DateOfBirth must not be empty
-// * DateOfBirth must not be in the future
 func (u *User) IsValid() (bool, error) {
 	if u.Email == "" {
 		return false, ErrEmailRequired
@@ -74,9 +68,6 @@ func (u *User) IsValid() (bool, error) {
 	}
 	if u.LastName == "" {
 		return false, ErrLastNameRequired
-	}
-	if ok, err := ValidateDateOfBirth(u.DateOfBirth); !ok {
-		return false, err
 	}
 	return true, nil
 }
@@ -107,22 +98,17 @@ type UserFormSignIn struct {
 type UserFormRegister struct {
 	User
 	Passwords
-	Checkbox bool `json:"checkbox"`
 }
 
 // IsValid checks if a UserFormRegister input is valid and has no missing
 // * User must be valid (see User struct)
 // * Passwords must be valid (see Passwords struct)
-// * Checkbox must be true
 func (u UserFormRegister) IsValid() (bool, error) {
 	if ok, err := u.User.IsValid(); !ok {
 		return false, err
 	}
 	if ok, err := u.Passwords.IsValid(); !ok {
 		return false, err
-	}
-	if !u.Checkbox {
-		return false, ErrCheckboxInvalid
 	}
 	return true, nil
 }
@@ -146,10 +132,9 @@ func (u UserFormPasswords) IsValid() (bool, error) {
 }
 
 type UserUpdateSelf struct {
-	FirstName   string     `json:"firstName"`
-	LastName    string     `json:"lastName"`
-	Email       string     `json:"email"`
-	DateOfBirth utils.Date `json:"dateOfBirth" swaggertype:"string" format:"date" example:"1990-01-15"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Email     string `json:"email"`
 }
 
 // IsValid checks if a UserUpdateSelf input is valid
@@ -157,8 +142,6 @@ type UserUpdateSelf struct {
 // * Email must be valid
 // * FirstName must not be empty
 // * LastName must not be empty
-// * DateOfBirth must not be empty
-// * DateOfBirth must not be in the future
 func (u UserUpdateSelf) IsValid() (bool, error) {
 	if u.Email == "" {
 		return false, ErrEmailRequired
@@ -172,21 +155,10 @@ func (u UserUpdateSelf) IsValid() (bool, error) {
 	if u.LastName == "" {
 		return false, ErrLastNameRequired
 	}
-	if ok, err := ValidateDateOfBirth(u.DateOfBirth); !ok {
-		return false, err
-	}
 	return true, nil
 }
 
-// ValidateDateOfBirth checks if a date of birth is valid
-// * Date must not be empty/zero
-// * Date must not be in the future
-func ValidateDateOfBirth(dob utils.Date) (bool, error) {
-	if dob.IsZero() {
-		return false, ErrDateOfBirthRequired
-	}
-	if dob.Time.After(time.Now()) {
-		return false, ErrDateOfBirthFuture
-	}
-	return true, nil
+// UserAdminPassword is the payload for admin-initiated password reset.
+type UserAdminPassword struct {
+	Password Password `json:"password"`
 }

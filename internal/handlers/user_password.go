@@ -27,14 +27,14 @@ type changePasswordRequest struct {
 //
 //	@ID			ChangePassword
 //	@Summary	Change the authenticated user's password
-//	@Description	Updates the password of the currently authenticated user. The current password must be supplied along with the new password and its confirmation. All existing sessions are invalidated on success.
+//	@Description	Updates the password of the currently authenticated user. The current password must be supplied along with the new password and its confirmation. All existing sessions are invalidated on success. SSO users cannot use this endpoint.
 //	@Tags		Auth
 //	@Accept		json
 //	@Produce	json
 //	@Security	Bearer
 //	@Param		body	body	changePasswordRequest	true	"current password + new password + confirmation"
 //	@Success	204
-//	@Failure	400	{object}	render.ErrorResponse	"Bad Request / current-password-invalid"
+//	@Failure	400	{object}	render.ErrorResponse	"Bad Request / current-password-invalid / sso-password-not-allowed"
 //	@Failure	401	{string}	string					"Unauthorized"
 //	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router		/api/v1/user/me/password [put]
@@ -42,6 +42,15 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 	user, ok := GetUserFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	// SSO users have no local password — direct them to their identity provider.
+	if isSSO, err := users.R().IsSSO(user.ID); err != nil {
+		render.Error(w, r, err, "")
+		return
+	} else if isSSO {
+		render.BadRequest(w, r, users.ErrSSOPasswordNotAllowed)
 		return
 	}
 

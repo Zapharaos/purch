@@ -10,7 +10,6 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
-	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/migrations"
 	"github.com/Zapharaos/purch-backend/migrations/seeds"
 	"github.com/google/uuid"
@@ -114,10 +113,9 @@ func createSuperUser() {
 
 		user := users.UserFormRegister{
 			User: users.User{
-				Email:       username,
-				FirstName:   username,
-				LastName:    username,
-				DateOfBirth: utils.NewDate(1900, 1, 1),
+				Email:     username,
+				FirstName: username,
+				LastName:  username,
 			},
 			Passwords: users.Passwords{
 				Password: users.Password(pwd),

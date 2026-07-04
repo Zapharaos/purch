@@ -2,6 +2,7 @@ package kvstore
 
 import (
 	"context"
+	"sync"
 	"time"
 )
 
@@ -25,20 +26,35 @@ type Store interface {
 	Exists(ctx context.Context, key string) (bool, error)
 }
 
-var global Store
+var (
+	_globalMu sync.RWMutex
+	_global   Store
+)
 
-// R returns the global Store, initializing a MemoryStore if none has been set.
+// R returns the global Store, lazily initializing a MemoryStore if none has been
+// set. Safe for concurrent use.
 func R() Store {
-	if global == nil {
-		global = NewMemoryStore()
+	_globalMu.RLock()
+	s := _global
+	_globalMu.RUnlock()
+	if s != nil {
+		return s
 	}
-	return global
+
+	_globalMu.Lock()
+	defer _globalMu.Unlock()
+	if _global == nil {
+		_global = NewMemoryStore()
+	}
+	return _global
 }
 
 // ReplaceGlobals swaps the global Store and returns a function that restores
 // the previous value — useful for tests.
 func ReplaceGlobals(s Store) func() {
-	prev := global
-	global = s
-	return func() { global = prev }
+	_globalMu.Lock()
+	defer _globalMu.Unlock()
+	prev := _global
+	_global = s
+	return func() { ReplaceGlobals(prev) }
 }

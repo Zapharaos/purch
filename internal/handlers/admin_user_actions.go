@@ -1,0 +1,110 @@
+package handlers
+
+import (
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/Zapharaos/purch-backend/internal/auth"
+	"github.com/Zapharaos/purch-backend/internal/auth/users"
+	"github.com/Zapharaos/purch-backend/internal/handlers/render"
+	"go.uber.org/zap"
+)
+
+// ResetUserPassword godoc
+//
+//	@ID			ResetUserPassword
+//	@Summary	Reset a user's password (admin)
+//	@Description	Sets a new password for the target user without requiring the current one. All active sessions are revoked and tokens are bulk-invalidated. Works for SSO users too (adds a local credential). (Permission: <b>admin.users.password</b>)
+//	@Tags		Users
+//	@Accept		json
+//	@Param		id		path	string					true	"user ID"	format(uuid)
+//	@Param		body	body	users.UserAdminPassword	true	"new password"
+//	@Security	Bearer
+//	@Success	204
+//	@Failure	400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure	401	{string}	string					"Permission denied"
+//	@Failure	404	{string}	string					"Not Found"
+//	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router		/api/v1/admin/users/{id}/password [put]
+func ResetUserPassword(w http.ResponseWriter, r *http.Request) {
+	userID, ok := ParseParamUUID(w, r, "id")
+	if !ok || !CheckPermission(w, r, "admin.users.password") {
+		return
+	}
+
+	if _, found, err := users.R().Get(userID); err != nil {
+		render.Error(w, r, err, "")
+		return
+	} else if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	var form users.UserAdminPassword
+	if err := json.NewDecoder(r.Body).Decode(&form); err != nil {
+		render.BadRequest(w, r, nil)
+		return
+	}
+	if ok, err := form.Password.IsValid(); !ok {
+		render.BadRequest(w, r, err)
+		return
+	}
+
+	if err := users.R().SetPassword(userID, form.Password); err != nil {
+		zap.L().Error("ResetUserPassword", zap.Error(err))
+		render.Error(w, r, err, "")
+		return
+	}
+
+	// Force-logout: bulk-invalidate all tokens issued before now.
+	if err := auth.InvalidateUserTokens(r.Context(), userID.String()); err != nil {
+		zap.L().Warn("ResetUserPassword: InvalidateUserTokens failed", zap.Error(err))
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// RevokeAdminUserSessions godoc
+//
+//	@ID			RevokeAdminUserSessions
+//	@Summary	Revoke all sessions for a user (admin)
+//	@Description	Revokes every active session for the target user, immediately invalidating all their tokens. (Permission: <b>admin.users.read</b>)
+//	@Tags		Users
+//	@Param		id	path	string	true	"user ID"	format(uuid)
+//	@Security	Bearer
+//	@Success	204
+//	@Failure	400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure	401	{string}	string					"Permission denied"
+//	@Failure	404	{string}	string					"Not Found"
+//	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router		/api/v1/admin/users/{id}/sessions [delete]
+func RevokeAdminUserSessions(w http.ResponseWriter, r *http.Request) {
+	userID, ok := ParseParamUUID(w, r, "id")
+	if !ok || !CheckPermission(w, r, "admin.users.read") {
+		return
+	}
+
+	if _, found, err := users.R().Get(userID); err != nil {
+		render.Error(w, r, err, "")
+		return
+	} else if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	revoked, err := users.R().RevokeAllUserSessions(userID)
+	if err != nil {
+		zap.L().Error("RevokeAdminUserSessions", zap.Error(err))
+		render.Error(w, r, err, "")
+		return
+	}
+
+	// Evict each session from the key-value store so the middleware rejects
+	// in-flight tokens without waiting for their natural expiry.
+	for _, s := range revoked {
+		auth.RevokeSession(r.Context(), s.JTI.String(), time.Until(s.ExpiresAt))
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}

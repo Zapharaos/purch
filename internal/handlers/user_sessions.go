@@ -51,7 +51,7 @@ func GetUserSessions(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID			RevokeUserSession
 //	@Summary	Revoke a specific user session
-//	@Description	Revokes a JWT session by JTI. The session is immediately invalidated via Redis so subsequent requests using that token are rejected. Cannot be used to revoke the current session — use POST /user/logout instead.
+//	@Description	Revokes a JWT session by JTI. The session is immediately invalidated (via the key-value store) so subsequent requests using that token are rejected. Cannot be used to revoke the current session — use POST /user/logout instead.
 //	@Tags		Auth
 //	@Security	Bearer
 //	@Param		jti	path	string	true	"session JTI"	format(uuid)

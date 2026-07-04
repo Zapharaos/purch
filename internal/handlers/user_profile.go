@@ -87,23 +87,24 @@ func SearchUsers(w http.ResponseWriter, r *http.Request) {
 //	@ID				UpdateUserSelf
 //
 //	@Summary		Update the currently authenticated user personal information
-//	@Description	Updates only the personal information fields (firstName, lastName, email, dateOfBirth) for the currently authenticated user.
+//	@Description	Updates the personal information fields (firstName, lastName, email) for the currently authenticated user. SSO users cannot change their email address, which is owned by the identity provider.
 //	@Tags			Users
 //	@Accept			json
 //	@Produce		json
 //	@Security		Bearer
-//	@Param			request	body	users.UserUpdateSelf	true	"personal information payload"
+//	@Param			body	body	users.UserUpdateSelf	true	"personal information payload"
 //	@Success		200		{object}	users.UserUpdateSelf	"updated personal information"
-//	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		400		{object}	render.ErrorResponse	"Bad Request / sso-email-read-only"
 //	@Failure		401		{string}	string				"Permission denied"
 //	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/me [put]
 func UpdateUserSelf(w http.ResponseWriter, r *http.Request) {
-	userID, ok := GetUserIDFromContext(r)
+	user, ok := GetUserFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
+	userID := user.ID
 
 	var updateData users.UserUpdateSelf
 	err := json.NewDecoder(r.Body).Decode(&updateData)
@@ -116,6 +117,17 @@ func UpdateUserSelf(w http.ResponseWriter, r *http.Request) {
 	if ok, err := updateData.IsValid(); !ok {
 		render.BadRequest(w, r, err)
 		return
+	}
+
+	// SSO users cannot change their email — it is owned by the identity provider.
+	if updateData.Email != user.Email {
+		if isSSO, err := users.R().IsSSO(userID); err != nil {
+			render.Error(w, r, err, "")
+			return
+		} else if isSSO {
+			render.BadRequest(w, r, users.ErrSSOEmailReadOnly)
+			return
+		}
 	}
 
 	// Verify if the email is already taken by another user.

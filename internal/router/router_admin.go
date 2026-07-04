@@ -90,14 +90,19 @@ func (router *Router) buildAdminSpecificUser() func(r chi.Router) {
 		r.Put("/", handlers.UpdateUser)
 		r.Delete("/", handlers.DeleteUser)
 
-		// roles
+		// Password reset
+		r.Put("/password", handlers.ResetUserPassword)
+
+		// Roles
 		r.Route("/roles", func(r chi.Router) {
 			r.Get("/", handlers.GetUserRoles)
 			r.Put("/", handlers.SetUserRoles)
 		})
 
+		// Sessions
 		r.Route("/sessions", func(r chi.Router) {
 			r.Get("/", handlers.GetAdminUserSessions)
+			r.Delete("/", handlers.RevokeAdminUserSessions)
 			r.Delete("/{jti}", handlers.RevokeAdminUserSession)
 		})
 	}

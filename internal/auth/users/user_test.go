@@ -5,15 +5,13 @@ import (
 
 	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
-	"github.com/Zapharaos/purch-backend/internal/utils"
 )
 
 func validUser() User {
 	return User{
-		Email:       "jane@example.com",
-		FirstName:   "Jane",
-		LastName:    "Doe",
-		DateOfBirth: utils.NewDate(1990, 1, 15),
+		Email:     "jane@example.com",
+		FirstName: "Jane",
+		LastName:  "Doe",
 	}
 }
 
@@ -28,8 +26,6 @@ func TestUserIsValid(t *testing.T) {
 		{"invalid email", func(u *User) { u.Email = "not-an-email" }, ErrEmailInvalid},
 		{"empty first name", func(u *User) { u.FirstName = "" }, ErrFirstNameRequired},
 		{"empty last name", func(u *User) { u.LastName = "" }, ErrLastNameRequired},
-		{"zero dob", func(u *User) { u.DateOfBirth = utils.Date{} }, ErrDateOfBirthRequired},
-		{"future dob", func(u *User) { u.DateOfBirth = utils.NewDate(3000, 1, 1) }, ErrDateOfBirthFuture},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

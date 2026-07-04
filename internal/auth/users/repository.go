@@ -74,6 +74,17 @@ type Repository interface {
 	// RevokeUserSessionAdmin revokes any session by JTI with no user scope.
 	// For admin use only. Returns expires_at for the Redis TTL.
 	RevokeUserSessionAdmin(jti uuid.UUID) (expiresAt time.Time, err error)
+
+	// RevokeAllUserSessions revokes every active session for userID. Returns
+	// the revoked sessions so the caller can evict them from the key-value store.
+	RevokeAllUserSessions(userID uuid.UUID) ([]UserSession, error)
+
+	// SetPassword sets a new hashed password for any user (admin operation).
+	SetPassword(userID uuid.UUID, password Password) error
+
+	// IsSSO reports whether the user has at least one external identity (i.e.
+	// authenticates via an SSO provider). Used to guard email/password self-service.
+	IsSSO(userID uuid.UUID) (bool, error)
 }
 
 var (

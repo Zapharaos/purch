@@ -256,7 +256,7 @@ auth:
 
     # Enable or disable SSO login. When disabled, /auth/sso/* routes are not mounted.
     # Default value: false
-    enabled: false
+    enabled: true
 
     # Front-end URL the callback redirects to with a one-time ?code= handoff.
     # The SPA then POSTs that code to /auth/sso/exchange to obtain the JWT.

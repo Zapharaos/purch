@@ -107,30 +107,6 @@ func Conflict(w http.ResponseWriter, r *http.Request, err error) {
 	JSON(w, r, resp)
 }
 
-// Locked returns an HTTP status 423 (Locked) indicating that the resource is
-// locked and write operations are blocked.
-func Locked(w http.ResponseWriter, r *http.Request, err error) {
-	resp := ErrorResponse{Title: "Locked"}
-	if err != nil {
-		zap.L().Debug("Locked", zap.Error(err))
-		resp.Message = err.Error()
-	}
-	w.WriteHeader(http.StatusLocked)
-	JSON(w, r, resp)
-}
-
-// PaymentRequired returns an HTTP status 402 indicating that a quota has been
-// reached and the operation is blocked.
-func PaymentRequired(w http.ResponseWriter, r *http.Request, err error) {
-	resp := ErrorResponse{Title: "Payment Required"}
-	if err != nil {
-		zap.L().Debug("Payment Required", zap.Error(err))
-		resp.Message = err.Error()
-	}
-	w.WriteHeader(http.StatusPaymentRequired)
-	JSON(w, r, resp)
-}
-
 // UnprocessableEntity returns an HTTP status 422 with a specific error message
 func UnprocessableEntity(w http.ResponseWriter, r *http.Request, err error) {
 	resp := ErrorResponse{Title: "Unprocessable Entity"}
