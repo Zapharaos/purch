@@ -5,21 +5,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Zapharaos/purch-backend/internal/database"
+	"github.com/Zapharaos/purch-backend/internal/kvstore"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 )
 
-// setupMiniredis starts an in-memory Redis and injects it as the global client
-// so the token-invalidation / session-revocation helpers can be exercised.
-func setupMiniredis(t *testing.T) *miniredis.Miniredis {
+// setupRedisKVStore starts an in-memory Redis and injects it as the global
+// kvstore so the token-invalidation / session-revocation helpers can be tested.
+func setupRedisKVStore(t *testing.T) *miniredis.Miniredis {
 	t.Helper()
 	mr, err := miniredis.Run()
 	if err != nil {
 		t.Fatalf("miniredis: %v", err)
 	}
 	t.Cleanup(mr.Close)
-	database.DB().SetRedis(database.RedisDB{Client: redis.NewClient(&redis.Options{Addr: mr.Addr()})})
+	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	restore := kvstore.ReplaceGlobals(kvstore.NewRedisStore(func() *redis.Client { return client }))
+	t.Cleanup(restore)
 	return mr
 }
 
@@ -27,7 +29,7 @@ func setupMiniredis(t *testing.T) *miniredis.Miniredis {
 // change: tokens issued before the invalidation timestamp are rejected, later
 // ones are accepted, and the invalidation is scoped per user.
 func TestTokenInvalidation(t *testing.T) {
-	setupMiniredis(t)
+	setupRedisKVStore(t)
 	ctx := context.Background()
 	userID := "11111111-1111-1111-1111-111111111111"
 
@@ -52,7 +54,7 @@ func TestTokenInvalidation(t *testing.T) {
 
 // TestSessionRevocation verifies per-JTI revocation (e.g. logout / admin revoke).
 func TestSessionRevocation(t *testing.T) {
-	setupMiniredis(t)
+	setupRedisKVStore(t)
 	ctx := context.Background()
 	jti := "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 
@@ -60,9 +62,9 @@ func TestSessionRevocation(t *testing.T) {
 		t.Fatal("session must not be revoked initially")
 	}
 
-	RevokeSessionInRedis(ctx, jti, time.Hour)
+	RevokeSession(ctx, jti, time.Hour)
 	if !isSessionRevoked(ctx, jti) {
-		t.Fatal("session must be revoked after RevokeSessionInRedis")
+		t.Fatal("session must be revoked after RevokeSession")
 	}
 
 	if isSessionRevoked(ctx, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb") {
@@ -71,7 +73,7 @@ func TestSessionRevocation(t *testing.T) {
 
 	// A non-positive TTL is a no-op (avoids storing an immediately-stale key).
 	other := "cccccccc-cccc-cccc-cccc-cccccccccccc"
-	RevokeSessionInRedis(ctx, other, 0)
+	RevokeSession(ctx, other, 0)
 	if isSessionRevoked(ctx, other) {
 		t.Fatal("zero-ttl revocation must be a no-op")
 	}

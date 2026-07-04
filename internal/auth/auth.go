@@ -16,6 +16,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
+	"github.com/Zapharaos/purch-backend/internal/kvstore"
 	"github.com/Zapharaos/purch-backend/internal/utils/httputils"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -344,11 +345,11 @@ func (a *Auth) CompleteLogin(r *http.Request, user users.User) (JwtToken, error)
 	return token, nil
 }
 
-const failedLoginRedisPrefix = "failed-login:"
+const failedLoginKeyPrefix = "failed-login:"
 
-// hashForRedis returns a plain SHA-256 hex of s for use as a Redis key suffix.
-// Not security-sensitive — used only for key namespacing, not token storage.
-func hashForRedis(s string) string {
+// hashKey returns a plain SHA-256 hex of s for use as a key suffix. Not
+// security-sensitive — used only for key namespacing, not token storage.
+func hashKey(s string) string {
 	h := sha256.Sum256([]byte(s))
 	return fmt.Sprintf("%x", h)
 }
@@ -370,16 +371,12 @@ func handleFailedLoginAttempt(r *http.Request, email string) {
 		lockMinutes = 30
 	}
 
-	key := failedLoginRedisPrefix + hashForRedis(email)
-	pipe := database.DB().Redis().Client.TxPipeline()
-	incrCmd := pipe.Incr(ctx, key)
-	pipe.Expire(ctx, key, time.Duration(windowMinutes)*time.Minute)
-	if _, err := pipe.Exec(ctx); err != nil {
+	key := failedLoginKeyPrefix + hashKey(email)
+	count, err := kvstore.R().Incr(ctx, key, time.Duration(windowMinutes)*time.Minute)
+	if err != nil {
 		return
 	}
-
-	count := int(incrCmd.Val())
-	if count < attempts {
+	if int(count) < attempts {
 		return
 	}
 
@@ -397,6 +394,6 @@ func handleFailedLoginAttempt(r *http.Request, email string) {
 }
 
 func clearFailedLoginCounter(ctx context.Context, email string) {
-	key := failedLoginRedisPrefix + hashForRedis(email)
-	database.DB().Redis().Client.Del(ctx, key)
+	key := failedLoginKeyPrefix + hashKey(email)
+	_ = kvstore.R().Del(ctx, key)
 }

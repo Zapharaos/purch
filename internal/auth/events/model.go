@@ -20,7 +20,7 @@ const (
 )
 
 // SuspiciousLoginRecord is a denormalised view of a login_suspicious auth event
-// joined to the advisor's user row. Used by the admin security drill-down list.
+// joined to the user row. Used by the admin security drill-down list.
 type SuspiciousLoginRecord struct {
 	EventID       uuid.UUID  `json:"eventId"`
 	UserID        *uuid.UUID `json:"userId"`
@@ -77,8 +77,8 @@ type AuthEventPage struct {
 	PageSize int         `json:"pageSize"`
 }
 
-// AuthEvent is a single security-relevant authentication event for a user
-// (advisor). IPs are stored both as plaintext (ip_raw, for active response
+// AuthEvent is a single security-relevant authentication event for a user.
+// IPs are stored both as plaintext (ip_raw, for active response
 // within the 7-day window) and as HMAC-SHA256 (ip_hash, for long-term
 // forensic correlation). ip_raw is nulled by the cleanup job after
 // cleanup.ip_anonymize_after_days. Rows expire after 1 year.

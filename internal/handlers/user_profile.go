@@ -201,7 +201,7 @@ func LogoutUser(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			zap.L().Warn("LogoutUser: failed to revoke session in DB", zap.Error(err))
 		} else {
-			auth.RevokeSessionInRedis(r.Context(), jti.String(), time.Until(expiresAt))
+			auth.RevokeSession(r.Context(), jti.String(), time.Until(expiresAt))
 		}
 	}
 

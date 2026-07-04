@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Zapharaos/purch-backend/internal/database"
+	"github.com/Zapharaos/purch-backend/internal/kvstore"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 )
@@ -18,7 +18,9 @@ func setupMiniredis(t *testing.T) *miniredis.Miniredis {
 		t.Fatalf("miniredis: %v", err)
 	}
 	t.Cleanup(mr.Close)
-	database.DB().SetRedis(database.RedisDB{Client: redis.NewClient(&redis.Options{Addr: mr.Addr()})})
+	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	restore := kvstore.ReplaceGlobals(kvstore.NewRedisStore(func() *redis.Client { return client }))
+	t.Cleanup(restore)
 	return mr
 }
 

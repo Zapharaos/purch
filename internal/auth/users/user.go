@@ -41,7 +41,7 @@ type User struct {
 	DateOfBirth     utils.Date `json:"dateOfBirth" swaggertype:"string" format:"date" example:"1990-01-15"`
 	TermsID         *uuid.UUID `json:"termsId,omitempty"`
 	TermsAcceptedAt *time.Time `json:"termsAcceptedAt,omitempty"`
-	// LimitedAt records when RGPD Art. 18 restriction was applied.
+	// LimitedAt records when the account was restricted.
 	// Non-nil means the account is currently restricted (write operations blocked).
 	LimitedAt *time.Time `json:"limitedAt,omitempty"`
 	// LockedUntil is set when a soft lock is active due to repeated failed logins.

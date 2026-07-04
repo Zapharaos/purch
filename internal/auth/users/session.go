@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// UserSession represents a single active JWT session for an advisor. One row
+// UserSession represents a single active JWT session for a user. One row
 // is created per issued token. The JTI (JWT ID) is stored as the primary key
 // so individual sessions can be listed and revoked without invalidating all tokens.
 type UserSession struct {

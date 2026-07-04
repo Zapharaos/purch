@@ -4,11 +4,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/Zapharaos/lingo"
 	"github.com/Zapharaos/purch-backend/internal/auth/sso"
 	"github.com/Zapharaos/purch-backend/internal/database"
+	"github.com/Zapharaos/purch-backend/internal/kvstore"
 	"github.com/Zapharaos/purch-backend/internal/storage"
 	"github.com/Zapharaos/purch-backend/internal/utils"
+	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
 )
@@ -39,8 +40,6 @@ func Init(version, buildDate string) {
 
 	// Initialize utilities
 	utils.RunInitWithTime(utils.InitDate, "Initializing Date")
-	utils.RunInitWithTime(utils.InitLocale, "Initializing Locale")
-	utils.RunInitWithTime(initTranslations, "Initializing Translations")
 	utils.RunInitWithTime(database.DB().GeoIP().Init, "Initializing GeoIP")
 	utils.RunInitWithTime(sso.Init, "Initializing SSO")
 	utils.RunInitWithTime(initStorage, "Initializing Storage")
@@ -62,12 +61,34 @@ func Init(version, buildDate string) {
 		utils.RunInitWithTime(createSuperUser, "Create Postgres superuser")
 	}
 
-	// Initialize Redis
-	utils.RunInitWithTime(func() {
-		_ = InitRedis()
-	}, "Initializing Redis")
+	// Initialize the ephemeral key-value store (JWT revocation, SSO flow state,
+	// login throttle). In-memory by default; Redis when redis.enabled is true.
+	utils.RunInitWithTime(initKVStore, "Initializing key-value store")
+}
 
-	// Start Redis health monitoring
+// initKVStore selects the key-value backend. When redis.enabled is false (the
+// lightweight default) an in-process store is used — no external dependency, but
+// state is lost on restart and not shared across replicas. When true, Redis is
+// used (required for multi-instance deployments) with health-monitored reconnects.
+func initKVStore() {
+	if !viper.GetBool("redis.enabled") {
+		kvstore.ReplaceGlobals(kvstore.NewMemoryStore())
+		zap.L().Info("Key-value store: in-memory (redis.enabled=false)")
+		return
+	}
+
+	if InitRedis() {
+		zap.L().Info("Key-value store: Redis")
+	} else {
+		zap.L().Warn("redis.enabled=true but Redis is unreachable — retrying in the background; reads fail open until it connects")
+	}
+
+	// The Redis-backed store resolves the current client lazily, so it transparently
+	// picks up reconnections performed by the health monitor.
+	kvstore.ReplaceGlobals(kvstore.NewRedisStore(func() *redis.Client {
+		return database.DB().Redis().Client
+	}))
+
 	database.StartHealthMonitoring("Redis", 30*time.Second, database.DB().Redis(), func() {
 		InitRedis()
 	})
@@ -87,18 +108,3 @@ func initStorage() {
 	zap.L().Info("Storage initialized (local disk)", zap.String("path", basePath))
 }
 
-func initTranslations() {
-	// Load translations configuration variables
-	translationsPath := viper.GetString("translations.config_path")
-	filePrefixes := viper.GetStringSlice("translations.file_prefixes")
-
-	// Initialize the translation service
-	localizerService, err := lingo.NewI18n(utils.GetLocale(), translationsPath, filePrefixes...)
-	if err != nil {
-		zap.L().Fatal("Failed to initialize translation service", zap.Error(err))
-		return
-	}
-
-	// Replace the global translation service instance
-	lingo.SetLocalizerService(localizerService)
-}

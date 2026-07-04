@@ -17,8 +17,8 @@ import (
 // GetUserSessions godoc
 //
 //	@ID			GetUserSessions
-//	@Summary	List the authenticated advisor's active sessions
-//	@Description	Returns all non-expired JWT sessions (devices) for the currently authenticated advisor, ordered by last activity. The current session is flagged with isCurrent: true.
+//	@Summary	List the authenticated user's active sessions
+//	@Description	Returns all non-expired JWT sessions (devices) for the currently authenticated user, ordered by last activity. The current session is flagged with isCurrent: true.
 //	@Tags		Auth
 //	@Produce	json
 //	@Security	Bearer
@@ -50,7 +50,7 @@ func GetUserSessions(w http.ResponseWriter, r *http.Request) {
 // RevokeUserSession godoc
 //
 //	@ID			RevokeUserSession
-//	@Summary	Revoke a specific advisor session
+//	@Summary	Revoke a specific user session
 //	@Description	Revokes a JWT session by JTI. The session is immediately invalidated via Redis so subsequent requests using that token are rejected. Cannot be used to revoke the current session — use POST /user/logout instead.
 //	@Tags		Auth
 //	@Security	Bearer
@@ -89,15 +89,15 @@ func RevokeUserSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ttl := time.Until(expiresAt)
-	auth.RevokeSessionInRedis(r.Context(), jti.String(), ttl)
+	auth.RevokeSession(r.Context(), jti.String(), ttl)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // GetAdminUserSessions godoc
 //
 //	@ID			GetAdminUserSessions
-//	@Summary	List sessions for a specific advisor (admin)
-//	@Description	Returns all non-expired JWT sessions for the given advisor. (Permission: admin.users.read)
+//	@Summary	List sessions for a specific user (admin)
+//	@Description	Returns all non-expired JWT sessions for the given user. (Permission: admin.users.read)
 //	@Tags		Admin
 //	@Produce	json
 //	@Security	Bearer
@@ -128,8 +128,8 @@ func GetAdminUserSessions(w http.ResponseWriter, r *http.Request) {
 // RevokeAdminUserSession godoc
 //
 //	@ID			RevokeAdminUserSession
-//	@Summary	Revoke a specific advisor session (admin)
-//	@Description	Admin revokes any advisor JWT session by JTI. (Permission: admin.users.read)
+//	@Summary	Revoke a specific user session (admin)
+//	@Description	Admin revokes any user JWT session by JTI. (Permission: admin.users.read)
 //	@Tags		Admin
 //	@Security	Bearer
 //	@Param		id	path	string	true	"user id"	format(uuid)
@@ -159,6 +159,6 @@ func RevokeAdminUserSession(w http.ResponseWriter, r *http.Request) {
 		render.Error(w, r, err, "")
 		return
 	}
-	auth.RevokeSessionInRedis(r.Context(), jti.String(), time.Until(expiresAt))
+	auth.RevokeSession(r.Context(), jti.String(), time.Until(expiresAt))
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -16,11 +16,11 @@ type Repository interface {
 
 	// CountLoginsByCountry aggregates successful and suspicious login events by
 	// country code. Pass nil to aggregate across all users (admin global view);
-	// pass a userID to scope to a single advisor.
+	// pass a userID to scope to a single user.
 	CountLoginsByCountry(userID *uuid.UUID) ([]LoginCountryStats, error)
 
 	// ListSuspiciousLogins returns a paginated list of suspicious login events joined
-	// to advisor user rows so the admin can identify and act on flagged accounts.
+	// to user rows so the admin can identify and act on flagged accounts.
 	ListSuspiciousLogins(filter SuspiciousLoginFilter) (SuspiciousLoginPage, error)
 
 	// ListAuthEvents returns a paginated list of auth events for a specific user,
