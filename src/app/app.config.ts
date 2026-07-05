@@ -1,0 +1,55 @@
+import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
+import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
+import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { providePrimeNG } from 'primeng/config';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import Aura from '@primeng/themes/aura';
+import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
+
+import { provideApi } from '@core/api';
+import { authInterceptor, LocalStorageTokenStorage, TokenStorage } from '@core/auth';
+import { DEFAULT_LANGUAGE } from '@core/i18n/language.service';
+import { environment } from '@environments/environment';
+
+import { routes } from './app.routes';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideZonelessChangeDetection(),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
+    ),
+    // Required by PrimeNG overlays (p-select panel, etc.) to size/animate
+    // correctly — without it, overlays can render collapsed (0×0).
+    provideAnimationsAsync(),
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
+
+    // Generated OpenAPI client: base host only, /api/v1 is added per-endpoint.
+    provideApi(environment.apiUrl),
+    // Swap for InMemoryTokenStorage to trade persistence for reduced XSS exposure.
+    { provide: TokenStorage, useClass: LocalStorageTokenStorage },
+
+    providePrimeNG({
+      theme: {
+        preset: Aura,
+        options: {
+          // Matches the Tailwind dark-mode selector (see tailwind.config.js).
+          darkModeSelector: '.dark',
+        },
+      },
+    }),
+
+    provideTranslateService({
+      loader: provideTranslateHttpLoader({ prefix: '/assets/i18n/', suffix: '.json' }),
+      fallbackLang: DEFAULT_LANGUAGE,
+      lang: DEFAULT_LANGUAGE,
+    }),
+
+    MessageService,
+    ConfirmationService,
+  ],
+};

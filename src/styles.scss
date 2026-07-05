@@ -1,0 +1,139 @@
+/* Tailwind + PrimeNG share CSS layers so utilities can override component styles predictably. */
+@layer tailwind-base, primeng, tailwind-utilities;
+
+@layer tailwind-base {
+  @tailwind base;
+}
+
+@layer tailwind-utilities {
+  @tailwind components;
+  @tailwind utilities;
+}
+
+@import 'primeicons/primeicons.css';
+@import 'leaflet/dist/leaflet.css';
+
+/* Leaflet: app font, transparent frame, custom pin + themed popups. */
+.leaflet-container {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: transparent;
+}
+
+.lf-pin {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #10b981;
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 4px rgba(16, 185, 129, 0.25),
+    0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.lf-popup {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.lf-popup img {
+  border-radius: 2px;
+}
+
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background: #18181b;
+  color: #fafafa;
+}
+
+html.dark .leaflet-bar a {
+  background: #27272a;
+  color: #fafafa;
+  border-color: #3f3f46;
+}
+
+:root {
+  /* Compact base scale for a denser, more modern feel (PrimeNG uses rem). */
+  font-size: 15px;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-feature-settings: 'cv11', 'ss01';
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  @apply bg-surface-50 text-surface-800;
+}
+
+html.dark body {
+  @apply bg-surface-950 text-surface-100;
+}
+
+/* Ensure PrimeNG components (incl. overlays appended to body) use the app font. */
+.p-component {
+  font-family: 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.006em;
+}
+
+/*
+ * Global compact ("small") sizing for every PrimeNG control, including the
+ * <p-password> component which does not expose a `size` input. !important is
+ * used so the rules win regardless of the runtime style-injection order.
+ */
+.p-inputtext,
+.p-select-label,
+.p-datepicker-input,
+.p-textarea {
+  font-size: 0.8125rem !important;
+  padding-block: 0.4rem !important;
+}
+
+.p-button {
+  font-size: 0.8125rem !important;
+  padding-block: 0.4rem !important;
+}
+
+.p-button.p-button-icon-only {
+  width: 2rem !important;
+  padding-inline: 0 !important;
+}
+
+.p-select-dropdown {
+  width: 2.25rem !important;
+}
+
+/* Compact select / datepicker overlays. */
+.p-select-option,
+.p-datepicker {
+  font-size: 0.8125rem !important;
+}
+
+.p-select-option {
+  padding-block: 0.4rem !important;
+}
+
+/* Smoothly animate the row-hover highlight on data tables. */
+.p-datatable-tbody > tr {
+  transition: background-color 0.15s ease;
+}
+
+/* Slightly smaller checkbox to match the denser scale. */
+.p-checkbox {
+  width: 1.15rem !important;
+  height: 1.15rem !important;
+}
+
+.p-checkbox .p-checkbox-box {
+  width: 1.15rem !important;
+  height: 1.15rem !important;
+}

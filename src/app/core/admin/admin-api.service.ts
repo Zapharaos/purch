@@ -1,0 +1,137 @@
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+
+import {
+  AdminService,
+  PermissionService,
+  PermissionsPermission,
+  RoleService,
+  RolesRole,
+  RolesRoleWithPermissions,
+  UsersService,
+  UsersUser,
+  UsersUserSession,
+} from '@core/api';
+
+export interface UserInput {
+  email: string;
+  firstName: string;
+  lastName: string;
+}
+
+export interface RoleInput {
+  name: string;
+  isAddedByDefault: boolean;
+}
+
+export interface PermissionInput {
+  value: string;
+  scope: string;
+  description: string;
+}
+
+/**
+ * Thin facade over the generated admin API services. Centralizes endpoint
+ * selection and payload shaping so admin components stay declarative.
+ */
+@Injectable({ providedIn: 'root' })
+export class AdminApiService {
+  private readonly usersApi = inject(UsersService);
+  private readonly rolesApi = inject(RoleService);
+  private readonly permsApi = inject(PermissionService);
+  private readonly adminApi = inject(AdminService);
+
+  // ── Users ────────────────────────────────────────────────────────────────
+  listUsers(): Observable<UsersUser[]> {
+    return this.usersApi.listUsers();
+  }
+  countUsers(): Observable<number> {
+    return this.usersApi.getUsersCount().pipe(map((r) => r.count ?? 0));
+  }
+  searchUsers(q: string): Observable<UsersUser[]> {
+    return this.usersApi.searchUsers(q);
+  }
+  getUser(id: string): Observable<UsersUser> {
+    return this.usersApi.getUser(id);
+  }
+  updateUser(id: string, data: UserInput): Observable<UsersUser> {
+    return this.usersApi.updateUser(id, data);
+  }
+  deleteUser(id: string): Observable<unknown> {
+    return this.usersApi.deleteUser(id);
+  }
+  resetPassword(id: string, password: string): Observable<unknown> {
+    return this.usersApi.resetUserPassword(id, { password });
+  }
+  getUserRoles(id: string): Observable<RolesRoleWithPermissions[]> {
+    return this.usersApi.getUserRoles(id);
+  }
+  setUserRoles(id: string, roleIds: string[]): Observable<unknown> {
+    return this.usersApi.setUserRoles(id, { roles: roleIds.map((rid) => ({ id: rid })) });
+  }
+  getUserSessions(id: string): Observable<UsersUserSession[]> {
+    return this.adminApi.getAdminUserSessions(id);
+  }
+  revokeAllUserSessions(id: string): Observable<unknown> {
+    return this.usersApi.revokeAdminUserSessions(id);
+  }
+  revokeUserSession(id: string, jti: string): Observable<unknown> {
+    return this.adminApi.revokeAdminUserSession(id, jti);
+  }
+
+  // ── Roles ────────────────────────────────────────────────────────────────
+  listRoles(): Observable<RolesRole[]> {
+    return this.rolesApi.listRoles();
+  }
+  countRoles(): Observable<number> {
+    return this.rolesApi.getRolesCount().pipe(map((r) => r.count ?? 0));
+  }
+  createRole(data: RoleInput): Observable<RolesRole> {
+    return this.rolesApi.createRole(data);
+  }
+  getRole(id: string): Observable<RolesRole> {
+    return this.rolesApi.getRole(id);
+  }
+  updateRole(id: string, data: RoleInput): Observable<RolesRole> {
+    return this.rolesApi.updateRole(id, data);
+  }
+  deleteRole(id: string): Observable<unknown> {
+    return this.rolesApi.deleteRole(id);
+  }
+  getRolePermissions(id: string): Observable<PermissionsPermission[]> {
+    return this.rolesApi.getRolePermissions(id);
+  }
+  setRolePermissions(id: string, permissionIds: string[]): Observable<unknown> {
+    return this.rolesApi.setRolePermissions(
+      id,
+      permissionIds.map((pid) => ({ id: pid })),
+    );
+  }
+  getRoleUsers(id: string): Observable<UsersUser[]> {
+    return this.rolesApi.listUsersForRole(id);
+  }
+  addRoleUsers(id: string, userIds: string[]): Observable<unknown> {
+    return this.rolesApi.addUsersToRole(id, userIds);
+  }
+  removeRoleUsers(id: string, userIds: string[]): Observable<unknown> {
+    return this.rolesApi.removeUsersFromRole(id, userIds);
+  }
+
+  // ── Permissions ──────────────────────────────────────────────────────────
+  listPermissions(): Observable<PermissionsPermission[]> {
+    return this.permsApi.listPermissions();
+  }
+  createPermission(data: PermissionInput): Observable<PermissionsPermission> {
+    return this.permsApi.createPermission(data);
+  }
+  getPermission(id: string): Observable<PermissionsPermission> {
+    return this.permsApi.getPermission(id);
+  }
+  updatePermission(id: string, data: PermissionInput): Observable<PermissionsPermission> {
+    return this.permsApi.updatePermission(id, data);
+  }
+  deletePermission(id: string): Observable<unknown> {
+    return this.permsApi.deletePermission(id);
+  }
+}

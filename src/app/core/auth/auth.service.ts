@@ -1,0 +1,206 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { Observable, of, throwError } from 'rxjs';
+import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
+
+import {
+  AuthService as AuthApiService,
+  HandlersChangePasswordRequest,
+  UsersService as UsersApiService,
+  UsersUserFormRegister,
+  UsersUserSession,
+  UsersUserUpdateSelf,
+  UsersUserWithRoles,
+} from '@core/api';
+import { environment } from '@environments/environment';
+
+import { TokenStorage } from './token-storage.service';
+
+/**
+ * Single source of truth for the authentication state.
+ *
+ * The JWT itself is attached to outgoing API requests by the auth interceptor;
+ * this service owns the *user* state (signals) and the auth lifecycle
+ * (login / register / SSO / profile / password / sessions / logout).
+ */
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly authApi = inject(AuthApiService);
+  private readonly usersApi = inject(UsersApiService);
+  private readonly tokenStorage = inject(TokenStorage);
+  private readonly router = inject(Router);
+
+  private readonly _currentUser = signal<UsersUserWithRoles | null>(null);
+  private readonly _loaded = signal(false);
+
+  /** The authenticated user, or null when logged out. */
+  readonly currentUser = this._currentUser.asReadonly();
+  /** True once a user object has been resolved into memory. */
+  readonly isAuthenticated = computed(() => this._currentUser() !== null);
+  /**
+   * Whether the user authenticated via an external identity provider (SSO).
+   * Forward-compatible: reads an optional `identities` array if the backend
+   * exposes it on /user/me. Until then it stays false and the SSO-specific
+   * flows are driven by graceful backend error handling.
+   */
+  readonly isSso = computed(() => {
+    const user = this._currentUser() as (UsersUserWithRoles & { identities?: unknown[] }) | null;
+    return Array.isArray(user?.identities) && user.identities.length > 0;
+  });
+  /** Whether an initial hydration attempt (loadMe) has completed. */
+  readonly loaded = this._loaded.asReadonly();
+
+  /** Flattened set of the current user's permission values (from roles). */
+  private readonly permissions = computed<Set<string>>(() => {
+    const set = new Set<string>();
+    for (const role of this._currentUser()?.roles ?? []) {
+      for (const perm of role.permissions ?? []) {
+        if (perm.value) {
+          set.add(perm.value);
+        }
+      }
+    }
+    return set;
+  });
+
+  /** True when the user can reach the admin panel (any `admin.*` permission or the `*` wildcard). */
+  readonly isAdmin = computed(() => {
+    const perms = this.permissions();
+    if (perms.has('*')) {
+      return true;
+    }
+    for (const value of perms) {
+      if (value.startsWith('admin.')) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  /** Does the user hold a specific permission (the `*` wildcard grants everything). */
+  hasPermission(permission: string): boolean {
+    const perms = this.permissions();
+    return perms.has('*') || perms.has(permission);
+  }
+
+  /** Does the user hold at least one of the given permissions. */
+  hasAnyPermission(permissions: string[]): boolean {
+    const perms = this.permissions();
+    return perms.has('*') || permissions.some((p) => perms.has(p));
+  }
+
+  /** Is a JWT present in storage (even if the user is not yet hydrated). */
+  hasToken(): boolean {
+    return !!this.tokenStorage.get();
+  }
+
+  /** Password login: exchange credentials for a JWT then hydrate the user. */
+  login(email: string, password: string): Observable<UsersUserWithRoles> {
+    return this.authApi
+      .apiV1AuthTokenPost({ email, password })
+      .pipe(switchMap((res) => this.completeLogin(res.token)));
+  }
+
+  /** Register a new account. Returns the raw backend response (201, no body). */
+  register(payload: UsersUserFormRegister): Observable<string> {
+    return this.authApi.registerUser(payload);
+  }
+
+  /**
+   * Kick off the SSO redirect flow. Must be a full-page navigation (not XHR)
+   * so the browser follows the 302 to the identity provider.
+   */
+  startSso(provider: string): void {
+    window.location.href = `${environment.apiUrl}/api/v1/auth/sso/${encodeURIComponent(provider)}/login`;
+  }
+
+  /** Exchange the one-time SSO handoff code for a JWT then hydrate the user. */
+  ssoExchange(code: string): Observable<UsersUserWithRoles> {
+    return this.authApi.sSOExchange({ code }).pipe(switchMap((res) => this.completeLogin(res.token)));
+  }
+
+  /** Fetch the current user from the API and store it in the signal. */
+  loadMe(): Observable<UsersUserWithRoles> {
+    return this.usersApi.getUserSelf().pipe(
+      tap((user) => this._currentUser.set(user)),
+      finalize(() => this._loaded.set(true)),
+    );
+  }
+
+  /** Update editable profile fields and reconcile the local user snapshot. */
+  updateProfile(update: UsersUserUpdateSelf): Observable<UsersUserUpdateSelf> {
+    return this.usersApi.updateUserSelf(update).pipe(
+      tap((updated) => {
+        const current = this._currentUser();
+        if (current) {
+          this._currentUser.set({ ...current, ...updated });
+        }
+      }),
+    );
+  }
+
+  /**
+   * Change password. On success (204) the backend invalidates every session,
+   * so the caller must forceLogout and send the user back to login.
+   */
+  changePassword(body: HandlersChangePasswordRequest): Observable<unknown> {
+    return this.authApi.changePassword(body);
+  }
+
+  listSessions(): Observable<UsersUserSession[]> {
+    return this.authApi.getUserSessions();
+  }
+
+  revokeSession(jti: string): Observable<unknown> {
+    return this.authApi.revokeUserSession(jti);
+  }
+
+  /** Terminate the current session server-side, then wipe local state. */
+  logout(): Observable<unknown> {
+    return this.authApi.logoutUser().pipe(finalize(() => this.resetSession()));
+  }
+
+  /** Permanently delete the account; sessions are invalidated server-side. */
+  deleteAccount(): Observable<unknown> {
+    return this.usersApi.deleteUserSelf().pipe(finalize(() => this.resetSession()));
+  }
+
+  /** Clear local state without navigating (used by guards on invalid tokens). */
+  invalidateSession(): void {
+    this.resetSession();
+  }
+
+  /** Wipe the session and redirect to /login (used on 401 / after password change). */
+  forceLogout(reason?: string): void {
+    this.resetSession();
+    void this.router.navigate(['/login'], reason ? { queryParams: { reason } } : {});
+  }
+
+  private completeLogin(token: string | undefined): Observable<UsersUserWithRoles> {
+    if (!token) {
+      return throwError(() => new Error('missing-token'));
+    }
+    this.tokenStorage.set(token);
+    return this.loadMe();
+  }
+
+  private resetSession(): void {
+    this.tokenStorage.clear();
+    this._currentUser.set(null);
+    this._loaded.set(true);
+  }
+}
+
+/**
+ * Shared guard helper: hydrate the user from an existing token.
+ * Resolves to true on success, false if the token is invalid (and clears it).
+ */
+export function hydrateFromToken(auth: AuthService): Observable<boolean> {
+  return auth.loadMe().pipe(
+    map(() => true),
+    catchError(() => {
+      auth.invalidateSession();
+      return of(false);
+    }),
+  );
+}

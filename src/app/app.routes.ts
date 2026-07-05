@@ -1,0 +1,122 @@
+import { Routes } from '@angular/router';
+
+import { adminGuard } from '@core/admin';
+import { authGuard, guestGuard } from '@core/auth';
+
+export const routes: Routes = [
+  {
+    path: 'login',
+    canActivate: [guestGuard],
+    loadComponent: () => import('@pages/auth/login/login.component').then((m) => m.LoginComponent),
+  },
+  {
+    path: 'register',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('@pages/auth/register/register.component').then((m) => m.RegisterComponent),
+  },
+  {
+    path: 'auth/callback',
+    loadComponent: () =>
+      import('@pages/auth/sso-callback/sso-callback.component').then((m) => m.SsoCallbackComponent),
+  },
+  {
+    // Authenticated shell (sidebar) hosting both the user area and the admin panel.
+    path: '',
+    canActivate: [authGuard],
+    loadComponent: () => import('@pages/shell/shell.component').then((m) => m.ShellComponent),
+    children: [
+      {
+        path: 'app/profile',
+        loadComponent: () =>
+          import('@pages/profile/profile-layout.component').then((m) => m.ProfileLayoutComponent),
+        children: [
+          {
+            path: 'account',
+            loadComponent: () =>
+              import('@pages/profile/account/account.component').then((m) => m.AccountComponent),
+          },
+          {
+            path: 'security',
+            loadComponent: () =>
+              import('@pages/profile/security/security.component').then(
+                (m) => m.ProfileSecurityComponent,
+              ),
+          },
+          {
+            path: 'sessions',
+            loadComponent: () =>
+              import('@pages/profile/sessions/sessions.component').then(
+                (m) => m.ProfileSessionsComponent,
+              ),
+          },
+          {
+            path: 'mcp',
+            loadComponent: () =>
+              import('@pages/profile/mcp/mcp-tokens.component').then(
+                (m) => m.ProfileMcpTokensComponent,
+              ),
+          },
+          { path: '', pathMatch: 'full', redirectTo: 'account' },
+        ],
+      },
+      {
+        path: 'app/settings',
+        loadComponent: () =>
+          import('@pages/settings/settings.component').then((m) => m.SettingsComponent),
+      },
+      {
+        path: 'admin',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('@pages/admin/admin-layout.component').then((m) => m.AdminLayoutComponent),
+        children: [
+          {
+            path: 'users',
+            loadComponent: () =>
+              import('@pages/admin/users/users-list.component').then((m) => m.UsersListComponent),
+          },
+          {
+            path: 'users/:id',
+            loadComponent: () =>
+              import('@pages/admin/users/user-detail.component').then((m) => m.UserDetailComponent),
+          },
+          {
+            path: 'security',
+            loadComponent: () =>
+              import('@pages/admin/security/security-layout.component').then(
+                (m) => m.SecurityLayoutComponent,
+              ),
+            children: [
+              {
+                path: 'roles',
+                loadComponent: () =>
+                  import('@pages/admin/security/roles-list.component').then(
+                    (m) => m.RolesListComponent,
+                  ),
+              },
+              {
+                path: 'roles/:id',
+                loadComponent: () =>
+                  import('@pages/admin/security/role-detail.component').then(
+                    (m) => m.RoleDetailComponent,
+                  ),
+              },
+              {
+                path: 'permissions',
+                loadComponent: () =>
+                  import('@pages/admin/security/permissions-list.component').then(
+                    (m) => m.PermissionsListComponent,
+                  ),
+              },
+              { path: '', pathMatch: 'full', redirectTo: 'roles' },
+            ],
+          },
+          { path: '', pathMatch: 'full', redirectTo: 'users' },
+        ],
+      },
+      { path: '', pathMatch: 'full', redirectTo: 'app/profile' },
+    ],
+  },
+  { path: '**', redirectTo: 'app/profile' },
+];
