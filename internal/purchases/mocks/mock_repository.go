@@ -41,6 +41,36 @@ func (m *MockRepository) EXPECT() *MockRepositoryMockRecorder {
 	return m.recorder
 }
 
+// AmountHistogram mocks base method.
+func (m *MockRepository) AmountHistogram(userID uuid.UUID, filter purchases.ListFilter) (purchases.Breakdown, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AmountHistogram", userID, filter)
+	ret0, _ := ret[0].(purchases.Breakdown)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AmountHistogram indicates an expected call of AmountHistogram.
+func (mr *MockRepositoryMockRecorder) AmountHistogram(userID, filter any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AmountHistogram", reflect.TypeOf((*MockRepository)(nil).AmountHistogram), userID, filter)
+}
+
+// Breakdown mocks base method.
+func (m *MockRepository) Breakdown(userID uuid.UUID, filter purchases.ListFilter, dim purchases.BreakdownDimension) (purchases.Breakdown, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Breakdown", userID, filter, dim)
+	ret0, _ := ret[0].(purchases.Breakdown)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Breakdown indicates an expected call of Breakdown.
+func (mr *MockRepositoryMockRecorder) Breakdown(userID, filter, dim any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Breakdown", reflect.TypeOf((*MockRepository)(nil).Breakdown), userID, filter, dim)
+}
+
 // ClearSharedReferenceLogo mocks base method.
 func (m *MockRepository) ClearSharedReferenceLogo(id uuid.UUID) (string, error) {
 	m.ctrl.T.Helper()
@@ -54,6 +84,21 @@ func (m *MockRepository) ClearSharedReferenceLogo(id uuid.UUID) (string, error) 
 func (mr *MockRepositoryMockRecorder) ClearSharedReferenceLogo(id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClearSharedReferenceLogo", reflect.TypeOf((*MockRepository)(nil).ClearSharedReferenceLogo), id)
+}
+
+// Concentration mocks base method.
+func (m *MockRepository) Concentration(userID uuid.UUID, filter purchases.ListFilter, dim purchases.BreakdownDimension, topN int) (purchases.Concentration, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Concentration", userID, filter, dim, topN)
+	ret0, _ := ret[0].(purchases.Concentration)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Concentration indicates an expected call of Concentration.
+func (mr *MockRepositoryMockRecorder) Concentration(userID, filter, dim, topN any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Concentration", reflect.TypeOf((*MockRepository)(nil).Concentration), userID, filter, dim, topN)
 }
 
 // Create mocks base method.
@@ -573,6 +618,21 @@ func (m *MockRepository) Stats(userID uuid.UUID, filter purchases.ListFilter) (p
 func (mr *MockRepositoryMockRecorder) Stats(userID, filter any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Stats", reflect.TypeOf((*MockRepository)(nil).Stats), userID, filter)
+}
+
+// SubscriptionCommitment mocks base method.
+func (m *MockRepository) SubscriptionCommitment(userID uuid.UUID) (purchases.SubscriptionCommitment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SubscriptionCommitment", userID)
+	ret0, _ := ret[0].(purchases.SubscriptionCommitment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SubscriptionCommitment indicates an expected call of SubscriptionCommitment.
+func (mr *MockRepositoryMockRecorder) SubscriptionCommitment(userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionCommitment", reflect.TypeOf((*MockRepository)(nil).SubscriptionCommitment), userID)
 }
 
 // UpdateReference mocks base method.

@@ -525,6 +525,18 @@ type CurrencyStats struct {
 	TotalRefundedCents int64  `json:"totalRefundedCents"`
 	NetCostCents       int64  `json:"netCostCents"`
 	MarginCents        int64  `json:"marginCents"`
+	// CashbackRate is the effective aggregate cashback rate for the group:
+	// totalCashback / totalSpent as a percentage (2 decimals). Weighted by amount,
+	// not an average of per-purchase rates.
+	CashbackRate float64 `json:"cashbackRate"`
+}
+
+// finalize derives NetCost, Margin and the effective CashbackRate from the summed
+// totals. Called once per group after all rows have been accumulated.
+func (c *CurrencyStats) finalize() {
+	c.NetCostCents = c.TotalSpentCents - c.TotalCashbackCents - c.TotalRefundedCents
+	c.MarginCents = c.TotalRetailCents - c.NetCostCents
+	c.CashbackRate = pct(c.TotalCashbackCents, c.TotalSpentCents)
 }
 
 // Stats aggregates the financial totals over a filtered set of purchases, grouped
@@ -533,6 +545,67 @@ type CurrencyStats struct {
 type Stats struct {
 	Count      int64           `json:"count"`
 	ByCurrency []CurrencyStats `json:"byCurrency"`
+}
+
+// BreakdownDimension names an axis along which purchase stats can be grouped.
+// Every dimension is single-valued per purchase, so a purchase contributes to
+// exactly one bucket: totals never double-count.
+type BreakdownDimension string
+
+const (
+	BreakdownByMonth          BreakdownDimension = "month"
+	BreakdownByBroker         BreakdownDimension = "broker"
+	BreakdownByBrand          BreakdownDimension = "brand"
+	BreakdownByPlatform       BreakdownDimension = "platform"
+	BreakdownByCashbackStatus BreakdownDimension = "cashbackStatus"
+)
+
+// ErrBreakdownDimensionInvalid is returned when an unknown dimension is requested.
+var ErrBreakdownDimensionInvalid = errors.New("purchase-breakdown-dimension-invalid")
+
+// BreakdownBucket is one group of a breakdown (a month, a broker, a status…),
+// carrying the same per-currency financial totals as the global Stats endpoint.
+// Currencies are never summed together, so each bucket holds a per-currency list.
+type BreakdownBucket struct {
+	// Key identifies the bucket: a "YYYY-MM" month, a shared-reference UUID, or a
+	// status value. Empty when the grouping column is NULL (e.g. no broker set).
+	Key string `json:"key"`
+	// Label is the human-readable name for reference-based dimensions (broker,
+	// brand, platform), resolved from shared_references. Empty otherwise.
+	Label      string          `json:"label,omitempty"`
+	Count      int64           `json:"count"`
+	ByCurrency []CurrencyStats `json:"byCurrency"`
+}
+
+// Breakdown is the result of grouping the filtered purchases along one dimension.
+type Breakdown struct {
+	Dimension string            `json:"dimension"`
+	Buckets   []BreakdownBucket `json:"buckets"`
+}
+
+// ConcentrationSlice is one entry of a Pareto/concentration view: a reference (or
+// the aggregated "others" bucket) with its share of the currency's total spend.
+type ConcentrationSlice struct {
+	Key             string  `json:"key"`             // shared-reference id, or "" for the aggregated remainder
+	Label           string  `json:"label,omitempty"` // reference name (or "Autres" for the remainder)
+	Count           int64   `json:"count"`
+	TotalSpentCents int64   `json:"totalSpentCents"`
+	Share           float64 `json:"share"` // % of the currency total spend (2 decimals)
+}
+
+// ConcentrationCurrency holds the ranked slices for a single currency.
+type ConcentrationCurrency struct {
+	Currency        string               `json:"currency"`
+	TotalSpentCents int64                `json:"totalSpentCents"`
+	Slices          []ConcentrationSlice `json:"slices"` // top-N sorted desc, then an "others" remainder
+}
+
+// Concentration is a Pareto view: for each currency, the top-N references by spend
+// plus an aggregated remainder, revealing how concentrated spending is.
+type Concentration struct {
+	Dimension  string                  `json:"dimension"`
+	TopN       int                     `json:"topN"`
+	ByCurrency []ConcentrationCurrency `json:"byCurrency"`
 }
 
 // ListResult is a page of purchases together with the total match count.

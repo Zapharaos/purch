@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"sort"
 	"strings"
 
 	sq "github.com/Masterminds/squirrel"
@@ -407,12 +409,278 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 			&c.TotalCashbackCents, &c.TotalRefundedCents); err != nil {
 			return Stats{}, err
 		}
-		c.NetCostCents = c.TotalSpentCents - c.TotalCashbackCents - c.TotalRefundedCents
-		c.MarginCents = c.TotalRetailCents - c.NetCostCents
+		c.finalize()
 		stats.Count += c.Count
 		stats.ByCurrency = append(stats.ByCurrency, c)
 	}
 	return stats, rows.Err()
+}
+
+// breakdownKeyExpr maps a dimension to the SQL expression producing its group key
+// (always rendered as text). All expressions reference only columns of the primary
+// (unaliased) purchases table, so the shared filter.conditions() apply unchanged.
+var breakdownKeyExpr = map[BreakdownDimension]string{
+	BreakdownByMonth:          "to_char(date_trunc('month', purchased_at), 'YYYY-MM')",
+	BreakdownByBroker:         "broker_id::text",
+	BreakdownByBrand:          "brand_id::text",
+	BreakdownByPlatform:       "platform_id::text",
+	BreakdownByCashbackStatus: "cashback_status",
+}
+
+// breakdownIsRef marks dimensions whose keys are shared_reference ids, so their
+// buckets get a human-readable Label resolved from the shared catalog.
+var breakdownIsRef = map[BreakdownDimension]bool{
+	BreakdownByBroker:   true,
+	BreakdownByBrand:    true,
+	BreakdownByPlatform: true,
+}
+
+func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim BreakdownDimension) (Breakdown, error) {
+	keyExpr, ok := breakdownKeyExpr[dim]
+	if !ok {
+		return Breakdown{}, ErrBreakdownDimensionInvalid
+	}
+
+	conds := filter.conditions(userID)
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(
+			keyExpr+" AS bkey",
+			"currency",
+			"count(*)",
+			"COALESCE(SUM(price_cents), 0)",
+			"COALESCE(SUM(retail_price_cents), 0)",
+			"COALESCE(SUM(cashback_cents), 0)",
+			"COALESCE(SUM(refunded_cents), 0)",
+		).
+		From(table).
+		Where(conds).
+		GroupBy("bkey", "currency").
+		OrderBy("bkey asc", "currency asc").
+		Query()
+	if err != nil {
+		return Breakdown{}, err
+	}
+	defer rows.Close()
+
+	b := Breakdown{Dimension: string(dim), Buckets: []BreakdownBucket{}}
+	idx := map[string]int{} // bucket key -> position in b.Buckets
+	for rows.Next() {
+		var key sql.NullString
+		var c CurrencyStats
+		if err := rows.Scan(&key, &c.Currency, &c.Count, &c.TotalSpentCents,
+			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents); err != nil {
+			return Breakdown{}, err
+		}
+		accumulateBucket(&b, idx, key.String, c) // "" key when the grouping column is NULL
+	}
+	if err := rows.Err(); err != nil {
+		return Breakdown{}, err
+	}
+
+	if breakdownIsRef[dim] {
+		if err := r.labelBreakdownBuckets(b.Buckets); err != nil {
+			return Breakdown{}, err
+		}
+	}
+	return b, nil
+}
+
+// accumulateBucket appends a scanned per-currency row to the bucket identified by
+// key, finalizing its derived fields and creating the bucket (preserving row order)
+// on first sight. Shared by Breakdown and AmountHistogram.
+func accumulateBucket(b *Breakdown, idx map[string]int, key string, c CurrencyStats) {
+	c.finalize()
+	i, seen := idx[key]
+	if !seen {
+		i = len(b.Buckets)
+		idx[key] = i
+		b.Buckets = append(b.Buckets, BreakdownBucket{Key: key, ByCurrency: []CurrencyStats{}})
+	}
+	b.Buckets[i].ByCurrency = append(b.Buckets[i].ByCurrency, c)
+	b.Buckets[i].Count += c.Count
+}
+
+// amountTiers defines the price histogram buckets (in cents). Each tier matches
+// price_cents in [prev.MaxCents, MaxCents); the final tier (MaxCents == 0) is the
+// open-ended top bucket. Boundaries are currency-agnostic by design.
+var amountTiers = []struct {
+	Label    string
+	MaxCents int64
+}{
+	{"0–50", 5000},
+	{"50–100", 10000},
+	{"100–500", 50000},
+	{"500–1000", 100000},
+	{"1000+", 0},
+}
+
+// amountTierCase builds the SQL CASE mapping price_cents to a tier index (0..n).
+func amountTierCase() string {
+	var sb strings.Builder
+	sb.WriteString("CASE")
+	for i, t := range amountTiers {
+		if t.MaxCents == 0 {
+			continue // open-ended tier falls through to ELSE
+		}
+		fmt.Fprintf(&sb, " WHEN price_cents < %d THEN %d", t.MaxCents, i)
+	}
+	fmt.Fprintf(&sb, " ELSE %d END", len(amountTiers)-1)
+	return sb.String()
+}
+
+// AmountHistogram groups the filtered purchases into fixed price tiers, giving the
+// distribution profile of purchase amounts (per currency). Returned as a Breakdown
+// with Dimension "amountRange"; bucket keys are the tier labels, in ascending order.
+func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter) (Breakdown, error) {
+	conds := filter.conditions(userID)
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(
+			amountTierCase()+" AS tier",
+			"currency",
+			"count(*)",
+			"COALESCE(SUM(price_cents), 0)",
+			"COALESCE(SUM(retail_price_cents), 0)",
+			"COALESCE(SUM(cashback_cents), 0)",
+			"COALESCE(SUM(refunded_cents), 0)",
+		).
+		From(table).
+		Where(conds).
+		GroupBy("tier", "currency").
+		OrderBy("tier asc", "currency asc").
+		Query()
+	if err != nil {
+		return Breakdown{}, err
+	}
+	defer rows.Close()
+
+	b := Breakdown{Dimension: "amountRange", Buckets: []BreakdownBucket{}}
+	idx := map[string]int{}
+	for rows.Next() {
+		var tier int
+		var c CurrencyStats
+		if err := rows.Scan(&tier, &c.Currency, &c.Count, &c.TotalSpentCents,
+			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents); err != nil {
+			return Breakdown{}, err
+		}
+		label := "?"
+		if tier >= 0 && tier < len(amountTiers) {
+			label = amountTiers[tier].Label
+		}
+		accumulateBucket(&b, idx, label, c)
+	}
+	return b, rows.Err()
+}
+
+// Concentration returns a per-currency Pareto view of spending along a
+// reference-based dimension (broker or brand): the top-N references by total spend,
+// each with its share of the currency total, plus an aggregated "others" remainder.
+// Built on top of Breakdown, so the same filters apply.
+func (r *PostgresRepository) Concentration(userID uuid.UUID, filter ListFilter, dim BreakdownDimension, topN int) (Concentration, error) {
+	if !breakdownIsRef[dim] {
+		return Concentration{}, ErrBreakdownDimensionInvalid
+	}
+	if topN <= 0 {
+		topN = 5
+	}
+	b, err := r.Breakdown(userID, filter, dim)
+	if err != nil {
+		return Concentration{}, err
+	}
+
+	// Invert the breakdown (bucket -> currency) into (currency -> ranked entries).
+	type entry struct {
+		key, label   string
+		count, spent int64
+	}
+	perCur := map[string][]entry{}
+	for _, bk := range b.Buckets {
+		for _, cs := range bk.ByCurrency {
+			perCur[cs.Currency] = append(perCur[cs.Currency],
+				entry{bk.Key, bk.Label, cs.Count, cs.TotalSpentCents})
+		}
+	}
+
+	currencies := make([]string, 0, len(perCur))
+	for cur := range perCur {
+		currencies = append(currencies, cur)
+	}
+	sort.Strings(currencies)
+
+	result := Concentration{Dimension: string(dim), TopN: topN, ByCurrency: []ConcentrationCurrency{}}
+	for _, cur := range currencies {
+		items := perCur[cur]
+		sort.Slice(items, func(i, j int) bool { return items[i].spent > items[j].spent })
+
+		var total int64
+		for _, it := range items {
+			total += it.spent
+		}
+		cc := ConcentrationCurrency{Currency: cur, TotalSpentCents: total, Slices: []ConcentrationSlice{}}
+
+		var othersSpent, othersCount int64
+		for i, it := range items {
+			if i < topN {
+				cc.Slices = append(cc.Slices, ConcentrationSlice{
+					Key: it.key, Label: it.label, Count: it.count,
+					TotalSpentCents: it.spent, Share: pct(it.spent, total),
+				})
+				continue
+			}
+			othersSpent += it.spent
+			othersCount += it.count
+		}
+		if othersCount > 0 {
+			cc.Slices = append(cc.Slices, ConcentrationSlice{
+				Label: "Autres", Count: othersCount,
+				TotalSpentCents: othersSpent, Share: pct(othersSpent, total),
+			})
+		}
+		result.ByCurrency = append(result.ByCurrency, cc)
+	}
+	return result, nil
+}
+
+// labelBreakdownBuckets fills the Label of reference-keyed buckets with the shared
+// reference name, in a single round-trip. Unknown/NULL keys keep an empty label.
+func (r *PostgresRepository) labelBreakdownBuckets(buckets []BreakdownBucket) error {
+	ids := make([]uuid.UUID, 0, len(buckets))
+	for _, bk := range buckets {
+		if bk.Key == "" {
+			continue
+		}
+		if id, err := uuid.Parse(bk.Key); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	rows, err := dbutils.NewStatement(r.conn).
+		Select("id::text", "name").
+		From(sharedRefTable).
+		Where(sq.Eq{"id": ids}).
+		Query()
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	names := make(map[string]string, len(ids))
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return err
+		}
+		names[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range buckets {
+		buckets[i].Label = names[buckets[i].Key]
+	}
+	return nil
 }
 
 // --- Private references (categories, tags) -----------------------------------

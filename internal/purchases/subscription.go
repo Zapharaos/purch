@@ -116,6 +116,47 @@ func (in SubscriptionInput) IsValid() (bool, error) {
 	return true, nil
 }
 
+// SubscriptionCommitmentCurrency is the monthly-normalized recurring commitment of
+// a user's active subscriptions for one currency. All figures are projected: each
+// subscription's amount is scaled by how often it recurs within an average month.
+type SubscriptionCommitmentCurrency struct {
+	Currency             string `json:"currency"`
+	Count                int64  `json:"count"`
+	MonthlyAmountCents   int64  `json:"monthlyAmountCents"`
+	MonthlyCashbackCents int64  `json:"monthlyCashbackCents"`
+	MonthlyNetCents      int64  `json:"monthlyNetCents"` // amount − cashback
+	YearlyNetCents       int64  `json:"yearlyNetCents"`  // monthlyNet × 12
+}
+
+// SubscriptionCommitment is the recurring engagement summary, split by currency.
+type SubscriptionCommitment struct {
+	ByCurrency []SubscriptionCommitmentCurrency `json:"byCurrency"`
+}
+
+// daysPerMonth is the average calendar month length (365.2425 / 12), used to
+// normalize day/week recurrences to a monthly figure.
+const daysPerMonth = 30.436875
+
+// monthlyFactor returns how many occurrences of the (unit, count) recurrence fall
+// within an average month, e.g. weekly → ~4.35, quarterly (month×3) → 0.333.
+func monthlyFactor(unit string, count int) float64 {
+	if count <= 0 {
+		count = 1
+	}
+	var perMonth float64
+	switch unit {
+	case IntervalDay:
+		perMonth = daysPerMonth
+	case IntervalWeek:
+		perMonth = daysPerMonth / 7
+	case IntervalMonth:
+		perMonth = 1
+	case IntervalYear:
+		perMonth = 1.0 / 12
+	}
+	return perMonth / float64(count)
+}
+
 // advanceDate returns d shifted by count units.
 func advanceDate(d utils.Date, unit string, count int) utils.Date {
 	t := d.Time

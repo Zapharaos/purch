@@ -2,6 +2,8 @@ package purchases
 
 import (
 	"context"
+	"math"
+	"sort"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/purch-backend/internal/utils"
@@ -114,6 +116,77 @@ func (r *PostgresRepository) ListSubscriptions(userID uuid.UUID) ([]Subscription
 		return nil, err
 	}
 	return subs, nil
+}
+
+// SubscriptionCommitment projects the user's active subscriptions into a monthly
+// recurring commitment, split by currency. Subscriptions past their end date are
+// excluded; each amount is scaled by its monthly occurrence factor.
+func (r *PostgresRepository) SubscriptionCommitment(userID uuid.UUID) (SubscriptionCommitment, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select("currency", "amount_cents", "cashback_cents", "interval_unit", "interval_count", "end_at").
+		From(subscriptionTable).
+		Where(sq.Eq{"user_id": userID, "active": true}).
+		Query()
+	if err != nil {
+		return SubscriptionCommitment{}, err
+	}
+	defer rows.Close()
+
+	now := utils.GetNowTZ()
+	today := utils.NewDate(now.Year(), now.Month(), now.Day())
+
+	// Accumulate in floats to avoid per-subscription rounding drift.
+	type acc struct {
+		count            int64
+		amount, cashback float64
+	}
+	perCur := map[string]*acc{}
+	for rows.Next() {
+		var currency, unit string
+		var amount, cashback int64
+		var intervalCount int
+		var endAt utils.Date
+		if err := rows.Scan(&currency, &amount, &cashback, &unit, &intervalCount, &endAt); err != nil {
+			return SubscriptionCommitment{}, err
+		}
+		// Skip subscriptions whose end date has already passed.
+		if !endAt.IsZero() && dateNotAfter(endAt, today) {
+			continue
+		}
+		f := monthlyFactor(unit, intervalCount)
+		a := perCur[currency]
+		if a == nil {
+			a = &acc{}
+			perCur[currency] = a
+		}
+		a.count++
+		a.amount += float64(amount) * f
+		a.cashback += float64(cashback) * f
+	}
+	if err := rows.Err(); err != nil {
+		return SubscriptionCommitment{}, err
+	}
+
+	currencies := make([]string, 0, len(perCur))
+	for cur := range perCur {
+		currencies = append(currencies, cur)
+	}
+	sort.Strings(currencies)
+
+	out := SubscriptionCommitment{ByCurrency: []SubscriptionCommitmentCurrency{}}
+	for _, cur := range currencies {
+		a := perCur[cur]
+		c := SubscriptionCommitmentCurrency{
+			Currency:             cur,
+			Count:                a.count,
+			MonthlyAmountCents:   int64(math.Round(a.amount)),
+			MonthlyCashbackCents: int64(math.Round(a.cashback)),
+		}
+		c.MonthlyNetCents = c.MonthlyAmountCents - c.MonthlyCashbackCents
+		c.YearlyNetCents = c.MonthlyNetCents * 12
+		out.ByCurrency = append(out.ByCurrency, c)
+	}
+	return out, nil
 }
 
 // UpdateSubscription replaces a subscription's editable fields and its links.

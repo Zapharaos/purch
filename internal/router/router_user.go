@@ -36,6 +36,8 @@ func (router *Router) buildSubscriptions() func(r chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/", handlers.ListSubscriptions)
 		r.Post("/", handlers.CreateSubscription)
+		// Static route registered before the "/{id}" param route.
+		r.Get("/commitment", handlers.GetSubscriptionCommitment)
 		r.Get("/{id}", handlers.GetSubscription)
 		r.Put("/{id}", handlers.UpdateSubscription)
 		r.Delete("/{id}", handlers.DeleteSubscription)
@@ -49,8 +51,20 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/", handlers.ListPurchases)
 		r.Post("/", handlers.CreatePurchase)
-		// Static route registered before the "/{id}" param route.
-		r.Get("/stats", handlers.GetPurchaseStats)
+		// Static routes registered before the "/{id}" param route.
+		r.Route("/stats", func(r chi.Router) {
+			r.Get("/", handlers.GetPurchaseStats)
+			r.Get("/by-month", handlers.GetPurchaseStatsByMonth)
+			r.Get("/by-broker", handlers.GetPurchaseStatsByBroker)
+			r.Get("/by-brand", handlers.GetPurchaseStatsByBrand)
+			r.Get("/by-platform", handlers.GetPurchaseStatsByPlatform)
+			r.Get("/by-cashback-status", handlers.GetPurchaseStatsByCashbackStatus)
+			r.Get("/histogram", handlers.GetPurchaseStatsHistogram)
+			r.Route("/concentration", func(r chi.Router) {
+				r.Get("/by-broker", handlers.GetPurchaseConcentrationByBroker)
+				r.Get("/by-brand", handlers.GetPurchaseConcentrationByBrand)
+			})
+		})
 		r.Get("/{id}", handlers.GetPurchase)
 		r.Patch("/{id}", handlers.PatchPurchase)
 		r.Delete("/{id}", handlers.DeletePurchase)

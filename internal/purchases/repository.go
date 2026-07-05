@@ -21,6 +21,16 @@ type Repository interface {
 	// the purchase does not exist, is already deleted, or belongs to another user.
 	Delete(userID, id uuid.UUID) error
 	Stats(userID uuid.UUID, filter ListFilter) (Stats, error)
+	// Breakdown groups the filtered purchases along a single dimension (month,
+	// broker, brand, platform, cashback status), returning per-currency totals per
+	// bucket. Same filters as List/Stats apply.
+	Breakdown(userID uuid.UUID, filter ListFilter, dim BreakdownDimension) (Breakdown, error)
+	// AmountHistogram groups the filtered purchases into fixed price tiers (per
+	// currency), giving the distribution profile of purchase amounts.
+	AmountHistogram(userID uuid.UUID, filter ListFilter) (Breakdown, error)
+	// Concentration returns a per-currency Pareto view (top-N + remainder) of spend
+	// along a reference dimension (broker or brand).
+	Concentration(userID uuid.UUID, filter ListFilter, dim BreakdownDimension, topN int) (Concentration, error)
 
 	// --- Private references (categories, tags) ---
 
@@ -115,6 +125,9 @@ type Repository interface {
 	// GenerateSubscription generates the due occurrences of one subscription (manual
 	// trigger). Returns the number of purchases created.
 	GenerateSubscription(userID, id uuid.UUID) (int, error)
+	// SubscriptionCommitment projects the user's active subscriptions into a
+	// monthly recurring commitment, split by currency.
+	SubscriptionCommitment(userID uuid.UUID) (SubscriptionCommitment, error)
 }
 
 var (

@@ -57,6 +57,32 @@ func CreateSubscription(w http.ResponseWriter, r *http.Request) {
 	writeSubscription(w, r, userID, id)
 }
 
+// GetSubscriptionCommitment godoc
+//
+//	@ID				GetSubscriptionCommitment
+//	@Summary		Recurring commitment summary
+//	@Description	Projects the authenticated user's active subscriptions into a monthly (and yearly) recurring commitment, split by currency.
+//	@Tags			Subscriptions
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{object}	purchases.SubscriptionCommitment	"recurring commitment"
+//	@Failure		401	{string}	string							"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse			"Internal Server Error"
+//	@Router			/api/v1/user/subscriptions/commitment [get]
+func GetSubscriptionCommitment(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	commitment, err := purchases.R().SubscriptionCommitment(userID)
+	if err != nil {
+		render.Error(w, r, err, "Subscription commitment")
+		return
+	}
+	render.JSON(w, r, commitment)
+}
+
 // ListSubscriptions godoc
 //
 //	@ID				ListSubscriptions

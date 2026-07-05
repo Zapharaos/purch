@@ -309,6 +309,207 @@ func GetPurchaseStats(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, stats)
 }
 
+// getPurchaseBreakdown is the shared body of the per-dimension breakdown
+// endpoints: it authenticates, parses the same filters as the list/stats
+// endpoints, then groups along dim.
+func getPurchaseBreakdown(w http.ResponseWriter, r *http.Request, dim purchases.BreakdownDimension) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	filter, err := parseListFilter(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+
+	breakdown, err := purchases.R().Breakdown(userID, filter, dim)
+	if err != nil {
+		render.Error(w, r, err, "Purchase breakdown")
+		return
+	}
+	render.JSON(w, r, breakdown)
+}
+
+// GetPurchaseStatsByMonth godoc
+//
+//	@ID				GetPurchaseStatsByMonth
+//	@Summary		Purchase stats grouped by month
+//	@Description	Per-currency financial totals grouped by purchase month (YYYY-MM). Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{object}	purchases.Breakdown		"monthly breakdown"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/by-month [get]
+func GetPurchaseStatsByMonth(w http.ResponseWriter, r *http.Request) {
+	getPurchaseBreakdown(w, r, purchases.BreakdownByMonth)
+}
+
+// GetPurchaseStatsByBroker godoc
+//
+//	@ID				GetPurchaseStatsByBroker
+//	@Summary		Purchase stats grouped by broker
+//	@Description	Per-currency financial totals grouped by broker. Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{object}	purchases.Breakdown		"broker breakdown"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/by-broker [get]
+func GetPurchaseStatsByBroker(w http.ResponseWriter, r *http.Request) {
+	getPurchaseBreakdown(w, r, purchases.BreakdownByBroker)
+}
+
+// GetPurchaseStatsByBrand godoc
+//
+//	@ID				GetPurchaseStatsByBrand
+//	@Summary		Purchase stats grouped by brand
+//	@Description	Per-currency financial totals grouped by brand. Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{object}	purchases.Breakdown		"brand breakdown"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/by-brand [get]
+func GetPurchaseStatsByBrand(w http.ResponseWriter, r *http.Request) {
+	getPurchaseBreakdown(w, r, purchases.BreakdownByBrand)
+}
+
+// GetPurchaseStatsByPlatform godoc
+//
+//	@ID				GetPurchaseStatsByPlatform
+//	@Summary		Purchase stats grouped by platform
+//	@Description	Per-currency financial totals grouped by platform. Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{object}	purchases.Breakdown		"platform breakdown"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/by-platform [get]
+func GetPurchaseStatsByPlatform(w http.ResponseWriter, r *http.Request) {
+	getPurchaseBreakdown(w, r, purchases.BreakdownByPlatform)
+}
+
+// GetPurchaseStatsByCashbackStatus godoc
+//
+//	@ID				GetPurchaseStatsByCashbackStatus
+//	@Summary		Purchase stats grouped by cashback status
+//	@Description	Per-currency financial totals grouped by cashback status. Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{object}	purchases.Breakdown		"cashback status breakdown"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/by-cashback-status [get]
+func GetPurchaseStatsByCashbackStatus(w http.ResponseWriter, r *http.Request) {
+	getPurchaseBreakdown(w, r, purchases.BreakdownByCashbackStatus)
+}
+
+// GetPurchaseStatsHistogram godoc
+//
+//	@ID				GetPurchaseStatsHistogram
+//	@Summary		Purchase amount distribution
+//	@Description	Per-currency counts and totals bucketed into fixed price tiers. Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{object}	purchases.Breakdown		"amount histogram"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/histogram [get]
+func GetPurchaseStatsHistogram(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	filter, err := parseListFilter(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	histogram, err := purchases.R().AmountHistogram(userID, filter)
+	if err != nil {
+		render.Error(w, r, err, "Purchase histogram")
+		return
+	}
+	render.JSON(w, r, histogram)
+}
+
+// getConcentration is the shared body of the Pareto/concentration endpoints. It
+// reads the optional topN query param (default 5) and groups along dim.
+func getConcentration(w http.ResponseWriter, r *http.Request, dim purchases.BreakdownDimension) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	filter, err := parseListFilter(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	topN := 5
+	if s := r.URL.Query().Get("topN"); s != "" {
+		n, err := strconv.Atoi(s)
+		if err != nil || n <= 0 {
+			render.BadRequest(w, r, nil)
+			return
+		}
+		topN = n
+	}
+	concentration, err := purchases.R().Concentration(userID, filter, dim, topN)
+	if err != nil {
+		render.Error(w, r, err, "Purchase concentration")
+		return
+	}
+	render.JSON(w, r, concentration)
+}
+
+// GetPurchaseConcentrationByBroker godoc
+//
+//	@ID				GetPurchaseConcentrationByBroker
+//	@Summary		Spending concentration by broker (Pareto)
+//	@Description	Per-currency top-N brokers by spend plus an aggregated remainder. Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			topN	query		integer	false	"number of top entries (default 5)"
+//	@Success		200	{object}	purchases.Concentration	"broker concentration"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/concentration/by-broker [get]
+func GetPurchaseConcentrationByBroker(w http.ResponseWriter, r *http.Request) {
+	getConcentration(w, r, purchases.BreakdownByBroker)
+}
+
+// GetPurchaseConcentrationByBrand godoc
+//
+//	@ID				GetPurchaseConcentrationByBrand
+//	@Summary		Spending concentration by brand (Pareto)
+//	@Description	Per-currency top-N brands by spend plus an aggregated remainder. Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			topN	query		integer	false	"number of top entries (default 5)"
+//	@Success		200	{object}	purchases.Concentration	"brand concentration"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/concentration/by-brand [get]
+func GetPurchaseConcentrationByBrand(w http.ResponseWriter, r *http.Request) {
+	getConcentration(w, r, purchases.BreakdownByBrand)
+}
+
 // parseListFilter builds a ListFilter from the request query string. Invalid
 // UUIDs, dates or numbers produce a 400 via the returned error.
 func parseListFilter(r *http.Request) (purchases.ListFilter, error) {
