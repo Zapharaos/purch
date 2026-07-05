@@ -47,10 +47,10 @@ type purchaseDTO struct {
 	ExpectedRefundAt string `json:"expectedRefundAt,omitempty"`
 	RefundedAt       string `json:"refundedAt,omitempty"`
 
-	OrderNumber   string `json:"orderNumber,omitempty"`
-	Link          string `json:"link,omitempty"`
-	PaymentMethod string `json:"paymentMethod,omitempty"`
-	Note          string `json:"note,omitempty"`
+	OrderNumber    string   `json:"orderNumber,omitempty"`
+	Link           string   `json:"link,omitempty"`
+	PaymentMethods []string `json:"paymentMethods"`
+	Note           string   `json:"note,omitempty"`
 
 	Items       []purchaseItemDTO       `json:"items"`
 	Adjustments []purchaseAdjustmentDTO `json:"adjustments"`
@@ -112,6 +112,20 @@ func toReferenceDTOs(refs []purchases.Reference) []referenceDTO {
 	return out
 }
 
+// toSharedReferenceDTO maps a shared reference (no owner, no color) to the stable
+// agent-facing shape.
+func toSharedReferenceDTO(ref purchases.SharedReference) referenceDTO {
+	return referenceDTO{ID: ref.ID.String(), Kind: ref.Kind, Name: ref.Name}
+}
+
+func toSharedReferenceDTOs(refs []purchases.SharedReference) []referenceDTO {
+	out := make([]referenceDTO, 0, len(refs))
+	for _, ref := range refs {
+		out = append(out, toSharedReferenceDTO(ref))
+	}
+	return out
+}
+
 func toAttachmentDTO(a purchases.Attachment) attachmentDTO {
 	return attachmentDTO{
 		ID:         a.ID.String(),
@@ -134,6 +148,10 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 	tags := make([]string, 0, len(p.Tags))
 	for _, t := range p.Tags {
 		tags = append(tags, t.Name)
+	}
+	paymentMethods := make([]string, 0, len(p.PaymentMethods))
+	for _, pm := range p.PaymentMethods {
+		paymentMethods = append(paymentMethods, pm.Name)
 	}
 	items := make([]purchaseItemDTO, 0, len(p.Items))
 	for _, it := range p.Items {
@@ -188,7 +206,7 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 		RefundedAt:       fmtTimePtr(p.RefundedAt),
 		OrderNumber:      p.OrderNumber,
 		Link:             p.Link,
-		PaymentMethod:    p.PaymentMethod,
+		PaymentMethods:   paymentMethods,
 		Note:             p.Note,
 		Items:            items,
 		Adjustments:      adjustments,
@@ -207,12 +225,12 @@ func subscriptionIDString(id *uuid.UUID) string {
 	return id.String()
 }
 
-// loadSingleRefNames builds an id→name map for the user's brand/platform/broker
-// references, used to display names on returned purchases (3 queries, once per call).
-func loadSingleRefNames(userID uuid.UUID) (map[uuid.UUID]string, error) {
+// loadSingleRefNames builds an id→name map for the shared brand/platform/broker
+// catalog, used to display names on returned purchases (3 queries, once per call).
+func loadSingleRefNames() (map[uuid.UUID]string, error) {
 	names := make(map[uuid.UUID]string)
 	for _, kind := range []string{purchases.KindBrand, purchases.KindPlatform, purchases.KindBroker} {
-		refs, err := purchases.R().ListReferences(userID, kind)
+		refs, err := purchases.R().ListSharedReferences(kind)
 		if err != nil {
 			return nil, err
 		}
@@ -223,10 +241,11 @@ func loadSingleRefNames(userID uuid.UUID) (map[uuid.UUID]string, error) {
 	return names, nil
 }
 
-// resolveExistingRef finds an existing reference id by name (case-insensitive)
-// WITHOUT creating it — used for filters, where a missing name means "no match".
-func resolveExistingRef(userID uuid.UUID, kind, name string) (uuid.UUID, bool, error) {
-	refs, err := purchases.R().ListReferences(userID, kind)
+// resolveExistingSharedRef finds an existing shared reference id by name
+// (case-insensitive) WITHOUT creating it — used for filters, where a missing name
+// means "no match".
+func resolveExistingSharedRef(kind, name string) (uuid.UUID, bool, error) {
+	refs, err := purchases.R().ListSharedReferences(kind)
 	if err != nil {
 		return uuid.Nil, false, err
 	}

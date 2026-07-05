@@ -50,13 +50,13 @@ type Subscription struct {
 	NextOccurrenceAt utils.Date `json:"nextOccurrenceAt" db:"next_occurrence_at" swaggertype:"string" format:"date"`
 	EndAt            utils.Date `json:"endAt" db:"end_at" swaggertype:"string" format:"date"`
 	Active           bool       `json:"active" db:"active"`
-	PaymentMethod    string     `json:"paymentMethod" db:"payment_method"`
 	Link             string     `json:"link" db:"link"`
 	Note             string     `json:"note" db:"note"`
 	LastGeneratedAt  utils.Date `json:"lastGeneratedAt" db:"last_generated_at" swaggertype:"string" format:"date"`
 	dbutils.ModelTimes
-	Categories []Reference `json:"categories" db:"-"`
-	Tags       []Reference `json:"tags" db:"-"`
+	Categories     []Reference       `json:"categories" db:"-"`
+	Tags           []Reference       `json:"tags" db:"-"`
+	PaymentMethods []SharedReference `json:"paymentMethods" db:"-"`
 }
 
 // SubscriptionInput is the create/update payload.
@@ -74,11 +74,11 @@ type SubscriptionInput struct {
 	NextOccurrenceAt utils.Date  `json:"nextOccurrenceAt" swaggertype:"string" format:"date"`
 	EndAt            utils.Date  `json:"endAt" swaggertype:"string" format:"date"`
 	Active           *bool       `json:"active"`
-	PaymentMethod    string      `json:"paymentMethod"`
 	Link             string      `json:"link"`
 	Note             string      `json:"note"`
 	CategoryIDs      []uuid.UUID `json:"categoryIds"`
 	TagIDs           []uuid.UUID `json:"tagIds"`
+	PaymentMethodIDs []uuid.UUID `json:"paymentMethodIds"`
 }
 
 // Normalize applies defaults before validation/persistence.
@@ -157,6 +157,10 @@ func (s Subscription) toPurchaseInput(occ utils.Date) PurchaseInput {
 	for i, t := range s.Tags {
 		tagIDs[i] = t.ID
 	}
+	pmIDs := make([]uuid.UUID, len(s.PaymentMethods))
+	for i, pm := range s.PaymentMethods {
+		pmIDs[i] = pm.ID
+	}
 	subID := s.ID
 	in := PurchaseInput{
 		Label:            s.Label,
@@ -168,11 +172,11 @@ func (s Subscription) toPurchaseInput(occ utils.Date) PurchaseInput {
 		RetailPriceCents: s.RetailPriceCents,
 		CashbackCents:    s.CashbackCents,
 		PurchasedAt:      occ,
-		PaymentMethod:    s.PaymentMethod,
 		Link:             s.Link,
 		Note:             s.Note,
 		CategoryIDs:      catIDs,
 		TagIDs:           tagIDs,
+		PaymentMethodIDs: pmIDs,
 		SubscriptionID:   &subID,
 	}
 	in.Normalize()

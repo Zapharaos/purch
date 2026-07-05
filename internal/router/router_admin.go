@@ -14,6 +14,24 @@ func (router *Router) buildAdmin() func(r chi.Router) {
 		r.Route("/users", func(r chi.Router) {
 			r.Group(router.buildAdminUsers())
 		})
+
+		r.Route("/references", func(r chi.Router) {
+			r.Group(router.buildAdminSharedReferences())
+		})
+	}
+}
+
+// buildAdminSharedReferences exposes the full CRUD over the application-wide shared
+// reference catalog (brands, platforms, brokers, payment methods). Guarded by the
+// admin.references.* permissions in the handlers.
+func (router *Router) buildAdminSharedReferences() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/{kind}", handlers.AdminListSharedReferences)
+		r.Post("/{kind}", handlers.AdminCreateSharedReference)
+		r.Get("/{kind}/{id}", handlers.AdminGetSharedReference)
+		r.Put("/{kind}/{id}", handlers.AdminUpdateSharedReference)
+		r.Delete("/{kind}/{id}", handlers.AdminDeleteSharedReference)
+		r.Post("/{kind}/{id}/merge", handlers.AdminMergeSharedReferences)
 	}
 }
 

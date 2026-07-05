@@ -7,25 +7,21 @@ import (
 	"github.com/google/uuid"
 )
 
-// Reference kinds. Brands, platforms and brokers are single-valued on a purchase;
-// categories and tags are many-to-many.
+// Private reference kinds. Categories and tags are user-scoped, many-to-many
+// labels used to organize a user's own purchases. The shared kinds (brand,
+// platform, broker, payment_method) live in shared_reference.go.
 const (
-	KindBrand    = "brand"
-	KindPlatform = "platform"
-	KindBroker   = "broker"
 	KindCategory = "category"
 	KindTag      = "tag"
 )
 
 var validKinds = map[string]struct{}{
-	KindBrand:    {},
-	KindPlatform: {},
-	KindBroker:   {},
 	KindCategory: {},
 	KindTag:      {},
 }
 
-// IsValidKind reports whether k is a known reference kind.
+// IsValidKind reports whether k is a known private reference kind (category or
+// tag). Shared kinds are validated by IsValidSharedKind.
 func IsValidKind(k string) bool {
 	_, ok := validKinds[k]
 	return ok
@@ -37,8 +33,9 @@ var (
 	ErrReferenceNotFound     = errors.New("reference-not-found")
 )
 
-// Reference is a reusable, user-scoped label (a brand, platform, broker, category
-// or tag) that purchases point to. Color is only meaningful for categories/tags.
+// Reference is a reusable, user-scoped label (a category or tag) that purchases
+// point to. Color is only meaningful for categories/tags — which is why the
+// shared references (brand/platform/broker/payment_method) don't carry one.
 type Reference struct {
 	ID     uuid.UUID `json:"id" db:"id"`
 	UserID uuid.UUID `json:"userId" db:"user_id"`

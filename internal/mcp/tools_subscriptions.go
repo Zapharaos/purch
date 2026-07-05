@@ -27,7 +27,7 @@ type subscriptionInput struct {
 	NextOccurrenceAt string   `json:"nextOccurrenceAt,omitempty" jsonschema:"Next due date, YYYY-MM-DD (default today)"`
 	EndAt            string   `json:"endAt,omitempty" jsonschema:"Optional end date, YYYY-MM-DD; after it the subscription deactivates"`
 	Active           *bool    `json:"active,omitempty" jsonschema:"Whether the subscription is active (default true); set false to pause"`
-	PaymentMethod    string   `json:"paymentMethod,omitempty" jsonschema:"Payment method / card"`
+	PaymentMethods   []string `json:"paymentMethods,omitempty" jsonschema:"Shared payment method names inherited by generated purchases; created in the global catalog if new"`
 	Link             string   `json:"link,omitempty" jsonschema:"URL"`
 	Note             string   `json:"note,omitempty" jsonschema:"Free-form note"`
 }
@@ -58,7 +58,7 @@ type subscriptionDTO struct {
 	NextOccurrenceAt string   `json:"nextOccurrenceAt,omitempty"`
 	EndAt            string   `json:"endAt,omitempty"`
 	Active           bool     `json:"active"`
-	PaymentMethod    string   `json:"paymentMethod,omitempty"`
+	PaymentMethods   []string `json:"paymentMethods"`
 	Link             string   `json:"link,omitempty"`
 	Note             string   `json:"note,omitempty"`
 	LastGeneratedAt  string   `json:"lastGeneratedAt,omitempty"`
@@ -85,6 +85,10 @@ func toSubscriptionDTO(s purchases.Subscription, names map[uuid.UUID]string) sub
 	for _, t := range s.Tags {
 		tags = append(tags, t.Name)
 	}
+	paymentMethods := make([]string, 0, len(s.PaymentMethods))
+	for _, pm := range s.PaymentMethods {
+		paymentMethods = append(paymentMethods, pm.Name)
+	}
 	return subscriptionDTO{
 		ID:               s.ID.String(),
 		Label:            s.Label,
@@ -102,7 +106,7 @@ func toSubscriptionDTO(s purchases.Subscription, names map[uuid.UUID]string) sub
 		NextOccurrenceAt: fmtDate(s.NextOccurrenceAt),
 		EndAt:            fmtDate(s.EndAt),
 		Active:           s.Active,
-		PaymentMethod:    s.PaymentMethod,
+		PaymentMethods:   paymentMethods,
 		Link:             s.Link,
 		Note:             s.Note,
 		LastGeneratedAt:  fmtDate(s.LastGeneratedAt),
@@ -121,24 +125,26 @@ func (in subscriptionInput) toRepoInput(userID uuid.UUID) (purchases.Subscriptio
 		IntervalUnit:     in.IntervalUnit,
 		IntervalCount:    in.IntervalCount,
 		Active:           in.Active,
-		PaymentMethod:    in.PaymentMethod,
 		Link:             in.Link,
 		Note:             in.Note,
 	}
 	var err error
-	if out.BrandID, err = resolveCreate(userID, purchases.KindBrand, in.Brand); err != nil {
+	if out.BrandID, err = resolveCreateShared(purchases.KindBrand, in.Brand); err != nil {
 		return out, err
 	}
-	if out.PlatformID, err = resolveCreate(userID, purchases.KindPlatform, in.Platform); err != nil {
+	if out.PlatformID, err = resolveCreateShared(purchases.KindPlatform, in.Platform); err != nil {
 		return out, err
 	}
-	if out.BrokerID, err = resolveCreate(userID, purchases.KindBroker, in.Broker); err != nil {
+	if out.BrokerID, err = resolveCreateShared(purchases.KindBroker, in.Broker); err != nil {
 		return out, err
 	}
 	if out.CategoryIDs, err = resolveCreateMany(userID, purchases.KindCategory, in.Categories); err != nil {
 		return out, err
 	}
 	if out.TagIDs, err = resolveCreateMany(userID, purchases.KindTag, in.Tags); err != nil {
+		return out, err
+	}
+	if out.PaymentMethodIDs, err = resolveCreateManyShared(purchases.KindPaymentMethod, in.PaymentMethods); err != nil {
 		return out, err
 	}
 	if in.NextOccurrenceAt != "" {
@@ -162,7 +168,7 @@ func subscriptionOutputFor(userID, id uuid.UUID) (*mcpsdk.CallToolResult, subscr
 	if !found {
 		return nil, subscriptionOutput{}, errors.New("subscription not found")
 	}
-	names, err := loadSingleRefNames(userID)
+	names, err := loadSingleRefNames()
 	if err != nil {
 		return nil, subscriptionOutput{}, err
 	}
@@ -198,7 +204,7 @@ func toolSubscriptionList(ctx context.Context, _ *mcpsdk.CallToolRequest, _ stru
 	if err != nil {
 		return nil, subscriptionListOutput{}, err
 	}
-	names, err := loadSingleRefNames(user.ID)
+	names, err := loadSingleRefNames()
 	if err != nil {
 		return nil, subscriptionListOutput{}, err
 	}

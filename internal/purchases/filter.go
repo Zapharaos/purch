@@ -34,6 +34,7 @@ type ListFilter struct {
 	BrandID          *uuid.UUID
 	PlatformID       *uuid.UUID
 	BrokerID         *uuid.UUID
+	PaymentMethodIDs []uuid.UUID
 	DateFrom         *utils.Date
 	DateTo           *utils.Date
 	MinPrice         *int64
@@ -121,9 +122,9 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 			sq.ILike{"order_number": like},
 			sq.ILike{"note": like},
 			sq.ILike{"link": like},
-			sq.ILike{"payment_method": like},
 			itemLabelSubquery(userID, s),
 			refNameSubquery(userID, s),
+			sharedRefNameSubquery(s),
 			docTextSubquery(userID, s),
 		})
 	}
@@ -132,6 +133,9 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	}
 	if len(f.TagIDs) > 0 {
 		conds = append(conds, linkSubquery("purchase_tag_links", f.TagIDs))
+	}
+	if len(f.PaymentMethodIDs) > 0 {
+		conds = append(conds, linkSubquery("purchase_payment_method_links", f.PaymentMethodIDs))
 	}
 
 	return conds
@@ -146,19 +150,31 @@ func itemLabelSubquery(userID uuid.UUID, q string) sq.Sqlizer {
 	)
 }
 
-// refNameSubquery matches purchases that reference — in any role (brand, platform,
-// broker, category or tag) — a reference whose name contains the query. A single
-// correlated EXISTS scans the (small) set of name-matching references and checks
-// whether any is linked to the current purchase. Correlates on the unaliased
-// primary table (see conditions).
+// refNameSubquery matches purchases linked to a user-scoped reference (category or
+// tag) whose name contains the query. A single correlated EXISTS scans the (small)
+// set of name-matching references and checks whether any is linked to the current
+// purchase. Correlates on the unaliased primary table (see conditions).
 func refNameSubquery(userID uuid.UUID, q string) sq.Sqlizer {
 	like := "%" + q + "%"
 	return sq.Expr(
 		"EXISTS (SELECT 1 FROM "+refTable+" r WHERE r.user_id = ? AND r.name ILIKE ? AND ("+
-			"r.id = "+table+".brand_id OR r.id = "+table+".platform_id OR r.id = "+table+".broker_id"+
-			" OR r.id IN (SELECT reference_id FROM "+categoryLinkTable+" WHERE purchase_id = "+table+".id)"+
+			"r.id IN (SELECT reference_id FROM "+categoryLinkTable+" WHERE purchase_id = "+table+".id)"+
 			" OR r.id IN (SELECT reference_id FROM "+tagLinkTable+" WHERE purchase_id = "+table+".id)))",
 		userID, like,
+	)
+}
+
+// sharedRefNameSubquery matches purchases that reference — in any role (brand,
+// platform, broker or payment method) — a shared reference whose name contains the
+// query. brand/platform/broker are single-valued FKs; payment methods are linked
+// many-to-many. Correlates on the unaliased primary table (see conditions).
+func sharedRefNameSubquery(q string) sq.Sqlizer {
+	like := "%" + q + "%"
+	return sq.Expr(
+		"EXISTS (SELECT 1 FROM "+sharedRefTable+" s WHERE s.name ILIKE ? AND ("+
+			"s.id = "+table+".brand_id OR s.id = "+table+".platform_id OR s.id = "+table+".broker_id"+
+			" OR s.id IN (SELECT reference_id FROM "+paymentMethodLinkTable+" WHERE purchase_id = "+table+".id)))",
+		like,
 	)
 }
 

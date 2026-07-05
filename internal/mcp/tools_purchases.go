@@ -68,7 +68,7 @@ type purchaseCreateInput struct {
 	ExpectedRefundAt string   `json:"expectedRefundAt,omitempty" jsonschema:"Expected refund date, YYYY-MM-DD"`
 	OrderNumber      string   `json:"orderNumber,omitempty" jsonschema:"Order/reference number at the platform"`
 	Link             string   `json:"link,omitempty" jsonschema:"URL to the order/product"`
-	PaymentMethod    string   `json:"paymentMethod,omitempty" jsonschema:"Payment method / card used"`
+	PaymentMethods   []string `json:"paymentMethods,omitempty" jsonschema:"Shared payment method names (a purchase can have several); created in the global catalog if new"`
 	Note             string   `json:"note,omitempty" jsonschema:"Free-form note"`
 	// Breakdown. When items is omitted, priceCents/retailPriceCents create a single item.
 	Items       []itemInput       `json:"items,omitempty" jsonschema:"Line items (quantity × unit price). Omit to use priceCents as a single-item shorthand"`
@@ -91,7 +91,7 @@ type purchasePatchInput struct {
 	ExpectedRefundAt *string   `json:"expectedRefundAt,omitempty" jsonschema:"Expected refund date YYYY-MM-DD; empty string clears"`
 	OrderNumber      *string   `json:"orderNumber,omitempty"`
 	Link             *string   `json:"link,omitempty"`
-	PaymentMethod    *string   `json:"paymentMethod,omitempty"`
+	PaymentMethods   *[]string `json:"paymentMethods,omitempty" jsonschema:"Replace the payment method set with these shared names; empty array clears all"`
 	Note             *string   `json:"note,omitempty"`
 	// Prices are computed from the breakdown, so they are not patchable directly.
 	// Replace the whole breakdown: adjustments reference items in the same payload,
@@ -179,7 +179,7 @@ func toolPurchaseList(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchas
 	if err != nil {
 		return nil, purchaseListOutput{}, err
 	}
-	names, err := loadSingleRefNames(user.ID)
+	names, err := loadSingleRefNames()
 	if err != nil {
 		return nil, purchaseListOutput{}, err
 	}
@@ -208,7 +208,7 @@ func toolPurchaseGet(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchase
 	if !found {
 		return nil, purchaseOutput{}, errors.New("purchase not found")
 	}
-	names, err := loadSingleRefNames(user.ID)
+	names, err := loadSingleRefNames()
 	if err != nil {
 		return nil, purchaseOutput{}, err
 	}
@@ -232,7 +232,6 @@ func toolPurchaseCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in purch
 		CashbackStatus:   in.CashbackStatus,
 		OrderNumber:      in.OrderNumber,
 		Link:             in.Link,
-		PaymentMethod:    in.PaymentMethod,
 		Note:             in.Note,
 		Items:            toItemInputs(in.Items),
 		Adjustments:      toAdjustmentInputs(in.Adjustments),
@@ -245,19 +244,22 @@ func toolPurchaseCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in purch
 	if input.ExpectedRefundAt, err = parseDate(in.ExpectedRefundAt); err != nil {
 		return nil, purchaseOutput{}, err
 	}
-	if input.BrandID, err = resolveCreate(user.ID, purchases.KindBrand, in.Brand); err != nil {
+	if input.BrandID, err = resolveCreateShared(purchases.KindBrand, in.Brand); err != nil {
 		return nil, purchaseOutput{}, err
 	}
-	if input.PlatformID, err = resolveCreate(user.ID, purchases.KindPlatform, in.Platform); err != nil {
+	if input.PlatformID, err = resolveCreateShared(purchases.KindPlatform, in.Platform); err != nil {
 		return nil, purchaseOutput{}, err
 	}
-	if input.BrokerID, err = resolveCreate(user.ID, purchases.KindBroker, in.Broker); err != nil {
+	if input.BrokerID, err = resolveCreateShared(purchases.KindBroker, in.Broker); err != nil {
 		return nil, purchaseOutput{}, err
 	}
 	if input.CategoryIDs, err = resolveCreateMany(user.ID, purchases.KindCategory, in.Categories); err != nil {
 		return nil, purchaseOutput{}, err
 	}
 	if input.TagIDs, err = resolveCreateMany(user.ID, purchases.KindTag, in.Tags); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if input.PaymentMethodIDs, err = resolveCreateManyShared(purchases.KindPaymentMethod, in.PaymentMethods); err != nil {
 		return nil, purchaseOutput{}, err
 	}
 
@@ -287,13 +289,13 @@ func toolPurchasePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in purcha
 	if in.Label != nil {
 		patch.Label = utils.Optional[string]{Present: true, Value: *in.Label}
 	}
-	if err := patchRef(user.ID, purchases.KindBrand, in.Brand, &patch.BrandID); err != nil {
+	if err := patchSharedRef(purchases.KindBrand, in.Brand, &patch.BrandID); err != nil {
 		return nil, purchaseOutput{}, err
 	}
-	if err := patchRef(user.ID, purchases.KindPlatform, in.Platform, &patch.PlatformID); err != nil {
+	if err := patchSharedRef(purchases.KindPlatform, in.Platform, &patch.PlatformID); err != nil {
 		return nil, purchaseOutput{}, err
 	}
-	if err := patchRef(user.ID, purchases.KindBroker, in.Broker, &patch.BrokerID); err != nil {
+	if err := patchSharedRef(purchases.KindBroker, in.Broker, &patch.BrokerID); err != nil {
 		return nil, purchaseOutput{}, err
 	}
 	if in.Categories != nil {
@@ -309,6 +311,13 @@ func toolPurchasePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in purcha
 			return nil, purchaseOutput{}, err
 		}
 		patch.TagIDs = utils.Optional[[]uuid.UUID]{Present: true, Value: ids}
+	}
+	if in.PaymentMethods != nil {
+		ids, err := resolveCreateManyShared(purchases.KindPaymentMethod, *in.PaymentMethods)
+		if err != nil {
+			return nil, purchaseOutput{}, err
+		}
+		patch.PaymentMethodIDs = utils.Optional[[]uuid.UUID]{Present: true, Value: ids}
 	}
 	if in.Currency != nil {
 		patch.Currency = utils.Optional[string]{Present: true, Value: *in.Currency}
@@ -342,7 +351,6 @@ func toolPurchasePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in purcha
 	}
 	patchString(in.OrderNumber, &patch.OrderNumber)
 	patchString(in.Link, &patch.Link)
-	patchString(in.PaymentMethod, &patch.PaymentMethod)
 	patchString(in.Note, &patch.Note)
 
 	if ok, err := patch.IsValid(); !ok {
@@ -437,7 +445,7 @@ func getPurchaseOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, purchaseOu
 	if !found {
 		return nil, purchaseOutput{}, errors.New("purchase not found")
 	}
-	names, err := loadSingleRefNames(userID)
+	names, err := loadSingleRefNames()
 	if err != nil {
 		return nil, purchaseOutput{}, err
 	}
@@ -489,7 +497,7 @@ func (in purchaseListInput) toFilter(userID uuid.UUID) (purchases.ListFilter, bo
 		if s.name == "" {
 			continue
 		}
-		id, found, err := resolveExistingRef(userID, s.kind, s.name)
+		id, found, err := resolveExistingSharedRef(s.kind, s.name)
 		if err != nil {
 			return f, false, err
 		}
@@ -595,6 +603,55 @@ func patchInt64(src *int64, dst *utils.Optional[int64]) {
 	if src != nil {
 		*dst = utils.Optional[int64]{Present: true, Value: *src}
 	}
+}
+
+// resolveCreateShared resolves (creating if needed) a single shared reference by
+// name in the global catalog, or nil when the name is empty. Used for the
+// single-valued brand/platform/broker.
+func resolveCreateShared(kind, name string) (*uuid.UUID, error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, nil
+	}
+	id, err := purchases.R().ResolveSharedReference(kind, name)
+	if err != nil {
+		return nil, err
+	}
+	return &id, nil
+}
+
+// resolveCreateManyShared resolves (creating if needed) a set of shared references
+// by name in the global catalog. Used for the many-to-many payment methods.
+func resolveCreateManyShared(kind string, names []string) ([]uuid.UUID, error) {
+	ids := make([]uuid.UUID, 0, len(names))
+	for _, n := range names {
+		if strings.TrimSpace(n) == "" {
+			continue
+		}
+		id, err := purchases.R().ResolveSharedReference(kind, n)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// patchSharedRef fills a single-valued shared reference patch field: nil pointer =
+// untouched, empty string = clear, non-empty = resolve (create if needed) and set.
+func patchSharedRef(kind string, name *string, dst *utils.Optional[*uuid.UUID]) error {
+	if name == nil {
+		return nil
+	}
+	opt := utils.Optional[*uuid.UUID]{Present: true}
+	if strings.TrimSpace(*name) != "" {
+		id, err := purchases.R().ResolveSharedReference(kind, *name)
+		if err != nil {
+			return err
+		}
+		opt.Value = &id
+	}
+	*dst = opt
+	return nil
 }
 
 func patchString(src *string, dst *utils.Optional[string]) {

@@ -29,11 +29,11 @@ func parseKind(w http.ResponseWriter, r *http.Request) (string, bool) {
 //
 //	@ID				ListReferences
 //	@Summary		List references of a kind
-//	@Description	Lists the authenticated user's references (brand, platform, broker, category or tag).
+//	@Description	Lists the authenticated user's private references (category or tag). Shared kinds (brand, platform, broker, payment_method) live under /user/shared-references.
 //	@Tags			Purchases, References
 //	@Produce		json
 //	@Security		Bearer
-//	@Param			kind	path		string	true	"reference kind"	Enums(brand, platform, broker, category, tag)
+//	@Param			kind	path		string	true	"reference kind"	Enums(category, tag)
 //	@Success		200		{array}		purchases.Reference		"references"
 //	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401		{string}	string					"Unauthorized"
@@ -67,7 +67,7 @@ func ListReferences(w http.ResponseWriter, r *http.Request) {
 //	@Accept			json
 //	@Produce		json
 //	@Security		Bearer
-//	@Param			kind	path		string				true	"reference kind"	Enums(brand, platform, broker, category, tag)
+//	@Param			kind	path		string				true	"reference kind"	Enums(category, tag)
 //	@Param			request	body		purchases.Reference	true	"reference payload (name, color)"
 //	@Success		200		{object}	purchases.Reference		"created reference"
 //	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
@@ -123,7 +123,7 @@ func CreateReference(w http.ResponseWriter, r *http.Request) {
 //	@Accept			json
 //	@Produce		json
 //	@Security		Bearer
-//	@Param			kind	path		string				true	"reference kind"	Enums(brand, platform, broker, category, tag)
+//	@Param			kind	path		string				true	"reference kind"	Enums(category, tag)
 //	@Param			id		path		string				true	"reference id"	format(uuid)
 //	@Param			request	body		purchases.Reference	true	"reference payload (name, color)"
 //	@Success		200		{object}	purchases.Reference		"updated reference"
@@ -185,7 +185,7 @@ func UpdateReference(w http.ResponseWriter, r *http.Request) {
 //	@Description	Deletes one of the authenticated user's references. Purchases referencing it keep their other data (link is nulled or removed).
 //	@Tags			Purchases, References
 //	@Security		Bearer
-//	@Param			kind	path	string	true	"reference kind"	Enums(brand, platform, broker, category, tag)
+//	@Param			kind	path	string	true	"reference kind"	Enums(category, tag)
 //	@Param			id		path	string	true	"reference id"	format(uuid)
 //	@Success		204
 //	@Failure		401	{string}	string					"Unauthorized"

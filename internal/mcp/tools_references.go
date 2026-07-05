@@ -13,7 +13,7 @@ import (
 )
 
 type referenceKindInput struct {
-	Kind string `json:"kind" jsonschema:"One of: brand, platform, broker, category, tag"`
+	Kind string `json:"kind" jsonschema:"One of: brand, platform, broker, payment_method (shared global catalog), category, tag (private, per-user)"`
 }
 
 type referenceListOutput struct {
@@ -21,9 +21,9 @@ type referenceListOutput struct {
 }
 
 type referenceCreateInput struct {
-	Kind  string `json:"kind" jsonschema:"One of: brand, platform, broker, category, tag"`
+	Kind  string `json:"kind" jsonschema:"One of: brand, platform, broker, payment_method (shared), category, tag (private)"`
 	Name  string `json:"name" jsonschema:"Display name (unique per kind, case-insensitive)"`
-	Color string `json:"color,omitempty" jsonschema:"Optional hex color (categories/tags), e.g. #4F46E5"`
+	Color string `json:"color,omitempty" jsonschema:"Optional hex color (categories/tags only), e.g. #4F46E5"`
 }
 
 type referenceUpdateInput struct {
@@ -45,6 +45,14 @@ func toolReferenceList(ctx context.Context, _ *mcpsdk.CallToolRequest, in refere
 	if !ok {
 		return nil, referenceListOutput{}, errUnauthenticated
 	}
+	// Shared kinds (brand/platform/broker/payment_method) come from the global catalog.
+	if purchases.IsValidSharedKind(in.Kind) {
+		refs, err := purchases.R().ListSharedReferences(in.Kind)
+		if err != nil {
+			return nil, referenceListOutput{}, err
+		}
+		return nil, referenceListOutput{References: toSharedReferenceDTOs(refs)}, nil
+	}
 	if !purchases.IsValidKind(in.Kind) {
 		return nil, referenceListOutput{}, fmt.Errorf("invalid kind %q", in.Kind)
 	}
@@ -59,6 +67,15 @@ func toolReferenceCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in refe
 	user, ok := userFromCtx(ctx)
 	if !ok {
 		return nil, referenceOutput{}, errUnauthenticated
+	}
+	// Shared kinds are crowd-sourced: create == find-or-create in the global catalog.
+	if purchases.IsValidSharedKind(in.Kind) {
+		id, err := purchases.R().ResolveSharedReference(in.Kind, in.Name)
+		if err != nil {
+			return nil, referenceOutput{}, err
+		}
+		return nil, referenceOutput{Reference: toSharedReferenceDTO(
+			purchases.SharedReference{ID: id, Kind: in.Kind, Name: in.Name})}, nil
 	}
 	ref := purchases.Reference{Kind: in.Kind, Name: in.Name, Color: in.Color}
 	if ok, err := ref.IsValid(); !ok {

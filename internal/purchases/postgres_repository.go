@@ -14,14 +14,16 @@ import (
 )
 
 const (
-	table             = "purchases"
-	refTable          = "purchase_references"
-	categoryLinkTable = "purchase_category_links"
-	tagLinkTable      = "purchase_tag_links"
-	attachmentTable   = "purchase_attachments"
-	itemTable         = "purchase_items"
-	adjustmentTable   = "purchase_adjustments"
-	refundTable       = "purchase_refunds"
+	table                  = "purchases"
+	refTable               = "purchase_references"
+	sharedRefTable         = "shared_references"
+	categoryLinkTable      = "purchase_category_links"
+	tagLinkTable           = "purchase_tag_links"
+	paymentMethodLinkTable = "purchase_payment_method_links"
+	attachmentTable        = "purchase_attachments"
+	itemTable              = "purchase_items"
+	adjustmentTable        = "purchase_adjustments"
+	refundTable            = "purchase_refunds"
 )
 
 var attachmentFields = []string{
@@ -50,16 +52,25 @@ var purchaseFields = []string{
 	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "currency",
 	"price_cents", "retail_price_cents", "cashback_cents", "refunded_cents",
 	"status", "cashback_status", "purchased_at", "expected_refund_at", "refunded_at",
-	"order_number", "link", "payment_method", "note", "subscription_id", "updated_at", "created_at",
+	"order_number", "link", "note", "subscription_id", "updated_at", "created_at",
 }
 
 var refFields = []string{"id", "user_id", "kind", "name", "color", "updated_at", "created_at"}
+
+var sharedRefFields = []string{"id", "kind", "name", "updated_at", "created_at"}
 
 // refLink is the scan target used when loading category/tag links joined with
 // their reference rows.
 type refLink struct {
 	PurchaseID uuid.UUID `db:"purchase_id"`
 	Reference
+}
+
+// sharedRefLink is the scan target used when loading payment-method links joined
+// with their shared reference rows.
+type sharedRefLink struct {
+	ParentID uuid.UUID `db:"parent_id"`
+	SharedReference
 }
 
 // PostgresRepository implements Repository against a PostgreSQL database.
@@ -85,7 +96,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 	}
 	defer tx.Rollback() //nolint:errcheck
 
-	if err := assertRefsOwned(tx, userID, input.BrandID, input.PlatformID, input.BrokerID); err != nil {
+	if err := assertSharedRefsExist(tx, input.BrandID, input.PlatformID, input.BrokerID); err != nil {
 		return uuid.Nil, err
 	}
 
@@ -95,7 +106,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 		Values(id, userID, input.Label, input.BrandID, input.PlatformID, input.BrokerID,
 			input.Currency, input.PriceCents, input.RetailPriceCents, input.CashbackCents, input.RefundedCents,
 			input.Status, input.CashbackStatus, input.PurchasedAt, input.ExpectedRefundAt, input.RefundedAt,
-			input.OrderNumber, input.Link, input.PaymentMethod, input.Note, input.SubscriptionID, now, now).
+			input.OrderNumber, input.Link, input.Note, input.SubscriptionID, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
 	}
@@ -130,6 +141,9 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 		return uuid.Nil, err
 	}
 	if err := setLinks(tx, tagLinkTable, "purchase_id", id, userID, input.TagIDs, KindTag); err != nil {
+		return uuid.Nil, err
+	}
+	if err := setSharedLinks(tx, paymentMethodLinkTable, "purchase_id", id, input.PaymentMethodIDs, KindPaymentMethod); err != nil {
 		return uuid.Nil, err
 	}
 
@@ -219,9 +233,9 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	}
 	defer tx.Rollback() //nolint:errcheck
 
-	// Only verify ownership for references being set to a concrete id; clearing
-	// (explicit null) or omitting them needs no check.
-	if err := assertRefsOwned(tx, userID,
+	// Only verify existence for shared references being set to a concrete id;
+	// clearing (explicit null) or omitting them needs no check.
+	if err := assertSharedRefsExist(tx,
 		optRefArg(patch.BrandID), optRefArg(patch.PlatformID), optRefArg(patch.BrokerID)); err != nil {
 		return err
 	}
@@ -269,9 +283,6 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	}
 	if patch.Link.Present {
 		ub = ub.Set("link", patch.Link.Value)
-	}
-	if patch.PaymentMethod.Present {
-		ub = ub.Set("payment_method", patch.PaymentMethod.Value)
 	}
 	if patch.Note.Present {
 		ub = ub.Set("note", patch.Note.Value)
@@ -325,6 +336,11 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	}
 	if patch.TagIDs.Present {
 		if err := setLinks(tx, tagLinkTable, "purchase_id", id, userID, patch.TagIDs.Value, KindTag); err != nil {
+			return err
+		}
+	}
+	if patch.PaymentMethodIDs.Present {
+		if err := setSharedLinks(tx, paymentMethodLinkTable, "purchase_id", id, patch.PaymentMethodIDs.Value, KindPaymentMethod); err != nil {
 			return err
 		}
 	}
@@ -391,7 +407,7 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 	return stats, rows.Err()
 }
 
-// --- References --------------------------------------------------------------
+// --- Private references (categories, tags) -----------------------------------
 
 func (r *PostgresRepository) CreateReference(userID uuid.UUID, ref Reference) (uuid.UUID, error) {
 	id := uuid.New()
@@ -501,6 +517,258 @@ func (r *PostgresRepository) selectReferenceID(userID uuid.UUID, kind, name stri
 		userID, kind, name,
 	).Scan(&id)
 	return id, err
+}
+
+// --- Shared references (brands, platforms, brokers, payment methods) ----------
+//
+// These form a single application-wide catalog: not user-scoped, uniqueness on
+// (kind, lower(name)). Any user may find-or-create (ResolveSharedReference); full
+// CRUD is reserved to admins.
+
+func (r *PostgresRepository) ListSharedReferences(kind string) ([]SharedReference, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(sharedRefFields...).
+		From(sharedRefTable).
+		Where(sq.Eq{"kind": kind}).
+		OrderBy("lower(name) asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[SharedReference](rows)
+}
+
+func (r *PostgresRepository) CreateSharedReference(ref SharedReference) (uuid.UUID, error) {
+	id := uuid.New()
+	now := utils.GetNowTZ()
+	_, err := dbutils.NewStatement(r.conn).
+		Insert(sharedRefTable).
+		Columns(sharedRefFields...).
+		Values(id, ref.Kind, ref.Name, now, now).
+		Exec()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return id, nil
+}
+
+func (r *PostgresRepository) UpdateSharedReference(ref SharedReference) error {
+	result, err := dbutils.NewStatement(r.conn).
+		Update(sharedRefTable).
+		Set("name", ref.Name).
+		Set("updated_at", utils.GetNowTZ()).
+		Where(sq.Eq{"id": ref.ID}).
+		Exec()
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrSharedReferenceNotFound
+	}
+	return nil
+}
+
+func (r *PostgresRepository) DeleteSharedReference(id uuid.UUID) error {
+	result, err := dbutils.NewStatement(r.conn).
+		Delete(sharedRefTable).
+		Where(sq.Eq{"id": id}).
+		Exec()
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrSharedReferenceNotFound
+	}
+	return nil
+}
+
+// ResolveSharedReference returns the id of the (kind, name) shared reference,
+// creating it if missing. Matching is case-insensitive, consistent with the
+// unique index idx_shared_references_unique on (kind, lower(name)). This is the
+// crowd-source entry point: any user contributes to the shared catalog by name.
+func (r *PostgresRepository) ResolveSharedReference(kind, name string) (uuid.UUID, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return uuid.Nil, ErrSharedReferenceNameRequired
+	}
+
+	// Fast path: already exists.
+	id, err := r.selectSharedReferenceID(kind, name)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, err
+	}
+
+	// Insert; DO NOTHING guards against a concurrent creator.
+	now := utils.GetNowTZ()
+	if _, err := r.conn.Exec(
+		`INSERT INTO `+sharedRefTable+` (id, kind, name, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $4)
+		 ON CONFLICT (kind, lower(name)) DO NOTHING`,
+		uuid.New(), kind, name, now,
+	); err != nil {
+		return uuid.Nil, err
+	}
+
+	// Re-select to get the winning id (ours or the concurrent one).
+	return r.selectSharedReferenceID(kind, name)
+}
+
+// selectSharedReferenceID looks up a shared reference id by (kind, lower(name)).
+func (r *PostgresRepository) selectSharedReferenceID(kind, name string) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := r.conn.QueryRow(
+		`SELECT id FROM `+sharedRefTable+` WHERE kind = $1 AND lower(name) = lower($2)`,
+		kind, name,
+	).Scan(&id)
+	return id, err
+}
+
+// GetSharedReference returns a single shared reference by id.
+func (r *PostgresRepository) GetSharedReference(id uuid.UUID) (SharedReference, bool, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(sharedRefFields...).
+		From(sharedRefTable).
+		Where(sq.Eq{"id": id}).
+		Query()
+	if err != nil {
+		return SharedReference{}, false, err
+	}
+	defer rows.Close()
+	return dbutils.ScanFirstStruct[SharedReference](rows)
+}
+
+// usageCountSQL counts, for a placeholder shared reference id, the purchases and
+// subscriptions referencing it in any role (single-valued FK or payment-method
+// link). A given id has a single kind, so the OR/UNION terms never double count.
+const usageCountSQL = `
+	SELECT
+	  (SELECT count(*) FROM ` + table + ` WHERE brand_id=$1 OR platform_id=$1 OR broker_id=$1)
+	    + (SELECT count(*) FROM ` + paymentMethodLinkTable + ` WHERE reference_id=$1),
+	  (SELECT count(*) FROM ` + subscriptionTable + ` WHERE brand_id=$1 OR platform_id=$1 OR broker_id=$1)
+	    + (SELECT count(*) FROM ` + subPaymentMethodLinkTable + ` WHERE reference_id=$1)`
+
+// SharedReferenceUsage counts the purchases and subscriptions referencing the ref.
+func (r *PostgresRepository) SharedReferenceUsage(id uuid.UUID) (SharedReferenceUsage, error) {
+	var u SharedReferenceUsage
+	err := r.conn.QueryRow(usageCountSQL, id).Scan(&u.PurchaseCount, &u.SubscriptionCount)
+	return u, err
+}
+
+// ListSharedReferencesWithUsage lists a kind's shared references, each with its
+// usage counts, via correlated subqueries (the catalog is small).
+func (r *PostgresRepository) ListSharedReferencesWithUsage(kind string) ([]SharedReferenceWithUsage, error) {
+	rows, err := r.conn.Query(
+		`SELECT s.id, s.kind, s.name, s.updated_at, s.created_at,
+		    (SELECT count(*) FROM `+table+` p WHERE p.brand_id=s.id OR p.platform_id=s.id OR p.broker_id=s.id)
+		      + (SELECT count(*) FROM `+paymentMethodLinkTable+` l WHERE l.reference_id=s.id),
+		    (SELECT count(*) FROM `+subscriptionTable+` ps WHERE ps.brand_id=s.id OR ps.platform_id=s.id OR ps.broker_id=s.id)
+		      + (SELECT count(*) FROM `+subPaymentMethodLinkTable+` sl WHERE sl.reference_id=s.id)
+		 FROM `+sharedRefTable+` s
+		 WHERE s.kind=$1
+		 ORDER BY lower(s.name) asc`,
+		kind,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]SharedReferenceWithUsage, 0)
+	for rows.Next() {
+		var row SharedReferenceWithUsage
+		if err := rows.Scan(&row.ID, &row.Kind, &row.Name, &row.UpdatedAt, &row.CreatedAt,
+			&row.Usage.PurchaseCount, &row.Usage.SubscriptionCount); err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+// MergeSharedReferences repoints every purchase/subscription reference from source
+// onto target (same kind required), then deletes the orphaned source. Idempotent
+// on the single-valued columns; link tables use INSERT-then-DELETE to avoid PK
+// collisions when a parent already links the target.
+func (r *PostgresRepository) MergeSharedReferences(sourceID, targetID uuid.UUID) error {
+	if sourceID == targetID {
+		return ErrSharedReferenceMergeSame
+	}
+
+	tx, err := r.conn.BeginTx(context.Background(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	srcKind, err := scanKind(tx, sourceID)
+	if err != nil {
+		return err
+	}
+	tgtKind, err := scanKind(tx, targetID)
+	if err != nil {
+		return err
+	}
+	if srcKind != tgtKind {
+		return ErrSharedReferenceMergeKind
+	}
+
+	// Single-valued FKs (brand/platform/broker): only the column matching the kind
+	// actually holds source, the others match nothing.
+	for _, col := range []string{"brand_id", "platform_id", "broker_id"} {
+		if _, err := tx.Exec(`UPDATE `+table+` SET `+col+`=$2 WHERE `+col+`=$1`, sourceID, targetID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE `+subscriptionTable+` SET `+col+`=$2 WHERE `+col+`=$1`, sourceID, targetID); err != nil {
+			return err
+		}
+	}
+
+	// Payment-method links (many-to-many): move links to target, skipping any that
+	// already exist, then drop the leftover source links.
+	linkMoves := []struct{ table, parentCol string }{
+		{paymentMethodLinkTable, "purchase_id"},
+		{subPaymentMethodLinkTable, "subscription_id"},
+	}
+	for _, lm := range linkMoves {
+		if _, err := tx.Exec(
+			`INSERT INTO `+lm.table+` (`+lm.parentCol+`, reference_id)
+			 SELECT `+lm.parentCol+`, $2 FROM `+lm.table+` WHERE reference_id=$1
+			 ON CONFLICT DO NOTHING`,
+			sourceID, targetID,
+		); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM `+lm.table+` WHERE reference_id=$1`, sourceID); err != nil {
+			return err
+		}
+	}
+
+	if _, err := tx.Exec(`DELETE FROM `+sharedRefTable+` WHERE id=$1`, sourceID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// scanKind returns the kind of a shared reference, or ErrSharedReferenceNotFound.
+func scanKind(tx *sql.Tx, id uuid.UUID) (string, error) {
+	var kind string
+	err := tx.QueryRow(`SELECT kind FROM `+sharedRefTable+` WHERE id=$1`, id).Scan(&kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrSharedReferenceNotFound
+	}
+	return kind, err
 }
 
 // --- Attachments -------------------------------------------------------------
@@ -731,9 +999,10 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 	for i := range list {
 		list[i].fillComputed()
 		result[i] = PurchaseWithRelations{
-			Purchase:   list[i],
-			Categories: []Reference{},
-			Tags:       []Reference{},
+			Purchase:       list[i],
+			Categories:     []Reference{},
+			Tags:           []Reference{},
+			PaymentMethods: []SharedReference{},
 		}
 		ids[i] = list[i].ID
 	}
@@ -746,6 +1015,10 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		return nil, err
 	}
 	tags, err := r.getLinks(tagLinkTable, "purchase_id", ids)
+	if err != nil {
+		return nil, err
+	}
+	paymentMethods, err := r.getSharedLinks(paymentMethodLinkTable, "purchase_id", ids)
 	if err != nil {
 		return nil, err
 	}
@@ -780,6 +1053,9 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		}
 		if t, ok := tags[result[i].ID]; ok {
 			result[i].Tags = t
+		}
+		if pm, ok := paymentMethods[result[i].ID]; ok {
+			result[i].PaymentMethods = pm
 		}
 	}
 	return result, nil
@@ -886,6 +1162,36 @@ func (r *PostgresRepository) getLinks(linkTable, parentCol string, parentIDs []u
 	return out, nil
 }
 
+// getSharedLinks returns, for the given parent ids, the shared references linked
+// through the given link table, grouped by parent id. Mirrors getLinks but joins
+// shared_references (no user_id / color).
+func (r *PostgresRepository) getSharedLinks(linkTable, parentCol string, parentIDs []uuid.UUID) (map[uuid.UUID][]SharedReference, error) {
+	out := make(map[uuid.UUID][]SharedReference)
+	if len(parentIDs) == 0 {
+		return out, nil
+	}
+	rows, err := dbutils.NewStatement(r.conn).
+		Select("l."+parentCol+" AS parent_id", "s.id", "s.kind", "s.name", "s.updated_at", "s.created_at").
+		From(linkTable + " l").
+		Join(sharedRefTable + " s ON s.id = l.reference_id").
+		Where(sq.Eq{"l." + parentCol: parentIDs}).
+		OrderBy("lower(s.name) asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	links, err := dbutils.ScanAllStruct[sharedRefLink](rows)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range links {
+		out[l.ParentID] = append(out[l.ParentID], l.SharedReference)
+	}
+	return out, nil
+}
+
 // nullString maps an empty string to a SQL NULL so optional text columns stay
 // NULL rather than being stored as empty strings.
 func nullString(s string) interface{} {
@@ -905,9 +1211,11 @@ func optRefArg(o utils.Optional[*uuid.UUID]) *uuid.UUID {
 	return nil
 }
 
-// assertRefsOwned verifies that each provided single-valued reference exists,
-// belongs to the user and has the expected kind. Nil references are skipped.
-func assertRefsOwned(tx *sql.Tx, userID uuid.UUID, brand, platform, broker *uuid.UUID) error {
+// assertSharedRefsExist verifies that each provided single-valued shared
+// reference exists in the global catalog and has the expected kind. Nil
+// references are skipped. Unlike the former per-user check, there is no ownership:
+// the catalog is application-wide.
+func assertSharedRefsExist(tx *sql.Tx, brand, platform, broker *uuid.UUID) error {
 	checks := []struct {
 		id   *uuid.UUID
 		kind string
@@ -922,8 +1230,8 @@ func assertRefsOwned(tx *sql.Tx, userID uuid.UUID, brand, platform, broker *uuid
 		}
 		var exists bool
 		if err := tx.QueryRow(
-			`SELECT EXISTS(SELECT 1 FROM purchase_references WHERE id=$1 AND user_id=$2 AND kind=$3)`,
-			*c.id, userID, c.kind,
+			`SELECT EXISTS(SELECT 1 FROM `+sharedRefTable+` WHERE id=$1 AND kind=$2)`,
+			*c.id, c.kind,
 		).Scan(&exists); err != nil {
 			return err
 		}
@@ -951,6 +1259,27 @@ func setLinks(tx *sql.Tx, linkTable, parentCol string, parentID, userID uuid.UUI
 			 SELECT $1, id FROM purchase_references WHERE id=$2 AND user_id=$3 AND kind=$4
 			 ON CONFLICT DO NOTHING`,
 			parentID, rid, userID, kind,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// setSharedLinks replaces the shared-reference links of a parent row (a purchase
+// or a subscription) in the given link table. Mirrors setLinks but validates the
+// ids against the global shared_references catalog (no ownership): only refs of
+// the given kind are linked, foreign/wrong-kind ids are silently ignored.
+func setSharedLinks(tx *sql.Tx, linkTable, parentCol string, parentID uuid.UUID, refIDs []uuid.UUID, kind string) error {
+	if _, err := tx.Exec(`DELETE FROM `+linkTable+` WHERE `+parentCol+`=$1`, parentID); err != nil {
+		return err
+	}
+	for _, rid := range refIDs {
+		if _, err := tx.Exec(
+			`INSERT INTO `+linkTable+` (`+parentCol+`, reference_id)
+			 SELECT $1, id FROM `+sharedRefTable+` WHERE id=$2 AND kind=$3
+			 ON CONFLICT DO NOTHING`,
+			parentID, rid, kind,
 		); err != nil {
 			return err
 		}

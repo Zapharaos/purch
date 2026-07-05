@@ -134,10 +134,9 @@ type Purchase struct {
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" db:"expected_refund_at" swaggertype:"string" format:"date"`
 	RefundedAt       *time.Time `json:"refundedAt,omitempty" db:"refunded_at"`
 
-	OrderNumber   string `json:"orderNumber" db:"order_number"`
-	Link          string `json:"link" db:"link"`
-	PaymentMethod string `json:"paymentMethod" db:"payment_method"`
-	Note          string `json:"note" db:"note"`
+	OrderNumber string `json:"orderNumber" db:"order_number"`
+	Link        string `json:"link" db:"link"`
+	Note        string `json:"note" db:"note"`
 
 	// SubscriptionID is set on purchases auto-generated from a subscription.
 	SubscriptionID *uuid.UUID `json:"subscriptionId,omitempty" db:"subscription_id"`
@@ -293,15 +292,16 @@ func (in PurchaseRefundInput) IsValid() (bool, error) {
 }
 
 // PurchaseWithRelations is a Purchase together with its items, adjustments,
-// refunds and linked categories and tags. It is the shape returned by the read
-// endpoints.
+// refunds, linked categories/tags and its shared payment methods. It is the shape
+// returned by the read endpoints.
 type PurchaseWithRelations struct {
 	Purchase
-	Items       []PurchaseItem       `json:"items"`
-	Adjustments []PurchaseAdjustment `json:"adjustments"`
-	Refunds     []PurchaseRefund     `json:"refunds"`
-	Categories  []Reference          `json:"categories"`
-	Tags        []Reference          `json:"tags"`
+	Items          []PurchaseItem       `json:"items"`
+	Adjustments    []PurchaseAdjustment `json:"adjustments"`
+	Refunds        []PurchaseRefund     `json:"refunds"`
+	Categories     []Reference          `json:"categories"`
+	Tags           []Reference          `json:"tags"`
+	PaymentMethods []SharedReference    `json:"paymentMethods"`
 }
 
 // PurchaseItemInput is one article in a create/patch payload.
@@ -348,16 +348,16 @@ type PurchaseInput struct {
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" swaggertype:"string" format:"date"`
 	RefundedAt       *time.Time `json:"refundedAt"`
 
-	OrderNumber   string `json:"orderNumber"`
-	Link          string `json:"link"`
-	PaymentMethod string `json:"paymentMethod"`
-	Note          string `json:"note"`
+	OrderNumber string `json:"orderNumber"`
+	Link        string `json:"link"`
+	Note        string `json:"note"`
 
 	Items       []PurchaseItemInput       `json:"items"`
 	Adjustments []PurchaseAdjustmentInput `json:"adjustments"`
 
-	CategoryIDs []uuid.UUID `json:"categoryIds"`
-	TagIDs      []uuid.UUID `json:"tagIds"`
+	CategoryIDs      []uuid.UUID `json:"categoryIds"`
+	TagIDs           []uuid.UUID `json:"tagIds"`
+	PaymentMethodIDs []uuid.UUID `json:"paymentMethodIds"`
 
 	// SubscriptionID is set by the subscription generator; not part of the public
 	// create payload.
@@ -465,10 +465,9 @@ type PurchasePatch struct {
 	ExpectedRefundAt utils.Optional[utils.Date] `json:"expectedRefundAt" swaggertype:"string" format:"date"`
 	RefundedAt       utils.Optional[*time.Time] `json:"refundedAt" swaggertype:"string" format:"date-time"`
 
-	OrderNumber   utils.Optional[string] `json:"orderNumber" swaggertype:"string"`
-	Link          utils.Optional[string] `json:"link" swaggertype:"string"`
-	PaymentMethod utils.Optional[string] `json:"paymentMethod" swaggertype:"string"`
-	Note          utils.Optional[string] `json:"note" swaggertype:"string"`
+	OrderNumber utils.Optional[string] `json:"orderNumber" swaggertype:"string"`
+	Link        utils.Optional[string] `json:"link" swaggertype:"string"`
+	Note        utils.Optional[string] `json:"note" swaggertype:"string"`
 
 	// Items/Adjustments replace the whole breakdown as a unit. Adjustments'
 	// ItemIndex references Items in the same payload, so when Adjustments is
@@ -476,8 +475,9 @@ type PurchasePatch struct {
 	Items       utils.Optional[[]PurchaseItemInput]       `json:"items" swaggertype:"array,object"`
 	Adjustments utils.Optional[[]PurchaseAdjustmentInput] `json:"adjustments" swaggertype:"array,object"`
 
-	CategoryIDs utils.Optional[[]uuid.UUID] `json:"categoryIds" swaggertype:"array,string"`
-	TagIDs      utils.Optional[[]uuid.UUID] `json:"tagIds" swaggertype:"array,string"`
+	CategoryIDs      utils.Optional[[]uuid.UUID] `json:"categoryIds" swaggertype:"array,string"`
+	TagIDs           utils.Optional[[]uuid.UUID] `json:"tagIds" swaggertype:"array,string"`
+	PaymentMethodIDs utils.Optional[[]uuid.UUID] `json:"paymentMethodIds" swaggertype:"array,string"`
 }
 
 // IsValid validates the subset of fields provided in a patch. Note that status

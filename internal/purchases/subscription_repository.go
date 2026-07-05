@@ -11,9 +11,10 @@ import (
 )
 
 const (
-	subscriptionTable    = "purchase_subscriptions"
-	subCategoryLinkTable = "subscription_category_links"
-	subTagLinkTable      = "subscription_tag_links"
+	subscriptionTable         = "purchase_subscriptions"
+	subCategoryLinkTable      = "subscription_category_links"
+	subTagLinkTable           = "subscription_tag_links"
+	subPaymentMethodLinkTable = "subscription_payment_method_links"
 )
 
 // maxOccurrencesPerRun caps how many purchases a single subscription may generate
@@ -23,7 +24,7 @@ const maxOccurrencesPerRun = 120
 var subscriptionFields = []string{
 	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "currency",
 	"amount_cents", "retail_price_cents", "cashback_cents", "interval_unit", "interval_count",
-	"next_occurrence_at", "end_at", "active", "payment_method", "link", "note",
+	"next_occurrence_at", "end_at", "active", "link", "note",
 	"last_generated_at", "updated_at", "created_at",
 }
 
@@ -46,7 +47,7 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 	}
 	defer tx.Rollback() //nolint:errcheck
 
-	if err := assertRefsOwned(tx, userID, in.BrandID, in.PlatformID, in.BrokerID); err != nil {
+	if err := assertSharedRefsExist(tx, in.BrandID, in.PlatformID, in.BrokerID); err != nil {
 		return uuid.Nil, err
 	}
 	if _, err := dbutils.NewTransactionStatement(tx).
@@ -54,7 +55,7 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 		Columns(subscriptionFields...).
 		Values(id, userID, in.Label, in.BrandID, in.PlatformID, in.BrokerID, in.Currency,
 			in.AmountCents, in.RetailPriceCents, in.CashbackCents, in.IntervalUnit, in.IntervalCount,
-			in.NextOccurrenceAt, in.EndAt, activeOrDefault(in.Active), in.PaymentMethod, in.Link, in.Note,
+			in.NextOccurrenceAt, in.EndAt, activeOrDefault(in.Active), in.Link, in.Note,
 			utils.Date{}, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
@@ -63,6 +64,9 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 		return uuid.Nil, err
 	}
 	if err := setLinks(tx, subTagLinkTable, "subscription_id", id, userID, in.TagIDs, KindTag); err != nil {
+		return uuid.Nil, err
+	}
+	if err := setSharedLinks(tx, subPaymentMethodLinkTable, "subscription_id", id, in.PaymentMethodIDs, KindPaymentMethod); err != nil {
 		return uuid.Nil, err
 	}
 	return id, tx.Commit()
@@ -122,7 +126,7 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 	}
 	defer tx.Rollback() //nolint:errcheck
 
-	if err := assertRefsOwned(tx, userID, in.BrandID, in.PlatformID, in.BrokerID); err != nil {
+	if err := assertSharedRefsExist(tx, in.BrandID, in.PlatformID, in.BrokerID); err != nil {
 		return err
 	}
 	result, err := dbutils.NewTransactionStatement(tx).
@@ -140,7 +144,6 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 		Set("next_occurrence_at", in.NextOccurrenceAt).
 		Set("end_at", in.EndAt).
 		Set("active", activeOrDefault(in.Active)).
-		Set("payment_method", in.PaymentMethod).
 		Set("link", in.Link).
 		Set("note", in.Note).
 		Set("updated_at", now).
@@ -156,6 +159,9 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 		return err
 	}
 	if err := setLinks(tx, subTagLinkTable, "subscription_id", id, userID, in.TagIDs, KindTag); err != nil {
+		return err
+	}
+	if err := setSharedLinks(tx, subPaymentMethodLinkTable, "subscription_id", id, in.PaymentMethodIDs, KindPaymentMethod); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -292,6 +298,7 @@ func (r *PostgresRepository) loadSubRelations(subs []Subscription) error {
 		ids[i] = subs[i].ID
 		subs[i].Categories = []Reference{}
 		subs[i].Tags = []Reference{}
+		subs[i].PaymentMethods = []SharedReference{}
 	}
 	cats, err := r.getLinks(subCategoryLinkTable, "subscription_id", ids)
 	if err != nil {
@@ -301,12 +308,19 @@ func (r *PostgresRepository) loadSubRelations(subs []Subscription) error {
 	if err != nil {
 		return err
 	}
+	paymentMethods, err := r.getSharedLinks(subPaymentMethodLinkTable, "subscription_id", ids)
+	if err != nil {
+		return err
+	}
 	for i := range subs {
 		if c, ok := cats[subs[i].ID]; ok {
 			subs[i].Categories = c
 		}
 		if t, ok := tags[subs[i].ID]; ok {
 			subs[i].Tags = t
+		}
+		if pm, ok := paymentMethods[subs[i].ID]; ok {
+			subs[i].PaymentMethods = pm
 		}
 	}
 	return nil

@@ -22,7 +22,7 @@ type Repository interface {
 	Delete(userID, id uuid.UUID) error
 	Stats(userID uuid.UUID, filter ListFilter) (Stats, error)
 
-	// --- References (brands, platforms, brokers, categories, tags) ---
+	// --- Private references (categories, tags) ---
 
 	CreateReference(userID uuid.UUID, ref Reference) (uuid.UUID, error)
 	ListReferences(userID uuid.UUID, kind string) ([]Reference, error)
@@ -32,6 +32,35 @@ type Repository interface {
 	// name (case-insensitive), creating it if it does not exist yet. Used to accept
 	// references by name (e.g. from the MCP tools).
 	ResolveReference(userID uuid.UUID, kind, name string) (uuid.UUID, error)
+
+	// --- Shared references (brands, platforms, brokers, payment methods) ---
+	//
+	// Application-wide catalog, not user-scoped. Any user may find-or-create via
+	// ResolveSharedReference; full CRUD is admin-only.
+
+	ListSharedReferences(kind string) ([]SharedReference, error)
+	CreateSharedReference(ref SharedReference) (uuid.UUID, error)
+	UpdateSharedReference(ref SharedReference) error
+	DeleteSharedReference(id uuid.UUID) error
+	// ResolveSharedReference returns the id of the shared reference of the given
+	// kind and name (case-insensitive), creating it in the global catalog if it
+	// does not exist yet.
+	ResolveSharedReference(kind, name string) (uuid.UUID, error)
+
+	// --- Shared references: admin observability & manipulation ---
+
+	// GetSharedReference returns a single shared reference by id.
+	GetSharedReference(id uuid.UUID) (SharedReference, bool, error)
+	// SharedReferenceUsage counts the purchases and subscriptions referencing the
+	// given shared reference (in any role).
+	SharedReferenceUsage(id uuid.UUID) (SharedReferenceUsage, error)
+	// ListSharedReferencesWithUsage lists a kind's shared references, each with its
+	// usage counts (admin catalog view).
+	ListSharedReferencesWithUsage(kind string) ([]SharedReferenceWithUsage, error)
+	// MergeSharedReferences repoints every purchase/subscription reference from
+	// sourceID onto targetID (both must share the same kind), then deletes the now
+	// orphaned source. Used to deduplicate the crowd-sourced catalog.
+	MergeSharedReferences(sourceID, targetID uuid.UUID) error
 
 	// --- Attachments ---
 

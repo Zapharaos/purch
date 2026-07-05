@@ -16,6 +16,9 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/references", func(r chi.Router) {
 			r.Group(router.buildReferences())
 		})
+		r.Route("/shared-references", func(r chi.Router) {
+			r.Group(router.buildSharedReferences())
+		})
 		r.Route("/subscriptions", func(r chi.Router) {
 			r.Group(router.buildSubscriptions())
 		})
@@ -67,14 +70,24 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 	}
 }
 
-// buildReferences contains CRUD routes for the reusable references (brands,
-// platforms, brokers, categories, tags) used to annotate purchases.
+// buildReferences contains CRUD routes for the private, user-scoped references
+// (categories, tags) used to annotate purchases.
 func (router *Router) buildReferences() func(r chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/{kind}", handlers.ListReferences)
 		r.Post("/{kind}", handlers.CreateReference)
 		r.Put("/{kind}/{id}", handlers.UpdateReference)
 		r.Delete("/{kind}/{id}", handlers.DeleteReference)
+	}
+}
+
+// buildSharedReferences exposes the application-wide shared catalog (brands,
+// platforms, brokers, payment methods) to any authenticated user: listing for
+// autocomplete and find-or-create (crowd-source). Full CRUD lives under /admin.
+func (router *Router) buildSharedReferences() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/{kind}", handlers.ListSharedReferences)
+		r.Post("/{kind}", handlers.ResolveSharedReference)
 	}
 }
 
