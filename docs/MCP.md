@@ -122,13 +122,19 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `purchase_list` | Search/list with filters, sort, pagination. `query` also searches document text (see below) | `statuses[]`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `dateFrom`, `dateTo`, `minPriceCents`, `maxPriceCents`, `refunded`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
+| `purchase_list` | Search/list with filters, sort, pagination. `query` is a broad free-text search (see below) | `statuses[]`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `dateFrom`, `dateTo`, `minPriceCents`, `maxPriceCents`, `refunded`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
 | `purchase_get` | Fetch one purchase with relations | `id` |
 | `purchase_create` | Create a purchase | `purchasedAt` (required), `label`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `currency`, `priceCents`, `retailPriceCents`, `cashbackCents`, `refundedCents`, `status`, `expectedRefundAt`, `orderNumber`, `link`, `paymentMethod`, `note` |
 | `purchase_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears a brand/platform/broker; `categories`/`tags` replace the whole set (`[]` clears) |
 | `purchase_delete` | Soft-delete | `id` |
 | `purchase_stats` | Aggregate totals over the same filters as list | same filter args as `purchase_list` (pagination/sort ignored) |
 | `purchase_vocabulary` | List valid statuses / kinds / types / sort fields | — |
+
+**Free-text `query`:** a single broad search across the label, order number, note,
+link, payment method, **reference names** (brand/platform/broker/category/tag) and the
+**extracted text of attached documents**. So `query: "amazon"` finds purchases whose brand
+is Amazon *and* those whose invoice merely mentions it. Everything else (status, dates, price
+range, refunded, reference ids) stays in the dedicated structured filters, combined with `AND`.
 
 **Status workflow:** `ordered → paid → received → cashback_requested → refunded →
 closed`, plus `cancelled` and `disputed`. Setting the status to `refunded` without

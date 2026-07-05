@@ -35,7 +35,7 @@ type purchaseListInput struct {
 	MinPriceCents *int64   `json:"minPriceCents,omitempty" jsonschema:"Minimum price paid, in cents"`
 	MaxPriceCents *int64   `json:"maxPriceCents,omitempty" jsonschema:"Maximum price paid, in cents"`
 	Refunded      *bool    `json:"refunded,omitempty" jsonschema:"true = only refunded (refunded > 0); false = only not refunded"`
-	Query         string   `json:"query,omitempty" jsonschema:"Free-text search over label, order number, note, and the extracted text content of attached documents (e.g. invoice PDFs)"`
+	Query         string   `json:"query,omitempty" jsonschema:"Free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), and the extracted text content of attached documents (e.g. invoice PDFs)"`
 	SortBy        string   `json:"sortBy,omitempty" jsonschema:"Sort field: purchasedAt, createdAt, priceCents, cashbackCents or status (default purchasedAt)"`
 	SortDir       string   `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
 	Limit         uint64   `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
@@ -347,7 +347,7 @@ func toolPurchaseVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ stru
 			purchases.AttachmentCashbackProof, purchases.AttachmentOther,
 		},
 		SortFields: []string{"purchasedAt", "createdAt", "priceCents", "cashbackCents", "status"},
-		Notes:      "All monetary amounts are integer cents. Dates are YYYY-MM-DD. References (brand/platform/broker/category/tag) are passed by name and auto-created. The purchase_list `query` also searches the extracted text of attached documents (invoices, receipts), so you can find a purchase by content that only appears inside its files.",
+		Notes:      "All monetary amounts are integer cents. Dates are YYYY-MM-DD. References (brand/platform/broker/category/tag) are passed by name and auto-created. The purchase_list `query` is a broad free-text search: it matches the label, order number, note, link, payment method, reference names, and the extracted text of attached documents (invoices, receipts) — so you can find a purchase by its brand, or by content that only appears inside its files. Structured filters (status, dates, price range, refunded, reference ids) remain separate from `query`.",
 	}, nil
 }
 

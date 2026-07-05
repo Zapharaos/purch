@@ -116,6 +116,9 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 			sq.ILike{"label": like},
 			sq.ILike{"order_number": like},
 			sq.ILike{"note": like},
+			sq.ILike{"link": like},
+			sq.ILike{"payment_method": like},
+			refNameSubquery(userID, s),
 			docTextSubquery(userID, s),
 		})
 	}
@@ -127,6 +130,22 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	}
 
 	return conds
+}
+
+// refNameSubquery matches purchases that reference — in any role (brand, platform,
+// broker, category or tag) — a reference whose name contains the query. A single
+// correlated EXISTS scans the (small) set of name-matching references and checks
+// whether any is linked to the current purchase. Correlates on the unaliased
+// primary table (see conditions).
+func refNameSubquery(userID uuid.UUID, q string) sq.Sqlizer {
+	like := "%" + q + "%"
+	return sq.Expr(
+		"EXISTS (SELECT 1 FROM "+refTable+" r WHERE r.user_id = ? AND r.name ILIKE ? AND ("+
+			"r.id = "+table+".brand_id OR r.id = "+table+".platform_id OR r.id = "+table+".broker_id"+
+			" OR r.id IN (SELECT reference_id FROM "+categoryLinkTable+" WHERE purchase_id = "+table+".id)"+
+			" OR r.id IN (SELECT reference_id FROM "+tagLinkTable+" WHERE purchase_id = "+table+".id)))",
+		userID, like,
+	)
 }
 
 // docTextSubquery matches purchases having an attachment whose extracted text
