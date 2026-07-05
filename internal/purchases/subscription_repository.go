@@ -14,7 +14,6 @@ import (
 
 const (
 	subscriptionTable         = "purchase_subscriptions"
-	subCategoryLinkTable      = "subscription_category_links"
 	subTagLinkTable           = "subscription_tag_links"
 	subPaymentMethodLinkTable = "subscription_payment_method_links"
 )
@@ -24,7 +23,7 @@ const (
 const maxOccurrencesPerRun = 120
 
 var subscriptionFields = []string{
-	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "currency",
+	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "category_id", "currency",
 	"amount_cents", "retail_price_cents", "cashback_cents", "interval_unit", "interval_count",
 	"next_occurrence_at", "end_at", "active", "link", "note",
 	"last_generated_at", "updated_at", "created_at",
@@ -52,17 +51,17 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 	if err := assertSharedRefsExist(tx, in.BrandID, in.PlatformID, in.BrokerID); err != nil {
 		return uuid.Nil, err
 	}
+	if err := assertUserRefExists(tx, userID, in.CategoryID, KindCategory); err != nil {
+		return uuid.Nil, err
+	}
 	if _, err := dbutils.NewTransactionStatement(tx).
 		Insert(subscriptionTable).
 		Columns(subscriptionFields...).
-		Values(id, userID, in.Label, in.BrandID, in.PlatformID, in.BrokerID, in.Currency,
+		Values(id, userID, in.Label, in.BrandID, in.PlatformID, in.BrokerID, in.CategoryID, in.Currency,
 			in.AmountCents, in.RetailPriceCents, in.CashbackCents, in.IntervalUnit, in.IntervalCount,
 			in.NextOccurrenceAt, in.EndAt, activeOrDefault(in.Active), in.Link, in.Note,
 			utils.Date{}, now, now).
 		Exec(); err != nil {
-		return uuid.Nil, err
-	}
-	if err := setLinks(tx, subCategoryLinkTable, "subscription_id", id, userID, in.CategoryIDs, KindCategory); err != nil {
 		return uuid.Nil, err
 	}
 	if err := setLinks(tx, subTagLinkTable, "subscription_id", id, userID, in.TagIDs, KindTag); err != nil {
@@ -202,12 +201,16 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 	if err := assertSharedRefsExist(tx, in.BrandID, in.PlatformID, in.BrokerID); err != nil {
 		return err
 	}
+	if err := assertUserRefExists(tx, userID, in.CategoryID, KindCategory); err != nil {
+		return err
+	}
 	result, err := dbutils.NewTransactionStatement(tx).
 		Update(subscriptionTable).
 		Set("label", in.Label).
 		Set("brand_id", in.BrandID).
 		Set("platform_id", in.PlatformID).
 		Set("broker_id", in.BrokerID).
+		Set("category_id", in.CategoryID).
 		Set("currency", in.Currency).
 		Set("amount_cents", in.AmountCents).
 		Set("retail_price_cents", in.RetailPriceCents).
@@ -227,9 +230,6 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 	}
 	if err := dbutils.CheckRowAffected(result, 1); err != nil {
 		return ErrSubscriptionNotFound
-	}
-	if err := setLinks(tx, subCategoryLinkTable, "subscription_id", id, userID, in.CategoryIDs, KindCategory); err != nil {
-		return err
 	}
 	if err := setLinks(tx, subTagLinkTable, "subscription_id", id, userID, in.TagIDs, KindTag); err != nil {
 		return err
@@ -361,7 +361,9 @@ func (r *PostgresRepository) generateOccurrences(sub Subscription, today utils.D
 	return count, nil
 }
 
-// loadSubRelations fills the Categories/Tags of the given subscriptions in place.
+// loadSubRelations fills the Tags/PaymentMethods of the given subscriptions in
+// place. The single category lives on the subscription row (category_id), so it is
+// not loaded here.
 func (r *PostgresRepository) loadSubRelations(subs []Subscription) error {
 	if len(subs) == 0 {
 		return nil
@@ -369,13 +371,8 @@ func (r *PostgresRepository) loadSubRelations(subs []Subscription) error {
 	ids := make([]uuid.UUID, len(subs))
 	for i := range subs {
 		ids[i] = subs[i].ID
-		subs[i].Categories = []Reference{}
 		subs[i].Tags = []Reference{}
 		subs[i].PaymentMethods = []SharedReference{}
-	}
-	cats, err := r.getLinks(subCategoryLinkTable, "subscription_id", ids)
-	if err != nil {
-		return err
 	}
 	tags, err := r.getLinks(subTagLinkTable, "subscription_id", ids)
 	if err != nil {
@@ -386,9 +383,6 @@ func (r *PostgresRepository) loadSubRelations(subs []Subscription) error {
 		return err
 	}
 	for i := range subs {
-		if c, ok := cats[subs[i].ID]; ok {
-			subs[i].Categories = c
-		}
 		if t, ok := tags[subs[i].ID]; ok {
 			subs[i].Tags = t
 		}

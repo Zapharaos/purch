@@ -121,6 +121,9 @@ type Purchase struct {
 	BrandID    *uuid.UUID `json:"brandId,omitempty" db:"brand_id"`
 	PlatformID *uuid.UUID `json:"platformId,omitempty" db:"platform_id"`
 	BrokerID   *uuid.UUID `json:"brokerId,omitempty" db:"broker_id"`
+	// CategoryID is the purchase's single "collection" (a user-scoped category
+	// reference). Nil means uncategorized.
+	CategoryID *uuid.UUID `json:"categoryId,omitempty" db:"category_id"`
 	Currency   string     `json:"currency" db:"currency"`
 
 	PriceCents       int64 `json:"priceCents" db:"price_cents"`
@@ -299,7 +302,6 @@ type PurchaseWithRelations struct {
 	Items          []PurchaseItem       `json:"items"`
 	Adjustments    []PurchaseAdjustment `json:"adjustments"`
 	Refunds        []PurchaseRefund     `json:"refunds"`
-	Categories     []Reference          `json:"categories"`
 	Tags           []Reference          `json:"tags"`
 	PaymentMethods []SharedReference    `json:"paymentMethods"`
 }
@@ -324,15 +326,16 @@ type PurchaseAdjustmentInput struct {
 	ItemIndex   *int     `json:"itemIndex"`
 }
 
-// PurchaseInput is the create payload. CategoryIDs / TagIDs reference existing
-// user-owned references of the matching kind; unknown or foreign ids are ignored.
-// Items/Adjustments define the price breakdown; if Items is empty, PriceCents /
-// RetailPriceCents are used as a shorthand to create a single item.
+// PurchaseInput is the create payload. CategoryID (single) / TagIDs reference
+// existing user-owned references of the matching kind. Items/Adjustments define the
+// price breakdown; if Items is empty, PriceCents / RetailPriceCents are used as a
+// shorthand to create a single item.
 type PurchaseInput struct {
 	Label      string     `json:"label"`
 	BrandID    *uuid.UUID `json:"brandId"`
 	PlatformID *uuid.UUID `json:"platformId"`
 	BrokerID   *uuid.UUID `json:"brokerId"`
+	CategoryID *uuid.UUID `json:"categoryId"`
 	Currency   string     `json:"currency"`
 
 	// Shorthand for a single-item purchase; ignored when Items is non-empty.
@@ -355,7 +358,6 @@ type PurchaseInput struct {
 	Items       []PurchaseItemInput       `json:"items"`
 	Adjustments []PurchaseAdjustmentInput `json:"adjustments"`
 
-	CategoryIDs      []uuid.UUID `json:"categoryIds"`
 	TagIDs           []uuid.UUID `json:"tagIds"`
 	PaymentMethodIDs []uuid.UUID `json:"paymentMethodIds"`
 
@@ -452,6 +454,7 @@ type PurchasePatch struct {
 	BrandID    utils.Optional[*uuid.UUID] `json:"brandId" swaggertype:"string" format:"uuid"`
 	PlatformID utils.Optional[*uuid.UUID] `json:"platformId" swaggertype:"string" format:"uuid"`
 	BrokerID   utils.Optional[*uuid.UUID] `json:"brokerId" swaggertype:"string" format:"uuid"`
+	CategoryID utils.Optional[*uuid.UUID] `json:"categoryId" swaggertype:"string" format:"uuid"`
 	Currency   utils.Optional[string]     `json:"currency" swaggertype:"string"`
 
 	// Prices are computed from the items/adjustments breakdown, and refunded is
@@ -475,7 +478,6 @@ type PurchasePatch struct {
 	Items       utils.Optional[[]PurchaseItemInput]       `json:"items" swaggertype:"array,object"`
 	Adjustments utils.Optional[[]PurchaseAdjustmentInput] `json:"adjustments" swaggertype:"array,object"`
 
-	CategoryIDs      utils.Optional[[]uuid.UUID] `json:"categoryIds" swaggertype:"array,string"`
 	TagIDs           utils.Optional[[]uuid.UUID] `json:"tagIds" swaggertype:"array,string"`
 	PaymentMethodIDs utils.Optional[[]uuid.UUID] `json:"paymentMethodIds" swaggertype:"array,string"`
 }
@@ -557,6 +559,7 @@ const (
 	BreakdownByBroker         BreakdownDimension = "broker"
 	BreakdownByBrand          BreakdownDimension = "brand"
 	BreakdownByPlatform       BreakdownDimension = "platform"
+	BreakdownByCategory       BreakdownDimension = "category"
 	BreakdownByCashbackStatus BreakdownDimension = "cashbackStatus"
 )
 

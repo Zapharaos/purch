@@ -129,7 +129,7 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 		})
 	}
 	if len(f.CategoryIDs) > 0 {
-		conds = append(conds, linkSubquery("purchase_category_links", f.CategoryIDs))
+		conds = append(conds, sq.Eq{"category_id": f.CategoryIDs})
 	}
 	if len(f.TagIDs) > 0 {
 		conds = append(conds, linkSubquery("purchase_tag_links", f.TagIDs))
@@ -158,7 +158,7 @@ func refNameSubquery(userID uuid.UUID, q string) sq.Sqlizer {
 	like := "%" + q + "%"
 	return sq.Expr(
 		"EXISTS (SELECT 1 FROM "+refTable+" r WHERE r.user_id = ? AND r.name ILIKE ? AND ("+
-			"r.id IN (SELECT reference_id FROM "+categoryLinkTable+" WHERE purchase_id = "+table+".id)"+
+			"r.id = "+table+".category_id"+
 			" OR r.id IN (SELECT reference_id FROM "+tagLinkTable+" WHERE purchase_id = "+table+".id)))",
 		userID, like,
 	)

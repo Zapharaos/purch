@@ -19,7 +19,6 @@ const (
 	table                  = "purchases"
 	refTable               = "purchase_references"
 	sharedRefTable         = "shared_references"
-	categoryLinkTable      = "purchase_category_links"
 	tagLinkTable           = "purchase_tag_links"
 	paymentMethodLinkTable = "purchase_payment_method_links"
 	attachmentTable        = "purchase_attachments"
@@ -51,7 +50,7 @@ var refundFields = []string{
 // purchaseFields lists every persisted column, in the order used for both SELECT
 // and INSERT. Derived columns (deleted_at) and computed fields are excluded.
 var purchaseFields = []string{
-	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "currency",
+	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "category_id", "currency",
 	"price_cents", "retail_price_cents", "cashback_cents", "refunded_cents",
 	"status", "cashback_status", "purchased_at", "expected_refund_at", "refunded_at",
 	"order_number", "link", "note", "subscription_id", "updated_at", "created_at",
@@ -109,11 +108,14 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 	if err := assertSharedRefsExist(tx, input.BrandID, input.PlatformID, input.BrokerID); err != nil {
 		return uuid.Nil, err
 	}
+	if err := assertUserRefExists(tx, userID, input.CategoryID, KindCategory); err != nil {
+		return uuid.Nil, err
+	}
 
 	if _, err := dbutils.NewTransactionStatement(tx).
 		Insert(table).
 		Columns(purchaseFields...).
-		Values(id, userID, input.Label, input.BrandID, input.PlatformID, input.BrokerID,
+		Values(id, userID, input.Label, input.BrandID, input.PlatformID, input.BrokerID, input.CategoryID,
 			input.Currency, input.PriceCents, input.RetailPriceCents, input.CashbackCents, input.RefundedCents,
 			input.Status, input.CashbackStatus, input.PurchasedAt, input.ExpectedRefundAt, input.RefundedAt,
 			input.OrderNumber, input.Link, input.Note, input.SubscriptionID, now, now).
@@ -147,9 +149,6 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 		}
 	}
 
-	if err := setLinks(tx, categoryLinkTable, "purchase_id", id, userID, input.CategoryIDs, KindCategory); err != nil {
-		return uuid.Nil, err
-	}
 	if err := setLinks(tx, tagLinkTable, "purchase_id", id, userID, input.TagIDs, KindTag); err != nil {
 		return uuid.Nil, err
 	}
@@ -249,6 +248,11 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 		optRefArg(patch.BrandID), optRefArg(patch.PlatformID), optRefArg(patch.BrokerID)); err != nil {
 		return err
 	}
+	if patch.CategoryID.Present {
+		if err := assertUserRefExists(tx, userID, patch.CategoryID.Value, KindCategory); err != nil {
+			return err
+		}
+	}
 
 	ub := dbutils.NewTransactionStatement(tx).
 		Update(table).
@@ -266,6 +270,9 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	}
 	if patch.BrokerID.Present {
 		ub = ub.Set("broker_id", patch.BrokerID.Value)
+	}
+	if patch.CategoryID.Present {
+		ub = ub.Set("category_id", patch.CategoryID.Value)
 	}
 	if patch.Currency.Present {
 		ub = ub.Set("currency", patch.Currency.Value)
@@ -339,11 +346,6 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 		}
 	}
 
-	if patch.CategoryIDs.Present {
-		if err := setLinks(tx, categoryLinkTable, "purchase_id", id, userID, patch.CategoryIDs.Value, KindCategory); err != nil {
-			return err
-		}
-	}
 	if patch.TagIDs.Present {
 		if err := setLinks(tx, tagLinkTable, "purchase_id", id, userID, patch.TagIDs.Value, KindTag); err != nil {
 			return err
@@ -424,15 +426,25 @@ var breakdownKeyExpr = map[BreakdownDimension]string{
 	BreakdownByBroker:         "broker_id::text",
 	BreakdownByBrand:          "brand_id::text",
 	BreakdownByPlatform:       "platform_id::text",
+	BreakdownByCategory:       "category_id::text",
 	BreakdownByCashbackStatus: "cashback_status",
 }
 
-// breakdownIsRef marks dimensions whose keys are shared_reference ids, so their
-// buckets get a human-readable Label resolved from the shared catalog.
-var breakdownIsRef = map[BreakdownDimension]bool{
-	BreakdownByBroker:   true,
-	BreakdownByBrand:    true,
-	BreakdownByPlatform: true,
+// refSource tells how to resolve a reference-keyed dimension's bucket labels:
+// which table holds the names, and whether it is user-scoped (private categories)
+// or an application-wide catalog (shared brand/platform/broker).
+type refSource struct {
+	table      string
+	userScoped bool
+}
+
+// breakdownRefSource marks dimensions whose keys are reference ids, so their
+// buckets get a human-readable Label resolved from the matching table.
+var breakdownRefSource = map[BreakdownDimension]refSource{
+	BreakdownByBroker:   {sharedRefTable, false},
+	BreakdownByBrand:    {sharedRefTable, false},
+	BreakdownByPlatform: {sharedRefTable, false},
+	BreakdownByCategory: {refTable, true},
 }
 
 func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim BreakdownDimension) (Breakdown, error) {
@@ -477,8 +489,8 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 		return Breakdown{}, err
 	}
 
-	if breakdownIsRef[dim] {
-		if err := r.labelBreakdownBuckets(b.Buckets); err != nil {
+	if src, ok := breakdownRefSource[dim]; ok {
+		if err := r.labelBreakdownBuckets(userID, b.Buckets, src); err != nil {
 			return Breakdown{}, err
 		}
 	}
@@ -576,7 +588,7 @@ func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter
 // each with its share of the currency total, plus an aggregated "others" remainder.
 // Built on top of Breakdown, so the same filters apply.
 func (r *PostgresRepository) Concentration(userID uuid.UUID, filter ListFilter, dim BreakdownDimension, topN int) (Concentration, error) {
-	if !breakdownIsRef[dim] {
+	if _, ok := breakdownRefSource[dim]; !ok {
 		return Concentration{}, ErrBreakdownDimensionInvalid
 	}
 	if topN <= 0 {
@@ -640,9 +652,10 @@ func (r *PostgresRepository) Concentration(userID uuid.UUID, filter ListFilter, 
 	return result, nil
 }
 
-// labelBreakdownBuckets fills the Label of reference-keyed buckets with the shared
-// reference name, in a single round-trip. Unknown/NULL keys keep an empty label.
-func (r *PostgresRepository) labelBreakdownBuckets(buckets []BreakdownBucket) error {
+// labelBreakdownBuckets fills the Label of reference-keyed buckets with the
+// reference name, in a single round-trip. For a user-scoped source the lookup is
+// constrained to the user's own references. Unknown/NULL keys keep an empty label.
+func (r *PostgresRepository) labelBreakdownBuckets(userID uuid.UUID, buckets []BreakdownBucket, src refSource) error {
 	ids := make([]uuid.UUID, 0, len(buckets))
 	for _, bk := range buckets {
 		if bk.Key == "" {
@@ -656,10 +669,14 @@ func (r *PostgresRepository) labelBreakdownBuckets(buckets []BreakdownBucket) er
 		return nil
 	}
 
+	where := sq.Eq{"id": ids}
+	if src.userScoped {
+		where["user_id"] = userID
+	}
 	rows, err := dbutils.NewStatement(r.conn).
 		Select("id::text", "name").
-		From(sharedRefTable).
-		Where(sq.Eq{"id": ids}).
+		From(src.table).
+		Where(where).
 		Query()
 	if err != nil {
 		return err
@@ -1353,7 +1370,6 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		list[i].fillComputed()
 		result[i] = PurchaseWithRelations{
 			Purchase:       list[i],
-			Categories:     []Reference{},
 			Tags:           []Reference{},
 			PaymentMethods: []SharedReference{},
 		}
@@ -1363,10 +1379,6 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		return result, nil
 	}
 
-	cats, err := r.getLinks(categoryLinkTable, "purchase_id", ids)
-	if err != nil {
-		return nil, err
-	}
 	tags, err := r.getLinks(tagLinkTable, "purchase_id", ids)
 	if err != nil {
 		return nil, err
@@ -1400,9 +1412,6 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		}
 		if result[i].Refunds == nil {
 			result[i].Refunds = []PurchaseRefund{}
-		}
-		if c, ok := cats[result[i].ID]; ok {
-			result[i].Categories = c
 		}
 		if t, ok := tags[result[i].ID]; ok {
 			result[i].Tags = t
@@ -1591,6 +1600,26 @@ func assertSharedRefsExist(tx *sql.Tx, brand, platform, broker *uuid.UUID) error
 		if !exists {
 			return ErrReferenceNotOwned
 		}
+	}
+	return nil
+}
+
+// assertUserRefExists verifies that a single-valued user-scoped reference (a
+// category) exists, belongs to the user and has the expected kind. A nil id is
+// skipped (clearing the reference). Mirrors assertSharedRefsExist for private refs.
+func assertUserRefExists(tx *sql.Tx, userID uuid.UUID, id *uuid.UUID, kind string) error {
+	if id == nil {
+		return nil
+	}
+	var exists bool
+	if err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM `+refTable+` WHERE id=$1 AND user_id=$2 AND kind=$3)`,
+		*id, userID, kind,
+	).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return ErrReferenceNotOwned
 	}
 	return nil
 }

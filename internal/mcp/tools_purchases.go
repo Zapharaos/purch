@@ -55,7 +55,7 @@ type purchaseCreateInput struct {
 	Brand            string   `json:"brand,omitempty" jsonschema:"Brand name; created automatically if it does not exist"`
 	Platform         string   `json:"platform,omitempty" jsonschema:"Platform/store name; created if new"`
 	Broker           string   `json:"broker,omitempty" jsonschema:"Cashback broker/intermediary name; created if new"`
-	Categories       []string `json:"categories,omitempty" jsonschema:"Category names; created if new"`
+	Category         string   `json:"category,omitempty" jsonschema:"Single category / collection name; created if new"`
 	Tags             []string `json:"tags,omitempty" jsonschema:"Tag names; created if new"`
 	Currency         string   `json:"currency,omitempty" jsonschema:"ISO 4217 currency, 3 letters (default EUR)"`
 	PriceCents       int64    `json:"priceCents,omitempty" jsonschema:"Amount paid, in cents (e.g. 1999 = 19.99)"`
@@ -81,7 +81,7 @@ type purchasePatchInput struct {
 	Brand            *string   `json:"brand,omitempty" jsonschema:"Set brand by name (created if new); empty string clears it"`
 	Platform         *string   `json:"platform,omitempty" jsonschema:"Set platform by name; empty string clears it"`
 	Broker           *string   `json:"broker,omitempty" jsonschema:"Set broker by name; empty string clears it"`
-	Categories       *[]string `json:"categories,omitempty" jsonschema:"Replace the category set with these names; empty array clears all"`
+	Category         *string   `json:"category,omitempty" jsonschema:"Set the category / collection by name (created if new); empty string clears it"`
 	Tags             *[]string `json:"tags,omitempty" jsonschema:"Replace the tag set with these names; empty array clears all"`
 	Currency         *string   `json:"currency,omitempty"`
 	CashbackCents    *int64    `json:"cashbackCents,omitempty" jsonschema:"Expected cashback, in cents"`
@@ -179,7 +179,7 @@ func toolPurchaseList(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchas
 	if err != nil {
 		return nil, purchaseListOutput{}, err
 	}
-	names, err := loadSingleRefNames()
+	names, err := loadSingleRefNames(user.ID)
 	if err != nil {
 		return nil, purchaseListOutput{}, err
 	}
@@ -208,7 +208,7 @@ func toolPurchaseGet(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchase
 	if !found {
 		return nil, purchaseOutput{}, errors.New("purchase not found")
 	}
-	names, err := loadSingleRefNames()
+	names, err := loadSingleRefNames(user.ID)
 	if err != nil {
 		return nil, purchaseOutput{}, err
 	}
@@ -253,7 +253,7 @@ func toolPurchaseCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in purch
 	if input.BrokerID, err = resolveCreateShared(purchases.KindBroker, in.Broker); err != nil {
 		return nil, purchaseOutput{}, err
 	}
-	if input.CategoryIDs, err = resolveCreateMany(user.ID, purchases.KindCategory, in.Categories); err != nil {
+	if input.CategoryID, err = resolveCreate(user.ID, purchases.KindCategory, in.Category); err != nil {
 		return nil, purchaseOutput{}, err
 	}
 	if input.TagIDs, err = resolveCreateMany(user.ID, purchases.KindTag, in.Tags); err != nil {
@@ -298,12 +298,8 @@ func toolPurchasePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in purcha
 	if err := patchSharedRef(purchases.KindBroker, in.Broker, &patch.BrokerID); err != nil {
 		return nil, purchaseOutput{}, err
 	}
-	if in.Categories != nil {
-		ids, err := resolveCreateMany(user.ID, purchases.KindCategory, *in.Categories)
-		if err != nil {
-			return nil, purchaseOutput{}, err
-		}
-		patch.CategoryIDs = utils.Optional[[]uuid.UUID]{Present: true, Value: ids}
+	if err := patchRef(user.ID, purchases.KindCategory, in.Category, &patch.CategoryID); err != nil {
+		return nil, purchaseOutput{}, err
 	}
 	if in.Tags != nil {
 		ids, err := resolveCreateMany(user.ID, purchases.KindTag, *in.Tags)
@@ -445,7 +441,7 @@ func getPurchaseOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, purchaseOu
 	if !found {
 		return nil, purchaseOutput{}, errors.New("purchase not found")
 	}
-	names, err := loadSingleRefNames()
+	names, err := loadSingleRefNames(userID)
 	if err != nil {
 		return nil, purchaseOutput{}, err
 	}

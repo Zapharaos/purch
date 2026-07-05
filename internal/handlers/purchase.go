@@ -397,6 +397,22 @@ func GetPurchaseStatsByPlatform(w http.ResponseWriter, r *http.Request) {
 	getPurchaseBreakdown(w, r, purchases.BreakdownByPlatform)
 }
 
+// GetPurchaseStatsByCategory godoc
+//
+//	@ID				GetPurchaseStatsByCategory
+//	@Summary		Purchase stats grouped by category (collection)
+//	@Description	Per-currency financial totals grouped by category. Each purchase belongs to at most one category, so totals do not double-count. Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{object}	purchases.Breakdown		"category breakdown"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/by-category [get]
+func GetPurchaseStatsByCategory(w http.ResponseWriter, r *http.Request) {
+	getPurchaseBreakdown(w, r, purchases.BreakdownByCategory)
+}
+
 // GetPurchaseStatsByCashbackStatus godoc
 //
 //	@ID				GetPurchaseStatsByCashbackStatus
@@ -508,6 +524,24 @@ func GetPurchaseConcentrationByBroker(w http.ResponseWriter, r *http.Request) {
 //	@Router			/api/v1/user/purchases/stats/concentration/by-brand [get]
 func GetPurchaseConcentrationByBrand(w http.ResponseWriter, r *http.Request) {
 	getConcentration(w, r, purchases.BreakdownByBrand)
+}
+
+// GetPurchaseConcentrationByCategory godoc
+//
+//	@ID				GetPurchaseConcentrationByCategory
+//	@Summary		Spending concentration by category (Pareto)
+//	@Description	Per-currency top-N categories (collections) by spend plus an aggregated remainder. Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			topN	query		integer	false	"number of top entries (default 5)"
+//	@Success		200	{object}	purchases.Concentration	"category concentration"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/concentration/by-category [get]
+func GetPurchaseConcentrationByCategory(w http.ResponseWriter, r *http.Request) {
+	getConcentration(w, r, purchases.BreakdownByCategory)
 }
 
 // parseListFilter builds a ListFilter from the request query string. Invalid

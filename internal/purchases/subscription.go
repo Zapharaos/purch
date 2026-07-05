@@ -41,6 +41,7 @@ type Subscription struct {
 	BrandID          *uuid.UUID `json:"brandId,omitempty" db:"brand_id"`
 	PlatformID       *uuid.UUID `json:"platformId,omitempty" db:"platform_id"`
 	BrokerID         *uuid.UUID `json:"brokerId,omitempty" db:"broker_id"`
+	CategoryID       *uuid.UUID `json:"categoryId,omitempty" db:"category_id"`
 	Currency         string     `json:"currency" db:"currency"`
 	AmountCents      int64      `json:"amountCents" db:"amount_cents"`
 	RetailPriceCents int64      `json:"retailPriceCents" db:"retail_price_cents"`
@@ -54,7 +55,6 @@ type Subscription struct {
 	Note             string     `json:"note" db:"note"`
 	LastGeneratedAt  utils.Date `json:"lastGeneratedAt" db:"last_generated_at" swaggertype:"string" format:"date"`
 	dbutils.ModelTimes
-	Categories     []Reference       `json:"categories" db:"-"`
 	Tags           []Reference       `json:"tags" db:"-"`
 	PaymentMethods []SharedReference `json:"paymentMethods" db:"-"`
 }
@@ -65,6 +65,7 @@ type SubscriptionInput struct {
 	BrandID          *uuid.UUID  `json:"brandId"`
 	PlatformID       *uuid.UUID  `json:"platformId"`
 	BrokerID         *uuid.UUID  `json:"brokerId"`
+	CategoryID       *uuid.UUID  `json:"categoryId"`
 	Currency         string      `json:"currency"`
 	AmountCents      int64       `json:"amountCents"`
 	RetailPriceCents int64       `json:"retailPriceCents"`
@@ -76,7 +77,6 @@ type SubscriptionInput struct {
 	Active           *bool       `json:"active"`
 	Link             string      `json:"link"`
 	Note             string      `json:"note"`
-	CategoryIDs      []uuid.UUID `json:"categoryIds"`
 	TagIDs           []uuid.UUID `json:"tagIds"`
 	PaymentMethodIDs []uuid.UUID `json:"paymentMethodIds"`
 }
@@ -190,10 +190,6 @@ func dateNotAfter(a, b utils.Date) bool {
 // toPurchaseInput builds the purchase to generate for the given occurrence date.
 // The fixed amount becomes a single-item purchase (via the PriceCents shorthand).
 func (s Subscription) toPurchaseInput(occ utils.Date) PurchaseInput {
-	catIDs := make([]uuid.UUID, len(s.Categories))
-	for i, c := range s.Categories {
-		catIDs[i] = c.ID
-	}
 	tagIDs := make([]uuid.UUID, len(s.Tags))
 	for i, t := range s.Tags {
 		tagIDs[i] = t.ID
@@ -208,6 +204,7 @@ func (s Subscription) toPurchaseInput(occ utils.Date) PurchaseInput {
 		BrandID:          s.BrandID,
 		PlatformID:       s.PlatformID,
 		BrokerID:         s.BrokerID,
+		CategoryID:       s.CategoryID,
 		Currency:         s.Currency,
 		PriceCents:       s.AmountCents,
 		RetailPriceCents: s.RetailPriceCents,
@@ -215,7 +212,6 @@ func (s Subscription) toPurchaseInput(occ utils.Date) PurchaseInput {
 		PurchasedAt:      occ,
 		Link:             s.Link,
 		Note:             s.Note,
-		CategoryIDs:      catIDs,
 		TagIDs:           tagIDs,
 		PaymentMethodIDs: pmIDs,
 		SubscriptionID:   &subID,

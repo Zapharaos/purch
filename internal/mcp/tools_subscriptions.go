@@ -16,7 +16,7 @@ type subscriptionInput struct {
 	Brand            string   `json:"brand,omitempty" jsonschema:"Brand name; created if new"`
 	Platform         string   `json:"platform,omitempty" jsonschema:"Platform/store name; created if new"`
 	Broker           string   `json:"broker,omitempty" jsonschema:"Cashback broker name; created if new"`
-	Categories       []string `json:"categories,omitempty" jsonschema:"Category names inherited by generated purchases; created if new"`
+	Category         string   `json:"category,omitempty" jsonschema:"Single category / collection name inherited by generated purchases; created if new"`
 	Tags             []string `json:"tags,omitempty" jsonschema:"Tag names inherited by generated purchases; created if new"`
 	Currency         string   `json:"currency,omitempty" jsonschema:"ISO 4217 currency, 3 letters (default EUR)"`
 	AmountCents      int64    `json:"amountCents,omitempty" jsonschema:"Recurring amount in cents (becomes the generated purchase's single item)"`
@@ -47,7 +47,7 @@ type subscriptionDTO struct {
 	Brand            string   `json:"brand,omitempty"`
 	Platform         string   `json:"platform,omitempty"`
 	Broker           string   `json:"broker,omitempty"`
-	Categories       []string `json:"categories"`
+	Category         string   `json:"category,omitempty"`
 	Tags             []string `json:"tags"`
 	Currency         string   `json:"currency"`
 	AmountCents      int64    `json:"amountCents"`
@@ -77,10 +77,6 @@ type subscriptionGenerateOutput struct {
 }
 
 func toSubscriptionDTO(s purchases.Subscription, names map[uuid.UUID]string) subscriptionDTO {
-	cats := make([]string, 0, len(s.Categories))
-	for _, c := range s.Categories {
-		cats = append(cats, c.Name)
-	}
 	tags := make([]string, 0, len(s.Tags))
 	for _, t := range s.Tags {
 		tags = append(tags, t.Name)
@@ -95,7 +91,7 @@ func toSubscriptionDTO(s purchases.Subscription, names map[uuid.UUID]string) sub
 		Brand:            refName(names, s.BrandID),
 		Platform:         refName(names, s.PlatformID),
 		Broker:           refName(names, s.BrokerID),
-		Categories:       cats,
+		Category:         refName(names, s.CategoryID),
 		Tags:             tags,
 		Currency:         s.Currency,
 		AmountCents:      s.AmountCents,
@@ -138,7 +134,7 @@ func (in subscriptionInput) toRepoInput(userID uuid.UUID) (purchases.Subscriptio
 	if out.BrokerID, err = resolveCreateShared(purchases.KindBroker, in.Broker); err != nil {
 		return out, err
 	}
-	if out.CategoryIDs, err = resolveCreateMany(userID, purchases.KindCategory, in.Categories); err != nil {
+	if out.CategoryID, err = resolveCreate(userID, purchases.KindCategory, in.Category); err != nil {
 		return out, err
 	}
 	if out.TagIDs, err = resolveCreateMany(userID, purchases.KindTag, in.Tags); err != nil {
@@ -168,7 +164,7 @@ func subscriptionOutputFor(userID, id uuid.UUID) (*mcpsdk.CallToolResult, subscr
 	if !found {
 		return nil, subscriptionOutput{}, errors.New("subscription not found")
 	}
-	names, err := loadSingleRefNames()
+	names, err := loadSingleRefNames(userID)
 	if err != nil {
 		return nil, subscriptionOutput{}, err
 	}
@@ -204,7 +200,7 @@ func toolSubscriptionList(ctx context.Context, _ *mcpsdk.CallToolRequest, _ stru
 	if err != nil {
 		return nil, subscriptionListOutput{}, err
 	}
-	names, err := loadSingleRefNames()
+	names, err := loadSingleRefNames(user.ID)
 	if err != nil {
 		return nil, subscriptionListOutput{}, err
 	}

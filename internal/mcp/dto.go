@@ -22,14 +22,14 @@ type referenceDTO struct {
 }
 
 type purchaseDTO struct {
-	ID         string   `json:"id"`
-	Label      string   `json:"label,omitempty"`
-	Brand      string   `json:"brand,omitempty"`
-	Platform   string   `json:"platform,omitempty"`
-	Broker     string   `json:"broker,omitempty"`
-	Categories []string `json:"categories"`
-	Tags       []string `json:"tags"`
-	Currency   string   `json:"currency"`
+	ID       string   `json:"id"`
+	Label    string   `json:"label,omitempty"`
+	Brand    string   `json:"brand,omitempty"`
+	Platform string   `json:"platform,omitempty"`
+	Broker   string   `json:"broker,omitempty"`
+	Category string   `json:"category,omitempty"`
+	Tags     []string `json:"tags"`
+	Currency string   `json:"currency"`
 
 	PriceCents       int64 `json:"priceCents"`
 	RetailPriceCents int64 `json:"retailPriceCents"`
@@ -139,12 +139,8 @@ func toAttachmentDTO(a purchases.Attachment) attachmentDTO {
 }
 
 // toPurchaseDTO maps a purchase with its relations. names resolves the single-
-// valued reference ids (brand/platform/broker) to display names.
+// valued reference ids (brand/platform/broker/category) to display names.
 func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string) purchaseDTO {
-	cats := make([]string, 0, len(p.Categories))
-	for _, c := range p.Categories {
-		cats = append(cats, c.Name)
-	}
 	tags := make([]string, 0, len(p.Tags))
 	for _, t := range p.Tags {
 		tags = append(tags, t.Name)
@@ -188,7 +184,7 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 		Brand:            refName(names, p.BrandID),
 		Platform:         refName(names, p.PlatformID),
 		Broker:           refName(names, p.BrokerID),
-		Categories:       cats,
+		Category:         refName(names, p.CategoryID),
 		Tags:             tags,
 		Currency:         p.Currency,
 		PriceCents:       p.PriceCents,
@@ -225,9 +221,10 @@ func subscriptionIDString(id *uuid.UUID) string {
 	return id.String()
 }
 
-// loadSingleRefNames builds an id→name map for the shared brand/platform/broker
-// catalog, used to display names on returned purchases (3 queries, once per call).
-func loadSingleRefNames() (map[uuid.UUID]string, error) {
+// loadSingleRefNames builds an id→name map for the single-valued reference ids
+// displayed on returned purchases/subscriptions: the shared brand/platform/broker
+// catalog plus the user's own categories (private, user-scoped).
+func loadSingleRefNames(userID uuid.UUID) (map[uuid.UUID]string, error) {
 	names := make(map[uuid.UUID]string)
 	for _, kind := range []string{purchases.KindBrand, purchases.KindPlatform, purchases.KindBroker} {
 		refs, err := purchases.R().ListSharedReferences(kind)
@@ -237,6 +234,13 @@ func loadSingleRefNames() (map[uuid.UUID]string, error) {
 		for _, ref := range refs {
 			names[ref.ID] = ref.Name
 		}
+	}
+	cats, err := purchases.R().ListReferences(userID, purchases.KindCategory)
+	if err != nil {
+		return nil, err
+	}
+	for _, ref := range cats {
+		names[ref.ID] = ref.Name
 	}
 	return names, nil
 }
