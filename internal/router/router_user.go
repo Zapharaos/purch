@@ -16,11 +16,27 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/references", func(r chi.Router) {
 			r.Group(router.buildReferences())
 		})
+		r.Route("/subscriptions", func(r chi.Router) {
+			r.Group(router.buildSubscriptions())
+		})
 		r.Route("/mcp/tokens", func(r chi.Router) {
 			r.Get("/", handlers.ListMCPTokens)
 			r.Post("/", handlers.CreateMCPToken)
 			r.Delete("/{id}", handlers.RevokeMCPToken)
 		})
+	}
+}
+
+// buildSubscriptions contains the CRUD + manual-generate routes for the
+// authenticated user's recurring purchase templates.
+func (router *Router) buildSubscriptions() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListSubscriptions)
+		r.Post("/", handlers.CreateSubscription)
+		r.Get("/{id}", handlers.GetSubscription)
+		r.Put("/{id}", handlers.UpdateSubscription)
+		r.Delete("/{id}", handlers.DeleteSubscription)
+		r.Post("/{id}/generate", handlers.GenerateSubscriptionNow)
 	}
 }
 

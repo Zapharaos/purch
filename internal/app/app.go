@@ -7,6 +7,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/sso"
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/kvstore"
+	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/storage"
 	"github.com/Zapharaos/purch-backend/internal/textextract"
 	"github.com/Zapharaos/purch-backend/internal/utils"
@@ -66,6 +67,11 @@ func Init(version, buildDate string) {
 		if viper.GetBool("documents.extract_text") {
 			textextract.Start()
 		}
+
+		// Background generation of purchases from due subscriptions.
+		if viper.GetBool("subscriptions.enabled") {
+			startSubscriptionGenerator()
+		}
 	}
 
 	// Initialize the ephemeral key-value store (JWT revocation, SSO flow state,
@@ -120,6 +126,31 @@ func startSessionJanitor() {
 		}
 		if n, _ := result.RowsAffected(); n > 0 {
 			zap.L().Info("session janitor: purged expired sessions", zap.Int64("count", n))
+		}
+	}
+
+	go func() {
+		run()
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for range ticker.C {
+			run()
+		}
+	}()
+}
+
+// startSubscriptionGenerator launches a background goroutine that generates
+// purchases from due subscriptions. It runs once immediately (backfilling any
+// occurrences missed while the server was down) and then daily.
+func startSubscriptionGenerator() {
+	run := func() {
+		n, err := purchases.R().GenerateDueSubscriptions()
+		if err != nil {
+			zap.L().Warn("subscription generator: run failed", zap.Error(err))
+			return
+		}
+		if n > 0 {
+			zap.L().Info("subscription generator: generated purchases", zap.Int("count", n))
 		}
 	}
 

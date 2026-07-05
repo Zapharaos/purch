@@ -50,7 +50,7 @@ var purchaseFields = []string{
 	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "currency",
 	"price_cents", "retail_price_cents", "cashback_cents", "refunded_cents",
 	"status", "cashback_status", "purchased_at", "expected_refund_at", "refunded_at",
-	"order_number", "link", "payment_method", "note", "updated_at", "created_at",
+	"order_number", "link", "payment_method", "note", "subscription_id", "updated_at", "created_at",
 }
 
 var refFields = []string{"id", "user_id", "kind", "name", "color", "updated_at", "created_at"}
@@ -95,7 +95,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 		Values(id, userID, input.Label, input.BrandID, input.PlatformID, input.BrokerID,
 			input.Currency, input.PriceCents, input.RetailPriceCents, input.CashbackCents, input.RefundedCents,
 			input.Status, input.CashbackStatus, input.PurchasedAt, input.ExpectedRefundAt, input.RefundedAt,
-			input.OrderNumber, input.Link, input.PaymentMethod, input.Note, now, now).
+			input.OrderNumber, input.Link, input.PaymentMethod, input.Note, input.SubscriptionID, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
 	}
@@ -126,10 +126,10 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 		}
 	}
 
-	if err := setLinks(tx, categoryLinkTable, id, userID, input.CategoryIDs, KindCategory); err != nil {
+	if err := setLinks(tx, categoryLinkTable, "purchase_id", id, userID, input.CategoryIDs, KindCategory); err != nil {
 		return uuid.Nil, err
 	}
-	if err := setLinks(tx, tagLinkTable, id, userID, input.TagIDs, KindTag); err != nil {
+	if err := setLinks(tx, tagLinkTable, "purchase_id", id, userID, input.TagIDs, KindTag); err != nil {
 		return uuid.Nil, err
 	}
 
@@ -319,12 +319,12 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	}
 
 	if patch.CategoryIDs.Present {
-		if err := setLinks(tx, categoryLinkTable, id, userID, patch.CategoryIDs.Value, KindCategory); err != nil {
+		if err := setLinks(tx, categoryLinkTable, "purchase_id", id, userID, patch.CategoryIDs.Value, KindCategory); err != nil {
 			return err
 		}
 	}
 	if patch.TagIDs.Present {
-		if err := setLinks(tx, tagLinkTable, id, userID, patch.TagIDs.Value, KindTag); err != nil {
+		if err := setLinks(tx, tagLinkTable, "purchase_id", id, userID, patch.TagIDs.Value, KindTag); err != nil {
 			return err
 		}
 	}
@@ -741,11 +741,11 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		return result, nil
 	}
 
-	cats, err := r.getLinks(categoryLinkTable, ids)
+	cats, err := r.getLinks(categoryLinkTable, "purchase_id", ids)
 	if err != nil {
 		return nil, err
 	}
-	tags, err := r.getLinks(tagLinkTable, ids)
+	tags, err := r.getLinks(tagLinkTable, "purchase_id", ids)
 	if err != nil {
 		return nil, err
 	}
@@ -859,16 +859,16 @@ func (r *PostgresRepository) getRefunds(purchaseIDs []uuid.UUID) (map[uuid.UUID]
 
 // getLinks returns, for the given purchase ids, the references linked through the
 // given link table, grouped by purchase id.
-func (r *PostgresRepository) getLinks(linkTable string, purchaseIDs []uuid.UUID) (map[uuid.UUID][]Reference, error) {
+func (r *PostgresRepository) getLinks(linkTable, parentCol string, parentIDs []uuid.UUID) (map[uuid.UUID][]Reference, error) {
 	out := make(map[uuid.UUID][]Reference)
-	if len(purchaseIDs) == 0 {
+	if len(parentIDs) == 0 {
 		return out, nil
 	}
 	rows, err := dbutils.NewStatement(r.conn).
-		Select("l.purchase_id", "r.id", "r.user_id", "r.kind", "r.name", "r.color", "r.updated_at", "r.created_at").
+		Select("l."+parentCol+" AS purchase_id", "r.id", "r.user_id", "r.kind", "r.name", "r.color", "r.updated_at", "r.created_at").
 		From(linkTable + " l").
 		Join(refTable + " r ON r.id = l.reference_id").
-		Where(sq.Eq{"l.purchase_id": purchaseIDs}).
+		Where(sq.Eq{"l." + parentCol: parentIDs}).
 		OrderBy("lower(r.name) asc").
 		Query()
 	if err != nil {
@@ -937,16 +937,20 @@ func assertRefsOwned(tx *sql.Tx, userID uuid.UUID, brand, platform, broker *uuid
 // setLinks replaces the links for a purchase in the given link table. The
 // INSERT ... SELECT guards ownership and kind, so foreign or wrong-kind ids are
 // silently ignored rather than trusted. linkTable/kind are internal constants.
-func setLinks(tx *sql.Tx, linkTable string, purchaseID, userID uuid.UUID, refIDs []uuid.UUID, kind string) error {
-	if _, err := tx.Exec(`DELETE FROM `+linkTable+` WHERE purchase_id=$1`, purchaseID); err != nil {
+// setLinks replaces the category/tag links of a parent row (a purchase or a
+// subscription) in the given link table. parentCol is the parent id column
+// ("purchase_id" or "subscription_id"); only references owned by the user and of
+// the given kind are linked.
+func setLinks(tx *sql.Tx, linkTable, parentCol string, parentID, userID uuid.UUID, refIDs []uuid.UUID, kind string) error {
+	if _, err := tx.Exec(`DELETE FROM `+linkTable+` WHERE `+parentCol+`=$1`, parentID); err != nil {
 		return err
 	}
 	for _, rid := range refIDs {
 		if _, err := tx.Exec(
-			`INSERT INTO `+linkTable+` (purchase_id, reference_id)
+			`INSERT INTO `+linkTable+` (`+parentCol+`, reference_id)
 			 SELECT $1, id FROM purchase_references WHERE id=$2 AND user_id=$3 AND kind=$4
 			 ON CONFLICT DO NOTHING`,
-			purchaseID, rid, userID, kind,
+			parentID, rid, userID, kind,
 		); err != nil {
 			return err
 		}

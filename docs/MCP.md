@@ -182,6 +182,23 @@ Refunds are recorded as they happen and **accumulate**: several per purchase, po
 refund). A purchase's `refundedCents` is the **sum** of its refunds and is not patchable
 directly — add/remove refunds instead.
 
+### Subscriptions (recurring purchases)
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `subscription_create` | Create a recurring template | `intervalUnit`, `amountCents`, `label`, `brand?`, `platform?`, `broker?`, `categories?`, `tags?`, `currency?`, `intervalCount?`, `nextOccurrenceAt?`, `endAt?`, `active?`, … |
+| `subscription_list` | List subscriptions + schedule | — |
+| `subscription_get` | Get one subscription | `id` |
+| `subscription_update` | Replace fields (incl. `active` to pause/resume) | `id` + any create field |
+| `subscription_delete` | Delete (generated purchases kept) | `id` |
+| `subscription_generate` | Generate due occurrences now | `id` |
+
+A subscription is a recurring purchase template. `intervalUnit` ∈ `day`, `week`, `month`, `year`
+(× `intervalCount`). The server generates one purchase per due occurrence (checked daily; missed
+occurrences are backfilled), advancing `nextOccurrenceAt`; each generated purchase carries
+`subscriptionId` and inherits the label, references, categories/tags and amount (a single item).
+Set `active: false` to pause. `subscription_generate` triggers due occurrences immediately.
+
 ### Documents (attachments)
 
 | Tool | Description | Key arguments |

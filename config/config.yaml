@@ -350,6 +350,15 @@ documents:
     tesseract_path: "tesseract"
     pdftoppm_path: "pdftoppm"
 
+# Recurring purchases (subscriptions)
+subscriptions:
+
+  # Automatically generate purchases from active subscriptions when they come due.
+  # Checked once at startup and then daily; occurrences missed while the server was
+  # down are backfilled on the next run. Manual generation stays available regardless.
+  # Default value: true
+  enabled: true
+
 # Security configuration
 security:
 

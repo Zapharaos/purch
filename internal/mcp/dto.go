@@ -56,6 +56,8 @@ type purchaseDTO struct {
 	Adjustments []purchaseAdjustmentDTO `json:"adjustments"`
 	Refunds     []purchaseRefundDTO     `json:"refunds"`
 
+	SubscriptionID string `json:"subscriptionId,omitempty"`
+
 	CreatedAt string `json:"createdAt"`
 	UpdatedAt string `json:"updatedAt"`
 }
@@ -191,9 +193,18 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 		Items:            items,
 		Adjustments:      adjustments,
 		Refunds:          refunds,
+		SubscriptionID:   subscriptionIDString(p.SubscriptionID),
 		CreatedAt:        fmtTime(p.CreatedAt),
 		UpdatedAt:        fmtTime(p.UpdatedAt),
 	}
+}
+
+// subscriptionIDString renders an optional subscription id (empty when nil).
+func subscriptionIDString(id *uuid.UUID) string {
+	if id == nil {
+		return ""
+	}
+	return id.String()
 }
 
 // loadSingleRefNames builds an id→name map for the user's brand/platform/broker

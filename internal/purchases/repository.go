@@ -64,6 +64,20 @@ type Repository interface {
 	// DeleteRefund removes a refund (scoped to the user) and refreshes the cached
 	// refunded_cents. Returns the affected purchase id, or ErrRefundNotFound.
 	DeleteRefund(userID, refundID uuid.UUID) (uuid.UUID, error)
+
+	// --- Subscriptions (recurring purchase templates) ---
+
+	CreateSubscription(userID uuid.UUID, in SubscriptionInput) (uuid.UUID, error)
+	GetSubscription(userID, id uuid.UUID) (Subscription, bool, error)
+	ListSubscriptions(userID uuid.UUID) ([]Subscription, error)
+	UpdateSubscription(userID, id uuid.UUID, in SubscriptionInput) error
+	DeleteSubscription(userID, id uuid.UUID) error
+	// GenerateDueSubscriptions creates purchases for all due occurrences across all
+	// users (called by the background job). Returns the number of purchases created.
+	GenerateDueSubscriptions() (int, error)
+	// GenerateSubscription generates the due occurrences of one subscription (manual
+	// trigger). Returns the number of purchases created.
+	GenerateSubscription(userID, id uuid.UUID) (int, error)
 }
 
 var (

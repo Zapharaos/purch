@@ -153,6 +153,7 @@ type vocabularyOutput struct {
 	ReferenceKinds   []string `json:"referenceKinds"`
 	AttachmentTypes  []string `json:"attachmentTypes"`
 	AdjustmentTypes  []string `json:"adjustmentTypes"`
+	IntervalUnits    []string `json:"intervalUnits"`
 	SortFields       []string `json:"sortFields"`
 	Notes            string   `json:"notes"`
 }
@@ -415,6 +416,10 @@ func toolPurchaseVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ stru
 		AdjustmentTypes: []string{
 			purchases.AdjustmentShipping, purchases.AdjustmentTax,
 			purchases.AdjustmentDiscount, purchases.AdjustmentGiftCard,
+		},
+		IntervalUnits: []string{
+			purchases.IntervalDay, purchases.IntervalWeek,
+			purchases.IntervalMonth, purchases.IntervalYear,
 		},
 		SortFields: []string{"purchasedAt", "createdAt", "priceCents", "cashbackCents", "status"},
 		Notes:      "All monetary amounts are integer cents. Dates are YYYY-MM-DD. References (brand/platform/broker/category/tag) are passed by name and auto-created. The purchase_list `query` is a broad free-text search: it matches the label, order number, note, link, payment method, reference names, item labels, and the extracted text of attached documents (invoices, receipts) — so you can find a purchase by its brand, or by content that only appears inside its files. Structured filters (status, dates, price range, refunded, reference ids) remain separate from `query`. Refunds are recorded via refund_add (possibly partial, optionally per item); refundedCents is their sum and is not patchable directly.",

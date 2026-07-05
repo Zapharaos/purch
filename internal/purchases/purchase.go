@@ -139,6 +139,9 @@ type Purchase struct {
 	PaymentMethod string `json:"paymentMethod" db:"payment_method"`
 	Note          string `json:"note" db:"note"`
 
+	// SubscriptionID is set on purchases auto-generated from a subscription.
+	SubscriptionID *uuid.UUID `json:"subscriptionId,omitempty" db:"subscription_id"`
+
 	dbutils.ModelTimes
 
 	// Derived, read-only fields (not stored). Populated by fillComputed.
@@ -355,6 +358,10 @@ type PurchaseInput struct {
 
 	CategoryIDs []uuid.UUID `json:"categoryIds"`
 	TagIDs      []uuid.UUID `json:"tagIds"`
+
+	// SubscriptionID is set by the subscription generator; not part of the public
+	// create payload.
+	SubscriptionID *uuid.UUID `json:"-"`
 }
 
 // itemsAsInput returns the effective items for persistence, applying the single-

@@ -114,4 +114,30 @@ func registerTools(s *mcpsdk.Server) {
 		Name:        "refund_delete",
 		Description: "Delete a refund by id; the purchase's refundedCents is recomputed.",
 	}, toolRefundDelete)
+
+	// Subscriptions (recurring purchases)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_create",
+		Description: "Create a recurring purchase template (subscription). intervalUnit ∈ day/week/month/year; amountCents is the recurring charge; brand/platform/broker/category/tag are passed by name. A background job generates a purchase per due occurrence.",
+	}, toolSubscriptionCreate)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_list",
+		Description: "List the user's subscriptions with their schedule (next occurrence, interval, active state).",
+	}, toolSubscriptionList)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_get",
+		Description: "Get a subscription by id.",
+	}, toolSubscriptionGet)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_update",
+		Description: "Update a subscription (full replace of its fields, including active to pause/resume). Does not change already-generated purchases.",
+	}, toolSubscriptionUpdate)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_delete",
+		Description: "Delete a subscription; already-generated purchases are kept (their link is cleared).",
+	}, toolSubscriptionDelete)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_generate",
+		Description: "Immediately generate purchases for the subscription's due occurrences (on or before today), advancing its schedule. Returns how many were created.",
+	}, toolSubscriptionGenerate)
 }
