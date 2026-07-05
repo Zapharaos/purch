@@ -11,6 +11,9 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// setupMiniredis starts an in-memory Redis and points the global kvstore at a
+// Redis-backed store over it, so the SSO flow-state helpers are exercised through
+// the real Redis backend (and miniredis' FastForward can drive TTL expiry).
 func setupMiniredis(t *testing.T) *miniredis.Miniredis {
 	t.Helper()
 	mr, err := miniredis.Run()
@@ -19,8 +22,7 @@ func setupMiniredis(t *testing.T) *miniredis.Miniredis {
 	}
 	t.Cleanup(mr.Close)
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	restore := kvstore.ReplaceGlobals(kvstore.NewRedisStore(func() *redis.Client { return client }))
-	t.Cleanup(restore)
+	t.Cleanup(kvstore.ReplaceGlobals(kvstore.NewRedisStore(func() *redis.Client { return client })))
 	return mr
 }
 

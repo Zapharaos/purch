@@ -20,7 +20,7 @@ const (
 )
 
 // SuspiciousLoginRecord is a denormalised view of a login_suspicious auth event
-// joined to the user row. Used by the admin security drill-down list.
+// joined to the user's row. Used by the admin security drill-down list.
 type SuspiciousLoginRecord struct {
 	EventID       uuid.UUID  `json:"eventId"`
 	UserID        *uuid.UUID `json:"userId"`

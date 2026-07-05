@@ -13,8 +13,8 @@ import (
 	"go.uber.org/zap"
 )
 
-// hashEmail returns a hex-encoded SHA-256 of the email address for
-// pseudonymized storage in auth_events.
+// hashEmail returns a hex-encoded SHA-256 of the email address, consistent
+// with the pseudonymized storage in auth_events.
 func hashEmail(email string) string {
 	sum := sha256.Sum256([]byte(email))
 	return fmt.Sprintf("%x", sum)
@@ -22,7 +22,7 @@ func hashEmail(email string) string {
 
 // HashIP returns an HMAC-SHA256 of the IP using the JWT signing key with an
 // "auth_ip:" domain prefix so hashes from this domain cannot be correlated
-// with IP hashes from other domains even if the key were ever shared.
+// with other subsystems' IP hashes (e.g. MCP) even if the keys were ever shared.
 // Exported so the auth package can reuse it for user session IP hashing.
 func HashIP(ip string) string {
 	key := []byte(viper.GetString("auth.jwt_signing_key"))

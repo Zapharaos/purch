@@ -10,9 +10,10 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// setupRedisKVStore starts an in-memory Redis and injects it as the global
-// kvstore so the token-invalidation / session-revocation helpers can be tested.
-func setupRedisKVStore(t *testing.T) *miniredis.Miniredis {
+// setupMiniredis starts an in-memory Redis and points the global kvstore at a
+// Redis-backed store over it, so the token-invalidation / session-revocation
+// helpers are exercised through the real Redis backend.
+func setupMiniredis(t *testing.T) *miniredis.Miniredis {
 	t.Helper()
 	mr, err := miniredis.Run()
 	if err != nil {
@@ -20,8 +21,7 @@ func setupRedisKVStore(t *testing.T) *miniredis.Miniredis {
 	}
 	t.Cleanup(mr.Close)
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	restore := kvstore.ReplaceGlobals(kvstore.NewRedisStore(func() *redis.Client { return client }))
-	t.Cleanup(restore)
+	t.Cleanup(kvstore.ReplaceGlobals(kvstore.NewRedisStore(func() *redis.Client { return client })))
 	return mr
 }
 
@@ -29,7 +29,7 @@ func setupRedisKVStore(t *testing.T) *miniredis.Miniredis {
 // change: tokens issued before the invalidation timestamp are rejected, later
 // ones are accepted, and the invalidation is scoped per user.
 func TestTokenInvalidation(t *testing.T) {
-	setupRedisKVStore(t)
+	setupMiniredis(t)
 	ctx := context.Background()
 	userID := "11111111-1111-1111-1111-111111111111"
 
@@ -54,7 +54,7 @@ func TestTokenInvalidation(t *testing.T) {
 
 // TestSessionRevocation verifies per-JTI revocation (e.g. logout / admin revoke).
 func TestSessionRevocation(t *testing.T) {
-	setupRedisKVStore(t)
+	setupMiniredis(t)
 	ctx := context.Background()
 	jti := "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 

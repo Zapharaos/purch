@@ -8,7 +8,6 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-
 type PostgresRepository struct {
 	db *sqlx.DB
 }

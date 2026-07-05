@@ -516,7 +516,6 @@ func (r *PostgresRepository) RevokeAllUserSessions(userID uuid.UUID) ([]UserSess
 	return out, rows.Err()
 }
 
-
 // IsSSO reports whether the user has at least one row in auth_identities.
 func (r *PostgresRepository) IsSSO(userID uuid.UUID) (bool, error) {
 	var exists bool

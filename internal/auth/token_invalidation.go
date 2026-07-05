@@ -17,7 +17,8 @@ func buildTokenInvalidationKey(userID string) string {
 }
 
 // InvalidateUserTokens stores the current timestamp for a user in the key-value
-// store. Any JWT whose iat is before this timestamp will be rejected by the middleware.
+// store. Any JWT whose iat is before this timestamp will be rejected by the
+// middleware.
 func InvalidateUserTokens(ctx context.Context, userID string) error {
 	key := buildTokenInvalidationKey(userID)
 	val := strconv.FormatInt(time.Now().Unix(), 10)

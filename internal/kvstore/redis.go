@@ -10,7 +10,7 @@ import (
 
 // errNoRedis is returned by write operations when the Redis client is unavailable
 // (not yet connected or currently down). Reads fail open (treated as a miss) to
-// mirror the behaviour where a lookup error means "not revoked".
+// mirror the previous behaviour where a lookup error meant "not revoked".
 var errNoRedis = errors.New("redis client unavailable")
 
 // RedisStore is a Store backed by Redis. It resolves the client lazily through a

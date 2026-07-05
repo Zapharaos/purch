@@ -49,4 +49,3 @@ var _databases Databases
 func DB() *Databases {
 	return &_databases
 }
-

@@ -16,17 +16,19 @@ import (
 	"go.uber.org/zap"
 )
 
-// SSOLogin godoc
+// SSOLogin starts the OIDC Authorization Code + PKCE flow for {provider}: it
+// generates the CSRF state, nonce and PKCE verifier, stores them in Redis and
+// redirects the browser to the identity provider.
 //
-//	@ID			SSOLogin
-//	@Summary	Start SSO login
-//	@Description	Starts the OIDC Authorization Code + PKCE flow for the given provider. Redirects the browser to the identity provider. Trigger this via window.location (not XHR/fetch). Only available when auth.sso.enabled=true.
-//	@Tags		Auth
-//	@Param		provider	path	string	true	"SSO provider name (e.g. authelia)"
-//	@Success	302	{string}	string					"redirect to the identity provider"
-//	@Failure	404	{string}	string					"SSO disabled or unknown provider"
-//	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router		/api/v1/auth/sso/{provider}/login [get]
+//	@ID				SSOLogin
+//	@Summary		Start an SSO (OIDC) login
+//	@Description	Begins the backend-driven OIDC Authorization Code + PKCE flow for {provider}: generates the CSRF state, nonce and PKCE verifier, stores them, then redirects the browser to the identity provider.
+//	@Tags			Auth, SSO
+//	@Param			provider	path		string	true	"SSO provider key (as configured under auth.sso.providers)"
+//	@Success		302			{string}	string					"redirect to the identity provider"
+//	@Failure		404			{string}	string					"SSO disabled or unknown provider"
+//	@Failure		500			{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/auth/sso/{provider}/login [get]
 func (a *Auth) SSOLogin(w http.ResponseWriter, r *http.Request) {
 	if !sso.Enabled() {
 		w.WriteHeader(http.StatusNotFound)
@@ -59,22 +61,25 @@ func (a *Auth) SSOLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, provider.AuthURL(state, nonce, verifier), http.StatusFound)
 }
 
-// SSOCallback godoc
+// SSOCallback handles the redirect back from the identity provider: it validates
+// the state, exchanges the code, verifies the ID token, resolves (find/link/JIT)
+// the local user, issues our JWT and hands it off to the front-end via a
+// one-time code.
 //
-//	@ID			SSOCallback
-//	@Summary	SSO callback (IdP redirect)
-//	@Description	Handles the redirect back from the identity provider after authentication. Validates the OIDC state and code, resolves the local user (find / link / JIT-provision), issues a JWT and redirects the browser to the front-end with a one-time ?code= handoff. Not meant to be called directly — the IdP redirects here.
-//	@Tags		Auth
-//	@Param		provider	path	string	true	"SSO provider name"
-//	@Param		code		query	string	true	"authorization code from the IdP"
-//	@Param		state		query	string	true	"CSRF state token"
-//	@Success	302	{string}	string					"redirect to post_login_redirect with ?code=<ticket>"
-//	@Failure	400	{object}	render.ErrorResponse	"missing code/state or unknown provider"
-//	@Failure	401	{string}	string					"invalid or expired state (CSRF) or token exchange failed"
-//	@Failure	403	{object}	render.ErrorResponse	"email-not-verified"
-//	@Failure	404	{string}	string					"SSO disabled"
-//	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router		/api/v1/auth/sso/{provider}/callback [get]
+//	@ID				SSOCallback
+//	@Summary		SSO (OIDC) callback
+//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff.
+//	@Tags			Auth, SSO
+//	@Param			provider	path		string	true	"SSO provider key"
+//	@Param			code		query		string	true	"authorization code from the IdP"
+//	@Param			state		query		string	true	"CSRF state returned by the IdP"
+//	@Success		302			{string}	string					"redirect to the front-end with ?code=<ticket>"
+//	@Failure		400			{object}	render.ErrorResponse	"missing code or state, or unknown provider"
+//	@Failure		401			{string}	string					"invalid or expired state, or code exchange/verification failed"
+//	@Failure		403			{string}	string					"email not verified"
+//	@Failure		404			{string}	string					"SSO disabled"
+//	@Failure		500			{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/auth/sso/{provider}/callback [get]
 func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 	if !sso.Enabled() {
 		w.WriteHeader(http.StatusNotFound)
@@ -155,21 +160,22 @@ type ssoExchangeResponse struct {
 	Token string `json:"token"`
 }
 
-// SSOExchange godoc
+// SSOExchange swaps a one-time handoff code (from the callback redirect) for the
+// issued JWT.
 //
-//	@ID			SSOExchange
-//	@Summary	Exchange SSO handoff code for a JWT
-//	@Description	Swaps the one-time handoff code (received as ?code= in the callback redirect to the front-end) for the actual JWT. Call this from the front-end SSO callback page immediately after the IdP redirect.
-//	@Tags		Auth
-//	@Accept		json
-//	@Produce	json
-//	@Param		request	body		ssoExchangeRequest		true	"one-time handoff code"
-//	@Success	200		{object}	ssoExchangeResponse		"JWT token"
-//	@Failure	400		{object}	render.ErrorResponse	"missing or malformed code"
-//	@Failure	401		{string}	string					"invalid or expired code"
-//	@Failure	404		{string}	string					"SSO disabled"
-//	@Failure	500		{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router		/api/v1/auth/sso/exchange [post]
+//	@ID				SSOExchange
+//	@Summary		Exchange an SSO handoff code for a JWT
+//	@Description	Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history).
+//	@Tags			Auth, SSO
+//	@Accept			json
+//	@Produce		json
+//	@Param			request	body		auth.ssoExchangeRequest		true	"one-time handoff code"
+//	@Success		200		{object}	auth.ssoExchangeResponse	"JWT token"
+//	@Failure		400		{object}	render.ErrorResponse		"missing code"
+//	@Failure		401		{string}	string						"invalid or expired code"
+//	@Failure		404		{string}	string						"SSO disabled"
+//	@Failure		500		{object}	render.ErrorResponse		"Internal Server Error"
+//	@Router			/api/v1/auth/sso/exchange [post]
 func (a *Auth) SSOExchange(w http.ResponseWriter, r *http.Request) {
 	if !sso.Enabled() {
 		w.WriteHeader(http.StatusNotFound)

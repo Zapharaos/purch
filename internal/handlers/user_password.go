@@ -45,15 +45,6 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// SSO users have no local password — direct them to their identity provider.
-	if isSSO, err := users.R().IsSSO(user.ID); err != nil {
-		render.Error(w, r, err, "")
-		return
-	} else if isSSO {
-		render.BadRequest(w, r, users.ErrSSOPasswordNotAllowed)
-		return
-	}
-
 	var req changePasswordRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		zap.L().Warn("ChangePassword json decode", zap.Error(err))
@@ -74,6 +65,17 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if ok, err := form.IsValid(); !ok {
 		render.BadRequest(w, r, err)
+		return
+	}
+
+	// SSO users have no local password — direct them to their identity provider.
+	// Checked before Authenticate, which would otherwise report the (non-existent)
+	// current password as invalid.
+	if isSSO, err := users.R().IsSSO(user.ID); err != nil {
+		render.Error(w, r, err, "")
+		return
+	} else if isSSO {
+		render.BadRequest(w, r, users.ErrSSOPasswordNotAllowed)
 		return
 	}
 

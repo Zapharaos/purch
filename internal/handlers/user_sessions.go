@@ -129,7 +129,7 @@ func GetAdminUserSessions(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID			RevokeAdminUserSession
 //	@Summary	Revoke a specific user session (admin)
-//	@Description	Admin revokes any user JWT session by JTI. (Permission: admin.users.read)
+//	@Description	Admin revokes any user's JWT session by JTI. (Permission: admin.users.read)
 //	@Tags		Admin
 //	@Security	Bearer
 //	@Param		id	path	string	true	"user id"	format(uuid)

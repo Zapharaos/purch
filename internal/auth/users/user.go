@@ -18,12 +18,12 @@ func isEmailValid(s string) bool {
 }
 
 var (
-	ErrEmailRequired       = errors.New("email-required")
-	ErrEmailInvalid        = errors.New("email-invalid")
-	ErrEmailAlreadyExists  = errors.New("email-already-exists")
-	ErrFirstNameRequired   = errors.New("firstname-required")
-	ErrLastNameRequired    = errors.New("lastname-required")
-	ErrUserIDInvalid       = errors.New("user-id-invalid")
+	ErrEmailRequired      = errors.New("email-required")
+	ErrEmailInvalid       = errors.New("email-invalid")
+	ErrEmailAlreadyExists = errors.New("email-already-exists")
+	ErrFirstNameRequired  = errors.New("firstname-required")
+	ErrLastNameRequired   = errors.New("lastname-required")
+	ErrUserIDInvalid      = errors.New("user-id-invalid")
 	// ErrAccountLocked is returned by Authenticate when the account is under a
 	// temporary soft lock due to repeated failed login attempts.
 	ErrAccountLocked = errors.New("account-locked")
@@ -36,10 +36,10 @@ var (
 )
 
 type User struct {
-	ID          uuid.UUID  `json:"id"`
-	Email       string     `json:"email"`
-	FirstName   string     `json:"firstName"`
-	LastName    string     `json:"lastName"`
+	ID        uuid.UUID `json:"id"`
+	Email     string    `json:"email"`
+	FirstName string    `json:"firstName"`
+	LastName  string    `json:"lastName"`
 	// LockedUntil is set when a soft lock is active due to repeated failed logins.
 	// Not serialized to JSON — callers should only expose the lock status, not the exact time.
 	LockedUntil *time.Time `json:"-"`

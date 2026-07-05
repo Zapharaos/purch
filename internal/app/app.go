@@ -59,6 +59,7 @@ func Init(version, buildDate string) {
 	if database.DB().Postgres().IsHealthy() {
 		utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
 		utils.RunInitWithTime(createSuperUser, "Create Postgres superuser")
+		startSessionJanitor()
 	}
 
 	// Initialize the ephemeral key-value store (JWT revocation, SSO flow state,
@@ -94,6 +95,38 @@ func initKVStore() {
 	})
 }
 
+// startSessionJanitor launches a background goroutine that periodically removes
+// expired rows from user_sessions. Sessions are retained for 30 days after their
+// expiry to preserve a short audit trail; anything older is purged. The first
+// pass runs immediately so the table is cleaned on every restart.
+func startSessionJanitor() {
+	run := func() {
+		db := database.DB().Postgres()
+		if db.DB == nil {
+			return
+		}
+		result, err := db.DB.Exec(
+			`DELETE FROM user_sessions WHERE expires_at < NOW() - INTERVAL '30 days'`,
+		)
+		if err != nil {
+			zap.L().Warn("session janitor: cleanup failed", zap.Error(err))
+			return
+		}
+		if n, _ := result.RowsAffected(); n > 0 {
+			zap.L().Info("session janitor: purged expired sessions", zap.Int64("count", n))
+		}
+	}
+
+	go func() {
+		run()
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for range ticker.C {
+			run()
+		}
+	}()
+}
+
 // initStorage wires the global file storage backend. Only a local disk backend
 // is available today; the base directory is created if missing.
 func initStorage() {
@@ -107,4 +140,3 @@ func initStorage() {
 	storage.ReplaceGlobals(storage.NewLocalStorage(basePath))
 	zap.L().Info("Storage initialized (local disk)", zap.String("path", basePath))
 }
-
