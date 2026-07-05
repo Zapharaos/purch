@@ -57,7 +57,15 @@ var purchaseFields = []string{
 
 var refFields = []string{"id", "user_id", "kind", "name", "color", "updated_at", "created_at"}
 
-var sharedRefFields = []string{"id", "kind", "name", "updated_at", "created_at"}
+// sharedRefInsertFields are the columns written when a shared reference is created;
+// the logo/locked columns take their DB defaults. sharedRefFields is the (wider)
+// SELECT list used when reading a reference back.
+var sharedRefInsertFields = []string{"id", "kind", "name", "updated_at", "created_at"}
+
+var sharedRefFields = []string{
+	"id", "kind", "name", "logo_storage_key", "logo_mime_type", "logo_size_bytes",
+	"locked", "updated_at", "created_at",
+}
 
 // refLink is the scan target used when loading category/tag links joined with
 // their reference rows.
@@ -536,7 +544,14 @@ func (r *PostgresRepository) ListSharedReferences(kind string) ([]SharedReferenc
 		return nil, err
 	}
 	defer rows.Close()
-	return dbutils.ScanAllStruct[SharedReference](rows)
+	refs, err := dbutils.ScanAllStruct[SharedReference](rows)
+	if err != nil {
+		return nil, err
+	}
+	for i := range refs {
+		refs[i].fillLogo()
+	}
+	return refs, nil
 }
 
 func (r *PostgresRepository) CreateSharedReference(ref SharedReference) (uuid.UUID, error) {
@@ -544,7 +559,7 @@ func (r *PostgresRepository) CreateSharedReference(ref SharedReference) (uuid.UU
 	now := utils.GetNowTZ()
 	_, err := dbutils.NewStatement(r.conn).
 		Insert(sharedRefTable).
-		Columns(sharedRefFields...).
+		Columns(sharedRefInsertFields...).
 		Values(id, ref.Kind, ref.Name, now, now).
 		Exec()
 	if err != nil {
@@ -646,7 +661,74 @@ func (r *PostgresRepository) GetSharedReference(id uuid.UUID) (SharedReference, 
 		return SharedReference{}, false, err
 	}
 	defer rows.Close()
-	return dbutils.ScanFirstStruct[SharedReference](rows)
+	ref, found, err := dbutils.ScanFirstStruct[SharedReference](rows)
+	if found {
+		ref.fillLogo()
+	}
+	return ref, found, err
+}
+
+// SetSharedReferenceLogo records the metadata of an uploaded logo on the reference.
+func (r *PostgresRepository) SetSharedReferenceLogo(id uuid.UUID, storageKey, mimeType string, sizeBytes int64) error {
+	result, err := dbutils.NewStatement(r.conn).
+		Update(sharedRefTable).
+		Set("logo_storage_key", storageKey).
+		Set("logo_mime_type", mimeType).
+		Set("logo_size_bytes", sizeBytes).
+		Set("updated_at", utils.GetNowTZ()).
+		Where(sq.Eq{"id": id}).
+		Exec()
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrSharedReferenceNotFound
+	}
+	return nil
+}
+
+// ClearSharedReferenceLogo blanks the logo columns and returns the previous
+// storage key so the caller can delete the underlying blob. The FROM subquery
+// captures the pre-update snapshot, so RETURNING yields the old key.
+func (r *PostgresRepository) ClearSharedReferenceLogo(id uuid.UUID) (string, error) {
+	var prevKey string
+	err := r.conn.QueryRow(
+		`UPDATE `+sharedRefTable+` s
+		 SET logo_storage_key='', logo_mime_type='', logo_size_bytes=0, updated_at=$2
+		 FROM (SELECT id, logo_storage_key AS old_key FROM `+sharedRefTable+` WHERE id=$1) prev
+		 WHERE s.id = prev.id
+		 RETURNING prev.old_key`,
+		id, utils.GetNowTZ(),
+	).Scan(&prevKey)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrSharedReferenceNotFound
+	}
+	return prevKey, err
+}
+
+// SetSharedReferenceLocked toggles the admin lock on a reference.
+func (r *PostgresRepository) SetSharedReferenceLocked(id uuid.UUID, locked bool) error {
+	result, err := dbutils.NewStatement(r.conn).
+		Update(sharedRefTable).
+		Set("locked", locked).
+		Set("updated_at", utils.GetNowTZ()).
+		Where(sq.Eq{"id": id}).
+		Exec()
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrSharedReferenceNotFound
+	}
+	return nil
 }
 
 // usageCountSQL counts, for a placeholder shared reference id, the purchases and
@@ -670,7 +752,8 @@ func (r *PostgresRepository) SharedReferenceUsage(id uuid.UUID) (SharedReference
 // usage counts, via correlated subqueries (the catalog is small).
 func (r *PostgresRepository) ListSharedReferencesWithUsage(kind string) ([]SharedReferenceWithUsage, error) {
 	rows, err := r.conn.Query(
-		`SELECT s.id, s.kind, s.name, s.updated_at, s.created_at,
+		`SELECT s.id, s.kind, s.name, s.logo_storage_key, s.logo_mime_type, s.logo_size_bytes,
+		    s.locked, s.updated_at, s.created_at,
 		    (SELECT count(*) FROM `+table+` p WHERE p.brand_id=s.id OR p.platform_id=s.id OR p.broker_id=s.id)
 		      + (SELECT count(*) FROM `+paymentMethodLinkTable+` l WHERE l.reference_id=s.id),
 		    (SELECT count(*) FROM `+subscriptionTable+` ps WHERE ps.brand_id=s.id OR ps.platform_id=s.id OR ps.broker_id=s.id)
@@ -688,10 +771,12 @@ func (r *PostgresRepository) ListSharedReferencesWithUsage(kind string) ([]Share
 	out := make([]SharedReferenceWithUsage, 0)
 	for rows.Next() {
 		var row SharedReferenceWithUsage
-		if err := rows.Scan(&row.ID, &row.Kind, &row.Name, &row.UpdatedAt, &row.CreatedAt,
+		if err := rows.Scan(&row.ID, &row.Kind, &row.Name, &row.LogoStorageKey, &row.LogoMimeType,
+			&row.LogoSizeBytes, &row.Locked, &row.UpdatedAt, &row.CreatedAt,
 			&row.Usage.PurchaseCount, &row.Usage.SubscriptionCount); err != nil {
 			return nil, err
 		}
+		row.fillLogo()
 		out = append(out, row)
 	}
 	return out, rows.Err()

@@ -40,16 +40,45 @@ var (
 	// ErrSharedReferenceMergeKind is returned when merging two references of
 	// different kinds (e.g. a brand into a platform).
 	ErrSharedReferenceMergeKind = errors.New("shared-reference-merge-kind")
+	// ErrSharedReferenceLogoNotFound is returned when a reference has no logo.
+	ErrSharedReferenceLogoNotFound = errors.New("shared-reference-logo-not-found")
+	// ErrSharedReferenceLocked is returned when a user tries to mutate a reference
+	// an admin has locked.
+	ErrSharedReferenceLocked = errors.New("shared-reference-locked")
+	// ErrLogoUnsupportedType is returned when an uploaded logo is neither an SVG
+	// nor a supported raster image.
+	ErrLogoUnsupportedType = errors.New("shared-reference-logo-unsupported-type")
+	// ErrLogoTooLarge is returned when an uploaded logo exceeds the size cap.
+	ErrLogoTooLarge = errors.New("shared-reference-logo-too-large")
+	// ErrLogoExists is returned when a non-admin uploads a logo onto a reference
+	// that already has one (only admins may replace it).
+	ErrLogoExists = errors.New("shared-reference-logo-exists")
 )
 
 // SharedReference is a globally shared, crowd-sourced label (a brand, platform,
 // broker or payment method) that any user's purchases can point to. It has no
 // owner and no color: uniqueness is enforced application-wide on (kind, lower(name)).
+//
+// It can carry a single manually-provided logo (bytes in storage under
+// LogoStorageKey, metadata inline). When Locked, users may no longer mutate it —
+// only admins can (the lock exists to freeze a validated entry against crowd edits).
 type SharedReference struct {
-	ID   uuid.UUID `json:"id" db:"id"`
-	Kind string    `json:"kind" db:"kind"`
-	Name string    `json:"name" db:"name"`
+	ID             uuid.UUID `json:"id" db:"id"`
+	Kind           string    `json:"kind" db:"kind"`
+	Name           string    `json:"name" db:"name"`
+	LogoStorageKey string    `json:"-" db:"logo_storage_key"`
+	LogoMimeType   string    `json:"logoMimeType,omitempty" db:"logo_mime_type"`
+	LogoSizeBytes  int64     `json:"logoSizeBytes,omitempty" db:"logo_size_bytes"`
+	Locked         bool      `json:"locked" db:"locked"`
+	// HasLogo is derived (LogoStorageKey != "") so clients know to load GET .../logo.
+	HasLogo bool `json:"hasLogo" db:"-"`
 	dbutils.ModelTimes
+}
+
+// fillLogo derives the read-only HasLogo flag from the stored key. Call it after
+// scanning rows so listings/gets expose logo presence without leaking the key.
+func (ref *SharedReference) fillLogo() {
+	ref.HasLogo = ref.LogoStorageKey != ""
 }
 
 // IsValid checks a shared reference before persistence.

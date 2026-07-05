@@ -62,6 +62,14 @@ type Repository interface {
 	// orphaned source. Used to deduplicate the crowd-sourced catalog.
 	MergeSharedReferences(sourceID, targetID uuid.UUID) error
 
+	// SetSharedReferenceLogo records the metadata of an uploaded logo.
+	SetSharedReferenceLogo(id uuid.UUID, storageKey, mimeType string, sizeBytes int64) error
+	// ClearSharedReferenceLogo blanks the logo columns and returns the previous
+	// storage key so the caller can delete the underlying blob.
+	ClearSharedReferenceLogo(id uuid.UUID) (string, error)
+	// SetSharedReferenceLocked toggles the admin lock that freezes user mutations.
+	SetSharedReferenceLocked(id uuid.UUID, locked bool) error
+
 	// --- Attachments ---
 
 	// CreateAttachment inserts attachment metadata, but only if the parent

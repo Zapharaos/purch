@@ -32,6 +32,10 @@ func (router *Router) buildAdminSharedReferences() func(r chi.Router) {
 		r.Put("/{kind}/{id}", handlers.AdminUpdateSharedReference)
 		r.Delete("/{kind}/{id}", handlers.AdminDeleteSharedReference)
 		r.Post("/{kind}/{id}/merge", handlers.AdminMergeSharedReferences)
+		// Logo management (bypasses the lock) and the lock toggle itself.
+		r.Post("/{kind}/{id}/logo", handlers.AdminUploadSharedReferenceLogo)
+		r.Delete("/{kind}/{id}/logo", handlers.AdminDeleteSharedReferenceLogo)
+		r.Put("/{kind}/{id}/lock", handlers.AdminSetSharedReferenceLocked)
 	}
 }
 

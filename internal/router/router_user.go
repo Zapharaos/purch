@@ -88,6 +88,9 @@ func (router *Router) buildSharedReferences() func(r chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/{kind}", handlers.ListSharedReferences)
 		r.Post("/{kind}", handlers.ResolveSharedReference)
+		// Logo: any authenticated user may provide one (once, if unlocked) and read it.
+		r.Get("/{kind}/{id}/logo", handlers.GetSharedReferenceLogo)
+		r.Post("/{kind}/{id}/logo", handlers.UploadSharedReferenceLogo)
 	}
 }
 

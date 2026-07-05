@@ -41,6 +41,21 @@ func (m *MockRepository) EXPECT() *MockRepositoryMockRecorder {
 	return m.recorder
 }
 
+// ClearSharedReferenceLogo mocks base method.
+func (m *MockRepository) ClearSharedReferenceLogo(id uuid.UUID) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClearSharedReferenceLogo", id)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ClearSharedReferenceLogo indicates an expected call of ClearSharedReferenceLogo.
+func (mr *MockRepositoryMockRecorder) ClearSharedReferenceLogo(id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClearSharedReferenceLogo", reflect.TypeOf((*MockRepository)(nil).ClearSharedReferenceLogo), id)
+}
+
 // Create mocks base method.
 func (m *MockRepository) Create(userID uuid.UUID, input purchases.PurchaseInput) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -500,6 +515,34 @@ func (m *MockRepository) SetAttachmentText(id uuid.UUID, text, status, errMsg st
 func (mr *MockRepositoryMockRecorder) SetAttachmentText(id, text, status, errMsg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetAttachmentText", reflect.TypeOf((*MockRepository)(nil).SetAttachmentText), id, text, status, errMsg)
+}
+
+// SetSharedReferenceLocked mocks base method.
+func (m *MockRepository) SetSharedReferenceLocked(id uuid.UUID, locked bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetSharedReferenceLocked", id, locked)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetSharedReferenceLocked indicates an expected call of SetSharedReferenceLocked.
+func (mr *MockRepositoryMockRecorder) SetSharedReferenceLocked(id, locked any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetSharedReferenceLocked", reflect.TypeOf((*MockRepository)(nil).SetSharedReferenceLocked), id, locked)
+}
+
+// SetSharedReferenceLogo mocks base method.
+func (m *MockRepository) SetSharedReferenceLogo(id uuid.UUID, storageKey, mimeType string, sizeBytes int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetSharedReferenceLogo", id, storageKey, mimeType, sizeBytes)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetSharedReferenceLogo indicates an expected call of SetSharedReferenceLogo.
+func (mr *MockRepositoryMockRecorder) SetSharedReferenceLogo(id, storageKey, mimeType, sizeBytes any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetSharedReferenceLogo", reflect.TypeOf((*MockRepository)(nil).SetSharedReferenceLogo), id, storageKey, mimeType, sizeBytes)
 }
 
 // SharedReferenceUsage mocks base method.
