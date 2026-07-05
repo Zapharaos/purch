@@ -1,0 +1,141 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/Zapharaos/purch-backend/internal/purchases"
+	"github.com/Zapharaos/purch-backend/internal/utils"
+	"github.com/google/uuid"
+)
+
+type resaleAddInput struct {
+	PurchaseID      string `json:"purchaseId" jsonschema:"The purchase id (UUID) to record the resale on"`
+	AmountCents     int64  `json:"amountCents" jsonschema:"Gross sale price in cents (must be > 0)"`
+	CommissionCents int64  `json:"commissionCents,omitempty" jsonschema:"Marketplace commission in cents (>= 0, default 0)"`
+	FeesCents       int64  `json:"feesCents,omitempty" jsonschema:"Other fees such as shipping, in cents (>= 0, default 0)"`
+	SoldAt          string `json:"soldAt,omitempty" jsonschema:"Sale date, YYYY-MM-DD (default today)"`
+	ItemID          string `json:"itemId,omitempty" jsonschema:"Optional item id (UUID) this resale applies to; omit for a whole-purchase resale"`
+	Note            string `json:"note,omitempty" jsonschema:"Optional note (buyer, platform, …)"`
+}
+
+type resaleListInput struct {
+	PurchaseID string `json:"purchaseId" jsonschema:"The purchase id (UUID) whose resales to list"`
+}
+
+type resaleIDInput struct {
+	ResaleID string `json:"resaleId" jsonschema:"The resale id (UUID) to delete"`
+}
+
+type resaleListOutput struct {
+	Resales []purchaseResaleDTO `json:"resales"`
+}
+
+type resaleOutput struct {
+	Resale purchaseResaleDTO `json:"resale"`
+}
+
+func toResaleDTO(rs purchases.PurchaseResale) purchaseResaleDTO {
+	d := purchaseResaleDTO{
+		ID: rs.ID.String(), AmountCents: rs.AmountCents,
+		CommissionCents: rs.CommissionCents, FeesCents: rs.FeesCents,
+		NetProceedsCents: rs.AmountCents - rs.CommissionCents - rs.FeesCents,
+		SoldAt:           fmtDate(rs.SoldAt), Note: rs.Note,
+	}
+	if rs.ItemID != nil {
+		d.ItemID = rs.ItemID.String()
+	}
+	return d
+}
+
+func toolResaleAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleAddInput) (*mcpsdk.CallToolResult, resaleOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, resaleOutput{}, errUnauthenticated
+	}
+	purchaseID, err := uuid.Parse(in.PurchaseID)
+	if err != nil {
+		return nil, resaleOutput{}, fmt.Errorf("invalid purchaseId %q", in.PurchaseID)
+	}
+
+	resale := purchases.PurchaseResale{
+		ID: uuid.New(), PurchaseID: purchaseID, UserID: user.ID,
+		AmountCents: in.AmountCents, CommissionCents: in.CommissionCents,
+		FeesCents: in.FeesCents, Note: in.Note,
+	}
+	if ok, err := (purchases.PurchaseResaleInput{
+		AmountCents: in.AmountCents, CommissionCents: in.CommissionCents, FeesCents: in.FeesCents,
+	}).IsValid(); !ok {
+		return nil, resaleOutput{}, err
+	}
+	if in.ItemID != "" {
+		itemID, err := uuid.Parse(in.ItemID)
+		if err != nil {
+			return nil, resaleOutput{}, fmt.Errorf("invalid itemId %q", in.ItemID)
+		}
+		resale.ItemID = &itemID
+	}
+	if in.SoldAt != "" {
+		d, err := parseDate(in.SoldAt)
+		if err != nil {
+			return nil, resaleOutput{}, err
+		}
+		resale.SoldAt = d
+	} else {
+		now := utils.GetNowTZ()
+		resale.SoldAt = utils.NewDate(now.Year(), now.Month(), now.Day())
+	}
+
+	if err := purchases.R().CreateResale(resale); err != nil {
+		switch {
+		case errors.Is(err, purchases.ErrNotFound):
+			return nil, resaleOutput{}, errors.New("purchase not found")
+		case errors.Is(err, purchases.ErrResaleItemInvalid):
+			return nil, resaleOutput{}, errors.New("item does not belong to the purchase")
+		default:
+			return nil, resaleOutput{}, err
+		}
+	}
+	return nil, resaleOutput{Resale: toResaleDTO(resale)}, nil
+}
+
+func toolResaleList(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleListInput) (*mcpsdk.CallToolResult, resaleListOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, resaleListOutput{}, errUnauthenticated
+	}
+	purchaseID, err := uuid.Parse(in.PurchaseID)
+	if err != nil {
+		return nil, resaleListOutput{}, fmt.Errorf("invalid purchaseId %q", in.PurchaseID)
+	}
+	list, err := purchases.R().ListResales(user.ID, purchaseID)
+	if err != nil {
+		return nil, resaleListOutput{}, err
+	}
+	dtos := make([]purchaseResaleDTO, 0, len(list))
+	for _, rs := range list {
+		dtos = append(dtos, toResaleDTO(rs))
+	}
+	return nil, resaleListOutput{Resales: dtos}, nil
+}
+
+func toolResaleDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleIDInput) (*mcpsdk.CallToolResult, deleteOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, deleteOutput{}, errUnauthenticated
+	}
+	resaleID, err := uuid.Parse(in.ResaleID)
+	if err != nil {
+		return nil, deleteOutput{}, fmt.Errorf("invalid resaleId %q", in.ResaleID)
+	}
+	if _, err := purchases.R().DeleteResale(user.ID, resaleID); err != nil {
+		if errors.Is(err, purchases.ErrResaleNotFound) {
+			return nil, deleteOutput{}, errors.New("resale not found")
+		}
+		return nil, deleteOutput{}, err
+	}
+	return nil, deleteOutput{Deleted: true}, nil
+}

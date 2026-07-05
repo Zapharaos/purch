@@ -31,15 +31,18 @@ type purchaseDTO struct {
 	Tags     []string `json:"tags"`
 	Currency string   `json:"currency"`
 
-	PriceCents       int64 `json:"priceCents"`
-	RetailPriceCents int64 `json:"retailPriceCents"`
-	CashbackCents    int64 `json:"cashbackCents"`
-	RefundedCents    int64 `json:"refundedCents"`
-	FinalCostCents   int64 `json:"finalCostCents"`
-	MarginCents      int64 `json:"marginCents"`
+	PriceCents          int64 `json:"priceCents"`
+	RetailPriceCents    int64 `json:"retailPriceCents"`
+	CashbackCents       int64 `json:"cashbackCents"`
+	RefundedCents       int64 `json:"refundedCents"`
+	ResaleProceedsCents int64 `json:"resaleProceedsCents"`
+	FinalCostCents      int64 `json:"finalCostCents"`
+	MarginCents         int64 `json:"marginCents"`
+	RealizedMarginCents int64 `json:"realizedMarginCents"`
 
 	CashbackRate float64 `json:"cashbackRate"`
 	ROI          float64 `json:"roi"`
+	RealizedROI  float64 `json:"realizedRoi"`
 
 	Status           string `json:"status"`
 	CashbackStatus   string `json:"cashbackStatus"`
@@ -55,6 +58,7 @@ type purchaseDTO struct {
 	Items       []purchaseItemDTO       `json:"items"`
 	Adjustments []purchaseAdjustmentDTO `json:"adjustments"`
 	Refunds     []purchaseRefundDTO     `json:"refunds"`
+	Resales     []purchaseResaleDTO     `json:"resales"`
 
 	SubscriptionID string `json:"subscriptionId,omitempty"`
 
@@ -68,6 +72,17 @@ type purchaseRefundDTO struct {
 	AmountCents int64  `json:"amountCents"`
 	RefundedAt  string `json:"refundedAt,omitempty"`
 	Note        string `json:"note,omitempty"`
+}
+
+type purchaseResaleDTO struct {
+	ID               string `json:"id"`
+	ItemID           string `json:"itemId,omitempty"`
+	AmountCents      int64  `json:"amountCents"`
+	CommissionCents  int64  `json:"commissionCents"`
+	FeesCents        int64  `json:"feesCents"`
+	NetProceedsCents int64  `json:"netProceedsCents"`
+	SoldAt           string `json:"soldAt,omitempty"`
+	Note             string `json:"note,omitempty"`
 }
 
 type purchaseItemDTO struct {
@@ -178,38 +193,53 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 		}
 		refunds = append(refunds, d)
 	}
+	resales := make([]purchaseResaleDTO, 0, len(p.Resales))
+	for _, rs := range p.Resales {
+		d := purchaseResaleDTO{
+			ID: rs.ID.String(), AmountCents: rs.AmountCents,
+			CommissionCents: rs.CommissionCents, FeesCents: rs.FeesCents,
+			NetProceedsCents: rs.NetProceedsCents, SoldAt: fmtDate(rs.SoldAt), Note: rs.Note,
+		}
+		if rs.ItemID != nil {
+			d.ItemID = rs.ItemID.String()
+		}
+		resales = append(resales, d)
+	}
 	return purchaseDTO{
-		ID:               p.ID.String(),
-		Label:            p.Label,
-		Brand:            refName(names, p.BrandID),
-		Platform:         refName(names, p.PlatformID),
-		Broker:           refName(names, p.BrokerID),
-		Category:         refName(names, p.CategoryID),
-		Tags:             tags,
-		Currency:         p.Currency,
-		PriceCents:       p.PriceCents,
-		RetailPriceCents: p.RetailPriceCents,
-		CashbackCents:    p.CashbackCents,
-		RefundedCents:    p.RefundedCents,
-		FinalCostCents:   p.FinalCostCents,
-		MarginCents:      p.MarginCents,
-		CashbackRate:     p.CashbackRate,
-		ROI:              p.ROI,
-		Status:           p.Status,
-		CashbackStatus:   p.CashbackStatus,
-		PurchasedAt:      fmtDate(p.PurchasedAt),
-		ExpectedRefundAt: fmtDate(p.ExpectedRefundAt),
-		RefundedAt:       fmtTimePtr(p.RefundedAt),
-		OrderNumber:      p.OrderNumber,
-		Link:             p.Link,
-		PaymentMethods:   paymentMethods,
-		Note:             p.Note,
-		Items:            items,
-		Adjustments:      adjustments,
-		Refunds:          refunds,
-		SubscriptionID:   subscriptionIDString(p.SubscriptionID),
-		CreatedAt:        fmtTime(p.CreatedAt),
-		UpdatedAt:        fmtTime(p.UpdatedAt),
+		ID:                  p.ID.String(),
+		Label:               p.Label,
+		Brand:               refName(names, p.BrandID),
+		Platform:            refName(names, p.PlatformID),
+		Broker:              refName(names, p.BrokerID),
+		Category:            refName(names, p.CategoryID),
+		Tags:                tags,
+		Currency:            p.Currency,
+		PriceCents:          p.PriceCents,
+		RetailPriceCents:    p.RetailPriceCents,
+		CashbackCents:       p.CashbackCents,
+		RefundedCents:       p.RefundedCents,
+		ResaleProceedsCents: p.ResaleProceedsCents,
+		FinalCostCents:      p.FinalCostCents,
+		MarginCents:         p.MarginCents,
+		RealizedMarginCents: p.RealizedMarginCents,
+		CashbackRate:        p.CashbackRate,
+		ROI:                 p.ROI,
+		RealizedROI:         p.RealizedROI,
+		Status:              p.Status,
+		CashbackStatus:      p.CashbackStatus,
+		PurchasedAt:         fmtDate(p.PurchasedAt),
+		ExpectedRefundAt:    fmtDate(p.ExpectedRefundAt),
+		RefundedAt:          fmtTimePtr(p.RefundedAt),
+		OrderNumber:         p.OrderNumber,
+		Link:                p.Link,
+		PaymentMethods:      paymentMethods,
+		Note:                p.Note,
+		Items:               items,
+		Adjustments:         adjustments,
+		Refunds:             refunds,
+		SubscriptionID:      subscriptionIDString(p.SubscriptionID),
+		CreatedAt:           fmtTime(p.CreatedAt),
+		UpdatedAt:           fmtTime(p.UpdatedAt),
 	}
 }
 

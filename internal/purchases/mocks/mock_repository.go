@@ -159,6 +159,20 @@ func (mr *MockRepositoryMockRecorder) CreateRefund(refund any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateRefund", reflect.TypeOf((*MockRepository)(nil).CreateRefund), refund)
 }
 
+// CreateResale mocks base method.
+func (m *MockRepository) CreateResale(resale purchases.PurchaseResale) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateResale", resale)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateResale indicates an expected call of CreateResale.
+func (mr *MockRepositoryMockRecorder) CreateResale(resale any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateResale", reflect.TypeOf((*MockRepository)(nil).CreateResale), resale)
+}
+
 // CreateSharedReference mocks base method.
 func (m *MockRepository) CreateSharedReference(ref purchases.SharedReference) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -245,6 +259,21 @@ func (m *MockRepository) DeleteRefund(userID, refundID uuid.UUID) (uuid.UUID, er
 func (mr *MockRepositoryMockRecorder) DeleteRefund(userID, refundID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteRefund", reflect.TypeOf((*MockRepository)(nil).DeleteRefund), userID, refundID)
+}
+
+// DeleteResale mocks base method.
+func (m *MockRepository) DeleteResale(userID, resaleID uuid.UUID) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteResale", userID, resaleID)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteResale indicates an expected call of DeleteResale.
+func (mr *MockRepositoryMockRecorder) DeleteResale(userID, resaleID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteResale", reflect.TypeOf((*MockRepository)(nil).DeleteResale), userID, resaleID)
 }
 
 // DeleteSharedReference mocks base method.
@@ -443,6 +472,21 @@ func (m *MockRepository) ListRefunds(userID, purchaseID uuid.UUID) ([]purchases.
 func (mr *MockRepositoryMockRecorder) ListRefunds(userID, purchaseID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRefunds", reflect.TypeOf((*MockRepository)(nil).ListRefunds), userID, purchaseID)
+}
+
+// ListResales mocks base method.
+func (m *MockRepository) ListResales(userID, purchaseID uuid.UUID) ([]purchases.PurchaseResale, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListResales", userID, purchaseID)
+	ret0, _ := ret[0].([]purchases.PurchaseResale)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListResales indicates an expected call of ListResales.
+func (mr *MockRepositoryMockRecorder) ListResales(userID, purchaseID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListResales", reflect.TypeOf((*MockRepository)(nil).ListResales), userID, purchaseID)
 }
 
 // ListSharedReferences mocks base method.

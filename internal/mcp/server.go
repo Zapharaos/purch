@@ -115,6 +115,20 @@ func registerTools(s *mcpsdk.Server) {
 		Description: "Delete a refund by id; the purchase's refundedCents is recomputed.",
 	}, toolRefundDelete)
 
+	// Resales (sale events)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "resale_add",
+		Description: "Record a resale on a purchase (optionally scoped to a single item via itemId). amountCents is the gross sale price (> 0); commissionCents and feesCents (>= 0) are deducted to get net proceeds. Resales accumulate; the purchase's resaleProceedsCents is the sum of net proceeds, driving realizedMargin. soldAt defaults to today.",
+	}, toolResaleAdd)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "resale_list",
+		Description: "List the resales recorded on a purchase, with gross amount, commission, fees, net proceeds, date and optional item scope.",
+	}, toolResaleList)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "resale_delete",
+		Description: "Delete a resale by id; the purchase's resaleProceedsCents is recomputed.",
+	}, toolResaleDelete)
+
 	// Subscriptions (recurring purchases)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "subscription_create",

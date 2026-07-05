@@ -109,6 +109,11 @@ var (
 	ErrRefundNotFound      = errors.New("purchase-refund-not-found")
 	ErrRefundAmountInvalid = errors.New("purchase-refund-amount-invalid") // amount must be > 0
 	ErrRefundItemInvalid   = errors.New("purchase-refund-item-invalid")   // item does not belong to the purchase
+
+	ErrResaleNotFound      = errors.New("purchase-resale-not-found")
+	ErrResaleAmountInvalid = errors.New("purchase-resale-amount-invalid") // gross amount must be > 0
+	ErrResaleFeesInvalid   = errors.New("purchase-resale-fees-invalid")   // commission/fees must be >= 0
+	ErrResaleItemInvalid   = errors.New("purchase-resale-item-invalid")   // item does not belong to the purchase
 )
 
 // Purchase is a single tracked purchase belonging to a user. Monetary fields are
@@ -130,6 +135,9 @@ type Purchase struct {
 	RetailPriceCents int64 `json:"retailPriceCents" db:"retail_price_cents"`
 	CashbackCents    int64 `json:"cashbackCents" db:"cashback_cents"`
 	RefundedCents    int64 `json:"refundedCents" db:"refunded_cents"`
+	// ResaleProceedsCents is the cached sum of net resale proceeds
+	// (Σ amount − commission − fees) over the purchase's resales.
+	ResaleProceedsCents int64 `json:"resaleProceedsCents" db:"resale_proceeds_cents"`
 
 	Status           string     `json:"status" db:"status"`
 	CashbackStatus   string     `json:"cashbackStatus" db:"cashback_status"`
@@ -151,6 +159,10 @@ type Purchase struct {
 	MarginCents    int64   `json:"marginCents" db:"-"`
 	CashbackRate   float64 `json:"cashbackRate" db:"-"`
 	ROI            float64 `json:"roi" db:"-"`
+	// Realized indicators, based on ACTUAL resale proceeds (vs the potential
+	// Margin/ROI above, which assume a resale at retail price).
+	RealizedMarginCents int64   `json:"realizedMarginCents" db:"-"`
+	RealizedROI         float64 `json:"realizedRoi" db:"-"`
 }
 
 // fillComputed derives the read-only financial indicators from the stored cents.
@@ -163,6 +175,11 @@ func (p *Purchase) fillComputed() {
 	p.MarginCents = p.RetailPriceCents - p.FinalCostCents
 	p.CashbackRate = pct(p.CashbackCents, p.PriceCents)
 	p.ROI = pct(p.MarginCents, p.FinalCostCents)
+	// Realized: what the actual resale(s) yielded against the real cost. Equals the
+	// overall net position (proceeds + cashback + refunds − price). Negative while a
+	// purchase is unsold or sold below its net cost.
+	p.RealizedMarginCents = p.ResaleProceedsCents - p.FinalCostCents
+	p.RealizedROI = pct(p.RealizedMarginCents, p.FinalCostCents)
 }
 
 // pct returns num/den as a percentage rounded to 2 decimals, guarding div-by-zero.
@@ -294,6 +311,55 @@ func (in PurchaseRefundInput) IsValid() (bool, error) {
 	return true, nil
 }
 
+// PurchaseResale is a sale event on a purchase — possibly scoped to a single item
+// (ItemID) or the whole purchase (ItemID nil). AmountCents is the gross sale price;
+// CommissionCents (marketplace) and FeesCents (shipping/other) are deducted to get
+// the net proceeds. The sum of net proceeds is cached in Purchase.ResaleProceedsCents.
+type PurchaseResale struct {
+	ID              uuid.UUID  `json:"id" db:"id"`
+	PurchaseID      uuid.UUID  `json:"purchaseId" db:"purchase_id"`
+	UserID          uuid.UUID  `json:"userId" db:"user_id"`
+	ItemID          *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
+	AmountCents     int64      `json:"amountCents" db:"amount_cents"`
+	CommissionCents int64      `json:"commissionCents" db:"commission_cents"`
+	FeesCents       int64      `json:"feesCents" db:"fees_cents"`
+	SoldAt          utils.Date `json:"soldAt" db:"sold_at" swaggertype:"string" format:"date"`
+	Note            string     `json:"note" db:"note"`
+	Position        int        `json:"position" db:"position"`
+	CreatedAt       time.Time  `json:"createdAt" db:"created_at"`
+
+	// NetProceedsCents = Amount − Commission − Fees. Derived at read time.
+	NetProceedsCents int64 `json:"netProceedsCents" db:"-"`
+}
+
+// fillComputed derives the net proceeds of a single resale.
+func (rs *PurchaseResale) fillComputed() {
+	rs.NetProceedsCents = rs.AmountCents - rs.CommissionCents - rs.FeesCents
+}
+
+// PurchaseResaleInput is the create payload for a resale (sub-resource).
+type PurchaseResaleInput struct {
+	AmountCents     int64      `json:"amountCents"`
+	CommissionCents int64      `json:"commissionCents"`
+	FeesCents       int64      `json:"feesCents"`
+	SoldAt          utils.Date `json:"soldAt" swaggertype:"string" format:"date"`
+	ItemID          *uuid.UUID `json:"itemId"`
+	Note            string     `json:"note"`
+}
+
+// IsValid checks a resale create payload. The gross amount must be positive;
+// commission and fees may be zero but never negative. Net proceeds are allowed to
+// be negative (sold below the fees), which is a legitimate loss.
+func (in PurchaseResaleInput) IsValid() (bool, error) {
+	if in.AmountCents <= 0 {
+		return false, ErrResaleAmountInvalid
+	}
+	if in.CommissionCents < 0 || in.FeesCents < 0 {
+		return false, ErrResaleFeesInvalid
+	}
+	return true, nil
+}
+
 // PurchaseWithRelations is a Purchase together with its items, adjustments,
 // refunds, linked categories/tags and its shared payment methods. It is the shape
 // returned by the read endpoints.
@@ -302,6 +368,7 @@ type PurchaseWithRelations struct {
 	Items          []PurchaseItem       `json:"items"`
 	Adjustments    []PurchaseAdjustment `json:"adjustments"`
 	Refunds        []PurchaseRefund     `json:"refunds"`
+	Resales        []PurchaseResale     `json:"resales"`
 	Tags           []Reference          `json:"tags"`
 	PaymentMethods []SharedReference    `json:"paymentMethods"`
 }
@@ -525,19 +592,25 @@ type CurrencyStats struct {
 	TotalRetailCents   int64  `json:"totalRetailCents"`
 	TotalCashbackCents int64  `json:"totalCashbackCents"`
 	TotalRefundedCents int64  `json:"totalRefundedCents"`
-	NetCostCents       int64  `json:"netCostCents"`
-	MarginCents        int64  `json:"marginCents"`
+	// TotalResaleProceedsCents is the summed net resale proceeds of the group.
+	TotalResaleProceedsCents int64 `json:"totalResaleProceedsCents"`
+	NetCostCents             int64 `json:"netCostCents"`
+	MarginCents              int64 `json:"marginCents"`
+	// RealizedMarginCents is the actual margin from resales: totalResaleProceeds −
+	// netCost (vs MarginCents which is potential, based on retail price).
+	RealizedMarginCents int64 `json:"realizedMarginCents"`
 	// CashbackRate is the effective aggregate cashback rate for the group:
 	// totalCashback / totalSpent as a percentage (2 decimals). Weighted by amount,
 	// not an average of per-purchase rates.
 	CashbackRate float64 `json:"cashbackRate"`
 }
 
-// finalize derives NetCost, Margin and the effective CashbackRate from the summed
-// totals. Called once per group after all rows have been accumulated.
+// finalize derives NetCost, Margin, RealizedMargin and the effective CashbackRate
+// from the summed totals. Called once per group after all rows are accumulated.
 func (c *CurrencyStats) finalize() {
 	c.NetCostCents = c.TotalSpentCents - c.TotalCashbackCents - c.TotalRefundedCents
 	c.MarginCents = c.TotalRetailCents - c.NetCostCents
+	c.RealizedMarginCents = c.TotalResaleProceedsCents - c.NetCostCents
 	c.CashbackRate = pct(c.TotalCashbackCents, c.TotalSpentCents)
 }
 

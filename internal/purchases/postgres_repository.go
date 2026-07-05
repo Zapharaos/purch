@@ -25,6 +25,7 @@ const (
 	itemTable              = "purchase_items"
 	adjustmentTable        = "purchase_adjustments"
 	refundTable            = "purchase_refunds"
+	resaleTable            = "purchase_resales"
 )
 
 var attachmentFields = []string{
@@ -47,11 +48,16 @@ var refundFields = []string{
 	"refunded_at", "note", "position", "created_at",
 }
 
+var resaleFields = []string{
+	"id", "purchase_id", "user_id", "item_id", "amount_cents", "commission_cents",
+	"fees_cents", "sold_at", "note", "position", "created_at",
+}
+
 // purchaseFields lists every persisted column, in the order used for both SELECT
 // and INSERT. Derived columns (deleted_at) and computed fields are excluded.
 var purchaseFields = []string{
 	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "category_id", "currency",
-	"price_cents", "retail_price_cents", "cashback_cents", "refunded_cents",
+	"price_cents", "retail_price_cents", "cashback_cents", "refunded_cents", "resale_proceeds_cents",
 	"status", "cashback_status", "purchased_at", "expected_refund_at", "refunded_at",
 	"order_number", "link", "note", "subscription_id", "updated_at", "created_at",
 }
@@ -116,7 +122,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 		Insert(table).
 		Columns(purchaseFields...).
 		Values(id, userID, input.Label, input.BrandID, input.PlatformID, input.BrokerID, input.CategoryID,
-			input.Currency, input.PriceCents, input.RetailPriceCents, input.CashbackCents, input.RefundedCents,
+			input.Currency, input.PriceCents, input.RetailPriceCents, input.CashbackCents, input.RefundedCents, int64(0),
 			input.Status, input.CashbackStatus, input.PurchasedAt, input.ExpectedRefundAt, input.RefundedAt,
 			input.OrderNumber, input.Link, input.Note, input.SubscriptionID, now, now).
 		Exec(); err != nil {
@@ -393,6 +399,7 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 			"COALESCE(SUM(retail_price_cents), 0)",
 			"COALESCE(SUM(cashback_cents), 0)",
 			"COALESCE(SUM(refunded_cents), 0)",
+			"COALESCE(SUM(resale_proceeds_cents), 0)",
 		).
 		From(table).
 		Where(conds).
@@ -408,7 +415,7 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 	for rows.Next() {
 		var c CurrencyStats
 		if err := rows.Scan(&c.Currency, &c.Count, &c.TotalSpentCents, &c.TotalRetailCents,
-			&c.TotalCashbackCents, &c.TotalRefundedCents); err != nil {
+			&c.TotalCashbackCents, &c.TotalRefundedCents, &c.TotalResaleProceedsCents); err != nil {
 			return Stats{}, err
 		}
 		c.finalize()
@@ -463,6 +470,7 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 			"COALESCE(SUM(retail_price_cents), 0)",
 			"COALESCE(SUM(cashback_cents), 0)",
 			"COALESCE(SUM(refunded_cents), 0)",
+			"COALESCE(SUM(resale_proceeds_cents), 0)",
 		).
 		From(table).
 		Where(conds).
@@ -480,7 +488,8 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 		var key sql.NullString
 		var c CurrencyStats
 		if err := rows.Scan(&key, &c.Currency, &c.Count, &c.TotalSpentCents,
-			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents); err != nil {
+			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents,
+			&c.TotalResaleProceedsCents); err != nil {
 			return Breakdown{}, err
 		}
 		accumulateBucket(&b, idx, key.String, c) // "" key when the grouping column is NULL
@@ -554,6 +563,7 @@ func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter
 			"COALESCE(SUM(retail_price_cents), 0)",
 			"COALESCE(SUM(cashback_cents), 0)",
 			"COALESCE(SUM(refunded_cents), 0)",
+			"COALESCE(SUM(resale_proceeds_cents), 0)",
 		).
 		From(table).
 		Where(conds).
@@ -571,7 +581,8 @@ func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter
 		var tier int
 		var c CurrencyStats
 		if err := rows.Scan(&tier, &c.Currency, &c.Count, &c.TotalSpentCents,
-			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents); err != nil {
+			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents,
+			&c.TotalResaleProceedsCents); err != nil {
 			return Breakdown{}, err
 		}
 		label := "?"
@@ -1359,6 +1370,124 @@ func recomputeRefundedTotal(tx *sql.Tx, purchaseID uuid.UUID) error {
 	return err
 }
 
+// --- Resales -----------------------------------------------------------------
+
+// CreateResale records a resale and refreshes the cached resale_proceeds_cents,
+// after checking the purchase is owned by the user and (when scoped) the item
+// belongs to it. Mirrors CreateRefund.
+func (r *PostgresRepository) CreateResale(resale PurchaseResale) error {
+	tx, err := r.conn.BeginTx(context.Background(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	var ownsPurchase bool
+	if err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM `+table+` WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL)`,
+		resale.PurchaseID, resale.UserID,
+	).Scan(&ownsPurchase); err != nil {
+		return err
+	}
+	if !ownsPurchase {
+		return ErrNotFound
+	}
+
+	if resale.ItemID != nil {
+		var itemInPurchase bool
+		if err := tx.QueryRow(
+			`SELECT EXISTS(SELECT 1 FROM `+itemTable+` WHERE id=$1 AND purchase_id=$2)`,
+			*resale.ItemID, resale.PurchaseID,
+		).Scan(&itemInPurchase); err != nil {
+			return err
+		}
+		if !itemInPurchase {
+			return ErrResaleItemInvalid
+		}
+	}
+
+	if resale.ID == uuid.Nil {
+		resale.ID = uuid.New()
+	}
+	if resale.SoldAt.IsZero() {
+		now := utils.GetNowTZ()
+		resale.SoldAt = utils.NewDate(now.Year(), now.Month(), now.Day())
+	}
+	if _, err := tx.Exec(
+		`INSERT INTO `+resaleTable+` (id, purchase_id, user_id, item_id, amount_cents, commission_cents, fees_cents, sold_at, note)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		resale.ID, resale.PurchaseID, resale.UserID, resale.ItemID,
+		resale.AmountCents, resale.CommissionCents, resale.FeesCents, resale.SoldAt, resale.Note,
+	); err != nil {
+		return err
+	}
+	if err := recomputeResaleTotal(tx, resale.PurchaseID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ListResales returns the resales of a purchase owned by the user.
+func (r *PostgresRepository) ListResales(userID, purchaseID uuid.UUID) ([]PurchaseResale, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(resaleFields...).
+		From(resaleTable).
+		Where(sq.Eq{"purchase_id": purchaseID, "user_id": userID}).
+		OrderBy("sold_at asc", "created_at asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	resales, err := dbutils.ScanAllStruct[PurchaseResale](rows)
+	if err != nil {
+		return nil, err
+	}
+	for i := range resales {
+		resales[i].fillComputed()
+	}
+	return resales, nil
+}
+
+// DeleteResale removes a resale scoped to the user and refreshes the cached
+// resale_proceeds_cents. Returns the affected purchase id.
+func (r *PostgresRepository) DeleteResale(userID, resaleID uuid.UUID) (uuid.UUID, error) {
+	tx, err := r.conn.BeginTx(context.Background(), nil)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	var purchaseID uuid.UUID
+	err = tx.QueryRow(
+		`DELETE FROM `+resaleTable+` WHERE id=$1 AND user_id=$2 RETURNING purchase_id`,
+		resaleID, userID,
+	).Scan(&purchaseID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, ErrResaleNotFound
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := recomputeResaleTotal(tx, purchaseID); err != nil {
+		return uuid.Nil, err
+	}
+	return purchaseID, tx.Commit()
+}
+
+// recomputeResaleTotal refreshes the cached resale_proceeds_cents column from the
+// sum of net proceeds (amount − commission − fees) of a purchase's resales.
+func recomputeResaleTotal(tx *sql.Tx, purchaseID uuid.UUID) error {
+	_, err := tx.Exec(
+		`UPDATE `+table+` SET resale_proceeds_cents = (
+			SELECT COALESCE(SUM(amount_cents - commission_cents - fees_cents), 0)
+			FROM `+resaleTable+` WHERE purchase_id=$1
+		) WHERE id=$1`,
+		purchaseID,
+	)
+	return err
+}
+
 // --- Helpers -----------------------------------------------------------------
 
 // attachRelations fills the computed fields of each purchase and loads its linked
@@ -1399,11 +1528,16 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 	if err != nil {
 		return nil, err
 	}
+	resales, err := r.getResales(ids)
+	if err != nil {
+		return nil, err
+	}
 
 	for i := range result {
 		result[i].Items = items[result[i].ID]
 		result[i].Adjustments = adjustments[result[i].ID]
 		result[i].Refunds = refunds[result[i].ID]
+		result[i].Resales = resales[result[i].ID]
 		if result[i].Items == nil {
 			result[i].Items = []PurchaseItem{}
 		}
@@ -1412,6 +1546,9 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		}
 		if result[i].Refunds == nil {
 			result[i].Refunds = []PurchaseRefund{}
+		}
+		if result[i].Resales == nil {
+			result[i].Resales = []PurchaseResale{}
 		}
 		if t, ok := tags[result[i].ID]; ok {
 			result[i].Tags = t
@@ -1491,6 +1628,31 @@ func (r *PostgresRepository) getRefunds(purchaseIDs []uuid.UUID) (map[uuid.UUID]
 	}
 	for _, rf := range refunds {
 		out[rf.PurchaseID] = append(out[rf.PurchaseID], rf)
+	}
+	return out, nil
+}
+
+// getResales returns the resales of the given purchases, grouped by purchase id,
+// with each resale's net proceeds filled.
+func (r *PostgresRepository) getResales(purchaseIDs []uuid.UUID) (map[uuid.UUID][]PurchaseResale, error) {
+	out := make(map[uuid.UUID][]PurchaseResale)
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(resaleFields...).
+		From(resaleTable).
+		Where(sq.Eq{"purchase_id": purchaseIDs}).
+		OrderBy("sold_at asc", "created_at asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	resales, err := dbutils.ScanAllStruct[PurchaseResale](rows)
+	if err != nil {
+		return nil, err
+	}
+	for i := range resales {
+		resales[i].fillComputed()
+		out[resales[i].PurchaseID] = append(out[resales[i].PurchaseID], resales[i])
 	}
 	return out, nil
 }

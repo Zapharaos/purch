@@ -112,6 +112,19 @@ type Repository interface {
 	// refunded_cents. Returns the affected purchase id, or ErrRefundNotFound.
 	DeleteRefund(userID, refundID uuid.UUID) (uuid.UUID, error)
 
+	// --- Resales (per-purchase / per-item sale events) ---
+
+	// CreateResale records a resale and refreshes the purchase's cached
+	// resale_proceeds_cents (Σ amount − commission − fees). Returns ErrNotFound if
+	// the purchase is not owned by the user, or ErrResaleItemInvalid if the item
+	// does not belong to the purchase.
+	CreateResale(resale PurchaseResale) error
+	// ListResales returns the resales of a purchase owned by the user.
+	ListResales(userID, purchaseID uuid.UUID) ([]PurchaseResale, error)
+	// DeleteResale removes a resale (scoped to the user) and refreshes the cached
+	// resale_proceeds_cents. Returns the affected purchase id, or ErrResaleNotFound.
+	DeleteResale(userID, resaleID uuid.UUID) (uuid.UUID, error)
+
 	// --- Subscriptions (recurring purchase templates) ---
 
 	CreateSubscription(userID uuid.UUID, in SubscriptionInput) (uuid.UUID, error)
