@@ -12,6 +12,7 @@ import (
 
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/storage"
+	"github.com/Zapharaos/purch-backend/internal/textextract"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
@@ -53,6 +54,16 @@ func Upload(userID, purchaseID uuid.UUID, attType, fileName, mimeType string, sr
 		}
 		return purchases.Attachment{}, err
 	}
+
+	// Kick off background text extraction so the document's content becomes
+	// searchable. Best-effort and non-blocking; a no-op when the worker is off.
+	textextract.Enqueue(textextract.Job{
+		AttachmentID: att.ID,
+		UserID:       att.UserID,
+		StorageKey:   att.StorageKey,
+		MimeType:     att.MimeType,
+	})
+
 	return att, nil
 }
 

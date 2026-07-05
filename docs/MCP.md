@@ -122,7 +122,7 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `purchase_list` | Search/list with filters, sort, pagination | `statuses[]`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `dateFrom`, `dateTo`, `minPriceCents`, `maxPriceCents`, `refunded`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
+| `purchase_list` | Search/list with filters, sort, pagination. `query` also searches document text (see below) | `statuses[]`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `dateFrom`, `dateTo`, `minPriceCents`, `maxPriceCents`, `refunded`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
 | `purchase_get` | Fetch one purchase with relations | `id` |
 | `purchase_create` | Create a purchase | `purchasedAt` (required), `label`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `currency`, `priceCents`, `retailPriceCents`, `cashbackCents`, `refundedCents`, `status`, `expectedRefundAt`, `orderNumber`, `link`, `paymentMethod`, `note` |
 | `purchase_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears a brand/platform/broker; `categories`/`tags` replace the whole set (`[]` clears) |
@@ -155,6 +155,13 @@ an explicit timestamp stamps the refund time automatically.
 | `attachment_delete` | Delete a document | `attachmentId` |
 
 `type` ∈ `invoice`, `payment_proof`, `cashback_proof`, `other` (default `other`).
+
+**Searchable document content:** when a document is uploaded, the server extracts its
+text in the background (text-based PDFs via `pdftotext`; scanned PDFs and images via OCR
+when enabled server-side). That text feeds the `purchase_list` `query`, so an agent can
+find a purchase by a product name, serial number or amount that only appears inside an
+invoice — no need to have typed it into a field. Extraction is asynchronous: content
+becomes searchable a few seconds after upload.
 The per-file size limit is `storage.max_upload_mb` (default 10 MB); files larger
 than that are rejected by `attachment_read` — download them over the HTTP API
 (`GET /api/v1/user/purchases/{id}/attachments/{attachmentId}`) instead.

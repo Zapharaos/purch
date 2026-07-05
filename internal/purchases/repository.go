@@ -45,6 +45,13 @@ type Repository interface {
 	// the caller can delete the underlying blob. Returns ErrAttachmentNotFound if
 	// no matching attachment exists.
 	DeleteAttachment(userID, id uuid.UUID) (Attachment, error)
+
+	// SetAttachmentText records the outcome of background text extraction
+	// (extracted content + status). Not user-scoped: driven by the worker.
+	SetAttachmentText(id uuid.UUID, text, status, errMsg string) error
+	// ListPendingAttachments returns attachments still awaiting extraction, used
+	// by the worker's startup backfill.
+	ListPendingAttachments(limit uint64) ([]Attachment, error)
 }
 
 var (

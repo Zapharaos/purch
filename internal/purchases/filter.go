@@ -116,6 +116,7 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 			sq.ILike{"label": like},
 			sq.ILike{"order_number": like},
 			sq.ILike{"note": like},
+			docTextSubquery(userID, s),
 		})
 	}
 	if len(f.CategoryIDs) > 0 {
@@ -126,6 +127,18 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	}
 
 	return conds
+}
+
+// docTextSubquery matches purchases having an attachment whose extracted text
+// satisfies the full-text query. Mirrors linkSubquery. The user_id predicate is
+// redundant with the outer purchase scoping but lets the planner use the index.
+func docTextSubquery(userID uuid.UUID, q string) sq.Sqlizer {
+	return sq.Expr(
+		"id IN (SELECT purchase_id FROM "+attachmentTable+
+			" WHERE user_id = ? AND to_tsvector('simple', coalesce(extracted_text, '')) "+
+			"@@ websearch_to_tsquery('simple', ?))",
+		userID, q,
+	)
 }
 
 // linkSubquery builds an "id IN (SELECT purchase_id FROM <table> WHERE reference_id

@@ -38,7 +38,7 @@ func registerTools(s *mcpsdk.Server) {
 	// Purchases
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_list",
-		Description: "List and search the user's purchases with filters (status, dates, price range, refunded, brand/platform/broker and category/tag names, free-text query), sorting and pagination. Returns a page of purchases plus the total match count.",
+		Description: "List and search the user's purchases with filters (status, dates, price range, refunded, brand/platform/broker and category/tag names, free-text query), sorting and pagination. The free-text query also matches the extracted text content of attached documents (e.g. invoice PDFs). Returns a page of purchases plus the total match count.",
 	}, toolPurchaseList)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_get",

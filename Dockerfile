@@ -24,8 +24,13 @@ FROM alpine:latest
 
 WORKDIR /root/
 
-# Install tzdata so time.LoadLocation works for IANA timezones (e.g. "Europe/Paris")
-RUN apk --no-cache add tzdata ca-certificates
+# Install runtime dependencies:
+# - tzdata: time.LoadLocation for IANA timezones (e.g. "Europe/Paris")
+# - poppler-utils: pdftotext / pdftoppm for document text extraction (always used)
+# - tesseract-ocr + language data: OCR fallback for scanned PDFs and images
+#   (only invoked when documents.ocr.enabled=true; bundled so it needs no rebuild)
+RUN apk --no-cache add tzdata ca-certificates poppler-utils \
+    tesseract-ocr tesseract-ocr-data-fra
 
 # Create logs directory
 RUN mkdir -p /root/logs

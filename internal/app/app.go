@@ -8,6 +8,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/kvstore"
 	"github.com/Zapharaos/purch-backend/internal/storage"
+	"github.com/Zapharaos/purch-backend/internal/textextract"
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
@@ -60,6 +61,11 @@ func Init(version, buildDate string) {
 		utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
 		utils.RunInitWithTime(createSuperUser, "Create Postgres superuser")
 		startSessionJanitor()
+
+		// Background extraction of text from uploaded documents for search.
+		if viper.GetBool("documents.extract_text") {
+			textextract.Start()
+		}
 	}
 
 	// Initialize the ephemeral key-value store (JWT revocation, SSO flow state,

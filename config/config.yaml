@@ -303,6 +303,53 @@ mcp:
   # Default value: "MCP Token"
   default_token_name: "MCP Token"
 
+# Document text extraction & search
+#
+# A background worker extracts text from uploaded attachments so their content is
+# searchable via the purchases list `q` parameter. Text-based PDFs use pdftotext
+# (lightweight); scanned PDFs and images require OCR (see the ocr sub-section).
+documents:
+
+  # Extract text from uploaded documents. Lightweight for text PDFs; safe to leave
+  # enabled. When false, no worker runs and document content is not indexed.
+  # Default value: true
+  extract_text: true
+
+  # Number of concurrent extraction workers.
+  # Default value: 2
+  worker_concurrency: 2
+
+  # Max time (seconds) for a single pdftotext extraction.
+  # Default value: 30
+  extract_timeout_seconds: 30
+
+  # Optional path to the pdftotext binary (from poppler-utils). Empty = search PATH.
+  # Default value: "pdftotext"
+  pdftotext_path: "pdftotext"
+
+  # OCR fallback for scanned PDFs and images (photos of receipts), using Tesseract.
+  # Heavier on CPU (seconds per page) — off by default. Requires tesseract-ocr and
+  # the relevant language data to be installed in the runtime image.
+  ocr:
+
+    # Enable the OCR fallback. When false, images are skipped (marked unsupported)
+    # and scanned PDFs yield no text.
+    # Default value: false
+    enabled: false
+
+    # Tesseract language packs, joined with '+'. e.g. "fra+eng".
+    # Default value: "fra+eng"
+    languages: "fra+eng"
+
+    # Max time (seconds) for an OCR pass (whole image or full PDF).
+    # Default value: 120
+    timeout_seconds: 120
+
+    # Optional binary path overrides. Empty = search PATH.
+    # Default values: "tesseract" / "pdftoppm"
+    tesseract_path: "tesseract"
+    pdftoppm_path: "pdftoppm"
+
 # Security configuration
 security:
 

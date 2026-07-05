@@ -515,6 +515,38 @@ func (r *PostgresRepository) DeleteAttachment(userID, id uuid.UUID) (Attachment,
 	return att, nil
 }
 
+// SetAttachmentText records the outcome of background text extraction. text and
+// errMsg are stored as NULL when empty. Not user-scoped: the extraction worker
+// operates by attachment id.
+func (r *PostgresRepository) SetAttachmentText(id uuid.UUID, text, status, errMsg string) error {
+	_, err := dbutils.NewStatement(r.conn).
+		Update(attachmentTable).
+		Set("extracted_text", nullString(text)).
+		Set("text_status", status).
+		Set("text_extracted_at", sq.Expr("NOW()")).
+		Set("text_error", nullString(errMsg)).
+		Where(sq.Eq{"id": id}).
+		Exec()
+	return err
+}
+
+// ListPendingAttachments returns attachments still awaiting text extraction. Only
+// the fields the worker needs are selected (never the large extracted_text blob).
+func (r *PostgresRepository) ListPendingAttachments(limit uint64) ([]Attachment, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select("id", "user_id", "storage_key", "mime_type").
+		From(attachmentTable).
+		Where(sq.Eq{"text_status": "pending"}).
+		OrderBy("created_at asc").
+		Limit(limit).
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[Attachment](rows)
+}
+
 // --- Helpers -----------------------------------------------------------------
 
 // attachRelations fills the computed fields of each purchase and loads its linked
@@ -582,6 +614,15 @@ func (r *PostgresRepository) getLinks(linkTable string, purchaseIDs []uuid.UUID)
 		out[l.PurchaseID] = append(out[l.PurchaseID], l.Reference)
 	}
 	return out, nil
+}
+
+// nullString maps an empty string to a SQL NULL so optional text columns stay
+// NULL rather than being stored as empty strings.
+func nullString(s string) interface{} {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 // optRefArg returns the id to ownership-check for a patched single-valued
