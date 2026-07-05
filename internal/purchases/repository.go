@@ -52,6 +52,18 @@ type Repository interface {
 	// ListPendingAttachments returns attachments still awaiting extraction, used
 	// by the worker's startup backfill.
 	ListPendingAttachments(limit uint64) ([]Attachment, error)
+
+	// --- Refunds (per-purchase / per-item, possibly partial) ---
+
+	// CreateRefund records a refund and refreshes the purchase's cached
+	// refunded_cents. Returns ErrNotFound if the purchase is not owned by the
+	// user, or ErrRefundItemInvalid if the item does not belong to the purchase.
+	CreateRefund(refund PurchaseRefund) error
+	// ListRefunds returns the refunds of a purchase owned by the user.
+	ListRefunds(userID, purchaseID uuid.UUID) ([]PurchaseRefund, error)
+	// DeleteRefund removes a refund (scoped to the user) and refreshes the cached
+	// refunded_cents. Returns the affected purchase id, or ErrRefundNotFound.
+	DeleteRefund(userID, refundID uuid.UUID) (uuid.UUID, error)
 }
 
 var (

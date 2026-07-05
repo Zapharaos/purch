@@ -46,11 +46,11 @@ func registerTools(s *mcpsdk.Server) {
 	}, toolPurchaseGet)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_create",
-		Description: "Create a purchase. Monetary fields are in integer cents; dates are YYYY-MM-DD; brand/platform/broker/category/tag are passed by name and created automatically if new. purchasedAt is required.",
+		Description: "Create a purchase. Monetary fields are in integer cents; dates are YYYY-MM-DD; brand/platform/broker/category/tag are passed by name and created automatically if new. purchasedAt is required. The price is computed from items[] (quantity × unit price) and adjustments[] (shipping/tax/discount/gift_card); if items[] is omitted, priceCents/retailPriceCents create a single item.",
 	}, toolPurchaseCreate)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_patch",
-		Description: "Partially update a purchase: only the provided fields change. Reference fields accept a name (created if new); an empty string clears a brand/platform/broker; categories/tags replace the whole set (empty array clears).",
+		Description: "Partially update a purchase: only the provided fields change. Reference fields accept a name (created if new); an empty string clears a brand/platform/broker; categories/tags replace the whole set (empty array clears). Prices are computed, not patchable directly: to change amounts, send items[] (and adjustments[] in the same call) to replace the whole breakdown.",
 	}, toolPurchasePatch)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_delete",
@@ -58,11 +58,11 @@ func registerTools(s *mcpsdk.Server) {
 	}, toolPurchaseDelete)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_stats",
-		Description: "Aggregate financial totals (spent, retail, cashback, refunded, net cost, margin) over the purchases matching the same filters as purchase_list. Pagination and sorting are ignored.",
+		Description: "Aggregate financial totals (spent, retail, cashback, refunded, net cost, margin) over the purchases matching the same filters as purchase_list, broken down by currency (amounts of different currencies are never summed together). Pagination and sorting are ignored.",
 	}, toolPurchaseStats)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_vocabulary",
-		Description: "Return the controlled vocabularies: valid statuses, reference kinds, attachment types and sortable fields. Call this first if unsure which values are accepted.",
+		Description: "Return the controlled vocabularies: valid purchase statuses, cashback statuses, reference kinds, attachment types and sortable fields. Call this first if unsure which values are accepted.",
 	}, toolPurchaseVocabulary)
 
 	// References
@@ -100,4 +100,18 @@ func registerTools(s *mcpsdk.Server) {
 		Name:        "attachment_delete",
 		Description: "Delete a document (metadata and stored file) by attachment id.",
 	}, toolAttachmentDelete)
+
+	// Refunds
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "refund_add",
+		Description: "Record a refund on a purchase (possibly partial, and optionally scoped to a single item via itemId). Refunds accumulate; the purchase's refundedCents is their sum. amountCents must be > 0; refundedAt defaults to today.",
+	}, toolRefundAdd)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "refund_list",
+		Description: "List the refunds recorded on a purchase, with their amounts, dates and optional item scope.",
+	}, toolRefundList)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "refund_delete",
+		Description: "Delete a refund by id; the purchase's refundedCents is recomputed.",
+	}, toolRefundDelete)
 }

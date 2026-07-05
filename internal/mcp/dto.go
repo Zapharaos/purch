@@ -42,6 +42,7 @@ type purchaseDTO struct {
 	ROI          float64 `json:"roi"`
 
 	Status           string `json:"status"`
+	CashbackStatus   string `json:"cashbackStatus"`
 	PurchasedAt      string `json:"purchasedAt,omitempty"`
 	ExpectedRefundAt string `json:"expectedRefundAt,omitempty"`
 	RefundedAt       string `json:"refundedAt,omitempty"`
@@ -51,8 +52,38 @@ type purchaseDTO struct {
 	PaymentMethod string `json:"paymentMethod,omitempty"`
 	Note          string `json:"note,omitempty"`
 
+	Items       []purchaseItemDTO       `json:"items"`
+	Adjustments []purchaseAdjustmentDTO `json:"adjustments"`
+	Refunds     []purchaseRefundDTO     `json:"refunds"`
+
 	CreatedAt string `json:"createdAt"`
 	UpdatedAt string `json:"updatedAt"`
+}
+
+type purchaseRefundDTO struct {
+	ID          string `json:"id"`
+	ItemID      string `json:"itemId,omitempty"`
+	AmountCents int64  `json:"amountCents"`
+	RefundedAt  string `json:"refundedAt,omitempty"`
+	Note        string `json:"note,omitempty"`
+}
+
+type purchaseItemDTO struct {
+	ID                   string `json:"id"`
+	Label                string `json:"label,omitempty"`
+	Quantity             int    `json:"quantity"`
+	UnitPriceCents       int64  `json:"unitPriceCents"`
+	RetailUnitPriceCents int64  `json:"retailUnitPriceCents"`
+}
+
+type purchaseAdjustmentDTO struct {
+	ID          string   `json:"id"`
+	ItemID      string   `json:"itemId,omitempty"`
+	Type        string   `json:"type"`
+	Label       string   `json:"label,omitempty"`
+	AmountCents *int64   `json:"amountCents,omitempty"`
+	Percent     *float64 `json:"percent,omitempty"`
+	TaxIncluded bool     `json:"taxIncluded"`
 }
 
 type attachmentDTO struct {
@@ -102,6 +133,35 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 	for _, t := range p.Tags {
 		tags = append(tags, t.Name)
 	}
+	items := make([]purchaseItemDTO, 0, len(p.Items))
+	for _, it := range p.Items {
+		items = append(items, purchaseItemDTO{
+			ID: it.ID.String(), Label: it.Label, Quantity: it.Quantity,
+			UnitPriceCents: it.UnitPriceCents, RetailUnitPriceCents: it.RetailUnitPriceCents,
+		})
+	}
+	adjustments := make([]purchaseAdjustmentDTO, 0, len(p.Adjustments))
+	for _, a := range p.Adjustments {
+		d := purchaseAdjustmentDTO{
+			ID: a.ID.String(), Type: a.Type, Label: a.Label,
+			AmountCents: a.AmountCents, Percent: a.Percent, TaxIncluded: a.TaxIncluded,
+		}
+		if a.ItemID != nil {
+			d.ItemID = a.ItemID.String()
+		}
+		adjustments = append(adjustments, d)
+	}
+	refunds := make([]purchaseRefundDTO, 0, len(p.Refunds))
+	for _, rf := range p.Refunds {
+		d := purchaseRefundDTO{
+			ID: rf.ID.String(), AmountCents: rf.AmountCents,
+			RefundedAt: fmtDate(rf.RefundedAt), Note: rf.Note,
+		}
+		if rf.ItemID != nil {
+			d.ItemID = rf.ItemID.String()
+		}
+		refunds = append(refunds, d)
+	}
 	return purchaseDTO{
 		ID:               p.ID.String(),
 		Label:            p.Label,
@@ -120,6 +180,7 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 		CashbackRate:     p.CashbackRate,
 		ROI:              p.ROI,
 		Status:           p.Status,
+		CashbackStatus:   p.CashbackStatus,
 		PurchasedAt:      fmtDate(p.PurchasedAt),
 		ExpectedRefundAt: fmtDate(p.ExpectedRefundAt),
 		RefundedAt:       fmtTimePtr(p.RefundedAt),
@@ -127,6 +188,9 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 		Link:             p.Link,
 		PaymentMethod:    p.PaymentMethod,
 		Note:             p.Note,
+		Items:            items,
+		Adjustments:      adjustments,
+		Refunds:          refunds,
 		CreatedAt:        fmtTime(p.CreatedAt),
 		UpdatedAt:        fmtTime(p.UpdatedAt),
 	}

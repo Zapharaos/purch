@@ -122,23 +122,41 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `purchase_list` | Search/list with filters, sort, pagination. `query` is a broad free-text search (see below) | `statuses[]`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `dateFrom`, `dateTo`, `minPriceCents`, `maxPriceCents`, `refunded`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
+| `purchase_list` | Search/list with filters, sort, pagination. `query` is a broad free-text search (see below) | `statuses[]`, `cashbackStatuses[]`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `dateFrom`, `dateTo`, `minPriceCents`, `maxPriceCents`, `refunded`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
 | `purchase_get` | Fetch one purchase with relations | `id` |
-| `purchase_create` | Create a purchase | `purchasedAt` (required), `label`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `currency`, `priceCents`, `retailPriceCents`, `cashbackCents`, `refundedCents`, `status`, `expectedRefundAt`, `orderNumber`, `link`, `paymentMethod`, `note` |
-| `purchase_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears a brand/platform/broker; `categories`/`tags` replace the whole set (`[]` clears) |
+| `purchase_create` | Create a purchase | `purchasedAt` (required), `label`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `currency`, `items[]`, `adjustments[]`, `priceCents`, `retailPriceCents`, `cashbackCents`, `refundedCents`, `status`, `cashbackStatus`, `expectedRefundAt`, `orderNumber`, `link`, `paymentMethod`, `note` |
+| `purchase_patch` | Partial update (only sent fields change) | `id` + any create field **except prices** (computed). Empty string clears a brand/platform/broker; `categories`/`tags` and `items`/`adjustments` replace the whole set |
 | `purchase_delete` | Soft-delete | `id` |
-| `purchase_stats` | Aggregate totals over the same filters as list | same filter args as `purchase_list` (pagination/sort ignored) |
-| `purchase_vocabulary` | List valid statuses / kinds / types / sort fields | — |
+| `purchase_stats` | Aggregate totals over the same filters as list, **broken down by currency** | same filter args as `purchase_list` (pagination/sort ignored) |
+| `purchase_vocabulary` | List valid statuses / cashback statuses / reference kinds / attachment & adjustment types / sort fields | — |
 
 **Free-text `query`:** a single broad search across the label, order number, note,
-link, payment method, **reference names** (brand/platform/broker/category/tag) and the
-**extracted text of attached documents**. So `query: "amazon"` finds purchases whose brand
+link, payment method, **reference names** (brand/platform/broker/category/tag), **item labels**
+and the **extracted text of attached documents**. So `query: "amazon"` finds purchases whose brand
 is Amazon *and* those whose invoice merely mentions it. Everything else (status, dates, price
 range, refunded, reference ids) stays in the dedicated structured filters, combined with `AND`.
+
+**Price breakdown (`items` / `adjustments`):** a purchase's price is computed from its line
+`items` (`quantity × unitPriceCents`) minus/plus its `adjustments`. Each adjustment has a `type`
+(`shipping`, `tax`, `discount`, `gift_card`) and carries **either** `amountCents` **or** `percent`
+(0–100, applied to its scope's subtotal). An adjustment applies to the whole purchase, or to a
+single item via `itemIndex` (into the `items[]` array) — so two items can carry different discounts.
+`shipping`/`tax` add to the total; `discount`/`gift_card` subtract; a `tax` line with
+`taxIncluded: true` is informational only. In `purchase_create`, omitting `items` falls back to
+`priceCents`/`retailPriceCents` as a single item. `priceCents`/`retailPriceCents` are computed and
+cannot be patched — send `items` (+ `adjustments`) to change amounts.
 
 **Status workflow:** `ordered → paid → received → cashback_requested → refunded →
 closed`, plus `cancelled` and `disputed`. Setting the status to `refunded` without
 an explicit timestamp stamps the refund time automatically.
+
+**Cashback status** (`cashbackStatus`, tracked separately from the workflow status):
+`none` (default), `expected` (cashback due, not yet claimed), `waiting` (claimed, awaiting
+payment), `paid` (received), `rejected` (denied). Filter a list with `cashbackStatuses[]`.
+
+**`purchase_stats` output:** a currency-agnostic `count` plus a `byCurrency` array; each entry
+has its own totals (spent, retail, cashback, refunded, net cost, margin). Amounts in different
+currencies are never summed together.
 
 ### References
 
@@ -150,6 +168,19 @@ an explicit timestamp stamps the refund time automatically.
 | `reference_delete` | Delete (purchases keep their other data) | `id` |
 
 `kind` ∈ `brand`, `platform`, `broker`, `category`, `tag`.
+
+### Refunds
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `refund_add` | Record a refund on a purchase | `purchaseId`, `amountCents`, `refundedAt?`, `itemId?`, `note?` |
+| `refund_list` | List a purchase's refunds | `purchaseId` |
+| `refund_delete` | Delete a refund | `refundId` |
+
+Refunds are recorded as they happen and **accumulate**: several per purchase, possibly
+**partial**, and optionally scoped to a single item via `itemId` (omit for a whole-purchase
+refund). A purchase's `refundedCents` is the **sum** of its refunds and is not patchable
+directly — add/remove refunds instead.
 
 ### Documents (attachments)
 

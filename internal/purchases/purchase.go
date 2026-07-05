@@ -2,6 +2,7 @@ package purchases
 
 import (
 	"errors"
+	"math"
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/utils"
@@ -40,13 +41,74 @@ func IsValidStatus(s string) bool {
 	return ok
 }
 
+// Cashback status: the state of the cashback for a purchase, tracked separately
+// from the main purchase status (a purchase can be received while its cashback is
+// still pending).
+const (
+	CashbackNone     = "none"     // no cashback on this purchase
+	CashbackExpected = "expected" // cashback expected, not yet claimed
+	CashbackWaiting  = "waiting"  // claimed, awaiting payment
+	CashbackPaid     = "paid"     // cashback received
+	CashbackRejected = "rejected" // cashback denied
+)
+
+// validCashbackStatuses is the set of accepted cashback statuses (mirrors the DB CHECK).
+var validCashbackStatuses = map[string]struct{}{
+	CashbackNone:     {},
+	CashbackExpected: {},
+	CashbackWaiting:  {},
+	CashbackPaid:     {},
+	CashbackRejected: {},
+}
+
+// IsValidCashbackStatus reports whether s is a known cashback status.
+func IsValidCashbackStatus(s string) bool {
+	_, ok := validCashbackStatuses[s]
+	return ok
+}
+
+// Adjustment types modify a purchase total: shipping and tax add to it, discount
+// and gift card subtract from it. A tax adjustment marked tax_included is purely
+// informational and does not affect the total.
+const (
+	AdjustmentShipping = "shipping"
+	AdjustmentTax      = "tax"
+	AdjustmentDiscount = "discount"
+	AdjustmentGiftCard = "gift_card"
+)
+
+// validAdjustmentTypes mirrors the DB CHECK.
+var validAdjustmentTypes = map[string]struct{}{
+	AdjustmentShipping: {},
+	AdjustmentTax:      {},
+	AdjustmentDiscount: {},
+	AdjustmentGiftCard: {},
+}
+
+// IsValidAdjustmentType reports whether t is a known adjustment type.
+func IsValidAdjustmentType(t string) bool {
+	_, ok := validAdjustmentTypes[t]
+	return ok
+}
+
 var (
-	ErrNotFound           = errors.New("purchase-not-found")
-	ErrStatusInvalid      = errors.New("purchase-status-invalid")
-	ErrPurchasedAtInvalid = errors.New("purchase-purchased-at-required")
-	ErrCurrencyInvalid    = errors.New("purchase-currency-invalid")
-	ErrAmountNegative     = errors.New("purchase-amount-negative")
-	ErrReferenceNotOwned  = errors.New("purchase-reference-not-found")
+	ErrNotFound              = errors.New("purchase-not-found")
+	ErrStatusInvalid         = errors.New("purchase-status-invalid")
+	ErrCashbackStatusInvalid = errors.New("purchase-cashback-status-invalid")
+	ErrPurchasedAtInvalid    = errors.New("purchase-purchased-at-required")
+	ErrCurrencyInvalid       = errors.New("purchase-currency-invalid")
+	ErrAmountNegative        = errors.New("purchase-amount-negative")
+	ErrReferenceNotOwned     = errors.New("purchase-reference-not-found")
+
+	ErrItemQuantityInvalid   = errors.New("purchase-item-quantity-invalid")
+	ErrAdjustmentTypeInvalid = errors.New("purchase-adjustment-type-invalid")
+	ErrAdjustmentAmount      = errors.New("purchase-adjustment-amount-or-percent") // exactly one of amount/percent
+	ErrAdjustmentPercent     = errors.New("purchase-adjustment-percent-range")     // percent must be in [0,100]
+	ErrAdjustmentItemIndex   = errors.New("purchase-adjustment-item-index")        // itemIndex out of range
+
+	ErrRefundNotFound      = errors.New("purchase-refund-not-found")
+	ErrRefundAmountInvalid = errors.New("purchase-refund-amount-invalid") // amount must be > 0
+	ErrRefundItemInvalid   = errors.New("purchase-refund-item-invalid")   // item does not belong to the purchase
 )
 
 // Purchase is a single tracked purchase belonging to a user. Monetary fields are
@@ -67,6 +129,7 @@ type Purchase struct {
 	RefundedCents    int64 `json:"refundedCents" db:"refunded_cents"`
 
 	Status           string     `json:"status" db:"status"`
+	CashbackStatus   string     `json:"cashbackStatus" db:"cashback_status"`
 	PurchasedAt      utils.Date `json:"purchasedAt" db:"purchased_at" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" db:"expected_refund_at" swaggertype:"string" format:"date"`
 	RefundedAt       *time.Time `json:"refundedAt,omitempty" db:"refunded_at"`
@@ -113,16 +176,155 @@ func sign(v float64) float64 {
 	return 1
 }
 
-// PurchaseWithRelations is a Purchase together with its linked categories and
-// tags. It is the shape returned by the read endpoints.
+// PurchaseItem is one article of a purchase (quantity × unit price). The sum of
+// all items, adjusted by the purchase's adjustments, yields the cached price.
+type PurchaseItem struct {
+	ID                   uuid.UUID `json:"id" db:"id"`
+	PurchaseID           uuid.UUID `json:"purchaseId" db:"purchase_id"`
+	UserID               uuid.UUID `json:"userId" db:"user_id"`
+	Label                string    `json:"label" db:"label"`
+	Quantity             int       `json:"quantity" db:"quantity"`
+	UnitPriceCents       int64     `json:"unitPriceCents" db:"unit_price_cents"`
+	RetailUnitPriceCents int64     `json:"retailUnitPriceCents" db:"retail_unit_price_cents"`
+	Position             int       `json:"position" db:"position"`
+	CreatedAt            time.Time `json:"createdAt" db:"created_at"`
+}
+
+// PurchaseAdjustment is a shipping fee, tax line, discount or gift card applied
+// either to the whole purchase (ItemID nil) or to a single item. Exactly one of
+// AmountCents / Percent is set; a percent resolves against its scope's subtotal.
+type PurchaseAdjustment struct {
+	ID          uuid.UUID  `json:"id" db:"id"`
+	PurchaseID  uuid.UUID  `json:"purchaseId" db:"purchase_id"`
+	UserID      uuid.UUID  `json:"userId" db:"user_id"`
+	ItemID      *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
+	Type        string     `json:"type" db:"type"`
+	Label       string     `json:"label" db:"label"`
+	AmountCents *int64     `json:"amountCents,omitempty" db:"amount_cents"`
+	Percent     *float64   `json:"percent,omitempty" db:"percent"`
+	TaxIncluded bool       `json:"taxIncluded" db:"tax_included"`
+	Position    int        `json:"position" db:"position"`
+	CreatedAt   time.Time  `json:"createdAt" db:"created_at"`
+}
+
+// computeTotals rebuilds the cached price and retail totals from a purchase's
+// items and adjustments. price = items subtotal + shipping + added tax − discounts
+// − gift cards; retail = Σ(quantity × retail unit price). Tax lines flagged
+// tax_included do not affect the total.
+func computeTotals(items []PurchaseItem, adjustments []PurchaseAdjustment) (priceCents, retailCents int64) {
+	var itemsSubtotal int64
+	subByItem := make(map[uuid.UUID]int64, len(items))
+	for _, it := range items {
+		sub := int64(it.Quantity) * it.UnitPriceCents
+		itemsSubtotal += sub
+		retailCents += int64(it.Quantity) * it.RetailUnitPriceCents
+		subByItem[it.ID] = sub
+	}
+
+	var shipping, taxAdded, discount, giftcard int64
+	for _, a := range adjustments {
+		base := itemsSubtotal
+		if a.ItemID != nil {
+			base = subByItem[*a.ItemID]
+		}
+		val := resolveAdjustment(a, base)
+		switch a.Type {
+		case AdjustmentShipping:
+			shipping += val
+		case AdjustmentTax:
+			if !a.TaxIncluded {
+				taxAdded += val
+			}
+		case AdjustmentDiscount:
+			discount += val
+		case AdjustmentGiftCard:
+			giftcard += val
+		}
+	}
+
+	priceCents = itemsSubtotal + shipping + taxAdded - discount - giftcard
+	return priceCents, retailCents
+}
+
+// resolveAdjustment returns the cents value of an adjustment: its fixed amount, or
+// its percent applied to the given base (rounded to the nearest cent).
+func resolveAdjustment(a PurchaseAdjustment, base int64) int64 {
+	if a.AmountCents != nil {
+		return *a.AmountCents
+	}
+	if a.Percent != nil {
+		return int64(math.Round(float64(base) * *a.Percent / 100))
+	}
+	return 0
+}
+
+// PurchaseRefund is a refund event on a purchase — possibly partial and possibly
+// scoped to a single item (ItemID) or the whole purchase (ItemID nil). The sum of
+// a purchase's refunds is cached in Purchase.RefundedCents.
+type PurchaseRefund struct {
+	ID          uuid.UUID  `json:"id" db:"id"`
+	PurchaseID  uuid.UUID  `json:"purchaseId" db:"purchase_id"`
+	UserID      uuid.UUID  `json:"userId" db:"user_id"`
+	ItemID      *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
+	AmountCents int64      `json:"amountCents" db:"amount_cents"`
+	RefundedAt  utils.Date `json:"refundedAt" db:"refunded_at" swaggertype:"string" format:"date"`
+	Note        string     `json:"note" db:"note"`
+	Position    int        `json:"position" db:"position"`
+	CreatedAt   time.Time  `json:"createdAt" db:"created_at"`
+}
+
+// PurchaseRefundInput is the create payload for a refund (sub-resource).
+type PurchaseRefundInput struct {
+	AmountCents int64      `json:"amountCents"`
+	RefundedAt  utils.Date `json:"refundedAt" swaggertype:"string" format:"date"`
+	ItemID      *uuid.UUID `json:"itemId"`
+	Note        string     `json:"note"`
+}
+
+// IsValid checks a refund create payload.
+func (in PurchaseRefundInput) IsValid() (bool, error) {
+	if in.AmountCents <= 0 {
+		return false, ErrRefundAmountInvalid
+	}
+	return true, nil
+}
+
+// PurchaseWithRelations is a Purchase together with its items, adjustments,
+// refunds and linked categories and tags. It is the shape returned by the read
+// endpoints.
 type PurchaseWithRelations struct {
 	Purchase
-	Categories []Reference `json:"categories"`
-	Tags       []Reference `json:"tags"`
+	Items       []PurchaseItem       `json:"items"`
+	Adjustments []PurchaseAdjustment `json:"adjustments"`
+	Refunds     []PurchaseRefund     `json:"refunds"`
+	Categories  []Reference          `json:"categories"`
+	Tags        []Reference          `json:"tags"`
+}
+
+// PurchaseItemInput is one article in a create/patch payload.
+type PurchaseItemInput struct {
+	Label                string `json:"label"`
+	Quantity             int    `json:"quantity"`
+	UnitPriceCents       int64  `json:"unitPriceCents"`
+	RetailUnitPriceCents int64  `json:"retailUnitPriceCents"`
+}
+
+// PurchaseAdjustmentInput is one adjustment line in a create/patch payload. It
+// carries exactly one of AmountCents / Percent. ItemIndex, when set, targets the
+// item at that position in the payload's Items slice (nil = whole purchase).
+type PurchaseAdjustmentInput struct {
+	Type        string   `json:"type"`
+	Label       string   `json:"label"`
+	AmountCents *int64   `json:"amountCents"`
+	Percent     *float64 `json:"percent"`
+	TaxIncluded bool     `json:"taxIncluded"`
+	ItemIndex   *int     `json:"itemIndex"`
 }
 
 // PurchaseInput is the create payload. CategoryIDs / TagIDs reference existing
 // user-owned references of the matching kind; unknown or foreign ids are ignored.
+// Items/Adjustments define the price breakdown; if Items is empty, PriceCents /
+// RetailPriceCents are used as a shorthand to create a single item.
 type PurchaseInput struct {
 	Label      string     `json:"label"`
 	BrandID    *uuid.UUID `json:"brandId"`
@@ -130,12 +332,15 @@ type PurchaseInput struct {
 	BrokerID   *uuid.UUID `json:"brokerId"`
 	Currency   string     `json:"currency"`
 
+	// Shorthand for a single-item purchase; ignored when Items is non-empty.
 	PriceCents       int64 `json:"priceCents"`
 	RetailPriceCents int64 `json:"retailPriceCents"`
-	CashbackCents    int64 `json:"cashbackCents"`
-	RefundedCents    int64 `json:"refundedCents"`
+
+	CashbackCents int64 `json:"cashbackCents"`
+	RefundedCents int64 `json:"refundedCents"`
 
 	Status           string     `json:"status"`
+	CashbackStatus   string     `json:"cashbackStatus"`
 	PurchasedAt      utils.Date `json:"purchasedAt" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" swaggertype:"string" format:"date"`
 	RefundedAt       *time.Time `json:"refundedAt"`
@@ -145,8 +350,57 @@ type PurchaseInput struct {
 	PaymentMethod string `json:"paymentMethod"`
 	Note          string `json:"note"`
 
+	Items       []PurchaseItemInput       `json:"items"`
+	Adjustments []PurchaseAdjustmentInput `json:"adjustments"`
+
 	CategoryIDs []uuid.UUID `json:"categoryIds"`
 	TagIDs      []uuid.UUID `json:"tagIds"`
+}
+
+// itemsAsInput returns the effective items for persistence, applying the single-
+// item shorthand when Items is empty.
+func (in PurchaseInput) EffectiveItems() []PurchaseItemInput {
+	if len(in.Items) > 0 {
+		return in.Items
+	}
+	return []PurchaseItemInput{{
+		Label:                in.Label,
+		Quantity:             1,
+		UnitPriceCents:       in.PriceCents,
+		RetailUnitPriceCents: in.RetailPriceCents,
+	}}
+}
+
+// validateBreakdown checks a set of item and adjustment inputs (shared by create
+// and patch).
+func validateBreakdown(items []PurchaseItemInput, adjustments []PurchaseAdjustmentInput) (bool, error) {
+	for _, it := range items {
+		if it.Quantity <= 0 {
+			return false, ErrItemQuantityInvalid
+		}
+		if it.UnitPriceCents < 0 || it.RetailUnitPriceCents < 0 {
+			return false, ErrAmountNegative
+		}
+	}
+	for _, a := range adjustments {
+		if !IsValidAdjustmentType(a.Type) {
+			return false, ErrAdjustmentTypeInvalid
+		}
+		// Exactly one of amount / percent.
+		if (a.AmountCents == nil) == (a.Percent == nil) {
+			return false, ErrAdjustmentAmount
+		}
+		if a.AmountCents != nil && *a.AmountCents < 0 {
+			return false, ErrAmountNegative
+		}
+		if a.Percent != nil && (*a.Percent < 0 || *a.Percent > 100) {
+			return false, ErrAdjustmentPercent
+		}
+		if a.ItemIndex != nil && (*a.ItemIndex < 0 || *a.ItemIndex >= len(items)) {
+			return false, ErrAdjustmentItemIndex
+		}
+	}
+	return true, nil
 }
 
 // Normalize applies defaults (currency, status) before validation/persistence.
@@ -156,6 +410,9 @@ func (in *PurchaseInput) Normalize() {
 	}
 	if in.Status == "" {
 		in.Status = StatusOrdered
+	}
+	if in.CashbackStatus == "" {
+		in.CashbackStatus = CashbackNone
 	}
 }
 
@@ -170,10 +427,14 @@ func (in PurchaseInput) IsValid() (bool, error) {
 	if !IsValidStatus(in.Status) {
 		return false, ErrStatusInvalid
 	}
+	if !IsValidCashbackStatus(in.CashbackStatus) {
+		return false, ErrCashbackStatusInvalid
+	}
 	if in.PriceCents < 0 || in.RetailPriceCents < 0 || in.CashbackCents < 0 || in.RefundedCents < 0 {
 		return false, ErrAmountNegative
 	}
-	return true, nil
+	// Validate the effective breakdown (explicit items, or the shorthand item).
+	return validateBreakdown(in.EffectiveItems(), in.Adjustments)
 }
 
 // PurchasePatch is the partial-update payload. Every field is an Optional: an
@@ -186,12 +447,13 @@ type PurchasePatch struct {
 	BrokerID   utils.Optional[*uuid.UUID] `json:"brokerId" swaggertype:"string" format:"uuid"`
 	Currency   utils.Optional[string]     `json:"currency" swaggertype:"string"`
 
-	PriceCents       utils.Optional[int64] `json:"priceCents" swaggertype:"integer"`
-	RetailPriceCents utils.Optional[int64] `json:"retailPriceCents" swaggertype:"integer"`
-	CashbackCents    utils.Optional[int64] `json:"cashbackCents" swaggertype:"integer"`
-	RefundedCents    utils.Optional[int64] `json:"refundedCents" swaggertype:"integer"`
+	// Prices are computed from the items/adjustments breakdown, and refunded is
+	// the sum of the refunds sub-resource; neither is directly patchable. Only
+	// cashback remains a header scalar here.
+	CashbackCents utils.Optional[int64] `json:"cashbackCents" swaggertype:"integer"`
 
 	Status           utils.Optional[string]     `json:"status" swaggertype:"string"`
+	CashbackStatus   utils.Optional[string]     `json:"cashbackStatus" swaggertype:"string"`
 	PurchasedAt      utils.Optional[utils.Date] `json:"purchasedAt" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Optional[utils.Date] `json:"expectedRefundAt" swaggertype:"string" format:"date"`
 	RefundedAt       utils.Optional[*time.Time] `json:"refundedAt" swaggertype:"string" format:"date-time"`
@@ -200,6 +462,12 @@ type PurchasePatch struct {
 	Link          utils.Optional[string] `json:"link" swaggertype:"string"`
 	PaymentMethod utils.Optional[string] `json:"paymentMethod" swaggertype:"string"`
 	Note          utils.Optional[string] `json:"note" swaggertype:"string"`
+
+	// Items/Adjustments replace the whole breakdown as a unit. Adjustments'
+	// ItemIndex references Items in the same payload, so when Adjustments is
+	// present Items must be present too (and non-empty).
+	Items       utils.Optional[[]PurchaseItemInput]       `json:"items" swaggertype:"array,object"`
+	Adjustments utils.Optional[[]PurchaseAdjustmentInput] `json:"adjustments" swaggertype:"array,object"`
 
 	CategoryIDs utils.Optional[[]uuid.UUID] `json:"categoryIds" swaggertype:"array,string"`
 	TagIDs      utils.Optional[[]uuid.UUID] `json:"tagIds" swaggertype:"array,string"`
@@ -212,26 +480,52 @@ func (p PurchasePatch) IsValid() (bool, error) {
 	if p.Status.Present && !IsValidStatus(p.Status.Value) {
 		return false, ErrStatusInvalid
 	}
+	if p.CashbackStatus.Present && !IsValidCashbackStatus(p.CashbackStatus.Value) {
+		return false, ErrCashbackStatusInvalid
+	}
 	if p.Currency.Present && len(p.Currency.Value) != 3 {
 		return false, ErrCurrencyInvalid
 	}
-	for _, v := range []utils.Optional[int64]{p.PriceCents, p.RetailPriceCents, p.CashbackCents, p.RefundedCents} {
-		if v.Present && v.Value < 0 {
-			return false, ErrAmountNegative
+	if p.CashbackCents.Present && p.CashbackCents.Value < 0 {
+		return false, ErrAmountNegative
+	}
+	// The breakdown is replaced as a unit: adjustments reference items by index in
+	// the same payload, so they cannot be sent without items.
+	if p.Adjustments.Present && !p.Items.Present {
+		return false, ErrAdjustmentItemIndex
+	}
+	if p.Items.Present {
+		if len(p.Items.Value) == 0 {
+			return false, ErrItemQuantityInvalid
 		}
+		var adj []PurchaseAdjustmentInput
+		if p.Adjustments.Present {
+			adj = p.Adjustments.Value
+		}
+		return validateBreakdown(p.Items.Value, adj)
 	}
 	return true, nil
 }
 
-// Stats aggregates the financial totals over a filtered set of purchases.
+// CurrencyStats aggregates the financial totals for the purchases of a single
+// currency. Amounts of different currencies must never be summed together.
+type CurrencyStats struct {
+	Currency           string `json:"currency"`
+	Count              int64  `json:"count"`
+	TotalSpentCents    int64  `json:"totalSpentCents"`
+	TotalRetailCents   int64  `json:"totalRetailCents"`
+	TotalCashbackCents int64  `json:"totalCashbackCents"`
+	TotalRefundedCents int64  `json:"totalRefundedCents"`
+	NetCostCents       int64  `json:"netCostCents"`
+	MarginCents        int64  `json:"marginCents"`
+}
+
+// Stats aggregates the financial totals over a filtered set of purchases, grouped
+// by currency. Count is the overall number of matched purchases (currency-agnostic);
+// all monetary totals live in the per-currency breakdown.
 type Stats struct {
-	Count              int64 `json:"count"`
-	TotalSpentCents    int64 `json:"totalSpentCents"`
-	TotalRetailCents   int64 `json:"totalRetailCents"`
-	TotalCashbackCents int64 `json:"totalCashbackCents"`
-	TotalRefundedCents int64 `json:"totalRefundedCents"`
-	NetCostCents       int64 `json:"netCostCents"`
-	MarginCents        int64 `json:"marginCents"`
+	Count      int64           `json:"count"`
+	ByCurrency []CurrencyStats `json:"byCurrency"`
 }
 
 // ListResult is a page of purchases together with the total match count.

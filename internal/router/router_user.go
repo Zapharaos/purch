@@ -42,6 +42,12 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 			r.Get("/{attachmentId}", handlers.DownloadAttachment)
 			r.Delete("/{attachmentId}", handlers.DeleteAttachment)
 		})
+
+		r.Route("/{id}/refunds", func(r chi.Router) {
+			r.Get("/", handlers.ListRefunds)
+			r.Post("/", handlers.AddRefund)
+			r.Delete("/{refundId}", handlers.DeleteRefund)
+		})
 	}
 }
 

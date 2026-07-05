@@ -117,6 +117,7 @@ func GetPurchase(w http.ResponseWriter, r *http.Request) {
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			status		query		string	false	"comma-separated statuses"
+//	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
 //	@Param			brandId		query		string	false	"brand reference id"
@@ -127,7 +128,7 @@ func GetPurchase(w http.ResponseWriter, r *http.Request) {
 //	@Param			minPrice	query		integer	false	"minimum price in cents"
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
-//	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag) and attached document text"
+//	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
 //	@Param			sortBy		query		string	false	"sort field: purchasedAt, createdAt, priceCents, cashbackCents, status"
 //	@Param			sortDir		query		string	false	"asc or desc"
 //	@Param			limit		query		integer	false	"page size (default 25, max 200)"
@@ -270,6 +271,7 @@ func DeletePurchase(w http.ResponseWriter, r *http.Request) {
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			status		query		string	false	"comma-separated statuses"
+//	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
 //	@Param			brandId		query		string	false	"brand reference id"
@@ -280,7 +282,7 @@ func DeletePurchase(w http.ResponseWriter, r *http.Request) {
 //	@Param			minPrice	query		integer	false	"minimum price in cents"
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
-//	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag) and attached document text"
+//	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
 //	@Success		200	{object}	purchases.Stats			"aggregated stats"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
@@ -323,6 +325,19 @@ func parseListFilter(r *http.Request) (purchases.ListFilter, error) {
 				return f, errors.New("invalid status: " + s)
 			}
 			f.Statuses = append(f.Statuses, s)
+		}
+	}
+
+	if v := q.Get("cashbackStatus"); v != "" {
+		for _, s := range strings.Split(v, ",") {
+			s = strings.TrimSpace(s)
+			if s == "" {
+				continue
+			}
+			if !purchases.IsValidCashbackStatus(s) {
+				return f, errors.New("invalid cashback status: " + s)
+			}
+			f.CashbackStatuses = append(f.CashbackStatuses, s)
 		}
 	}
 

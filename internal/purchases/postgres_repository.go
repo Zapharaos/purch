@@ -19,6 +19,9 @@ const (
 	categoryLinkTable = "purchase_category_links"
 	tagLinkTable      = "purchase_tag_links"
 	attachmentTable   = "purchase_attachments"
+	itemTable         = "purchase_items"
+	adjustmentTable   = "purchase_adjustments"
+	refundTable       = "purchase_refunds"
 )
 
 var attachmentFields = []string{
@@ -26,12 +29,27 @@ var attachmentFields = []string{
 	"mime_type", "size_bytes", "created_at",
 }
 
+var itemFields = []string{
+	"id", "purchase_id", "user_id", "label", "quantity",
+	"unit_price_cents", "retail_unit_price_cents", "position", "created_at",
+}
+
+var adjustmentFields = []string{
+	"id", "purchase_id", "user_id", "item_id", "type", "label",
+	"amount_cents", "percent", "tax_included", "position", "created_at",
+}
+
+var refundFields = []string{
+	"id", "purchase_id", "user_id", "item_id", "amount_cents",
+	"refunded_at", "note", "position", "created_at",
+}
+
 // purchaseFields lists every persisted column, in the order used for both SELECT
 // and INSERT. Derived columns (deleted_at) and computed fields are excluded.
 var purchaseFields = []string{
 	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "currency",
 	"price_cents", "retail_price_cents", "cashback_cents", "refunded_cents",
-	"status", "purchased_at", "expected_refund_at", "refunded_at",
+	"status", "cashback_status", "purchased_at", "expected_refund_at", "refunded_at",
 	"order_number", "link", "payment_method", "note", "updated_at", "created_at",
 }
 
@@ -76,10 +94,36 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 		Columns(purchaseFields...).
 		Values(id, userID, input.Label, input.BrandID, input.PlatformID, input.BrokerID,
 			input.Currency, input.PriceCents, input.RetailPriceCents, input.CashbackCents, input.RefundedCents,
-			input.Status, input.PurchasedAt, input.ExpectedRefundAt, input.RefundedAt,
+			input.Status, input.CashbackStatus, input.PurchasedAt, input.ExpectedRefundAt, input.RefundedAt,
 			input.OrderNumber, input.Link, input.PaymentMethod, input.Note, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
+	}
+
+	itemIDs, err := setItems(tx, id, userID, input.EffectiveItems())
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := setAdjustments(tx, id, userID, input.Adjustments, itemIDs); err != nil {
+		return uuid.Nil, err
+	}
+	if err := recomputeCachedTotals(tx, id); err != nil {
+		return uuid.Nil, err
+	}
+
+	// Shorthand: a positive RefundedCents on create becomes a single purchase-level
+	// refund, keeping refunded_cents == SUM(purchase_refunds).
+	if input.RefundedCents > 0 {
+		if _, err := tx.Exec(
+			`INSERT INTO `+refundTable+` (id, purchase_id, user_id, amount_cents)
+			 VALUES ($1,$2,$3,$4)`,
+			uuid.New(), id, userID, input.RefundedCents,
+		); err != nil {
+			return uuid.Nil, err
+		}
+		if err := recomputeRefundedTotal(tx, id); err != nil {
+			return uuid.Nil, err
+		}
 	}
 
 	if err := setLinks(tx, categoryLinkTable, id, userID, input.CategoryIDs, KindCategory); err != nil {
@@ -202,20 +246,14 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	if patch.Currency.Present {
 		ub = ub.Set("currency", patch.Currency.Value)
 	}
-	if patch.PriceCents.Present {
-		ub = ub.Set("price_cents", patch.PriceCents.Value)
-	}
-	if patch.RetailPriceCents.Present {
-		ub = ub.Set("retail_price_cents", patch.RetailPriceCents.Value)
-	}
 	if patch.CashbackCents.Present {
 		ub = ub.Set("cashback_cents", patch.CashbackCents.Value)
 	}
-	if patch.RefundedCents.Present {
-		ub = ub.Set("refunded_cents", patch.RefundedCents.Value)
-	}
 	if patch.Status.Present {
 		ub = ub.Set("status", patch.Status.Value)
+	}
+	if patch.CashbackStatus.Present {
+		ub = ub.Set("cashback_status", patch.CashbackStatus.Value)
 	}
 	if patch.PurchasedAt.Present {
 		ub = ub.Set("purchased_at", patch.PurchasedAt.Value)
@@ -260,6 +298,26 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 		return ErrNotFound
 	}
 
+	// Breakdown is replaced as a unit: when items are present, re-insert items then
+	// adjustments (validation guarantees adjustments are not sent without items),
+	// then recompute the cached price/retail totals.
+	if patch.Items.Present {
+		itemIDs, err := setItems(tx, id, userID, patch.Items.Value)
+		if err != nil {
+			return err
+		}
+		var adj []PurchaseAdjustmentInput
+		if patch.Adjustments.Present {
+			adj = patch.Adjustments.Value
+		}
+		if err := setAdjustments(tx, id, userID, adj, itemIDs); err != nil {
+			return err
+		}
+		if err := recomputeCachedTotals(tx, id); err != nil {
+			return err
+		}
+	}
+
 	if patch.CategoryIDs.Present {
 		if err := setLinks(tx, categoryLinkTable, id, userID, patch.CategoryIDs.Value, KindCategory); err != nil {
 			return err
@@ -301,6 +359,7 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 	conds := filter.conditions(userID)
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(
+			"currency",
 			"count(*)",
 			"COALESCE(SUM(price_cents), 0)",
 			"COALESCE(SUM(retail_price_cents), 0)",
@@ -309,22 +368,27 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 		).
 		From(table).
 		Where(conds).
+		GroupBy("currency").
+		OrderBy("currency asc").
 		Query()
 	if err != nil {
 		return Stats{}, err
 	}
 	defer rows.Close()
 
-	var s Stats
-	if rows.Next() {
-		if err := rows.Scan(&s.Count, &s.TotalSpentCents, &s.TotalRetailCents,
-			&s.TotalCashbackCents, &s.TotalRefundedCents); err != nil {
+	stats := Stats{ByCurrency: []CurrencyStats{}}
+	for rows.Next() {
+		var c CurrencyStats
+		if err := rows.Scan(&c.Currency, &c.Count, &c.TotalSpentCents, &c.TotalRetailCents,
+			&c.TotalCashbackCents, &c.TotalRefundedCents); err != nil {
 			return Stats{}, err
 		}
+		c.NetCostCents = c.TotalSpentCents - c.TotalCashbackCents - c.TotalRefundedCents
+		c.MarginCents = c.TotalRetailCents - c.NetCostCents
+		stats.Count += c.Count
+		stats.ByCurrency = append(stats.ByCurrency, c)
 	}
-	s.NetCostCents = s.TotalSpentCents - s.TotalCashbackCents - s.TotalRefundedCents
-	s.MarginCents = s.TotalRetailCents - s.NetCostCents
-	return s, nil
+	return stats, rows.Err()
 }
 
 // --- References --------------------------------------------------------------
@@ -547,6 +611,116 @@ func (r *PostgresRepository) ListPendingAttachments(limit uint64) ([]Attachment,
 	return dbutils.ScanAllStruct[Attachment](rows)
 }
 
+// --- Refunds -----------------------------------------------------------------
+
+// CreateRefund records a refund and refreshes the cached refunded_cents, after
+// checking the purchase is owned by the user and (when scoped) the item belongs
+// to it.
+func (r *PostgresRepository) CreateRefund(refund PurchaseRefund) error {
+	tx, err := r.conn.BeginTx(context.Background(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	var ownsPurchase bool
+	if err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM `+table+` WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL)`,
+		refund.PurchaseID, refund.UserID,
+	).Scan(&ownsPurchase); err != nil {
+		return err
+	}
+	if !ownsPurchase {
+		return ErrNotFound
+	}
+
+	if refund.ItemID != nil {
+		var itemInPurchase bool
+		if err := tx.QueryRow(
+			`SELECT EXISTS(SELECT 1 FROM `+itemTable+` WHERE id=$1 AND purchase_id=$2)`,
+			*refund.ItemID, refund.PurchaseID,
+		).Scan(&itemInPurchase); err != nil {
+			return err
+		}
+		if !itemInPurchase {
+			return ErrRefundItemInvalid
+		}
+	}
+
+	if refund.ID == uuid.Nil {
+		refund.ID = uuid.New()
+	}
+	if refund.RefundedAt.IsZero() {
+		now := utils.GetNowTZ()
+		refund.RefundedAt = utils.NewDate(now.Year(), now.Month(), now.Day())
+	}
+	if _, err := tx.Exec(
+		`INSERT INTO `+refundTable+` (id, purchase_id, user_id, item_id, amount_cents, refunded_at, note)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+		refund.ID, refund.PurchaseID, refund.UserID, refund.ItemID,
+		refund.AmountCents, refund.RefundedAt, refund.Note,
+	); err != nil {
+		return err
+	}
+	if err := recomputeRefundedTotal(tx, refund.PurchaseID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ListRefunds returns the refunds of a purchase owned by the user.
+func (r *PostgresRepository) ListRefunds(userID, purchaseID uuid.UUID) ([]PurchaseRefund, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(refundFields...).
+		From(refundTable).
+		Where(sq.Eq{"purchase_id": purchaseID, "user_id": userID}).
+		OrderBy("refunded_at asc", "created_at asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[PurchaseRefund](rows)
+}
+
+// DeleteRefund removes a refund scoped to the user and refreshes the cached
+// refunded_cents. Returns the affected purchase id.
+func (r *PostgresRepository) DeleteRefund(userID, refundID uuid.UUID) (uuid.UUID, error) {
+	tx, err := r.conn.BeginTx(context.Background(), nil)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	var purchaseID uuid.UUID
+	err = tx.QueryRow(
+		`DELETE FROM `+refundTable+` WHERE id=$1 AND user_id=$2 RETURNING purchase_id`,
+		refundID, userID,
+	).Scan(&purchaseID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, ErrRefundNotFound
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := recomputeRefundedTotal(tx, purchaseID); err != nil {
+		return uuid.Nil, err
+	}
+	return purchaseID, tx.Commit()
+}
+
+// recomputeRefundedTotal refreshes the cached refunded_cents column from the sum
+// of a purchase's refunds.
+func recomputeRefundedTotal(tx *sql.Tx, purchaseID uuid.UUID) error {
+	_, err := tx.Exec(
+		`UPDATE `+table+` SET refunded_cents = (
+			SELECT COALESCE(SUM(amount_cents), 0) FROM `+refundTable+` WHERE purchase_id=$1
+		) WHERE id=$1`,
+		purchaseID,
+	)
+	return err
+}
+
 // --- Helpers -----------------------------------------------------------------
 
 // attachRelations fills the computed fields of each purchase and loads its linked
@@ -575,8 +749,32 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 	if err != nil {
 		return nil, err
 	}
+	items, err := r.getItems(ids)
+	if err != nil {
+		return nil, err
+	}
+	adjustments, err := r.getAdjustments(ids)
+	if err != nil {
+		return nil, err
+	}
+	refunds, err := r.getRefunds(ids)
+	if err != nil {
+		return nil, err
+	}
 
 	for i := range result {
+		result[i].Items = items[result[i].ID]
+		result[i].Adjustments = adjustments[result[i].ID]
+		result[i].Refunds = refunds[result[i].ID]
+		if result[i].Items == nil {
+			result[i].Items = []PurchaseItem{}
+		}
+		if result[i].Adjustments == nil {
+			result[i].Adjustments = []PurchaseAdjustment{}
+		}
+		if result[i].Refunds == nil {
+			result[i].Refunds = []PurchaseRefund{}
+		}
 		if c, ok := cats[result[i].ID]; ok {
 			result[i].Categories = c
 		}
@@ -585,6 +783,78 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		}
 	}
 	return result, nil
+}
+
+// getItems returns the items of the given purchases, grouped by purchase id and
+// ordered by position.
+func (r *PostgresRepository) getItems(purchaseIDs []uuid.UUID) (map[uuid.UUID][]PurchaseItem, error) {
+	out := make(map[uuid.UUID][]PurchaseItem)
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(itemFields...).
+		From(itemTable).
+		Where(sq.Eq{"purchase_id": purchaseIDs}).
+		OrderBy("position asc", "created_at asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items, err := dbutils.ScanAllStruct[PurchaseItem](rows)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range items {
+		out[it.PurchaseID] = append(out[it.PurchaseID], it)
+	}
+	return out, nil
+}
+
+// getAdjustments returns the adjustments of the given purchases, grouped by
+// purchase id and ordered by position.
+func (r *PostgresRepository) getAdjustments(purchaseIDs []uuid.UUID) (map[uuid.UUID][]PurchaseAdjustment, error) {
+	out := make(map[uuid.UUID][]PurchaseAdjustment)
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(adjustmentFields...).
+		From(adjustmentTable).
+		Where(sq.Eq{"purchase_id": purchaseIDs}).
+		OrderBy("position asc", "created_at asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	adjustments, err := dbutils.ScanAllStruct[PurchaseAdjustment](rows)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range adjustments {
+		out[a.PurchaseID] = append(out[a.PurchaseID], a)
+	}
+	return out, nil
+}
+
+// getRefunds returns the refunds of the given purchases, grouped by purchase id
+// and ordered by refund date.
+func (r *PostgresRepository) getRefunds(purchaseIDs []uuid.UUID) (map[uuid.UUID][]PurchaseRefund, error) {
+	out := make(map[uuid.UUID][]PurchaseRefund)
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(refundFields...).
+		From(refundTable).
+		Where(sq.Eq{"purchase_id": purchaseIDs}).
+		OrderBy("refunded_at asc", "created_at asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	refunds, err := dbutils.ScanAllStruct[PurchaseRefund](rows)
+	if err != nil {
+		return nil, err
+	}
+	for _, rf := range refunds {
+		out[rf.PurchaseID] = append(out[rf.PurchaseID], rf)
+	}
+	return out, nil
 }
 
 // getLinks returns, for the given purchase ids, the references linked through the
@@ -682,4 +952,102 @@ func setLinks(tx *sql.Tx, linkTable string, purchaseID, userID uuid.UUID, refIDs
 		}
 	}
 	return nil
+}
+
+// setItems replaces all items of a purchase and returns the generated ids in the
+// same order as the input, so adjustments can resolve their ItemIndex to an id.
+func setItems(tx *sql.Tx, purchaseID, userID uuid.UUID, items []PurchaseItemInput) ([]uuid.UUID, error) {
+	if _, err := tx.Exec(`DELETE FROM `+itemTable+` WHERE purchase_id=$1`, purchaseID); err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(items))
+	for i, it := range items {
+		id := uuid.New()
+		ids[i] = id
+		if _, err := tx.Exec(
+			`INSERT INTO `+itemTable+`
+			 (id, purchase_id, user_id, label, quantity, unit_price_cents, retail_unit_price_cents, position)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			id, purchaseID, userID, it.Label, it.Quantity, it.UnitPriceCents, it.RetailUnitPriceCents, i,
+		); err != nil {
+			return nil, err
+		}
+	}
+	return ids, nil
+}
+
+// setAdjustments replaces all adjustments of a purchase. itemIDs maps a payload
+// ItemIndex to the just-inserted item id; an out-of-range or nil index yields a
+// purchase-level adjustment (item_id NULL). Deleting items already cascades to
+// their adjustments, but we delete explicitly so purchase-level ones are cleared too.
+func setAdjustments(tx *sql.Tx, purchaseID, userID uuid.UUID, adjustments []PurchaseAdjustmentInput, itemIDs []uuid.UUID) error {
+	if _, err := tx.Exec(`DELETE FROM `+adjustmentTable+` WHERE purchase_id=$1`, purchaseID); err != nil {
+		return err
+	}
+	for i, a := range adjustments {
+		var itemID *uuid.UUID
+		if a.ItemIndex != nil && *a.ItemIndex >= 0 && *a.ItemIndex < len(itemIDs) {
+			itemID = &itemIDs[*a.ItemIndex]
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO `+adjustmentTable+`
+			 (purchase_id, user_id, item_id, type, label, amount_cents, percent, tax_included, position)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+			purchaseID, userID, itemID, a.Type, a.Label, a.AmountCents, a.Percent, a.TaxIncluded, i,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// recomputeCachedTotals reloads a purchase's items and adjustments and refreshes
+// the cached price_cents / retail_price_cents columns, keeping Stats/filters/sort
+// working on plain indexed columns.
+func recomputeCachedTotals(tx *sql.Tx, purchaseID uuid.UUID) error {
+	itemRows, err := tx.Query(
+		`SELECT id, quantity, unit_price_cents, retail_unit_price_cents
+		 FROM `+itemTable+` WHERE purchase_id=$1`, purchaseID)
+	if err != nil {
+		return err
+	}
+	var items []PurchaseItem
+	for itemRows.Next() {
+		var it PurchaseItem
+		if err := itemRows.Scan(&it.ID, &it.Quantity, &it.UnitPriceCents, &it.RetailUnitPriceCents); err != nil {
+			itemRows.Close()
+			return err
+		}
+		items = append(items, it)
+	}
+	itemRows.Close()
+	if err := itemRows.Err(); err != nil {
+		return err
+	}
+
+	adjRows, err := tx.Query(
+		`SELECT item_id, type, amount_cents, percent, tax_included
+		 FROM `+adjustmentTable+` WHERE purchase_id=$1`, purchaseID)
+	if err != nil {
+		return err
+	}
+	var adjustments []PurchaseAdjustment
+	for adjRows.Next() {
+		var a PurchaseAdjustment
+		if err := adjRows.Scan(&a.ItemID, &a.Type, &a.AmountCents, &a.Percent, &a.TaxIncluded); err != nil {
+			adjRows.Close()
+			return err
+		}
+		adjustments = append(adjustments, a)
+	}
+	adjRows.Close()
+	if err := adjRows.Err(); err != nil {
+		return err
+	}
+
+	price, retail := computeTotals(items, adjustments)
+	_, err = tx.Exec(
+		`UPDATE `+table+` SET price_cents=$1, retail_price_cents=$2 WHERE id=$3`,
+		price, retail, purchaseID)
+	return err
 }

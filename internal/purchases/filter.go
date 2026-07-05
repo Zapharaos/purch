@@ -27,18 +27,19 @@ var sortableColumns = map[string]string{
 // ListFilter holds every supported filter, sort and pagination option for the
 // purchases list. All zero-value fields are treated as "no filter".
 type ListFilter struct {
-	Statuses    []string
-	CategoryIDs []uuid.UUID
-	TagIDs      []uuid.UUID
-	BrandID     *uuid.UUID
-	PlatformID  *uuid.UUID
-	BrokerID    *uuid.UUID
-	DateFrom    *utils.Date
-	DateTo      *utils.Date
-	MinPrice    *int64
-	MaxPrice    *int64
-	Refunded    *bool // true: refunded_cents > 0, false: refunded_cents = 0
-	Search      string
+	Statuses         []string
+	CashbackStatuses []string
+	CategoryIDs      []uuid.UUID
+	TagIDs           []uuid.UUID
+	BrandID          *uuid.UUID
+	PlatformID       *uuid.UUID
+	BrokerID         *uuid.UUID
+	DateFrom         *utils.Date
+	DateTo           *utils.Date
+	MinPrice         *int64
+	MaxPrice         *int64
+	Refunded         *bool // true: refunded_cents > 0, false: refunded_cents = 0
+	Search           string
 
 	Limit   uint64
 	Offset  uint64
@@ -82,6 +83,9 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	if len(f.Statuses) > 0 {
 		conds = append(conds, sq.Eq{"status": f.Statuses})
 	}
+	if len(f.CashbackStatuses) > 0 {
+		conds = append(conds, sq.Eq{"cashback_status": f.CashbackStatuses})
+	}
 	if f.BrandID != nil {
 		conds = append(conds, sq.Eq{"brand_id": *f.BrandID})
 	}
@@ -118,6 +122,7 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 			sq.ILike{"note": like},
 			sq.ILike{"link": like},
 			sq.ILike{"payment_method": like},
+			itemLabelSubquery(userID, s),
 			refNameSubquery(userID, s),
 			docTextSubquery(userID, s),
 		})
@@ -130,6 +135,15 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	}
 
 	return conds
+}
+
+// itemLabelSubquery matches purchases having an item whose label contains the
+// query (substring, case-insensitive). Mirrors the reference/document subqueries.
+func itemLabelSubquery(userID uuid.UUID, q string) sq.Sqlizer {
+	return sq.Expr(
+		"id IN (SELECT purchase_id FROM "+itemTable+" WHERE user_id = ? AND label ILIKE ?)",
+		userID, "%"+q+"%",
+	)
 }
 
 // refNameSubquery matches purchases that reference — in any role (brand, platform,

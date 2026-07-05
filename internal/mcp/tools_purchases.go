@@ -24,22 +24,23 @@ type purchaseOutput struct {
 }
 
 type purchaseListInput struct {
-	Statuses      []string `json:"statuses,omitempty" jsonschema:"Filter by one or more workflow statuses (see purchase_vocabulary)"`
-	Brand         string   `json:"brand,omitempty" jsonschema:"Filter by brand name (exact, case-insensitive)"`
-	Platform      string   `json:"platform,omitempty" jsonschema:"Filter by platform name"`
-	Broker        string   `json:"broker,omitempty" jsonschema:"Filter by broker name"`
-	Categories    []string `json:"categories,omitempty" jsonschema:"Match purchases having ANY of these category names"`
-	Tags          []string `json:"tags,omitempty" jsonschema:"Match purchases having ANY of these tag names"`
-	DateFrom      string   `json:"dateFrom,omitempty" jsonschema:"Earliest purchase date, YYYY-MM-DD"`
-	DateTo        string   `json:"dateTo,omitempty" jsonschema:"Latest purchase date, YYYY-MM-DD"`
-	MinPriceCents *int64   `json:"minPriceCents,omitempty" jsonschema:"Minimum price paid, in cents"`
-	MaxPriceCents *int64   `json:"maxPriceCents,omitempty" jsonschema:"Maximum price paid, in cents"`
-	Refunded      *bool    `json:"refunded,omitempty" jsonschema:"true = only refunded (refunded > 0); false = only not refunded"`
-	Query         string   `json:"query,omitempty" jsonschema:"Free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), and the extracted text content of attached documents (e.g. invoice PDFs)"`
-	SortBy        string   `json:"sortBy,omitempty" jsonschema:"Sort field: purchasedAt, createdAt, priceCents, cashbackCents or status (default purchasedAt)"`
-	SortDir       string   `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
-	Limit         uint64   `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
-	Offset        uint64   `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
+	Statuses         []string `json:"statuses,omitempty" jsonschema:"Filter by one or more workflow statuses (see purchase_vocabulary)"`
+	CashbackStatuses []string `json:"cashbackStatuses,omitempty" jsonschema:"Filter by one or more cashback statuses: none, expected, waiting, paid, rejected"`
+	Brand            string   `json:"brand,omitempty" jsonschema:"Filter by brand name (exact, case-insensitive)"`
+	Platform         string   `json:"platform,omitempty" jsonschema:"Filter by platform name"`
+	Broker           string   `json:"broker,omitempty" jsonschema:"Filter by broker name"`
+	Categories       []string `json:"categories,omitempty" jsonschema:"Match purchases having ANY of these category names"`
+	Tags             []string `json:"tags,omitempty" jsonschema:"Match purchases having ANY of these tag names"`
+	DateFrom         string   `json:"dateFrom,omitempty" jsonschema:"Earliest purchase date, YYYY-MM-DD"`
+	DateTo           string   `json:"dateTo,omitempty" jsonschema:"Latest purchase date, YYYY-MM-DD"`
+	MinPriceCents    *int64   `json:"minPriceCents,omitempty" jsonschema:"Minimum price paid, in cents"`
+	MaxPriceCents    *int64   `json:"maxPriceCents,omitempty" jsonschema:"Maximum price paid, in cents"`
+	Refunded         *bool    `json:"refunded,omitempty" jsonschema:"true = only refunded (refunded > 0); false = only not refunded"`
+	Query            string   `json:"query,omitempty" jsonschema:"Free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels, and the extracted text content of attached documents (e.g. invoice PDFs)"`
+	SortBy           string   `json:"sortBy,omitempty" jsonschema:"Sort field: purchasedAt, createdAt, priceCents, cashbackCents or status (default purchasedAt)"`
+	SortDir          string   `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
+	Limit            uint64   `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
+	Offset           uint64   `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
 }
 
 type purchaseListOutput struct {
@@ -62,12 +63,16 @@ type purchaseCreateInput struct {
 	CashbackCents    int64    `json:"cashbackCents,omitempty" jsonschema:"Expected cashback, in cents"`
 	RefundedCents    int64    `json:"refundedCents,omitempty" jsonschema:"Amount already refunded, in cents"`
 	Status           string   `json:"status,omitempty" jsonschema:"Workflow status (default ordered); see purchase_vocabulary"`
+	CashbackStatus   string   `json:"cashbackStatus,omitempty" jsonschema:"Cashback status (default none): none, expected, waiting, paid, rejected"`
 	PurchasedAt      string   `json:"purchasedAt" jsonschema:"Purchase date, YYYY-MM-DD (required)"`
 	ExpectedRefundAt string   `json:"expectedRefundAt,omitempty" jsonschema:"Expected refund date, YYYY-MM-DD"`
 	OrderNumber      string   `json:"orderNumber,omitempty" jsonschema:"Order/reference number at the platform"`
 	Link             string   `json:"link,omitempty" jsonschema:"URL to the order/product"`
 	PaymentMethod    string   `json:"paymentMethod,omitempty" jsonschema:"Payment method / card used"`
 	Note             string   `json:"note,omitempty" jsonschema:"Free-form note"`
+	// Breakdown. When items is omitted, priceCents/retailPriceCents create a single item.
+	Items       []itemInput       `json:"items,omitempty" jsonschema:"Line items (quantity × unit price). Omit to use priceCents as a single-item shorthand"`
+	Adjustments []adjustmentInput `json:"adjustments,omitempty" jsonschema:"Shipping/tax/discount/gift_card lines; the total is recomputed from items + adjustments"`
 }
 
 type purchasePatchInput struct {
@@ -79,17 +84,63 @@ type purchasePatchInput struct {
 	Categories       *[]string `json:"categories,omitempty" jsonschema:"Replace the category set with these names; empty array clears all"`
 	Tags             *[]string `json:"tags,omitempty" jsonschema:"Replace the tag set with these names; empty array clears all"`
 	Currency         *string   `json:"currency,omitempty"`
-	PriceCents       *int64    `json:"priceCents,omitempty" jsonschema:"Amount paid, in cents"`
-	RetailPriceCents *int64    `json:"retailPriceCents,omitempty" jsonschema:"Retail price, in cents"`
 	CashbackCents    *int64    `json:"cashbackCents,omitempty" jsonschema:"Expected cashback, in cents"`
-	RefundedCents    *int64    `json:"refundedCents,omitempty" jsonschema:"Refunded amount, in cents"`
 	Status           *string   `json:"status,omitempty" jsonschema:"New workflow status; see purchase_vocabulary"`
+	CashbackStatus   *string   `json:"cashbackStatus,omitempty" jsonschema:"New cashback status: none, expected, waiting, paid, rejected"`
 	PurchasedAt      *string   `json:"purchasedAt,omitempty" jsonschema:"Purchase date, YYYY-MM-DD"`
 	ExpectedRefundAt *string   `json:"expectedRefundAt,omitempty" jsonschema:"Expected refund date YYYY-MM-DD; empty string clears"`
 	OrderNumber      *string   `json:"orderNumber,omitempty"`
 	Link             *string   `json:"link,omitempty"`
 	PaymentMethod    *string   `json:"paymentMethod,omitempty"`
 	Note             *string   `json:"note,omitempty"`
+	// Prices are computed from the breakdown, so they are not patchable directly.
+	// Replace the whole breakdown: adjustments reference items in the same payload,
+	// so items must be sent (non-empty) whenever adjustments is sent.
+	Items       *[]itemInput       `json:"items,omitempty" jsonschema:"Replace all line items"`
+	Adjustments *[]adjustmentInput `json:"adjustments,omitempty" jsonschema:"Replace all adjustments (requires items in the same call)"`
+}
+
+// itemInput / adjustmentInput are the MCP payloads for a purchase's breakdown.
+type itemInput struct {
+	Label                string `json:"label,omitempty" jsonschema:"Article label"`
+	Quantity             int    `json:"quantity,omitempty" jsonschema:"Quantity (default 1, must be > 0)"`
+	UnitPriceCents       int64  `json:"unitPriceCents,omitempty" jsonschema:"Unit price paid, in cents"`
+	RetailUnitPriceCents int64  `json:"retailUnitPriceCents,omitempty" jsonschema:"Reference retail unit price, in cents"`
+}
+
+type adjustmentInput struct {
+	Type        string   `json:"type" jsonschema:"One of: shipping, tax, discount, gift_card"`
+	Label       string   `json:"label,omitempty" jsonschema:"Optional label (promo code, carrier, …)"`
+	AmountCents *int64   `json:"amountCents,omitempty" jsonschema:"Fixed amount in cents; set this OR percent, not both"`
+	Percent     *float64 `json:"percent,omitempty" jsonschema:"Percentage 0-100 of the scope subtotal; set this OR amountCents"`
+	TaxIncluded bool     `json:"taxIncluded,omitempty" jsonschema:"For tax lines only. When true the tax is already included in the prices (informational; no effect on the total); when false it is added to the total"`
+	ItemIndex   *int     `json:"itemIndex,omitempty" jsonschema:"0-based index into items[] this applies to; omit for whole-purchase scope"`
+}
+
+func toItemInputs(items []itemInput) []purchases.PurchaseItemInput {
+	out := make([]purchases.PurchaseItemInput, len(items))
+	for i, it := range items {
+		q := it.Quantity
+		if q == 0 {
+			q = 1
+		}
+		out[i] = purchases.PurchaseItemInput{
+			Label: it.Label, Quantity: q,
+			UnitPriceCents: it.UnitPriceCents, RetailUnitPriceCents: it.RetailUnitPriceCents,
+		}
+	}
+	return out
+}
+
+func toAdjustmentInputs(adj []adjustmentInput) []purchases.PurchaseAdjustmentInput {
+	out := make([]purchases.PurchaseAdjustmentInput, len(adj))
+	for i, a := range adj {
+		out[i] = purchases.PurchaseAdjustmentInput{
+			Type: a.Type, Label: a.Label, AmountCents: a.AmountCents,
+			Percent: a.Percent, TaxIncluded: a.TaxIncluded, ItemIndex: a.ItemIndex,
+		}
+	}
+	return out
 }
 
 type deleteOutput struct {
@@ -97,11 +148,13 @@ type deleteOutput struct {
 }
 
 type vocabularyOutput struct {
-	Statuses        []string `json:"statuses"`
-	ReferenceKinds  []string `json:"referenceKinds"`
-	AttachmentTypes []string `json:"attachmentTypes"`
-	SortFields      []string `json:"sortFields"`
-	Notes           string   `json:"notes"`
+	Statuses         []string `json:"statuses"`
+	CashbackStatuses []string `json:"cashbackStatuses"`
+	ReferenceKinds   []string `json:"referenceKinds"`
+	AttachmentTypes  []string `json:"attachmentTypes"`
+	AdjustmentTypes  []string `json:"adjustmentTypes"`
+	SortFields       []string `json:"sortFields"`
+	Notes            string   `json:"notes"`
 }
 
 // --- handlers ----------------------------------------------------------------
@@ -175,10 +228,13 @@ func toolPurchaseCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in purch
 		CashbackCents:    in.CashbackCents,
 		RefundedCents:    in.RefundedCents,
 		Status:           in.Status,
+		CashbackStatus:   in.CashbackStatus,
 		OrderNumber:      in.OrderNumber,
 		Link:             in.Link,
 		PaymentMethod:    in.PaymentMethod,
 		Note:             in.Note,
+		Items:            toItemInputs(in.Items),
+		Adjustments:      toAdjustmentInputs(in.Adjustments),
 	}
 
 	var err error
@@ -256,12 +312,18 @@ func toolPurchasePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in purcha
 	if in.Currency != nil {
 		patch.Currency = utils.Optional[string]{Present: true, Value: *in.Currency}
 	}
-	patchInt64(in.PriceCents, &patch.PriceCents)
-	patchInt64(in.RetailPriceCents, &patch.RetailPriceCents)
 	patchInt64(in.CashbackCents, &patch.CashbackCents)
-	patchInt64(in.RefundedCents, &patch.RefundedCents)
+	if in.Items != nil {
+		patch.Items = utils.Optional[[]purchases.PurchaseItemInput]{Present: true, Value: toItemInputs(*in.Items)}
+	}
+	if in.Adjustments != nil {
+		patch.Adjustments = utils.Optional[[]purchases.PurchaseAdjustmentInput]{Present: true, Value: toAdjustmentInputs(*in.Adjustments)}
+	}
 	if in.Status != nil {
 		patch.Status = utils.Optional[string]{Present: true, Value: *in.Status}
+	}
+	if in.CashbackStatus != nil {
+		patch.CashbackStatus = utils.Optional[string]{Present: true, Value: *in.CashbackStatus}
 	}
 	if in.PurchasedAt != nil {
 		d, err := parseDate(*in.PurchasedAt)
@@ -338,6 +400,10 @@ func toolPurchaseVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ stru
 			purchases.StatusCashbackRequested, purchases.StatusRefunded, purchases.StatusClosed,
 			purchases.StatusCancelled, purchases.StatusDisputed,
 		},
+		CashbackStatuses: []string{
+			purchases.CashbackNone, purchases.CashbackExpected, purchases.CashbackWaiting,
+			purchases.CashbackPaid, purchases.CashbackRejected,
+		},
 		ReferenceKinds: []string{
 			purchases.KindBrand, purchases.KindPlatform, purchases.KindBroker,
 			purchases.KindCategory, purchases.KindTag,
@@ -346,8 +412,12 @@ func toolPurchaseVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ stru
 			purchases.AttachmentInvoice, purchases.AttachmentPaymentProof,
 			purchases.AttachmentCashbackProof, purchases.AttachmentOther,
 		},
+		AdjustmentTypes: []string{
+			purchases.AdjustmentShipping, purchases.AdjustmentTax,
+			purchases.AdjustmentDiscount, purchases.AdjustmentGiftCard,
+		},
 		SortFields: []string{"purchasedAt", "createdAt", "priceCents", "cashbackCents", "status"},
-		Notes:      "All monetary amounts are integer cents. Dates are YYYY-MM-DD. References (brand/platform/broker/category/tag) are passed by name and auto-created. The purchase_list `query` is a broad free-text search: it matches the label, order number, note, link, payment method, reference names, and the extracted text of attached documents (invoices, receipts) — so you can find a purchase by its brand, or by content that only appears inside its files. Structured filters (status, dates, price range, refunded, reference ids) remain separate from `query`.",
+		Notes:      "All monetary amounts are integer cents. Dates are YYYY-MM-DD. References (brand/platform/broker/category/tag) are passed by name and auto-created. The purchase_list `query` is a broad free-text search: it matches the label, order number, note, link, payment method, reference names, item labels, and the extracted text of attached documents (invoices, receipts) — so you can find a purchase by its brand, or by content that only appears inside its files. Structured filters (status, dates, price range, refunded, reference ids) remain separate from `query`. Refunds are recorded via refund_add (possibly partial, optionally per item); refundedCents is their sum and is not patchable directly.",
 	}, nil
 }
 
@@ -374,15 +444,16 @@ func getPurchaseOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, purchaseOu
 // which case the caller should short-circuit to an empty result.
 func (in purchaseListInput) toFilter(userID uuid.UUID) (purchases.ListFilter, bool, error) {
 	f := purchases.ListFilter{
-		Statuses: in.Statuses,
-		Search:   in.Query,
-		MinPrice: in.MinPriceCents,
-		MaxPrice: in.MaxPriceCents,
-		Refunded: in.Refunded,
-		SortBy:   in.SortBy,
-		SortDir:  in.SortDir,
-		Limit:    in.Limit,
-		Offset:   in.Offset,
+		Statuses:         in.Statuses,
+		CashbackStatuses: in.CashbackStatuses,
+		Search:           in.Query,
+		MinPrice:         in.MinPriceCents,
+		MaxPrice:         in.MaxPriceCents,
+		Refunded:         in.Refunded,
+		SortBy:           in.SortBy,
+		SortDir:          in.SortDir,
+		Limit:            in.Limit,
+		Offset:           in.Offset,
 	}
 
 	if in.DateFrom != "" {
