@@ -89,7 +89,7 @@ func toolRefundAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in refundAddI
 		case errors.Is(err, purchases.ErrRefundItemInvalid):
 			return nil, refundOutput{}, errors.New("item does not belong to the purchase")
 		default:
-			return nil, refundOutput{}, err
+			return nil, refundOutput{}, toolErr(err, "refund_add")
 		}
 	}
 	return nil, refundOutput{Refund: toRefundDTO(refund)}, nil
@@ -106,7 +106,7 @@ func toolRefundList(ctx context.Context, _ *mcpsdk.CallToolRequest, in refundLis
 	}
 	list, err := purchases.R().ListRefunds(user.ID, purchaseID)
 	if err != nil {
-		return nil, refundListOutput{}, err
+		return nil, refundListOutput{}, toolErr(err, "refund_list")
 	}
 	dtos := make([]purchaseRefundDTO, 0, len(list))
 	for _, rf := range list {
@@ -128,7 +128,7 @@ func toolRefundDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in refundI
 		if errors.Is(err, purchases.ErrRefundNotFound) {
 			return nil, deleteOutput{}, errors.New("refund not found")
 		}
-		return nil, deleteOutput{}, err
+		return nil, deleteOutput{}, toolErr(err, "refund_delete")
 	}
 	return nil, deleteOutput{Deleted: true}, nil
 }

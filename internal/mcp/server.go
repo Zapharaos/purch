@@ -42,7 +42,7 @@ func registerTools(s *mcpsdk.Server) {
 	}, toolPurchaseList)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_get",
-		Description: "Get a single purchase by id, including its computed amounts (final cost, margin, cashback rate, ROI) and its categories and tags.",
+		Description: "Get a single purchase by id, including its computed amounts (final cost, margin, cashback rate, ROI) and its category and tags.",
 	}, toolPurchaseGet)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_create",
@@ -50,7 +50,7 @@ func registerTools(s *mcpsdk.Server) {
 	}, toolPurchaseCreate)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_patch",
-		Description: "Partially update a purchase: only the provided fields change. Reference fields accept a name (created if new); an empty string clears a brand/platform/broker; categories/tags replace the whole set (empty array clears). Prices are computed, not patchable directly: to change amounts, send items[] (and adjustments[] in the same call) to replace the whole breakdown.",
+		Description: "Partially update a purchase: only the provided fields change. Reference fields accept a name (created if new); an empty string clears a brand/platform/broker/category; tags replace the whole set (empty array clears). Prices are computed, not patchable directly: to change amounts, send items[] (and adjustments[] in the same call) to replace the whole breakdown.",
 	}, toolPurchasePatch)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_delete",

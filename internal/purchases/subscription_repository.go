@@ -325,6 +325,11 @@ func (r *PostgresRepository) GenerateSubscription(userID, id uuid.UUID) (int, er
 	if !found {
 		return 0, ErrSubscriptionNotFound
 	}
+	// Inactive subscriptions never generate, matching the automatic job which
+	// only lists active ones (see ListDueSubscriptions).
+	if !sub.Active {
+		return 0, nil
+	}
 	now := utils.GetNowTZ()
 	today := utils.NewDate(now.Year(), now.Month(), now.Day())
 	return r.generateOccurrences(sub, today)

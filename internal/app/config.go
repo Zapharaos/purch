@@ -15,15 +15,24 @@ var devDefaults = map[string]string{
 	"mcp.token_secret":     "dev-mcp-key-CHANGE-THIS-IN-PRODUCTION",
 }
 
+// isProductionEnv reports whether the app runs in production. APP_ENV=prod is the
+// canonical signal — it is the OS env var that selects config.prod.yaml in the
+// first place — so we key off it directly. The viper app.env value is only a
+// secondary source that exists once that file is actually merged; relying on it
+// alone would silently downgrade a mis-mounted/absent config.prod.yaml to dev
+// secrets (letting the app boot with the public default HMAC key).
+func isProductionEnv() bool {
+	return os.Getenv("APP_ENV") == "prod" || viper.GetString("app.env") == "production"
+}
+
 // validateSecrets checks that sensitive secrets have been replaced with real values.
-// In production mode (auth.mode == "production") the app fatals on any weak secret;
-// in development it only warns.
+// In production the app fatals on any weak secret; in development it only warns.
 func validateSecrets() {
-	isProduction := viper.GetString("app.env") == "production"
+	prod := isProductionEnv()
 
 	for key, placeholder := range devDefaults {
 		secret := viper.GetString(key)
-		if isProduction {
+		if prod {
 			if secret == "" || secret == placeholder || len(secret) < 32 {
 				zap.L().Fatal("Insecure secret detected in production mode — please set a strong value via the corresponding PURCH_ environment variable",
 					zap.String("config_key", key))

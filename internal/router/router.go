@@ -60,9 +60,11 @@ func New(auth *auth.Auth) *Router {
 		// Public routes
 		r.Group(router.buildPublic(auth))
 
-		// MCP endpoint — authenticated via MCP tokens (not the JWT middleware).
+		// MCP endpoint — authenticated via MCP tokens (not the JWT middleware),
+		// body-size-capped and rate-limited per token to protect against a runaway
+		// or compromised agent.
 		mcpHandler := mcpapi.NewHandler()
-		r.With(mcpapi.Middleware).Handle("/mcp", mcpHandler)
+		r.With(mcpapi.RateLimiter(), mcpapi.LimitBody, mcpapi.Middleware).Handle("/mcp", mcpHandler)
 
 		// Build auth protected groups
 		r.Group(func(r chi.Router) {

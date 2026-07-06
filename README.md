@@ -17,9 +17,22 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
 - **RBAC** — users, roles and permissions with an admin management API.
 - **User account** — self profile read/update/delete, password change,
   session listing/revocation, direct registration.
-- **Purchases** — per-user purchase tracking (prices, cashback, refunds, status
-  workflow, brands/platforms/brokers, multi categories & tags, attachments) with
-  CRUD, PATCH, filtered/paginated listing and aggregate stats.
+- **Purchases** — per-user purchase tracking (prices, cashback, refunds, resales,
+  status workflow, brand/platform/broker, single category & multiple tags,
+  attachments) with CRUD, PATCH, filtered/paginated listing, aggregate stats and
+  analytics (breakdown by month/reference/status, Pareto concentration, histogram).
+- **Refunds & resales** — sub-resources on a purchase: refunds (partial, optionally
+  per item) and resale events (gross − commission − fees = net proceeds), feeding
+  *realized* margin/ROI alongside the *potential* retail-based figures.
+- **Subscriptions** — recurring purchase templates; a background job generates one
+  purchase per due occurrence and advances the schedule.
+- **Shared references** — application-wide crowd-sourced catalog (brands, platforms,
+  brokers, payment methods) with per-entry logos, find-or-create for any user, and
+  admin merge/lock. Private references (category, tag) stay per-user.
+- **Export** — the filtered purchase set as CSV or XLSX, one row per purchase or per
+  item, with localized column labels and a locale-aware CSV separator/decimal mark.
+- **Documents** — attachments (invoices, proofs) with background text extraction
+  (`pdftotext` / OCR) feeding full-text search.
 - **MCP** — a Model Context Protocol server exposing the purchases domain to LLM
   agents, authenticated with dedicated MCP tokens. See [docs/MCP.md](docs/MCP.md).
 
@@ -27,15 +40,18 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
 
 ```
 main.go                 # entrypoint
-config/                 # yaml config + translations
-migrations/             # single consolidated base schema + seeds
+config/                 # yaml config + translations (en, fr)
+migrations/             # goose SQL migrations + seeds
 internal/
-  app/                  # bootstrap, config, db wiring
-  auth/                 # auth, users, roles, permissions, events
+  app/                  # bootstrap, config, db wiring, i18n
+  auth/                 # auth, users, roles, permissions, events, sso, mcp tokens
   database/             # postgres, redis, geoip
-  handlers/             # http handlers (auth, users, roles, permissions)
+  purchases/            # purchases domain: model, repository, filters, subscriptions
+  handlers/             # http handlers (+ render helpers)
+  mcp/                  # Model Context Protocol server + tools
+  attachmentsvc/ storage/ textextract/ logosvc/   # documents, blob storage, OCR, logos
   router/               # chi routing (public / admin / user)
-  ctxkeys/ utils/       # shared helpers
+  kvstore/ utils/       # shared helpers
 ```
 
 ## Run
@@ -72,7 +88,11 @@ DELETE /api/v1/user/me/sessions/{jti}
 # purchases (Bearer, scoped to the current user)
 GET    /api/v1/user/purchases                 # filtered / paginated list
 POST   /api/v1/user/purchases
-GET    /api/v1/user/purchases/stats
+GET    /api/v1/user/purchases/export          # CSV / XLSX of the filtered set
+GET    /api/v1/user/purchases/stats           # aggregate totals, by currency
+GET    /api/v1/user/purchases/stats/by-{month|broker|brand|platform|category|cashback-status}
+GET    /api/v1/user/purchases/stats/histogram
+GET    /api/v1/user/purchases/stats/concentration/by-{broker|brand|category}   # Pareto
 GET    /api/v1/user/purchases/{id}
 PATCH  /api/v1/user/purchases/{id}
 DELETE /api/v1/user/purchases/{id}
@@ -80,10 +100,33 @@ GET    /api/v1/user/purchases/{id}/attachments
 POST   /api/v1/user/purchases/{id}/attachments
 GET    /api/v1/user/purchases/{id}/attachments/{attachmentId}   # download
 DELETE /api/v1/user/purchases/{id}/attachments/{attachmentId}
-GET    /api/v1/user/references/{kind}         # brand|platform|broker|category|tag
+GET    /api/v1/user/purchases/{id}/refunds
+POST   /api/v1/user/purchases/{id}/refunds
+DELETE /api/v1/user/purchases/{id}/refunds/{refundId}
+GET    /api/v1/user/purchases/{id}/resales
+POST   /api/v1/user/purchases/{id}/resales
+DELETE /api/v1/user/purchases/{id}/resales/{resaleId}
+
+# subscriptions (recurring purchase templates)
+GET    /api/v1/user/subscriptions
+POST   /api/v1/user/subscriptions
+GET    /api/v1/user/subscriptions/commitment  # monthly-normalized recurring commitment
+GET    /api/v1/user/subscriptions/{id}
+PUT    /api/v1/user/subscriptions/{id}
+DELETE /api/v1/user/subscriptions/{id}
+POST   /api/v1/user/subscriptions/{id}/generate
+
+# references (private, per-user)                # category|tag
+GET    /api/v1/user/references/{kind}
 POST   /api/v1/user/references/{kind}
 PUT    /api/v1/user/references/{kind}/{id}
 DELETE /api/v1/user/references/{kind}/{id}
+
+# shared references (global catalog)             # brand|platform|broker|payment_method
+GET    /api/v1/user/shared-references/{kind}
+POST   /api/v1/user/shared-references/{kind}              # find-or-create
+GET    /api/v1/user/shared-references/{kind}/{id}/logo
+POST   /api/v1/user/shared-references/{kind}/{id}/logo
 
 # MCP tokens (Bearer) + MCP endpoint (MCP token)
 GET    /api/v1/user/mcp/tokens
@@ -95,4 +138,5 @@ POST   /api/v1/mcp                            # Model Context Protocol — see d
 /api/v1/admin/users/...
 /api/v1/admin/security/role/...
 /api/v1/admin/security/permission/...
+/api/v1/admin/references/{kind}/...           # shared-reference CRUD, merge, lock, logo
 ```

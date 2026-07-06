@@ -159,7 +159,7 @@ func (in subscriptionInput) toRepoInput(userID uuid.UUID) (purchases.Subscriptio
 func subscriptionOutputFor(userID, id uuid.UUID) (*mcpsdk.CallToolResult, subscriptionOutput, error) {
 	sub, found, err := purchases.R().GetSubscription(userID, id)
 	if err != nil {
-		return nil, subscriptionOutput{}, err
+		return nil, subscriptionOutput{}, toolErr(err, "subscription_get")
 	}
 	if !found {
 		return nil, subscriptionOutput{}, errors.New("subscription not found")
@@ -186,7 +186,7 @@ func toolSubscriptionCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in s
 	}
 	id, err := purchases.R().CreateSubscription(user.ID, repoInput)
 	if err != nil {
-		return nil, subscriptionOutput{}, err
+		return nil, subscriptionOutput{}, toolErr(err, "subscription_create")
 	}
 	return subscriptionOutputFor(user.ID, id)
 }
@@ -198,7 +198,7 @@ func toolSubscriptionList(ctx context.Context, _ *mcpsdk.CallToolRequest, _ stru
 	}
 	subs, err := purchases.R().ListSubscriptions(user.ID)
 	if err != nil {
-		return nil, subscriptionListOutput{}, err
+		return nil, subscriptionListOutput{}, toolErr(err, "subscription_list")
 	}
 	names, err := loadSingleRefNames(user.ID)
 	if err != nil {
@@ -244,7 +244,7 @@ func toolSubscriptionUpdate(ctx context.Context, _ *mcpsdk.CallToolRequest, in s
 		if errors.Is(err, purchases.ErrSubscriptionNotFound) {
 			return nil, subscriptionOutput{}, errors.New("subscription not found")
 		}
-		return nil, subscriptionOutput{}, err
+		return nil, subscriptionOutput{}, toolErr(err, "subscription_update")
 	}
 	return subscriptionOutputFor(user.ID, id)
 }
@@ -262,7 +262,7 @@ func toolSubscriptionDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in s
 		if errors.Is(err, purchases.ErrSubscriptionNotFound) {
 			return nil, deleteOutput{}, errors.New("subscription not found")
 		}
-		return nil, deleteOutput{}, err
+		return nil, deleteOutput{}, toolErr(err, "subscription_delete")
 	}
 	return nil, deleteOutput{Deleted: true}, nil
 }
@@ -281,7 +281,7 @@ func toolSubscriptionGenerate(ctx context.Context, _ *mcpsdk.CallToolRequest, in
 		if errors.Is(err, purchases.ErrSubscriptionNotFound) {
 			return nil, subscriptionGenerateOutput{}, errors.New("subscription not found")
 		}
-		return nil, subscriptionGenerateOutput{}, err
+		return nil, subscriptionGenerateOutput{}, toolErr(err, "subscription_generate")
 	}
 	return nil, subscriptionGenerateOutput{Generated: n}, nil
 }

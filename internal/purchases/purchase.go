@@ -433,9 +433,9 @@ type PurchaseInput struct {
 	SubscriptionID *uuid.UUID `json:"-"`
 }
 
-// itemsAsInput returns the effective items for persistence, applying the single-
-// item shorthand when Items is empty.
-func (in PurchaseInput) EffectiveItems() []PurchaseItemInput {
+// effectiveItems returns the effective items for persistence, applying the
+// single-item shorthand when Items is empty.
+func (in PurchaseInput) effectiveItems() []PurchaseItemInput {
 	if len(in.Items) > 0 {
 		return in.Items
 	}
@@ -510,7 +510,7 @@ func (in PurchaseInput) IsValid() (bool, error) {
 		return false, ErrAmountNegative
 	}
 	// Validate the effective breakdown (explicit items, or the shorthand item).
-	return validateBreakdown(in.EffectiveItems(), in.Adjustments)
+	return validateBreakdown(in.effectiveItems(), in.Adjustments)
 }
 
 // PurchasePatch is the partial-update payload. Every field is an Optional: an

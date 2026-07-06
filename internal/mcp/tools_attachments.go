@@ -60,7 +60,7 @@ func toolAttachmentList(ctx context.Context, _ *mcpsdk.CallToolRequest, in attac
 	}
 	list, err := purchases.R().ListAttachments(user.ID, purchaseID)
 	if err != nil {
-		return nil, attachmentListOutput{}, err
+		return nil, attachmentListOutput{}, toolErr(err, "attachment_list")
 	}
 	dtos := make([]attachmentDTO, 0, len(list))
 	for _, a := range list {
@@ -84,7 +84,7 @@ func toolAttachmentRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in attac
 		if errors.Is(err, purchases.ErrAttachmentNotFound) {
 			return nil, attachmentReadOutput{}, errors.New("attachment not found")
 		}
-		return nil, attachmentReadOutput{}, err
+		return nil, attachmentReadOutput{}, toolErr(err, "attachment_read")
 	}
 	defer rc.Close()
 
@@ -95,7 +95,7 @@ func toolAttachmentRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in attac
 
 	data, err := io.ReadAll(io.LimitReader(rc, max))
 	if err != nil {
-		return nil, attachmentReadOutput{}, err
+		return nil, attachmentReadOutput{}, toolErr(err, "attachment_read")
 	}
 	return nil, attachmentReadOutput{
 		FileName:      att.FileName,
@@ -136,7 +136,7 @@ func toolAttachmentUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in att
 		if errors.Is(err, purchases.ErrNotFound) {
 			return nil, attachmentOutput{}, errors.New("purchase not found")
 		}
-		return nil, attachmentOutput{}, err
+		return nil, attachmentOutput{}, toolErr(err, "attachment_upload")
 	}
 	return nil, attachmentOutput{Attachment: toAttachmentDTO(att)}, nil
 }
@@ -156,7 +156,7 @@ func toolAttachmentDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in att
 		if errors.Is(err, purchases.ErrAttachmentNotFound) {
 			return nil, deleteOutput{}, errors.New("attachment not found")
 		}
-		return nil, deleteOutput{}, err
+		return nil, deleteOutput{}, toolErr(err, "attachment_delete")
 	}
 	if storage.R() != nil {
 		if delErr := storage.R().Delete(att.StorageKey); delErr != nil {

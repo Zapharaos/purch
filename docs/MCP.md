@@ -105,12 +105,13 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
   floating-point rounding. Applies to every `*Cents` field.
 - **Dates are `YYYY-MM-DD`** strings (e.g. `purchasedAt: "2026-07-03"`).
 - **References are passed by name and auto-created.** Passing
-  `brand: "Amazon"` or `categories: ["tech", "gift"]` resolves existing
+  `brand: "Amazon"` (single) or `tags: ["tech", "gift"]` (many) resolves existing
   references (case-insensitive) or creates them. You rarely need the reference
   tools directly.
 - **Computed fields** are returned read-only on every purchase: `finalCostCents`
   (price − cashback − refunded), `marginCents` (retail − finalCost),
-  `cashbackRate` and `roi` (percentages).
+  `cashbackRate` and `roi` (percentages), plus the *realized* counterparts
+  `realizedMarginCents` / `realizedRoi` (based on actual `resaleProceedsCents`).
 - Call **`purchase_vocabulary`** to discover valid statuses, reference kinds,
   attachment types and sortable fields.
 
@@ -124,8 +125,8 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 |---|---|---|
 | `purchase_list` | Search/list with filters, sort, pagination. `query` is a broad free-text search (see below) | `statuses[]`, `cashbackStatuses[]`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `dateFrom`, `dateTo`, `minPriceCents`, `maxPriceCents`, `refunded`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
 | `purchase_get` | Fetch one purchase with relations | `id` |
-| `purchase_create` | Create a purchase | `purchasedAt` (required), `label`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `currency`, `items[]`, `adjustments[]`, `priceCents`, `retailPriceCents`, `cashbackCents`, `refundedCents`, `status`, `cashbackStatus`, `expectedRefundAt`, `orderNumber`, `link`, `paymentMethod`, `note` |
-| `purchase_patch` | Partial update (only sent fields change) | `id` + any create field **except prices** (computed). Empty string clears a brand/platform/broker; `categories`/`tags` and `items`/`adjustments` replace the whole set |
+| `purchase_create` | Create a purchase | `purchasedAt` (required), `label`, `brand`, `platform`, `broker`, `category`, `tags[]`, `currency`, `items[]`, `adjustments[]`, `priceCents`, `retailPriceCents`, `cashbackCents`, `refundedCents`, `status`, `cashbackStatus`, `expectedRefundAt`, `orderNumber`, `link`, `paymentMethods[]`, `note` |
+| `purchase_patch` | Partial update (only sent fields change) | `id` + any create field **except prices** (computed). Empty string clears a brand/platform/broker/category; `tags`, `paymentMethods` and `items`/`adjustments` replace the whole set (empty array clears) |
 | `purchase_delete` | Soft-delete | `id` |
 | `purchase_stats` | Aggregate totals over the same filters as list, **broken down by currency** | same filter args as `purchase_list` (pagination/sort ignored) |
 | `purchase_vocabulary` | List valid statuses / cashback statuses / reference kinds / attachment & adjustment types / sort fields | — |
@@ -155,8 +156,8 @@ an explicit timestamp stamps the refund time automatically.
 payment), `paid` (received), `rejected` (denied). Filter a list with `cashbackStatuses[]`.
 
 **`purchase_stats` output:** a currency-agnostic `count` plus a `byCurrency` array; each entry
-has its own totals (spent, retail, cashback, refunded, net cost, margin). Amounts in different
-currencies are never summed together.
+has its own totals (spent, retail, cashback, refunded, resale proceeds, net cost, potential
+margin and realized margin). Amounts in different currencies are never summed together.
 
 ### References
 
@@ -182,11 +183,27 @@ Refunds are recorded as they happen and **accumulate**: several per purchase, po
 refund). A purchase's `refundedCents` is the **sum** of its refunds and is not patchable
 directly — add/remove refunds instead.
 
+### Resales (sale events)
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `resale_add` | Record a resale on a purchase | `purchaseId`, `amountCents`, `commissionCents?`, `feesCents?`, `soldAt?`, `itemId?`, `note?` |
+| `resale_list` | List a purchase's resales | `purchaseId` |
+| `resale_delete` | Delete a resale | `resaleId` |
+
+Resales track selling a purchase on (fully, or per item via `itemId`). `amountCents` is the
+gross sale price (> 0); `commissionCents` (marketplace) and `feesCents` (shipping/other) are
+deducted to get **net proceeds**. Resales **accumulate**: a purchase's `resaleProceedsCents` is
+the sum of net proceeds and is not patchable directly — add/remove resales instead. Net proceeds
+drive the **realized** indicators (`realizedMarginCents`, `realizedRoi`) — the actual gain/loss,
+versus the *potential* `marginCents`/`roi` which assume a resale at retail price. `soldAt`
+defaults to today.
+
 ### Subscriptions (recurring purchases)
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `subscription_create` | Create a recurring template | `intervalUnit`, `amountCents`, `label`, `brand?`, `platform?`, `broker?`, `categories?`, `tags?`, `currency?`, `intervalCount?`, `nextOccurrenceAt?`, `endAt?`, `active?`, … |
+| `subscription_create` | Create a recurring template | `intervalUnit`, `amountCents`, `label`, `brand?`, `platform?`, `broker?`, `category?`, `tags?`, `currency?`, `intervalCount?`, `nextOccurrenceAt?`, `endAt?`, `active?`, … |
 | `subscription_list` | List subscriptions + schedule | — |
 | `subscription_get` | Get one subscription | `id` |
 | `subscription_update` | Replace fields (incl. `active` to pause/resume) | `id` + any create field |
@@ -196,7 +213,7 @@ directly — add/remove refunds instead.
 A subscription is a recurring purchase template. `intervalUnit` ∈ `day`, `week`, `month`, `year`
 (× `intervalCount`). The server generates one purchase per due occurrence (checked daily; missed
 occurrences are backfilled), advancing `nextOccurrenceAt`; each generated purchase carries
-`subscriptionId` and inherits the label, references, categories/tags and amount (a single item).
+`subscriptionId` and inherits the label, references, category, tags and amount (a single item).
 Set `active: false` to pause. `subscription_generate` triggers due occurrences immediately.
 
 ### Documents (attachments)
@@ -228,7 +245,7 @@ than that are rejected by `attachment_read` — download them over the HTTP API
 // 1. Create a purchase with references by name
 purchase_create {
   "label": "AirPods Pro", "brand": "Apple", "platform": "Amazon",
-  "broker": "iGraal", "categories": ["tech", "gift"],
+  "broker": "iGraal", "category": "tech", "tags": ["gift"],
   "priceCents": 24900, "retailPriceCents": 27900, "cashbackCents": 1200,
   "purchasedAt": "2026-07-03", "status": "paid"
 }

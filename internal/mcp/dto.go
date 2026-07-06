@@ -237,6 +237,7 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 		Items:               items,
 		Adjustments:         adjustments,
 		Refunds:             refunds,
+		Resales:             resales,
 		SubscriptionID:      subscriptionIDString(p.SubscriptionID),
 		CreatedAt:           fmtTime(p.CreatedAt),
 		UpdatedAt:           fmtTime(p.UpdatedAt),
@@ -259,7 +260,7 @@ func loadSingleRefNames(userID uuid.UUID) (map[uuid.UUID]string, error) {
 	for _, kind := range []string{purchases.KindBrand, purchases.KindPlatform, purchases.KindBroker} {
 		refs, err := purchases.R().ListSharedReferences(kind)
 		if err != nil {
-			return nil, err
+			return nil, toolErr(err, "load_ref_names")
 		}
 		for _, ref := range refs {
 			names[ref.ID] = ref.Name
@@ -267,7 +268,7 @@ func loadSingleRefNames(userID uuid.UUID) (map[uuid.UUID]string, error) {
 	}
 	cats, err := purchases.R().ListReferences(userID, purchases.KindCategory)
 	if err != nil {
-		return nil, err
+		return nil, toolErr(err, "load_ref_names")
 	}
 	for _, ref := range cats {
 		names[ref.ID] = ref.Name
@@ -281,7 +282,7 @@ func loadSingleRefNames(userID uuid.UUID) (map[uuid.UUID]string, error) {
 func resolveExistingSharedRef(kind, name string) (uuid.UUID, bool, error) {
 	refs, err := purchases.R().ListSharedReferences(kind)
 	if err != nil {
-		return uuid.Nil, false, err
+		return uuid.Nil, false, toolErr(err, "resolve_shared_ref")
 	}
 	for _, ref := range refs {
 		if strings.EqualFold(ref.Name, name) {

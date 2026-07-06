@@ -49,7 +49,7 @@ func toolReferenceList(ctx context.Context, _ *mcpsdk.CallToolRequest, in refere
 	if purchases.IsValidSharedKind(in.Kind) {
 		refs, err := purchases.R().ListSharedReferences(in.Kind)
 		if err != nil {
-			return nil, referenceListOutput{}, err
+			return nil, referenceListOutput{}, toolErr(err, "reference_list")
 		}
 		return nil, referenceListOutput{References: toSharedReferenceDTOs(refs)}, nil
 	}
@@ -58,7 +58,7 @@ func toolReferenceList(ctx context.Context, _ *mcpsdk.CallToolRequest, in refere
 	}
 	refs, err := purchases.R().ListReferences(user.ID, in.Kind)
 	if err != nil {
-		return nil, referenceListOutput{}, err
+		return nil, referenceListOutput{}, toolErr(err, "reference_list")
 	}
 	return nil, referenceListOutput{References: toReferenceDTOs(refs)}, nil
 }
@@ -72,7 +72,7 @@ func toolReferenceCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in refe
 	if purchases.IsValidSharedKind(in.Kind) {
 		id, err := purchases.R().ResolveSharedReference(in.Kind, in.Name)
 		if err != nil {
-			return nil, referenceOutput{}, err
+			return nil, referenceOutput{}, toolErr(err, "reference_create")
 		}
 		return nil, referenceOutput{Reference: toSharedReferenceDTO(
 			purchases.SharedReference{ID: id, Kind: in.Kind, Name: in.Name})}, nil
@@ -86,7 +86,7 @@ func toolReferenceCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in refe
 		if utils.UniqueViolation(err) != nil {
 			return nil, referenceOutput{}, fmt.Errorf("a %s named %q already exists", in.Kind, in.Name)
 		}
-		return nil, referenceOutput{}, err
+		return nil, referenceOutput{}, toolErr(err, "reference_create")
 	}
 	ref.ID = id
 	ref.UserID = user.ID
@@ -113,7 +113,7 @@ func toolReferenceUpdate(ctx context.Context, _ *mcpsdk.CallToolRequest, in refe
 		case utils.UniqueViolation(err) != nil:
 			return nil, referenceOutput{}, fmt.Errorf("a reference named %q already exists", in.Name)
 		default:
-			return nil, referenceOutput{}, err
+			return nil, referenceOutput{}, toolErr(err, "reference_update")
 		}
 	}
 	ref.UserID = user.ID
@@ -133,7 +133,7 @@ func toolReferenceDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in refe
 		if errors.Is(err, purchases.ErrReferenceNotFound) {
 			return nil, deleteOutput{}, errors.New("reference not found")
 		}
-		return nil, deleteOutput{}, err
+		return nil, deleteOutput{}, toolErr(err, "reference_delete")
 	}
 	return nil, deleteOutput{Deleted: true}, nil
 }

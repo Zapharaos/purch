@@ -177,7 +177,7 @@ func toolPurchaseList(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchas
 
 	items, total, err := purchases.R().List(user.ID, filter)
 	if err != nil {
-		return nil, purchaseListOutput{}, err
+		return nil, purchaseListOutput{}, toolErr(err, "purchase_list")
 	}
 	names, err := loadSingleRefNames(user.ID)
 	if err != nil {
@@ -203,7 +203,7 @@ func toolPurchaseGet(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchase
 
 	p, found, err := purchases.R().Get(user.ID, id)
 	if err != nil {
-		return nil, purchaseOutput{}, err
+		return nil, purchaseOutput{}, toolErr(err, "purchase_get")
 	}
 	if !found {
 		return nil, purchaseOutput{}, errors.New("purchase not found")
@@ -270,7 +270,7 @@ func toolPurchaseCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in purch
 
 	id, err := purchases.R().Create(user.ID, input)
 	if err != nil {
-		return nil, purchaseOutput{}, err
+		return nil, purchaseOutput{}, toolErr(err, "purchase_create")
 	}
 	return getPurchaseOutput(user.ID, id)
 }
@@ -356,7 +356,7 @@ func toolPurchasePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in purcha
 		if errors.Is(err, purchases.ErrNotFound) {
 			return nil, purchaseOutput{}, errors.New("purchase not found")
 		}
-		return nil, purchaseOutput{}, err
+		return nil, purchaseOutput{}, toolErr(err, "purchase_patch")
 	}
 	return getPurchaseOutput(user.ID, id)
 }
@@ -374,7 +374,7 @@ func toolPurchaseDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in purch
 		if errors.Is(err, purchases.ErrNotFound) {
 			return nil, deleteOutput{}, errors.New("purchase not found")
 		}
-		return nil, deleteOutput{}, err
+		return nil, deleteOutput{}, toolErr(err, "purchase_delete")
 	}
 	return nil, deleteOutput{Deleted: true}, nil
 }
@@ -393,7 +393,7 @@ func toolPurchaseStats(ctx context.Context, _ *mcpsdk.CallToolRequest, in purcha
 	}
 	stats, err := purchases.R().Stats(user.ID, filter)
 	if err != nil {
-		return nil, purchases.Stats{}, err
+		return nil, purchases.Stats{}, toolErr(err, "purchase_stats")
 	}
 	return nil, stats, nil
 }
@@ -436,7 +436,7 @@ func toolPurchaseVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ stru
 func getPurchaseOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, purchaseOutput, error) {
 	p, found, err := purchases.R().Get(userID, id)
 	if err != nil {
-		return nil, purchaseOutput{}, err
+		return nil, purchaseOutput{}, toolErr(err, "purchase_get")
 	}
 	if !found {
 		return nil, purchaseOutput{}, errors.New("purchase not found")
@@ -536,7 +536,7 @@ func resolveCreate(userID uuid.UUID, kind, name string) (*uuid.UUID, error) {
 	}
 	id, err := purchases.R().ResolveReference(userID, kind, name)
 	if err != nil {
-		return nil, err
+		return nil, toolErr(err, "resolve_reference")
 	}
 	return &id, nil
 }
@@ -550,7 +550,7 @@ func resolveCreateMany(userID uuid.UUID, kind string, names []string) ([]uuid.UU
 		}
 		id, err := purchases.R().ResolveReference(userID, kind, n)
 		if err != nil {
-			return nil, err
+			return nil, toolErr(err, "resolve_reference")
 		}
 		ids = append(ids, id)
 	}
@@ -562,7 +562,7 @@ func resolveCreateMany(userID uuid.UUID, kind string, names []string) ([]uuid.UU
 func resolveExistingRefs(userID uuid.UUID, kind string, names []string) ([]uuid.UUID, error) {
 	refs, err := purchases.R().ListReferences(userID, kind)
 	if err != nil {
-		return nil, err
+		return nil, toolErr(err, "list_references")
 	}
 	byName := make(map[string]uuid.UUID, len(refs))
 	for _, ref := range refs {
@@ -587,7 +587,7 @@ func patchRef(userID uuid.UUID, kind string, name *string, dst *utils.Optional[*
 	if strings.TrimSpace(*name) != "" {
 		id, err := purchases.R().ResolveReference(userID, kind, *name)
 		if err != nil {
-			return err
+			return toolErr(err, "resolve_reference")
 		}
 		opt.Value = &id
 	}
@@ -610,7 +610,7 @@ func resolveCreateShared(kind, name string) (*uuid.UUID, error) {
 	}
 	id, err := purchases.R().ResolveSharedReference(kind, name)
 	if err != nil {
-		return nil, err
+		return nil, toolErr(err, "resolve_shared_reference")
 	}
 	return &id, nil
 }
@@ -625,7 +625,7 @@ func resolveCreateManyShared(kind string, names []string) ([]uuid.UUID, error) {
 		}
 		id, err := purchases.R().ResolveSharedReference(kind, n)
 		if err != nil {
-			return nil, err
+			return nil, toolErr(err, "resolve_shared_reference")
 		}
 		ids = append(ids, id)
 	}
@@ -642,7 +642,7 @@ func patchSharedRef(kind string, name *string, dst *utils.Optional[*uuid.UUID]) 
 	if strings.TrimSpace(*name) != "" {
 		id, err := purchases.R().ResolveSharedReference(kind, *name)
 		if err != nil {
-			return err
+			return toolErr(err, "resolve_shared_reference")
 		}
 		opt.Value = &id
 	}

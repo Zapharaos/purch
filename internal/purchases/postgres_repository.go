@@ -129,7 +129,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 		return uuid.Nil, err
 	}
 
-	itemIDs, err := setItems(tx, id, userID, input.EffectiveItems())
+	itemIDs, err := setItems(tx, id, userID, input.effectiveItems())
 	if err != nil {
 		return uuid.Nil, err
 	}

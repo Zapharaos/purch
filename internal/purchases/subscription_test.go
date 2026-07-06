@@ -8,13 +8,13 @@ import (
 
 func TestAdvanceDate(t *testing.T) {
 	cases := []struct {
-		name       string
-		start      utils.Date
-		unit       string
-		count      int
-		wantY      int
-		wantM      int
-		wantD      int
+		name  string
+		start utils.Date
+		unit  string
+		count int
+		wantY int
+		wantM int
+		wantD int
 	}{
 		{"day", utils.NewDate(2026, 1, 1), IntervalDay, 1, 2026, 1, 2},
 		{"week", utils.NewDate(2026, 1, 1), IntervalWeek, 1, 2026, 1, 8},

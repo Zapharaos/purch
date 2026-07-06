@@ -96,7 +96,7 @@ func toolResaleAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleAddI
 		case errors.Is(err, purchases.ErrResaleItemInvalid):
 			return nil, resaleOutput{}, errors.New("item does not belong to the purchase")
 		default:
-			return nil, resaleOutput{}, err
+			return nil, resaleOutput{}, toolErr(err, "resale_add")
 		}
 	}
 	return nil, resaleOutput{Resale: toResaleDTO(resale)}, nil
@@ -113,7 +113,7 @@ func toolResaleList(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleLis
 	}
 	list, err := purchases.R().ListResales(user.ID, purchaseID)
 	if err != nil {
-		return nil, resaleListOutput{}, err
+		return nil, resaleListOutput{}, toolErr(err, "resale_list")
 	}
 	dtos := make([]purchaseResaleDTO, 0, len(list))
 	for _, rs := range list {
@@ -135,7 +135,7 @@ func toolResaleDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleI
 		if errors.Is(err, purchases.ErrResaleNotFound) {
 			return nil, deleteOutput{}, errors.New("resale not found")
 		}
-		return nil, deleteOutput{}, err
+		return nil, deleteOutput{}, toolErr(err, "resale_delete")
 	}
 	return nil, deleteOutput{Deleted: true}, nil
 }

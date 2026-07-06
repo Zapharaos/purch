@@ -2,14 +2,20 @@ package purchases
 
 import (
 	"errors"
+	"regexp"
 
 	"github.com/Zapharaos/purch-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
 
-// Private reference kinds. Categories and tags are user-scoped, many-to-many
-// labels used to organize a user's own purchases. The shared kinds (brand,
-// platform, broker, payment_method) live in shared_reference.go.
+// hexColorRe matches a 6-digit hex color like "#4F46E5". An empty color (no
+// color set) is allowed and checked separately.
+var hexColorRe = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+
+// Private reference kinds. Categories and tags are user-scoped labels used to
+// organize a user's own purchases: a purchase has a single category (FK) and
+// many tags (M2M). The shared kinds (brand, platform, broker, payment_method)
+// live in shared_reference.go.
 const (
 	KindCategory = "category"
 	KindTag      = "tag"
@@ -30,6 +36,7 @@ func IsValidKind(k string) bool {
 var (
 	ErrReferenceNameRequired = errors.New("reference-name-required")
 	ErrReferenceKindInvalid  = errors.New("reference-kind-invalid")
+	ErrReferenceColorInvalid = errors.New("reference-color-invalid")
 	ErrReferenceNotFound     = errors.New("reference-not-found")
 )
 
@@ -52,6 +59,10 @@ func (ref Reference) IsValid() (bool, error) {
 	}
 	if !IsValidKind(ref.Kind) {
 		return false, ErrReferenceKindInvalid
+	}
+	// Color is optional; when set it must be a "#RRGGBB" hex string.
+	if ref.Color != "" && !hexColorRe.MatchString(ref.Color) {
+		return false, ErrReferenceColorInvalid
 	}
 	return true, nil
 }
