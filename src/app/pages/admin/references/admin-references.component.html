@@ -1,0 +1,175 @@
+<div class="flex flex-col gap-5">
+  <div class="flex flex-col gap-1">
+    <h2 class="text-base font-semibold m-0">{{ 'admin.references.title' | translate }}</h2>
+    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'admin.references.subtitle' | translate }}</p>
+  </div>
+
+  <!-- Sub-tabs: one shared catalogue per kind -->
+  <nav class="flex flex-wrap gap-1 border-b border-surface-200 dark:border-surface-800 -mb-px">
+    @for (k of kinds; track k) {
+      <a
+        [routerLink]="['/admin/references', k]"
+        class="px-4 py-2.5 text-sm border-b-2 transition-colors whitespace-nowrap"
+        [class]="
+          currentKind() === k
+            ? '!border-primary-500 !text-primary-500 font-medium'
+            : 'border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200'
+        ">
+        {{ 'references.kind.' + k | translate }}
+      </a>
+    }
+  </nav>
+
+  <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+    @if (loading()) {
+      <div class="py-12 text-center text-sm text-surface-500">{{ 'admin.common.loading' | translate }}</div>
+    } @else {
+      <table class="w-full text-sm">
+        <thead class="bg-surface-50 dark:bg-surface-900/40 text-left">
+          <tr class="border-b border-surface-200 dark:border-surface-800">
+            <th class="px-4 py-2.5 font-medium">{{ 'admin.references.name' | translate }}</th>
+            <th class="px-4 py-2.5 font-medium">{{ 'admin.references.usage' | translate }}</th>
+            <th class="px-4 py-2.5"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (ref of items(); track ref.id) {
+            <tr class="border-b border-surface-100 dark:border-surface-800/60 last:border-0">
+              <td class="px-4 py-2.5">
+                <div class="flex items-center gap-3">
+                  <span class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs font-semibold uppercase">
+                    {{ initial(ref.name) }}
+                  </span>
+                  <span class="flex items-center gap-2">
+                    <span class="font-medium">{{ ref.name }}</span>
+                    @if (ref.locked) {
+                      <p-tag [value]="'references.locked' | translate" severity="secondary" icon="pi pi-lock" />
+                    }
+                    @if (ref.hasLogo) {
+                      <i class="pi pi-image text-surface-400 !text-xs" [title]="'references.logo' | translate"></i>
+                    }
+                  </span>
+                </div>
+              </td>
+              <td class="px-4 py-2.5 text-surface-500">
+                {{ 'references.usage' | translate: { purchases: ref.usage?.purchaseCount ?? 0, subscriptions: ref.usage?.subscriptionCount ?? 0 } }}
+              </td>
+              <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                @if (canUpdate) {
+                  <p-button
+                    size="small"
+                    [text]="true"
+                    severity="secondary"
+                    icon="pi pi-pencil"
+                    [title]="'admin.references.rename' | translate"
+                    (onClick)="openRename(ref)" />
+                  <p-button
+                    size="small"
+                    [text]="true"
+                    severity="secondary"
+                    [icon]="ref.locked ? 'pi pi-lock-open' : 'pi pi-lock'"
+                    [title]="(ref.locked ? 'admin.references.unlock' : 'admin.references.lock') | translate"
+                    [loading]="busyId() === ref.id"
+                    (onClick)="toggleLock(ref)" />
+                  <label
+                    class="inline-flex items-center justify-center w-8 h-8 rounded-md text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800 cursor-pointer align-middle"
+                    [title]="(ref.hasLogo ? 'admin.references.replaceLogo' : 'admin.references.uploadLogo') | translate">
+                    <i class="pi pi-upload text-sm"></i>
+                    <input type="file" accept="image/*" class="hidden" (change)="onLogoSelected($event, ref)" />
+                  </label>
+                  @if (ref.hasLogo) {
+                    <p-button
+                      size="small"
+                      [text]="true"
+                      severity="secondary"
+                      icon="pi pi-image"
+                      [title]="'admin.references.removeLogo' | translate"
+                      (onClick)="removeLogo(ref)" />
+                  }
+                }
+                @if (canDelete) {
+                  <p-button
+                    size="small"
+                    [text]="true"
+                    severity="secondary"
+                    icon="pi pi-sitemap"
+                    [title]="'admin.references.merge' | translate"
+                    (onClick)="openMerge(ref)" />
+                  <p-button
+                    size="small"
+                    [text]="true"
+                    severity="danger"
+                    icon="pi pi-trash"
+                    [title]="'admin.common.delete' | translate"
+                    (onClick)="confirmDelete(ref)" />
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3" class="text-center text-surface-500 py-8">{{ 'admin.references.empty' | translate }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+</div>
+
+<!-- Rename -->
+<p-dialog
+  [visible]="renameOpen()"
+  (visibleChange)="renameOpen.set($event)"
+  [modal]="true"
+  [style]="{ width: '26rem' }"
+  [header]="'admin.references.rename' | translate">
+  <form (ngSubmit)="saveRename()" class="flex flex-col gap-4 pt-2">
+    <div class="flex flex-col gap-1.5">
+      <label for="refName" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.references.name' | translate }}</label>
+      <input pInputText pSize="small" id="refName" [(ngModel)]="renameName" name="renameName" class="w-full" />
+    </div>
+    <div class="flex justify-end gap-2 pt-2">
+      <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'admin.common.cancel' | translate" (onClick)="renameOpen.set(false)" />
+      <p-button type="submit" size="small" [label]="'admin.common.save' | translate" [loading]="busyId() === renameTarget()?.id" [disabled]="!renameName.trim()" />
+    </div>
+  </form>
+</p-dialog>
+
+<!-- Merge -->
+<p-dialog
+  [visible]="mergeOpen()"
+  (visibleChange)="mergeOpen.set($event)"
+  [modal]="true"
+  [style]="{ width: '28rem' }"
+  [header]="'admin.references.merge' | translate">
+  <div class="flex flex-col gap-4 pt-2">
+    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">
+      {{ 'admin.references.mergeDesc' | translate: { name: mergeSource()?.name } }}
+    </p>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.references.mergeTarget' | translate }}</label>
+      <p-select
+        size="small"
+        [options]="mergeCandidates()"
+        optionLabel="label"
+        optionValue="id"
+        [(ngModel)]="mergeTargetId"
+        [filter]="true"
+        appendTo="body"
+        styleClass="w-full"
+        [placeholder]="'admin.references.mergeTargetPlaceholder' | translate" />
+    </div>
+    <div class="flex justify-end gap-2 pt-2">
+      <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'admin.common.cancel' | translate" (onClick)="mergeOpen.set(false)" />
+      <p-button
+        type="button"
+        size="small"
+        severity="danger"
+        icon="pi pi-sitemap"
+        [label]="'admin.references.mergeConfirm' | translate"
+        [loading]="mergeSaving()"
+        [disabled]="!mergeTargetId"
+        (onClick)="saveMerge()" />
+    </div>
+  </div>
+</p-dialog>

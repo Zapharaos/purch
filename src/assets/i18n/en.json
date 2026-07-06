@@ -64,24 +64,78 @@
       "fr": "french français language",
       "en": "english anglais language"
     },
-    "purchases": { "label": "Purchases", "keywords": "purchases list orders" },
-    "purchase-new": { "label": "New purchase", "keywords": "new purchase create add order" },
-    "subscriptions": { "label": "Subscriptions", "keywords": "subscriptions recurring" },
-    "subscription-new": { "label": "New subscription", "keywords": "new subscription create add recurring" },
-    "references": { "label": "References", "keywords": "references categories tags brands platforms" },
-    "analytics": { "label": "Analytics", "keywords": "analytics stats charts spending" },
-    "account": { "label": "Account", "keywords": "account profile information" },
-    "security": { "label": "Security", "keywords": "security password" },
-    "sessions": { "label": "Sessions", "keywords": "sessions devices connections" },
-    "mcp": { "label": "MCP tokens", "keywords": "mcp tokens api access" },
-    "settings": { "label": "Settings", "keywords": "settings preferences theme language" },
-    "logout": { "label": "Sign out", "keywords": "sign out logout quit" },
-    "theme-light": { "label": "Light theme", "keywords": "light theme bright" },
-    "theme-dark": { "label": "Dark theme", "keywords": "dark theme night" },
-    "theme-system": { "label": "System theme", "keywords": "system theme auto" },
-    "admin-users": { "label": "Users", "keywords": "administration users accounts" },
-    "admin-roles": { "label": "Roles", "keywords": "administration roles security" },
-    "admin-permissions": { "label": "Permissions", "keywords": "administration permissions rights" }
+    "purchases": {
+      "label": "Purchases",
+      "keywords": "purchases list orders"
+    },
+    "purchase-new": {
+      "label": "New purchase",
+      "keywords": "new purchase create add order"
+    },
+    "subscriptions": {
+      "label": "Subscriptions",
+      "keywords": "subscriptions recurring"
+    },
+    "subscription-new": {
+      "label": "New subscription",
+      "keywords": "new subscription create add recurring"
+    },
+    "references": {
+      "label": "References",
+      "keywords": "references categories tags brands platforms"
+    },
+    "analytics": {
+      "label": "Analytics",
+      "keywords": "analytics stats charts spending"
+    },
+    "account": {
+      "label": "Account",
+      "keywords": "account profile information"
+    },
+    "security": {
+      "label": "Security",
+      "keywords": "security password"
+    },
+    "sessions": {
+      "label": "Sessions",
+      "keywords": "sessions devices connections"
+    },
+    "mcp": {
+      "label": "MCP tokens",
+      "keywords": "mcp tokens api access"
+    },
+    "settings": {
+      "label": "Settings",
+      "keywords": "settings preferences theme language"
+    },
+    "logout": {
+      "label": "Sign out",
+      "keywords": "sign out logout quit"
+    },
+    "theme-light": {
+      "label": "Light theme",
+      "keywords": "light theme bright"
+    },
+    "theme-dark": {
+      "label": "Dark theme",
+      "keywords": "dark theme night"
+    },
+    "theme-system": {
+      "label": "System theme",
+      "keywords": "system theme auto"
+    },
+    "admin-users": {
+      "label": "Users",
+      "keywords": "administration users accounts"
+    },
+    "admin-roles": {
+      "label": "Roles",
+      "keywords": "administration roles security"
+    },
+    "admin-permissions": {
+      "label": "Permissions",
+      "keywords": "administration permissions rights"
+    }
   },
   "nav": {
     "profile": "Profile",
@@ -288,7 +342,8 @@
     "subtitle": "Manage users, roles and permissions.",
     "tabs": {
       "users": "Users",
-      "security": "Security"
+      "security": "Security",
+      "references": "References"
     },
     "common": {
       "create": "Create",
@@ -395,6 +450,35 @@
         "roles": "Roles",
         "permissions": "Permissions"
       }
+    },
+    "references": {
+      "title": "Shared references",
+      "subtitle": "Merge duplicates, rename and lock the shared catalogue.",
+      "name": "Name",
+      "usage": "Usage",
+      "empty": "No references.",
+      "rename": "Rename",
+      "renamed": "Reference renamed.",
+      "lock": "Lock",
+      "unlock": "Unlock",
+      "locked": "Reference locked.",
+      "unlocked": "Reference unlocked.",
+      "merge": "Merge",
+      "mergeDesc": "All usages of “{{ name }}” will be moved to the target reference, then “{{ name }}” will be deleted.",
+      "mergeTarget": "Merge into",
+      "mergeTargetPlaceholder": "Select a reference…",
+      "mergeConfirm": "Merge",
+      "merged": "References merged.",
+      "deleteConfirmHeader": "Delete reference",
+      "deleteConfirm": "Delete “{{ name }}”? Linked purchases and subscriptions keep their other data.",
+      "deleted": "Reference deleted.",
+      "uploadLogo": "Upload a logo",
+      "replaceLogo": "Replace logo",
+      "removeLogo": "Remove logo",
+      "logoUploaded": "Logo uploaded.",
+      "logoRemoved": "Logo removed.",
+      "logoRemoveHeader": "Remove logo",
+      "logoRemoveConfirm": "Remove the logo of “{{ name }}”?"
     }
   },
   "vocab": {
@@ -723,6 +807,10 @@
       "topN": "Top N"
     },
     "empty": "Not enough data yet.",
-    "purchasesCount": "{{ count }} purchases"
+    "purchasesCount": "{{ count }} purchases",
+    "chart": {
+      "spend": "Spend",
+      "count": "Purchases"
+    }
   }
 }

@@ -163,6 +163,14 @@ export const routes: Routes = [
               { path: '', pathMatch: 'full', redirectTo: 'roles' },
             ],
           },
+          {
+            path: 'references/:kind',
+            loadComponent: () =>
+              import('@pages/admin/references/admin-references.component').then(
+                (m) => m.AdminReferencesComponent,
+              ),
+          },
+          { path: 'references', pathMatch: 'full', redirectTo: 'references/brand' },
           { path: '', pathMatch: 'full', redirectTo: 'users' },
         ],
       },

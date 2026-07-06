@@ -29,4 +29,11 @@ export const PERM = {
     update: 'admin.permissions.update',
     delete: 'admin.permissions.delete',
   },
+  references: {
+    list: 'admin.references.list',
+    read: 'admin.references.read',
+    create: 'admin.references.create',
+    update: 'admin.references.update',
+    delete: 'admin.references.delete',
+  },
 } as const;
