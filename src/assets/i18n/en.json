@@ -42,6 +42,47 @@
   "combobox": {
     "create": "Create \"{{ name }}\""
   },
+  "cmd": {
+    "open": "Search…",
+    "placeholder": "Search or run a command…",
+    "recent": "Recent",
+    "empty": "No results",
+    "searching": "Searching…",
+    "navigate": "navigate",
+    "select": "select",
+    "group": {
+      "nav": "Navigation",
+      "settings": "Account & settings",
+      "actions": "Actions",
+      "admin": "Administration"
+    },
+    "remote": {
+      "purchase": "Purchases",
+      "subscription": "Subscriptions"
+    },
+    "lang": {
+      "fr": "french français language",
+      "en": "english anglais language"
+    },
+    "purchases": { "label": "Purchases", "keywords": "purchases list orders" },
+    "purchase-new": { "label": "New purchase", "keywords": "new purchase create add order" },
+    "subscriptions": { "label": "Subscriptions", "keywords": "subscriptions recurring" },
+    "subscription-new": { "label": "New subscription", "keywords": "new subscription create add recurring" },
+    "references": { "label": "References", "keywords": "references categories tags brands platforms" },
+    "analytics": { "label": "Analytics", "keywords": "analytics stats charts spending" },
+    "account": { "label": "Account", "keywords": "account profile information" },
+    "security": { "label": "Security", "keywords": "security password" },
+    "sessions": { "label": "Sessions", "keywords": "sessions devices connections" },
+    "mcp": { "label": "MCP tokens", "keywords": "mcp tokens api access" },
+    "settings": { "label": "Settings", "keywords": "settings preferences theme language" },
+    "logout": { "label": "Sign out", "keywords": "sign out logout quit" },
+    "theme-light": { "label": "Light theme", "keywords": "light theme bright" },
+    "theme-dark": { "label": "Dark theme", "keywords": "dark theme night" },
+    "theme-system": { "label": "System theme", "keywords": "system theme auto" },
+    "admin-users": { "label": "Users", "keywords": "administration users accounts" },
+    "admin-roles": { "label": "Roles", "keywords": "administration roles security" },
+    "admin-permissions": { "label": "Permissions", "keywords": "administration permissions rights" }
+  },
   "nav": {
     "profile": "Profile",
     "admin": "Administration",

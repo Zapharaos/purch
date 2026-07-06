@@ -3,6 +3,8 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { AuthService } from '@core/auth';
+import { CommandPaletteService } from '@core/search';
+import { CommandPaletteComponent } from '@shared/components/command-palette/command-palette.component';
 
 interface NavItem {
   path: string;
@@ -40,12 +42,13 @@ const BOTTOM_NAV: readonly NavItem[] = [
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe, CommandPaletteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.component.html',
 })
 export class ShellComponent {
   private readonly auth = inject(AuthService);
+  protected readonly palette = inject(CommandPaletteService);
 
   protected readonly mainGroups = MAIN_GROUPS;
   protected readonly bottomNav = computed(() =>

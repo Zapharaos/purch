@@ -42,6 +42,47 @@
   "combobox": {
     "create": "Créer « {{ name }} »"
   },
+  "cmd": {
+    "open": "Rechercher…",
+    "placeholder": "Rechercher ou lancer une commande…",
+    "recent": "Récents",
+    "empty": "Aucun résultat",
+    "searching": "Recherche…",
+    "navigate": "naviguer",
+    "select": "sélectionner",
+    "group": {
+      "nav": "Navigation",
+      "settings": "Compte & paramètres",
+      "actions": "Actions",
+      "admin": "Administration"
+    },
+    "remote": {
+      "purchase": "Achats",
+      "subscription": "Abonnements"
+    },
+    "lang": {
+      "fr": "français french langue",
+      "en": "anglais english langue"
+    },
+    "purchases": { "label": "Achats", "keywords": "achats liste commandes" },
+    "purchase-new": { "label": "Nouvel achat", "keywords": "nouvel achat créer ajouter commande" },
+    "subscriptions": { "label": "Abonnements", "keywords": "abonnements récurrent" },
+    "subscription-new": { "label": "Nouvel abonnement", "keywords": "nouvel abonnement créer ajouter récurrent" },
+    "references": { "label": "Références", "keywords": "références catégories tags marques plateformes" },
+    "analytics": { "label": "Statistiques", "keywords": "statistiques analytics graphes dépenses" },
+    "account": { "label": "Compte", "keywords": "compte profil informations" },
+    "security": { "label": "Sécurité", "keywords": "sécurité mot de passe" },
+    "sessions": { "label": "Sessions", "keywords": "sessions appareils connexions" },
+    "mcp": { "label": "Jetons MCP", "keywords": "mcp jetons tokens api accès" },
+    "settings": { "label": "Paramètres", "keywords": "paramètres préférences thème langue" },
+    "logout": { "label": "Se déconnecter", "keywords": "déconnexion logout quitter" },
+    "theme-light": { "label": "Thème clair", "keywords": "thème clair light" },
+    "theme-dark": { "label": "Thème sombre", "keywords": "thème sombre dark nuit" },
+    "theme-system": { "label": "Thème système", "keywords": "thème système system auto" },
+    "admin-users": { "label": "Utilisateurs", "keywords": "administration utilisateurs users comptes" },
+    "admin-roles": { "label": "Rôles", "keywords": "administration rôles roles sécurité" },
+    "admin-permissions": { "label": "Permissions", "keywords": "administration permissions droits" }
+  },
   "nav": {
     "profile": "Profil",
     "admin": "Administration",

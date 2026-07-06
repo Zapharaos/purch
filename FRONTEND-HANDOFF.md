@@ -53,7 +53,14 @@ vérifiées dans le navigateur (auth réelle + backend `:3000`, zéro erreur con
 - `app.routes.ts` — routes lazy ajoutées ; redirection racine → `/app/purchases`.
 - `pages/shell/shell.component.ts` — sidebar **groupée** comme flav : groupe « Gérer »
   (Achats, Abonnements, Références), groupe « Analyses » (Statistiques), nav bas (Admin,
-  Paramètres), et le profil en lien de pied de sidebar (initiales + nom/email).
+  Paramètres), et le profil en lien de pied de sidebar (initiales + nom/email). Un bouton
+  **« Rechercher… Ctrl K »** en haut ouvre la command palette.
+- **Command palette** (`core/search/*` + `shared/components/command-palette/*`), portée de flav :
+  ouverte par **Ctrl/Cmd+K**, **« / »**, ou le bouton de la sidebar. Commandes statiques
+  (navigation, compte/paramètres, actions thème/langue/déconnexion, admin gaté par permission) +
+  **recherche d'entités** débouncée (achats via `q` serveur, abonnements filtrés côté client),
+  navigation clavier, récents mémorisés (`purch_cmd_recents`). Matcher fuzzy maison
+  (accents-insensible) dans `command-match.ts`.
 - `pages/admin/security/` — switcher Rôles/Permissions déplacé dans l'en-tête de chaque liste
   via un `SecurityTabsComponent` (pilule segmentée), comme flav ; le layout est un simple
   passthrough.
