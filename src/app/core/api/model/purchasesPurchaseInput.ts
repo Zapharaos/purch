@@ -7,21 +7,29 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { PurchasesPurchaseAdjustmentInput } from './purchasesPurchaseAdjustmentInput';
+import { PurchasesPurchaseItemInput } from './purchasesPurchaseItemInput';
 
 
 export interface PurchasesPurchaseInput { 
+    adjustments?: Array<PurchasesPurchaseAdjustmentInput>;
     brandId?: string;
     brokerId?: string;
     cashbackCents?: number;
-    categoryIds?: Array<string>;
+    cashbackStatus?: string;
+    categoryId?: string;
     currency?: string;
     expectedRefundAt?: string;
+    items?: Array<PurchasesPurchaseItemInput>;
     label?: string;
     link?: string;
     note?: string;
     orderNumber?: string;
-    paymentMethod?: string;
+    paymentMethodIds?: Array<string>;
     platformId?: string;
+    /**
+     * Shorthand for a single-item purchase; ignored when Items is non-empty.
+     */
     priceCents?: number;
     purchasedAt?: string;
     refundedAt?: string;

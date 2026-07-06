@@ -1,0 +1,224 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { Checkbox } from 'primeng/checkbox';
+import { DatePicker } from 'primeng/datepicker';
+import { InputNumber } from 'primeng/inputnumber';
+import { InputText } from 'primeng/inputtext';
+import { MultiSelect } from 'primeng/multiselect';
+import { Menu } from 'primeng/menu';
+import { MenuItem } from 'primeng/api';
+import { Paginator, PaginatorState } from 'primeng/paginator';
+import { ProgressSpinner } from 'primeng/progressspinner';
+import { Select } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { Tag } from 'primeng/tag';
+
+import { PurchasesCurrencyStats, PurchasesPurchaseWithRelations, PurchasesStats } from '@core/api';
+import { ApiError } from '@core/auth';
+import { apiErrorMessage } from '@core/i18n/error-message';
+import { LanguageService } from '@core/i18n/language.service';
+import { ExportFormat, PurchaseFacade, PurchaseQuery } from '@core/purchases';
+import { MoneyPipe } from '@shared/money/money.pipe';
+import { ReferenceStore } from '@shared/references/reference-store.service';
+import { VocabService } from '@shared/vocab/vocab.service';
+import { downloadResponse } from '@shared/utils/download';
+
+const PAGE_SIZE = 20;
+
+@Component({
+  selector: 'app-purchases-list',
+  imports: [
+    DatePipe,
+    FormsModule,
+    ReactiveFormsModule,
+    RouterLink,
+    TranslatePipe,
+    MoneyPipe,
+    ButtonModule,
+    Checkbox,
+    DatePicker,
+    InputNumber,
+    InputText,
+    MultiSelect,
+    Menu,
+    Paginator,
+    ProgressSpinner,
+    Select,
+    TableModule,
+    Tag,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './purchases-list.component.html',
+})
+export class PurchasesListComponent implements OnInit {
+  private readonly facade = inject(PurchaseFacade);
+  private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
+  private readonly messages = inject(MessageService);
+  private readonly language = inject(LanguageService);
+  protected readonly vocab = inject(VocabService);
+  protected readonly refs = inject(ReferenceStore);
+
+  protected readonly pageSize = PAGE_SIZE;
+  protected readonly purchases = signal<PurchasesPurchaseWithRelations[]>([]);
+  protected readonly stats = signal<PurchasesStats | null>(null);
+  protected readonly total = signal(0);
+  protected readonly offset = signal(0);
+  protected readonly loading = signal(false);
+  protected readonly showFilters = signal(false);
+
+  protected readonly search = new FormControl('', { nonNullable: true });
+  protected statusFilter: string[] = [];
+  protected cashbackStatusFilter: string[] = [];
+  protected categoryFilter: string[] = [];
+  protected tagFilter: string[] = [];
+  protected brandFilter: string | null = null;
+  protected platformFilter: string | null = null;
+  protected brokerFilter: string | null = null;
+  protected dateFrom: Date | null = null;
+  protected dateTo: Date | null = null;
+  protected minPrice: number | null = null;
+  protected maxPrice: number | null = null;
+  protected refundedOnly = false;
+  protected sort = 'purchasedAt:desc';
+
+  protected readonly sortOptions = computed(() =>
+    (
+      [
+        ['purchasedAt:desc', 'purchases.sort.newest'],
+        ['purchasedAt:asc', 'purchases.sort.oldest'],
+        ['priceCents:desc', 'purchases.sort.priceDesc'],
+        ['priceCents:asc', 'purchases.sort.priceAsc'],
+        ['cashbackCents:desc', 'purchases.sort.cashbackDesc'],
+      ] as const
+    ).map(([value, key]) => ({ value, label: this.vocab.label('', key) || this.translate.instant(key) })),
+  );
+
+  protected readonly exportItems = computed<MenuItem[]>(() => [
+    { label: this.translate.instant('purchases.export.csv'), icon: 'pi pi-file', command: () => this.export('csv') },
+    { label: this.translate.instant('purchases.export.xlsx'), icon: 'pi pi-file-excel', command: () => this.export('xlsx') },
+  ]);
+
+  ngOnInit(): void {
+    this.refs.load();
+    this.load();
+    this.search.valueChanges
+      .pipe(debounceTime(300), distinctUntilChanged())
+      .subscribe(() => this.applyFilters());
+  }
+
+  protected applyFilters(): void {
+    this.offset.set(0);
+    this.load();
+  }
+
+  protected clearFilters(): void {
+    this.statusFilter = [];
+    this.cashbackStatusFilter = [];
+    this.categoryFilter = [];
+    this.tagFilter = [];
+    this.brandFilter = null;
+    this.platformFilter = null;
+    this.brokerFilter = null;
+    this.dateFrom = null;
+    this.dateTo = null;
+    this.minPrice = null;
+    this.maxPrice = null;
+    this.refundedOnly = false;
+    this.search.setValue('');
+    this.applyFilters();
+  }
+
+  protected onPage(e: PaginatorState): void {
+    this.offset.set(e.first ?? 0);
+    this.load();
+  }
+
+  protected open(p: PurchasesPurchaseWithRelations): void {
+    if (p.id) {
+      void this.router.navigate(['/app/purchases', p.id]);
+    }
+  }
+
+  protected brandName(id?: string): string {
+    return this.refs.brands().find((b) => b.id === id)?.name ?? '';
+  }
+  protected platformName(id?: string): string {
+    return this.refs.platforms().find((b) => b.id === id)?.name ?? '';
+  }
+
+  protected currencyStats(): PurchasesCurrencyStats[] {
+    return this.stats()?.byCurrency ?? [];
+  }
+
+  private toDate(d: Date | null): string | undefined {
+    if (!d) {
+      return undefined;
+    }
+    // Local YYYY-MM-DD (the API expects a calendar date, not a UTC instant).
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  private query(paginated = true): PurchaseQuery {
+    const [sortBy, sortDir] = this.sort.split(':');
+    return {
+      q: this.search.value.trim() || undefined,
+      status: this.statusFilter,
+      cashbackStatus: this.cashbackStatusFilter,
+      categoryIds: this.categoryFilter,
+      tagIds: this.tagFilter,
+      brandId: this.brandFilter ?? undefined,
+      platformId: this.platformFilter ?? undefined,
+      brokerId: this.brokerFilter ?? undefined,
+      dateFrom: this.toDate(this.dateFrom),
+      dateTo: this.toDate(this.dateTo),
+      minPrice: this.minPrice != null ? Math.round(this.minPrice * 100) : undefined,
+      maxPrice: this.maxPrice != null ? Math.round(this.maxPrice * 100) : undefined,
+      refunded: this.refundedOnly || undefined,
+      sortBy,
+      sortDir,
+      limit: paginated ? this.pageSize : undefined,
+      offset: paginated ? this.offset() : undefined,
+    };
+  }
+
+  private load(): void {
+    this.loading.set(true);
+    const q = this.query();
+    this.facade.list(q).subscribe({
+      next: (res) => {
+        this.purchases.set(res.items ?? []);
+        this.total.set(res.total ?? 0);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
+    });
+    this.facade.stats(q).subscribe({ next: (s) => this.stats.set(s), error: () => {} });
+  }
+
+  private export(format: ExportFormat): void {
+    this.facade.export(this.query(false), format, 'purchases', this.language.current()).subscribe({
+      next: (res) => {
+        downloadResponse(res, `purchases.${format}`);
+        this.messages.add({
+          severity: 'success',
+          summary: this.translate.instant('toast.success'),
+          detail: this.translate.instant('purchases.export.started'),
+        });
+      },
+      error: (err: ApiError) =>
+        this.messages.add({
+          severity: 'error',
+          summary: this.translate.instant('toast.error'),
+          detail: apiErrorMessage(this.translate, err),
+        }),
+    });
+  }
+}

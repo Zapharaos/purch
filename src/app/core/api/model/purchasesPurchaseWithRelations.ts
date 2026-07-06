@@ -7,15 +7,25 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { PurchasesSharedReference } from './purchasesSharedReference';
+import { PurchasesPurchaseResale } from './purchasesPurchaseResale';
 import { PurchasesReference } from './purchasesReference';
+import { PurchasesPurchaseAdjustment } from './purchasesPurchaseAdjustment';
+import { PurchasesPurchaseItem } from './purchasesPurchaseItem';
+import { PurchasesPurchaseRefund } from './purchasesPurchaseRefund';
 
 
 export interface PurchasesPurchaseWithRelations { 
+    adjustments?: Array<PurchasesPurchaseAdjustment>;
     brandId?: string;
     brokerId?: string;
     cashbackCents?: number;
     cashbackRate?: number;
-    categories?: Array<PurchasesReference>;
+    cashbackStatus?: string;
+    /**
+     * CategoryID is the purchase\'s single \"collection\" (a user-scoped category reference). Nil means uncategorized.
+     */
+    categoryId?: string;
     createdAt?: string;
     currency?: string;
     expectedRefundAt?: string;
@@ -24,20 +34,36 @@ export interface PurchasesPurchaseWithRelations {
      */
     finalCostCents?: number;
     id?: string;
+    items?: Array<PurchasesPurchaseItem>;
     label?: string;
     link?: string;
     marginCents?: number;
     note?: string;
     orderNumber?: string;
-    paymentMethod?: string;
+    paymentMethods?: Array<PurchasesSharedReference>;
     platformId?: string;
     priceCents?: number;
     purchasedAt?: string;
+    /**
+     * Realized indicators, based on ACTUAL resale proceeds (vs the potential Margin/ROI above, which assume a resale at retail price).
+     */
+    realizedMarginCents?: number;
+    realizedRoi?: number;
     refundedAt?: string;
     refundedCents?: number;
+    refunds?: Array<PurchasesPurchaseRefund>;
+    /**
+     * ResaleProceedsCents is the cached sum of net resale proceeds (Σ amount − commission − fees) over the purchase\'s resales.
+     */
+    resaleProceedsCents?: number;
+    resales?: Array<PurchasesPurchaseResale>;
     retailPriceCents?: number;
     roi?: number;
     status?: string;
+    /**
+     * SubscriptionID is set on purchases auto-generated from a subscription.
+     */
+    subscriptionId?: string;
     tags?: Array<PurchasesReference>;
     updatedAt?: string;
     userId?: string;

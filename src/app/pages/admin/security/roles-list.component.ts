@@ -11,15 +11,24 @@ import { InputText } from 'primeng/inputtext';
 import { RolesRole } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
+import { SecurityTabsComponent } from './security-tabs.component';
 
 @Component({
   selector: 'app-admin-roles-list',
-  imports: [ReactiveFormsModule, TranslatePipe, TableModule, ButtonModule, Dialog, InputText],
+  imports: [
+    ReactiveFormsModule,
+    TranslatePipe,
+    TableModule,
+    ButtonModule,
+    Dialog,
+    InputText,
+    SecurityTabsComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex items-center justify-between gap-3">
-        <h2 class="text-base font-semibold m-0">{{ 'admin.roles.title' | translate }}</h2>
+        <app-security-tabs />
         @if (canCreate) {
           <p-button size="small" icon="pi pi-plus" [label]="'admin.roles.create' | translate" (onClick)="openCreate()" />
         }

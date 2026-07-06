@@ -1,0 +1,439 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { forkJoin, map, Observable, of } from 'rxjs';
+import { MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { DatePicker } from 'primeng/datepicker';
+import { InputNumber } from 'primeng/inputnumber';
+import { InputText } from 'primeng/inputtext';
+import { Select } from 'primeng/select';
+import { Textarea } from 'primeng/textarea';
+
+import {
+  PurchasesAttachment,
+  PurchasesPurchaseInput,
+  PurchasesPurchaseItemInput,
+  PurchasesPurchasePatch,
+  PurchasesPurchaseWithRelations,
+  PurchasesReference,
+  PurchasesService,
+  PurchasesSharedReference,
+  ReferencesService,
+} from '@core/api';
+import { ApiError } from '@core/auth';
+import { apiErrorMessage } from '@core/i18n/error-message';
+import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
+import { unitToCents } from '@shared/money/money';
+import { triggerBlobDownload } from '@shared/utils/download';
+import { ReferenceStore } from '@shared/references/reference-store.service';
+import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
+import { VocabService } from '@shared/vocab/vocab.service';
+
+/** Resolved reference ids for a purchase payload. */
+interface ResolvedRefs {
+  categoryId?: string;
+  tagIds: string[];
+  brandId?: string;
+  platformId?: string;
+  brokerId?: string;
+  paymentMethodIds: string[];
+}
+
+@Component({
+  selector: 'app-purchase-form',
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    RouterLink,
+    TranslatePipe,
+    ButtonModule,
+    DatePicker,
+    InputNumber,
+    InputText,
+    Select,
+    Textarea,
+    ComboboxComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './purchase-form.component.html',
+})
+export class PurchaseFormComponent implements OnInit {
+  private readonly api = inject(PurchasesService);
+  private readonly refApi = inject(ReferencesService);
+  private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
+  private readonly messages = inject(MessageService);
+  protected readonly vocab = inject(VocabService);
+  protected readonly refs = inject(ReferenceStore);
+
+  /** Present in edit mode (`/app/purchases/:id/edit`), absent when creating. */
+  readonly id = input<string>();
+
+  protected readonly saving = signal(false);
+
+  // Attachments: existing ones in edit mode; staged (uploaded after save) in create mode.
+  protected readonly attachments = signal<PurchasesAttachment[]>([]);
+  protected readonly stagedFiles = signal<File[]>([]);
+
+  // Every reference field is chosen by name (type-to-create); resolved to ids on save.
+  protected categoryName = '';
+  protected tagNames: string[] = [];
+  protected brandName = '';
+  protected platformName = '';
+  protected brokerName = '';
+  protected paymentMethodNames: string[] = [];
+
+  protected readonly categoryOptions = computed(() => this.privNames(this.refs.categories()));
+  protected readonly tagOptions = computed(() => this.privNames(this.refs.tags()));
+  protected readonly brandOptions = computed(() => this.sharedNames(this.refs.brands()));
+  protected readonly platformOptions = computed(() => this.sharedNames(this.refs.platforms()));
+  protected readonly brokerOptions = computed(() => this.sharedNames(this.refs.brokers()));
+  protected readonly paymentMethodOptions = computed(() => this.sharedNames(this.refs.paymentMethods()));
+
+  protected readonly form = new FormGroup({
+    label: new FormControl('', { nonNullable: true }),
+    orderNumber: new FormControl('', { nonNullable: true }),
+    status: new FormControl('ordered', { nonNullable: true }),
+    cashbackStatus: new FormControl('none', { nonNullable: true }),
+    priceCents: new FormControl<number | null>(null, { validators: [Validators.required] }),
+    cashbackCents: new FormControl<number | null>(null),
+    retailPriceCents: new FormControl<number | null>(null),
+    currency: new FormControl('EUR', { nonNullable: true }),
+    purchasedAt: new FormControl<Date | null>(new Date(), { validators: [Validators.required] }),
+    expectedRefundAt: new FormControl<Date | null>(null),
+    link: new FormControl('', { nonNullable: true }),
+    note: new FormControl('', { nonNullable: true }),
+    items: new FormArray<FormGroup>([]),
+  });
+
+  get items(): FormArray<FormGroup> {
+    return this.form.controls.items;
+  }
+
+  protected get isEdit(): boolean {
+    return !!this.id();
+  }
+
+  ngOnInit(): void {
+    this.refs.load();
+    const id = this.id();
+    if (id) {
+      forkJoin({
+        p: this.api.getPurchase(id),
+        categories: this.refApi.listReferences('category'),
+        brands: this.refApi.listSharedReferences('brand'),
+        platforms: this.refApi.listSharedReferences('platform'),
+        brokers: this.refApi.listSharedReferences('broker'),
+        attachments: this.api.listAttachments(id),
+      }).subscribe(({ p, categories, brands, platforms, brokers, attachments }) => {
+        this.patchFrom(p);
+        this.categoryName = this.privById(categories, p.categoryId);
+        this.tagNames = (p.tags ?? []).map((t) => t.name ?? '').filter(Boolean);
+        this.brandName = this.sharedById(brands, p.brandId);
+        this.platformName = this.sharedById(platforms, p.platformId);
+        this.brokerName = this.sharedById(brokers, p.brokerId);
+        this.paymentMethodNames = (p.paymentMethods ?? []).map((m) => m.name ?? '').filter(Boolean);
+        this.attachments.set(attachments);
+      });
+    }
+  }
+
+  private privNames(list: PurchasesReference[]): string[] {
+    return list.map((r) => r.name ?? '').filter(Boolean);
+  }
+  private sharedNames(list: PurchasesSharedReference[]): string[] {
+    return list.map((r) => r.name ?? '').filter(Boolean);
+  }
+  private privById(list: PurchasesReference[], id?: string): string {
+    return id ? (list.find((r) => r.id === id)?.name ?? '') : '';
+  }
+  private sharedById(list: PurchasesSharedReference[], id?: string): string {
+    return id ? (list.find((r) => r.id === id)?.name ?? '') : '';
+  }
+
+  protected addItem(): void {
+    this.items.push(
+      new FormGroup({
+        label: new FormControl('', { nonNullable: true }),
+        quantity: new FormControl<number | null>(1),
+        unitPrice: new FormControl<number | null>(null),
+        retailUnitPrice: new FormControl<number | null>(null),
+      }),
+    );
+  }
+
+  protected removeItem(i: number): void {
+    this.items.removeAt(i);
+  }
+
+  // ── Documents / attachments ─────────────────────────────────────────────────
+  protected onFilesSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = input.files ? Array.from(input.files) : [];
+    if (!files.length) {
+      return;
+    }
+    const id = this.id();
+    if (id) {
+      // Edit mode: upload immediately to the existing purchase.
+      forkJoin(files.map((f) => this.api.uploadAttachment(id, f))).subscribe({
+        next: () => {
+          input.value = '';
+          this.toast('purchases.attachments.uploaded');
+          this.api.listAttachments(id).subscribe((a) => this.attachments.set(a));
+        },
+        error: (err: ApiError) => this.error(err),
+      });
+    } else {
+      // Create mode: stage until the purchase exists (uploaded on save).
+      this.stagedFiles.set([...this.stagedFiles(), ...files]);
+      input.value = '';
+    }
+  }
+
+  protected removeStaged(index: number): void {
+    this.stagedFiles.set(this.stagedFiles().filter((_, i) => i !== index));
+  }
+
+  protected downloadAttachment(a: PurchasesAttachment): void {
+    const id = this.id();
+    if (!id || !a.id) {
+      return;
+    }
+    this.api
+      .downloadAttachment(id, a.id)
+      .subscribe({ next: (blob) => triggerBlobDownload(blob, a.fileName || 'attachment') });
+  }
+
+  protected deleteAttachment(a: PurchasesAttachment): void {
+    const id = this.id();
+    if (!id || !a.id) {
+      return;
+    }
+    this.api.deleteAttachment(id, a.id).subscribe({
+      next: () => {
+        this.toast('purchases.attachments.deleted');
+        this.attachments.set(this.attachments().filter((x) => x.id !== a.id));
+      },
+      error: (err: ApiError) => this.error(err),
+    });
+  }
+
+  protected submit(): void {
+    if (this.form.invalid || this.saving()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.saving.set(true);
+    // Resolve reference names to ids (find-or-create) before persisting.
+    forkJoin({
+      categoryId: this.resolvePrivate('category', this.refs.categories(), this.categoryName),
+      tagIds: this.resolveMany(this.tagNames, (n) =>
+        this.resolvePrivate('tag', this.refs.tags(), n),
+      ),
+      brandId: this.resolveShared('brand', this.refs.brands(), this.brandName),
+      platformId: this.resolveShared('platform', this.refs.platforms(), this.platformName),
+      brokerId: this.resolveShared('broker', this.refs.brokers(), this.brokerName),
+      paymentMethodIds: this.resolveMany(this.paymentMethodNames, (n) =>
+        this.resolveShared('payment_method', this.refs.paymentMethods(), n),
+      ),
+    }).subscribe({
+      next: (r) => {
+        this.persist({
+          categoryId: r.categoryId,
+          tagIds: r.tagIds.filter((x): x is string => !!x),
+          brandId: r.brandId,
+          platformId: r.platformId,
+          brokerId: r.brokerId,
+          paymentMethodIds: r.paymentMethodIds.filter((x): x is string => !!x),
+        });
+      },
+      error: (err: ApiError) => {
+        this.saving.set(false);
+        this.error(err);
+      },
+    });
+  }
+
+  private resolveMany(
+    names: string[],
+    resolver: (name: string) => Observable<string | undefined>,
+  ): Observable<(string | undefined)[]> {
+    return names.length ? forkJoin(names.map(resolver)) : of<(string | undefined)[]>([]);
+  }
+
+  /** Existing private ref → its id (no request); a new name → create it. */
+  private resolvePrivate(
+    kind: PrivateReferenceKind,
+    list: PurchasesReference[],
+    rawName: string,
+  ): Observable<string | undefined> {
+    const name = rawName.trim();
+    if (!name) {
+      return of(undefined);
+    }
+    const existing = list.find((r) => (r.name ?? '').toLowerCase() === name.toLowerCase());
+    if (existing?.id) {
+      return of(existing.id);
+    }
+    return this.refApi.createReference(kind, { name }).pipe(map((r) => r.id));
+  }
+
+  /** Existing shared ref → its id (no request); a new name → find-or-create. */
+  private resolveShared(
+    kind: SharedReferenceKind,
+    list: PurchasesSharedReference[],
+    rawName: string,
+  ): Observable<string | undefined> {
+    const name = rawName.trim();
+    if (!name) {
+      return of(undefined);
+    }
+    const existing = list.find((r) => (r.name ?? '').toLowerCase() === name.toLowerCase());
+    if (existing?.id) {
+      return of(existing.id);
+    }
+    return this.refApi.resolveSharedReference(kind, { name }).pipe(map((r) => r.id));
+  }
+
+  private persist(ids: ResolvedRefs): void {
+    const id = this.id();
+    const req = id
+      ? this.api.patchPurchase(id, this.buildPatch(ids))
+      : this.api.createPurchase(this.buildInput(ids));
+    req.subscribe({
+      next: (p) => {
+        this.refs.load(true); // any newly-created refs are now in the catalogue
+        const staged = id ? [] : this.stagedFiles();
+        const finish = (): void => {
+          this.saving.set(false);
+          this.toast(id ? 'purchases.updated' : 'purchases.created');
+          void this.router.navigate(['/app/purchases', p.id]);
+        };
+        // On create, upload any staged documents to the freshly created purchase first.
+        if (staged.length && p.id) {
+          const purchaseId = p.id;
+          forkJoin(staged.map((f) => this.api.uploadAttachment(purchaseId, f))).subscribe({
+            next: finish,
+            error: finish,
+          });
+        } else {
+          finish();
+        }
+      },
+      error: (err: ApiError) => {
+        this.saving.set(false);
+        this.error(err);
+      },
+    });
+  }
+
+  private clean(s: string): string | undefined {
+    return s.trim() ? s.trim() : undefined;
+  }
+
+  private itemInputs(): PurchasesPurchaseItemInput[] {
+    return this.items
+      .getRawValue()
+      .filter((it) => (it['label'] as string)?.trim())
+      .map((it) => ({
+        label: (it['label'] as string).trim(),
+        quantity: (it['quantity'] as number | null) ?? undefined,
+        unitPriceCents: unitToCents(it['unitPrice'] as number | null),
+        retailUnitPriceCents: unitToCents(it['retailUnitPrice'] as number | null),
+      }));
+  }
+
+  /** Fields shared by create (input) and edit (patch) payloads. */
+  private commonFields(ids: ResolvedRefs) {
+    const v = this.form.getRawValue();
+    return {
+      label: this.clean(v.label),
+      orderNumber: this.clean(v.orderNumber),
+      status: v.status || undefined,
+      cashbackStatus: v.cashbackStatus || undefined,
+      cashbackCents: unitToCents(v.cashbackCents),
+      currency: v.currency || undefined,
+      purchasedAt: v.purchasedAt?.toISOString(),
+      expectedRefundAt: v.expectedRefundAt?.toISOString(),
+      categoryId: ids.categoryId,
+      brandId: ids.brandId,
+      platformId: ids.platformId,
+      brokerId: ids.brokerId,
+      tagIds: ids.tagIds,
+      paymentMethodIds: ids.paymentMethodIds,
+      link: this.clean(v.link),
+      note: this.clean(v.note),
+    };
+  }
+
+  private buildInput(ids: ResolvedRefs): PurchasesPurchaseInput {
+    const v = this.form.getRawValue();
+    const items = this.itemInputs();
+    return {
+      ...this.commonFields(ids),
+      priceCents: unitToCents(v.priceCents),
+      retailPriceCents: unitToCents(v.retailPriceCents),
+      items: items.length ? items : undefined,
+    };
+  }
+
+  /**
+   * The backend PATCH contract does not expose priceCents/retailPriceCents, so
+   * those amounts are only editable at creation time (see handoff notes).
+   */
+  private buildPatch(ids: ResolvedRefs): PurchasesPurchasePatch {
+    const items = this.itemInputs();
+    return {
+      ...this.commonFields(ids),
+      items: items.length ? items : undefined,
+    };
+  }
+
+  private patchFrom(p: PurchasesPurchaseWithRelations): void {
+    this.form.patchValue({
+      label: p.label ?? '',
+      orderNumber: p.orderNumber ?? '',
+      status: p.status ?? 'ordered',
+      cashbackStatus: p.cashbackStatus ?? 'none',
+      priceCents: p.priceCents != null ? p.priceCents / 100 : null,
+      cashbackCents: p.cashbackCents != null ? p.cashbackCents / 100 : null,
+      retailPriceCents: p.retailPriceCents != null ? p.retailPriceCents / 100 : null,
+      currency: p.currency ?? 'EUR',
+      purchasedAt: p.purchasedAt ? new Date(p.purchasedAt) : null,
+      expectedRefundAt: p.expectedRefundAt ? new Date(p.expectedRefundAt) : null,
+      link: p.link ?? '',
+      note: p.note ?? '',
+    });
+    this.items.clear();
+    for (const it of p.items ?? []) {
+      this.items.push(
+        new FormGroup({
+          label: new FormControl(it.label ?? '', { nonNullable: true }),
+          quantity: new FormControl<number | null>(it.quantity ?? 1),
+          unitPrice: new FormControl<number | null>(it.unitPriceCents != null ? it.unitPriceCents / 100 : null),
+          retailUnitPrice: new FormControl<number | null>(
+            it.retailUnitPriceCents != null ? it.retailUnitPriceCents / 100 : null,
+          ),
+        }),
+      );
+    }
+  }
+
+  private toast(key: string): void {
+    this.messages.add({
+      severity: 'success',
+      summary: this.translate.instant('toast.success'),
+      detail: this.translate.instant(key),
+    });
+  }
+  private error(err: ApiError): void {
+    this.messages.add({
+      severity: 'error',
+      summary: this.translate.instant('toast.error'),
+      detail: apiErrorMessage(this.translate, err),
+    });
+  }
+}

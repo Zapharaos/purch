@@ -10,23 +10,29 @@
 
 
 export interface PurchasesPurchasePatch { 
+    adjustments?: Array<object>;
     brandId?: string;
     brokerId?: string;
+    /**
+     * Prices are computed from the items/adjustments breakdown, and refunded is the sum of the refunds sub-resource; neither is directly patchable. Only cashback remains a header scalar here.
+     */
     cashbackCents?: number;
-    categoryIds?: Array<string>;
+    cashbackStatus?: string;
+    categoryId?: string;
     currency?: string;
     expectedRefundAt?: string;
+    /**
+     * Items/Adjustments replace the whole breakdown as a unit. Adjustments\' ItemIndex references Items in the same payload, so when Adjustments is present Items must be present too (and non-empty).
+     */
+    items?: Array<object>;
     label?: string;
     link?: string;
     note?: string;
     orderNumber?: string;
-    paymentMethod?: string;
+    paymentMethodIds?: Array<string>;
     platformId?: string;
-    priceCents?: number;
     purchasedAt?: string;
     refundedAt?: string;
-    refundedCents?: number;
-    retailPriceCents?: number;
     status?: string;
     tagIds?: Array<string>;
 }

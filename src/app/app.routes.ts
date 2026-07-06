@@ -61,6 +61,57 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'app/purchases',
+        loadComponent: () =>
+          import('@pages/purchases/purchases-list.component').then((m) => m.PurchasesListComponent),
+      },
+      {
+        path: 'app/purchases/new',
+        loadComponent: () =>
+          import('@pages/purchases/purchase-form.component').then((m) => m.PurchaseFormComponent),
+      },
+      {
+        path: 'app/purchases/:id',
+        loadComponent: () =>
+          import('@pages/purchases/purchase-detail.component').then((m) => m.PurchaseDetailComponent),
+      },
+      {
+        path: 'app/purchases/:id/edit',
+        loadComponent: () =>
+          import('@pages/purchases/purchase-form.component').then((m) => m.PurchaseFormComponent),
+      },
+      {
+        path: 'app/subscriptions',
+        loadComponent: () =>
+          import('@pages/subscriptions/subscriptions-list.component').then(
+            (m) => m.SubscriptionsListComponent,
+          ),
+      },
+      {
+        path: 'app/subscriptions/new',
+        loadComponent: () =>
+          import('@pages/subscriptions/subscription-form.component').then(
+            (m) => m.SubscriptionFormComponent,
+          ),
+      },
+      {
+        path: 'app/subscriptions/:id/edit',
+        loadComponent: () =>
+          import('@pages/subscriptions/subscription-form.component').then(
+            (m) => m.SubscriptionFormComponent,
+          ),
+      },
+      {
+        path: 'app/references',
+        loadComponent: () =>
+          import('@pages/references/references.component').then((m) => m.ReferencesComponent),
+      },
+      {
+        path: 'app/analytics',
+        loadComponent: () =>
+          import('@pages/analytics/analytics.component').then((m) => m.AnalyticsComponent),
+      },
+      {
         path: 'app/settings',
         loadComponent: () =>
           import('@pages/settings/settings.component').then((m) => m.SettingsComponent),
@@ -115,8 +166,8 @@ export const routes: Routes = [
           { path: '', pathMatch: 'full', redirectTo: 'users' },
         ],
       },
-      { path: '', pathMatch: 'full', redirectTo: 'app/profile' },
+      { path: '', pathMatch: 'full', redirectTo: 'app/purchases' },
     ],
   },
-  { path: '**', redirectTo: 'app/profile' },
+  { path: '**', redirectTo: 'app/purchases' },
 ];

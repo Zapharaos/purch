@@ -11,8 +11,29 @@ interface NavItem {
   adminOnly?: boolean;
 }
 
-const NAV_ITEMS: readonly NavItem[] = [
-  { path: '/app/profile', icon: 'pi pi-user', labelKey: 'nav.profile' },
+interface NavGroup {
+  labelKey: string;
+  items: readonly NavItem[];
+}
+
+/** Primary app features, grouped by domain (top of the sidebar). */
+const MAIN_GROUPS: readonly NavGroup[] = [
+  {
+    labelKey: 'nav.group.manage',
+    items: [
+      { path: '/app/purchases', icon: 'pi pi-shopping-bag', labelKey: 'nav.purchases' },
+      { path: '/app/subscriptions', icon: 'pi pi-sync', labelKey: 'nav.subscriptions' },
+      { path: '/app/references', icon: 'pi pi-tags', labelKey: 'nav.references' },
+    ],
+  },
+  {
+    labelKey: 'nav.group.insights',
+    items: [{ path: '/app/analytics', icon: 'pi pi-chart-bar', labelKey: 'nav.analytics' }],
+  },
+];
+
+/** Administration & settings, pinned just above the profile footer. */
+const BOTTOM_NAV: readonly NavItem[] = [
   { path: '/admin', icon: 'pi pi-shield', labelKey: 'nav.admin', adminOnly: true },
   { path: '/app/settings', icon: 'pi pi-cog', labelKey: 'nav.settings' },
 ];
@@ -34,8 +55,28 @@ const NAV_ITEMS: readonly NavItem[] = [
           </span>
         </div>
 
-        <nav class="flex-1 px-2 md:px-3 py-4 flex flex-col gap-1">
-          @for (item of navItems(); track item.path) {
+        <nav class="flex-1 px-2 md:px-3 py-4 flex flex-col gap-1 overflow-y-auto">
+          @for (group of mainGroups; track group.labelKey) {
+            <div class="px-3 pt-4 pb-1 first:pt-0">
+              <span
+                class="hidden md:block text-[11px] font-semibold uppercase tracking-wider text-surface-400 dark:text-surface-500">
+                {{ group.labelKey | translate }}
+              </span>
+            </div>
+            @for (item of group.items; track item.path) {
+              <a
+                [routerLink]="item.path"
+                routerLinkActive="!bg-primary-500/10 !text-primary-500 font-medium"
+                class="flex items-center gap-3 h-10 px-3 rounded-lg text-sm text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 hover:text-surface-800 dark:hover:text-surface-200 transition-colors">
+                <i [class]="item.icon" class="text-base w-5 text-center"></i>
+                <span class="hidden md:inline">{{ item.labelKey | translate }}</span>
+              </a>
+            }
+          }
+        </nav>
+
+        <nav class="px-2 md:px-3 py-2 flex flex-col gap-1">
+          @for (item of bottomNav(); track item.path) {
             <a
               [routerLink]="item.path"
               routerLinkActive="!bg-primary-500/10 !text-primary-500 font-medium"
@@ -47,18 +88,21 @@ const NAV_ITEMS: readonly NavItem[] = [
         </nav>
 
         @if (user(); as u) {
-          <div class="p-2 md:p-3 border-t border-surface-200 dark:border-surface-800">
-            <div class="flex items-center gap-3 px-2 py-2">
-              <span
-                class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-full bg-surface-200 dark:bg-surface-700 text-xs font-medium uppercase">
-                {{ initials(u.firstName, u.lastName) }}
-              </span>
-              <div class="hidden md:flex flex-col min-w-0">
-                <span class="text-sm font-medium truncate">{{ u.firstName }} {{ u.lastName }}</span>
-                <span class="text-xs text-surface-500 dark:text-surface-400 truncate">{{ u.email }}</span>
-              </div>
+          <a
+            routerLink="/app/profile"
+            routerLinkActive="!bg-surface-500/15"
+            [title]="'nav.profile' | translate"
+            class="flex items-center gap-3 p-2 md:p-3 border-t border-surface-200 dark:border-surface-800 hover:bg-surface-500/10 transition-colors">
+            <span
+              class="inline-flex items-center justify-center w-7 h-7 shrink-0 rounded-full bg-surface-200 dark:bg-surface-700 text-[11px] font-medium uppercase">
+              {{ initials(u.firstName, u.lastName) }}
+            </span>
+            <div class="hidden md:flex flex-col min-w-0 flex-1">
+              <span class="text-sm font-medium truncate">{{ u.firstName }} {{ u.lastName }}</span>
+              <span class="text-xs text-surface-500 dark:text-surface-400 truncate">{{ u.email }}</span>
             </div>
-          </div>
+            <i class="pi pi-chevron-right hidden md:inline !text-[10px] text-surface-400"></i>
+          </a>
         }
       </aside>
 
@@ -73,8 +117,9 @@ const NAV_ITEMS: readonly NavItem[] = [
 export class ShellComponent {
   private readonly auth = inject(AuthService);
 
-  protected readonly navItems = computed(() =>
-    NAV_ITEMS.filter((item) => !item.adminOnly || this.auth.isAdmin()),
+  protected readonly mainGroups = MAIN_GROUPS;
+  protected readonly bottomNav = computed(() =>
+    BOTTOM_NAV.filter((item) => !item.adminOnly || this.auth.isAdmin()),
   );
   protected readonly user = this.auth.currentUser;
 

@@ -1,0 +1,70 @@
+/**
+ * Object form of the shared purchase-listing filters. The facade translates this
+ * into the (many) positional query arguments of the generated client — the list,
+ * stats and export endpoints all accept the same filter set. Mirrors flav-ui's
+ * `recipe-query.ts`.
+ */
+export interface PurchaseQuery {
+  q?: string;
+  status?: string[];
+  cashbackStatus?: string[];
+  categoryIds?: string[];
+  tagIds?: string[];
+  brandId?: string;
+  platformId?: string;
+  brokerId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  refunded?: boolean;
+  sortBy?: string;
+  sortDir?: string;
+  limit?: number;
+  offset?: number;
+}
+
+const csv = (a?: string[]): string | undefined => (a && a.length ? a.join(',') : undefined);
+
+/** The 13 filter arguments shared by the list, stats and export endpoints. */
+function filterArgs(q: PurchaseQuery) {
+  return [
+    csv(q.status),
+    csv(q.cashbackStatus),
+    csv(q.categoryIds),
+    csv(q.tagIds),
+    q.brandId,
+    q.platformId,
+    q.brokerId,
+    q.dateFrom,
+    q.dateTo,
+    q.minPrice,
+    q.maxPrice,
+    q.refunded,
+    q.q,
+  ] as const;
+}
+
+/** Full argument tuple for the list endpoint (filters + sort + pagination). */
+export function listArgs(q: PurchaseQuery) {
+  return [...filterArgs(q), q.sortBy, q.sortDir, q.limit, q.offset] as const;
+}
+
+/** Argument tuple for the stats endpoint (filters only). */
+export function statsArgs(q: PurchaseQuery) {
+  return filterArgs(q);
+}
+
+/**
+ * Argument tuple for the export endpoint (format/mode/lang/sep, then filters +
+ * sort; pagination is ignored server-side).
+ */
+export function exportArgs(
+  q: PurchaseQuery,
+  format: string,
+  mode: string,
+  lang?: string,
+  sep?: string,
+) {
+  return [format, mode, lang, sep, ...filterArgs(q), q.sortBy, q.sortDir] as const;
+}

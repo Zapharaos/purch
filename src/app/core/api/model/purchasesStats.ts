@@ -7,15 +7,11 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { PurchasesCurrencyStats } from './purchasesCurrencyStats';
 
 
 export interface PurchasesStats { 
+    byCurrency?: Array<PurchasesCurrencyStats>;
     count?: number;
-    marginCents?: number;
-    netCostCents?: number;
-    totalCashbackCents?: number;
-    totalRefundedCents?: number;
-    totalRetailCents?: number;
-    totalSpentCents?: number;
 }
 
