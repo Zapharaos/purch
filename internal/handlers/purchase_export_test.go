@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	lingo "github.com/Zapharaos/lingo"
 	"github.com/Zapharaos/purch-backend/internal/app"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
@@ -14,6 +15,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/google/uuid"
 	"go.uber.org/mock/gomock"
+	"golang.org/x/text/language"
 )
 
 // exportRequest builds a GET /export request for the given user with the provided
@@ -65,7 +67,7 @@ func readCSV(t *testing.T, rec *httptest.ResponseRecorder, sep rune) [][]string 
 func TestExportPurchases(t *testing.T) {
 	userID := uuid.New()
 
-	t.Run("csv default separator and decimal", func(t *testing.T) {
+	t.Run("csv default separator, decimal and fallback labels", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		defer ctrl.Finish()
 		mock := mocks.NewMockRepository(ctrl)
@@ -87,11 +89,14 @@ func TestExportPurchases(t *testing.T) {
 		if len(records) != 2 {
 			t.Fatalf("expected header + 1 row, got %d rows", len(records))
 		}
-		if records[0][0] != "Date d'achat" || records[0][1] != "Libellé" {
-			t.Fatalf("unexpected header: %v", records[0])
+		if len(records[0]) != len(purchaseColumns) {
+			t.Fatalf("header has %d columns, want %d", len(records[0]), len(purchaseColumns))
 		}
-		// price column (index 10) uses a dot decimal.
-		if got := records[1][10]; got != "12.34" {
+		// No localizer registered in tests: English fallback labels are used.
+		if records[0][0] != "Purchase date" {
+			t.Fatalf("header[0] = %q, want English fallback", records[0][0])
+		}
+		if got := records[1][10]; got != "12.34" { // price, dot decimal
 			t.Fatalf("price = %q, want 12.34", got)
 		}
 		if got := records[1][3]; got != "Nike" { // brand resolved by name
@@ -99,7 +104,7 @@ func TestExportPurchases(t *testing.T) {
 		}
 	})
 
-	t.Run("csv french locale switches to semicolon and comma decimal", func(t *testing.T) {
+	t.Run("french locale switches to semicolon and comma decimal", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		defer ctrl.Finish()
 		mock := mocks.NewMockRepository(ctrl)
@@ -155,8 +160,11 @@ func TestExportPurchases(t *testing.T) {
 		if len(records) != 2 { // header + 1 item
 			t.Fatalf("expected header + 1 item row, got %d rows", len(records))
 		}
-		if records[0][9] != "Article" {
-			t.Fatalf("unexpected items header: %v", records[0])
+		if len(records[0]) != len(itemColumns) {
+			t.Fatalf("header has %d columns, want %d", len(records[0]), len(itemColumns))
+		}
+		if records[0][9] != "Item" { // English fallback label for the item column
+			t.Fatalf("items header[9] = %q, want Item", records[0][9])
 		}
 		// item label, quantity, line total (2 * 6.17 = 12.34).
 		if records[1][9] != "Air Max" || records[1][10] != "2" || records[1][13] != "12.34" {
@@ -175,6 +183,40 @@ func TestExportPurchases(t *testing.T) {
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want 400", rec.Code)
+		}
+	})
+
+	t.Run("localized labels from the translation catalogue", func(t *testing.T) {
+		// Load the real translation files shipped in config/translations so this
+		// test doubles as a smoke test of the catalogue itself.
+		svc, err := lingo.NewI18n(language.English, "../../config/translations", "messages")
+		if err != nil {
+			t.Fatalf("cannot load translations: %v", err)
+		}
+		defer lingo.SetLocalizerService(svc)() // register + restore previous
+
+		ctrl := gomock.NewController(t)
+		defer ctrl.Finish()
+		mock := mocks.NewMockRepository(ctrl)
+		defer purchases.ReplaceGlobals(mock)()
+
+		rows, names := sampleExportData()
+		mock.EXPECT().ListForExport(userID, gomock.Any()).Return(rows, names, nil).Times(2)
+
+		// French labels.
+		recFR := httptest.NewRecorder()
+		ExportPurchases(recFR, exportRequest(userID, "format=csv&sep=,&lang=fr", ""))
+		fr := readCSV(t, recFR, ',')
+		if fr[0][0] != "Date d'achat" {
+			t.Fatalf("fr header[0] = %q, want \"Date d'achat\"", fr[0][0])
+		}
+
+		// English labels.
+		recEN := httptest.NewRecorder()
+		ExportPurchases(recEN, exportRequest(userID, "format=csv&lang=en", ""))
+		en := readCSV(t, recEN, ',')
+		if en[0][0] != "Purchase date" {
+			t.Fatalf("en header[0] = %q, want \"Purchase date\"", en[0][0])
 		}
 	})
 }

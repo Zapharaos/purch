@@ -1,0 +1,42 @@
+# Traductions françaises.
+# Chargées par lingo (go-i18n) au démarrage ; voir internal/app/i18n.go.
+# Les IDs sont des clés plates à points. À garder synchronisé avec messages.en.yaml.
+
+# Export des achats — en-têtes de colonnes (une ligne par achat).
+export.col.purchasedAt: "Date d'achat"
+export.col.label: "Libellé"
+export.col.status: "Statut"
+export.col.brand: "Marque"
+export.col.platform: "Plateforme"
+export.col.broker: "Intermédiaire"
+export.col.category: "Catégorie"
+export.col.tags: "Tags"
+export.col.paymentMethods: "Moyens de paiement"
+export.col.currency: "Devise"
+export.col.price: "Prix"
+export.col.retailPrice: "Prix retail"
+export.col.cashback: "Cashback"
+export.col.cashbackStatus: "Statut cashback"
+export.col.refunded: "Remboursé"
+export.col.resaleProceeds: "Produit revente (net)"
+export.col.finalCost: "Coût final"
+export.col.margin: "Marge potentielle"
+export.col.roi: "ROI % (potentiel)"
+export.col.realizedMargin: "Marge réalisée"
+export.col.realizedRoi: "ROI % (réalisé)"
+export.col.orderNumber: "N° commande"
+export.col.link: "Lien"
+export.col.note: "Note"
+export.col.expectedRefundAt: "Remb. prévu le"
+export.col.createdAt: "Créé le"
+
+# Export des achats — en-têtes supplémentaires (une ligne par article).
+export.col.purchase: "Achat"
+export.col.itemLabel: "Article"
+export.col.quantity: "Quantité"
+export.col.unitPrice: "Prix unitaire"
+export.col.retailUnitPrice: "Prix retail unitaire"
+export.col.lineTotal: "Total ligne"
+
+# Export des achats — nom de la feuille XLSX.
+export.sheet.purchases: "Achats"

@@ -38,6 +38,9 @@ func Init(version, buildDate string) {
 	// Route go-spit (file export) logs through the global zap logger.
 	initSpitLogger()
 
+	// Load translation catalogue for localized outputs (e.g. exports).
+	initI18n()
+
 	zap.L().Info("Starting Purch API", zap.String("version", version), zap.String("build_date", buildDate))
 
 	// Initialize utilities

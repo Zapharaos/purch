@@ -9,11 +9,13 @@ import (
 	"time"
 
 	spit "github.com/Zapharaos/go-spit"
+	lingo "github.com/Zapharaos/lingo"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
+	"golang.org/x/text/language"
 )
 
 // export granularity modes.
@@ -22,9 +24,16 @@ const (
 	exportModeItems     = "items"     // one row per item (purchase context repeated)
 )
 
-// commaDecimalLangs is the set of primary languages that conventionally write
-// decimals with a comma and therefore expect ';' as the CSV list separator (so a
-// localised Excel opens the file with columns and numbers parsed correctly).
+// exportLangs is the set of locales the export can be negotiated to; it mirrors the
+// translation files shipped in config/translations. The first entry is the fallback
+// the matcher returns when the request expresses no usable preference.
+var exportLangs = []language.Tag{language.English, language.French}
+
+var exportLangMatcher = language.NewMatcher(exportLangs)
+
+// commaDecimalLangs is the set of base languages that conventionally write decimals
+// with a comma and therefore expect ';' as the CSV list separator (so a localised
+// Excel opens the file with columns and numbers parsed correctly).
 var commaDecimalLangs = map[string]struct{}{
 	"fr": {}, "de": {}, "es": {}, "it": {}, "pt": {}, "nl": {}, "pl": {},
 	"ru": {}, "sv": {}, "da": {}, "fi": {}, "nb": {}, "no": {}, "cs": {},
@@ -36,18 +45,78 @@ var commaDecimalLangs = map[string]struct{}{
 // a fixed 2-decimal string (for CSV, with '.' or ',' as the decimal mark).
 type numFormatter func(float64) interface{}
 
+// exportColumn binds an export field (the data key) to its i18n message id and a
+// built-in fallback label used when no localizer is available.
+type exportColumn struct {
+	name     string // data key, must match the keys produced by the row builders
+	id       string // i18n message id
+	fallback string // default (English) label
+}
+
+// purchaseColumns is the one-row-per-purchase layout.
+var purchaseColumns = []exportColumn{
+	{"purchasedAt", "export.col.purchasedAt", "Purchase date"},
+	{"label", "export.col.label", "Label"},
+	{"status", "export.col.status", "Status"},
+	{"brand", "export.col.brand", "Brand"},
+	{"platform", "export.col.platform", "Platform"},
+	{"broker", "export.col.broker", "Broker"},
+	{"category", "export.col.category", "Category"},
+	{"tags", "export.col.tags", "Tags"},
+	{"paymentMethods", "export.col.paymentMethods", "Payment methods"},
+	{"currency", "export.col.currency", "Currency"},
+	{"price", "export.col.price", "Price"},
+	{"retailPrice", "export.col.retailPrice", "Retail price"},
+	{"cashback", "export.col.cashback", "Cashback"},
+	{"cashbackStatus", "export.col.cashbackStatus", "Cashback status"},
+	{"refunded", "export.col.refunded", "Refunded"},
+	{"resaleProceeds", "export.col.resaleProceeds", "Resale proceeds (net)"},
+	{"finalCost", "export.col.finalCost", "Final cost"},
+	{"margin", "export.col.margin", "Potential margin"},
+	{"roi", "export.col.roi", "ROI % (potential)"},
+	{"realizedMargin", "export.col.realizedMargin", "Realized margin"},
+	{"realizedRoi", "export.col.realizedRoi", "ROI % (realized)"},
+	{"orderNumber", "export.col.orderNumber", "Order no."},
+	{"link", "export.col.link", "Link"},
+	{"note", "export.col.note", "Note"},
+	{"expectedRefundAt", "export.col.expectedRefundAt", "Expected refund date"},
+	{"createdAt", "export.col.createdAt", "Created at"},
+}
+
+// itemColumns is the one-row-per-item layout: purchase context (repeated on each
+// row) followed by item-level detail.
+var itemColumns = []exportColumn{
+	{"purchasedAt", "export.col.purchasedAt", "Purchase date"},
+	{"purchase", "export.col.purchase", "Purchase"},
+	{"status", "export.col.status", "Status"},
+	{"brand", "export.col.brand", "Brand"},
+	{"platform", "export.col.platform", "Platform"},
+	{"broker", "export.col.broker", "Broker"},
+	{"category", "export.col.category", "Category"},
+	{"tags", "export.col.tags", "Tags"},
+	{"currency", "export.col.currency", "Currency"},
+	{"itemLabel", "export.col.itemLabel", "Item"},
+	{"quantity", "export.col.quantity", "Quantity"},
+	{"unitPrice", "export.col.unitPrice", "Unit price"},
+	{"retailUnitPrice", "export.col.retailUnitPrice", "Retail unit price"},
+	{"lineTotal", "export.col.lineTotal", "Line total"},
+	{"orderNumber", "export.col.orderNumber", "Order no."},
+	{"note", "export.col.note", "Note"},
+}
+
 // ExportPurchases godoc
 //
 //	@ID				ExportPurchases
 //	@Summary		Export purchases
-//	@Description	Exports the authenticated user's purchases as a downloadable file. Accepts the same filters as the list endpoint; pagination is ignored and the whole filtered set is exported (capped at 50000 rows). mode=purchases (default) yields one row per purchase with relations flattened; mode=items yields one row per article with the purchase context repeated. For CSV, the list separator and decimal mark default to the request's Accept-Language and can be overridden with ?sep.
+//	@Description	Exports the authenticated user's purchases as a downloadable file. Accepts the same filters as the list endpoint; pagination is ignored and the whole filtered set is exported (capped at 50000 rows). mode=purchases (default) yields one row per purchase with relations flattened; mode=items yields one row per article with the purchase context repeated. Column labels are localized (?lang or Accept-Language); for CSV the list separator and decimal mark follow the same locale and can be overridden with ?sep.
 //	@Tags			Purchases
 //	@Produce		text/csv
 //	@Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 //	@Security		Bearer
 //	@Param			format		query		string	false	"export format: csv (default) or xlsx"
 //	@Param			mode		query		string	false	"row granularity: purchases (default) or items"
-//	@Param			sep			query		string	false	"CSV separator override: ',' or ';' (defaults from Accept-Language)"
+//	@Param			lang		query		string	false	"language for column labels and CSV locale (e.g. en, fr); defaults from Accept-Language"
+//	@Param			sep			query		string	false	"CSV separator override: ',' or ';' (defaults from the negotiated locale)"
 //	@Param			status		query		string	false	"comma-separated statuses"
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
@@ -97,8 +166,11 @@ func ExportPurchases(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Resolve CSV separator + decimal mark (irrelevant for XLSX, which stays numeric).
-	sep, decimalComma, ok := resolveCSVSeparator(r)
+	// One negotiated locale drives both the labels and (for CSV) the separator.
+	lang := negotiateExportLanguage(r)
+	tr := newExportTranslator(lang)
+
+	sep, decimalComma, ok := resolveCSVSeparator(r, lang)
 	if !ok {
 		render.BadRequest(w, r, nil)
 		return
@@ -120,9 +192,9 @@ func ExportPurchases(w http.ResponseWriter, r *http.Request) {
 	var columns spit.Columns
 	var data spit.DataSlice
 	if mode == exportModeItems {
-		columns, data = purchaseItemExportColumns(), purchaseItemExportRows(rows, names, num)
+		columns, data = buildColumns(itemColumns, tr), purchaseItemExportRows(rows, names, num)
 	} else {
-		columns, data = purchaseExportColumns(), purchaseExportRows(rows, names, num)
+		columns, data = buildColumns(purchaseColumns, tr), purchaseExportRows(rows, names, num)
 	}
 
 	table := spit.NewTable(data, columns, true)
@@ -133,7 +205,8 @@ func ExportPurchases(w http.ResponseWriter, r *http.Request) {
 	var contentType string
 	switch format {
 	case spit.FormatXSLX:
-		result, err = spit.ExportXLSX(spit.NewSpreadsheetExcelize("Achats", table), params)
+		sheet := tr.T("export.sheet.purchases", "Purchases")
+		result, err = spit.ExportXLSX(spit.NewSpreadsheetExcelize(sheet, table), params)
 		contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 	default:
 		result, err = spit.ExportCSV(sep, table, params)
@@ -164,14 +237,65 @@ func ExportPurchases(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// negotiateExportLanguage resolves the export locale from an explicit ?lang query
+// override and the Accept-Language header, matched against the supported set.
+func negotiateExportLanguage(r *http.Request) language.Tag {
+	override := strings.TrimSpace(r.URL.Query().Get("lang"))
+	tag, _ := language.MatchStrings(exportLangMatcher, override, r.Header.Get("Accept-Language"))
+	return tag
+}
+
+// exportTranslator resolves i18n labels for a request's locale, falling back to a
+// built-in default when no localizer is registered or a key is missing.
+type exportTranslator struct {
+	svc lingo.LocalizerService
+	loc interface{}
+}
+
+// newExportTranslator builds a translator for tag. When no localizer service is
+// registered (e.g. i18n failed to initialize) it returns a translator that always
+// yields the fallback label.
+func newExportTranslator(tag language.Tag) exportTranslator {
+	svc := lingo.GetLocalizerService()
+	if svc == nil {
+		return exportTranslator{}
+	}
+	loc, _, err := svc.GetLocalizer(tag)
+	if err != nil {
+		return exportTranslator{}
+	}
+	return exportTranslator{svc: svc, loc: loc}
+}
+
+// T returns the localized label for id, or fallback when it cannot be resolved.
+func (t exportTranslator) T(id, fallback string) string {
+	if t.svc == nil {
+		return fallback
+	}
+	s, ok, err := t.svc.Translate(t.loc, lingo.NewMessage(id))
+	if !ok || err != nil || s == "" {
+		return fallback
+	}
+	return s
+}
+
+// buildColumns turns the export column definitions into localized go-spit columns.
+func buildColumns(cols []exportColumn, tr exportTranslator) spit.Columns {
+	out := make(spit.Columns, len(cols))
+	for i, c := range cols {
+		out[i] = spit.NewColumn(c.name, tr.T(c.id, c.fallback))
+	}
+	return out
+}
+
 // resolveCSVSeparator picks the CSV list separator and decimal style. An explicit
-// ?sep=','|';' wins; otherwise the default is derived from the request's
-// Accept-Language (comma-decimal locales get ';' + comma decimals). The bool
-// reports validity of an explicit override.
-func resolveCSVSeparator(r *http.Request) (sep string, decimalComma bool, ok bool) {
+// ?sep=','|';' wins; otherwise the default follows the negotiated locale (comma-
+// decimal languages get ';' + comma decimals). The bool reports validity of an
+// explicit override.
+func resolveCSVSeparator(r *http.Request, lang language.Tag) (sep string, decimalComma bool, ok bool) {
 	switch strings.TrimSpace(r.URL.Query().Get("sep")) {
 	case "":
-		// No override: fall through to Accept-Language.
+		// No override: fall through to the locale default.
 	case ",":
 		return ",", false, true
 	case ";":
@@ -179,26 +303,11 @@ func resolveCSVSeparator(r *http.Request) (sep string, decimalComma bool, ok boo
 	default:
 		return "", false, false
 	}
-	if localeUsesCommaDecimal(r.Header.Get("Accept-Language")) {
+	base, _ := lang.Base()
+	if _, isComma := commaDecimalLangs[base.String()]; isComma {
 		return ";", true, true
 	}
 	return ",", false, true
-}
-
-// localeUsesCommaDecimal reports whether the primary language of an Accept-Language
-// header conventionally writes decimals with a comma.
-func localeUsesCommaDecimal(acceptLanguage string) bool {
-	// Take the first language tag ("fr-FR,fr;q=0.9,en;q=0.8" -> "fr-FR" -> "fr").
-	primary := acceptLanguage
-	if i := strings.IndexAny(primary, ",;"); i >= 0 {
-		primary = primary[:i]
-	}
-	primary = strings.TrimSpace(primary)
-	if i := strings.Index(primary, "-"); i >= 0 {
-		primary = primary[:i]
-	}
-	_, ok := commaDecimalLangs[strings.ToLower(primary)]
-	return ok
 }
 
 // numberFormatter returns the numeric cell formatter for the chosen output. XLSX
@@ -211,38 +320,6 @@ func numberFormatter(format spit.Format, decimalComma bool) numFormatter {
 		}
 	}
 	return func(v float64) interface{} { return v }
-}
-
-// purchaseExportColumns defines the one-row-per-purchase layout.
-func purchaseExportColumns() spit.Columns {
-	return spit.Columns{
-		spit.NewColumn("purchasedAt", "Date d'achat"),
-		spit.NewColumn("label", "Libellé"),
-		spit.NewColumn("status", "Statut"),
-		spit.NewColumn("brand", "Marque"),
-		spit.NewColumn("platform", "Plateforme"),
-		spit.NewColumn("broker", "Intermédiaire"),
-		spit.NewColumn("category", "Catégorie"),
-		spit.NewColumn("tags", "Tags"),
-		spit.NewColumn("paymentMethods", "Moyens de paiement"),
-		spit.NewColumn("currency", "Devise"),
-		spit.NewColumn("price", "Prix"),
-		spit.NewColumn("retailPrice", "Prix retail"),
-		spit.NewColumn("cashback", "Cashback"),
-		spit.NewColumn("cashbackStatus", "Statut cashback"),
-		spit.NewColumn("refunded", "Remboursé"),
-		spit.NewColumn("resaleProceeds", "Produit revente (net)"),
-		spit.NewColumn("finalCost", "Coût final"),
-		spit.NewColumn("margin", "Marge potentielle"),
-		spit.NewColumn("roi", "ROI % (potentiel)"),
-		spit.NewColumn("realizedMargin", "Marge réalisée"),
-		spit.NewColumn("realizedRoi", "ROI % (réalisé)"),
-		spit.NewColumn("orderNumber", "N° commande"),
-		spit.NewColumn("link", "Lien"),
-		spit.NewColumn("note", "Note"),
-		spit.NewColumn("expectedRefundAt", "Remb. prévu le"),
-		spit.NewColumn("createdAt", "Créé le"),
-	}
 }
 
 // purchaseExportRows flattens each purchase (plus its relations) into a single
@@ -284,29 +361,6 @@ func purchaseExportRows(list []purchases.PurchaseWithRelations, names map[uuid.U
 	return data
 }
 
-// purchaseItemExportColumns defines the one-row-per-item layout: purchase context
-// columns (repeated for each item) followed by item-level detail.
-func purchaseItemExportColumns() spit.Columns {
-	return spit.Columns{
-		spit.NewColumn("purchasedAt", "Date d'achat"),
-		spit.NewColumn("purchaseLabel", "Achat"),
-		spit.NewColumn("status", "Statut"),
-		spit.NewColumn("brand", "Marque"),
-		spit.NewColumn("platform", "Plateforme"),
-		spit.NewColumn("broker", "Intermédiaire"),
-		spit.NewColumn("category", "Catégorie"),
-		spit.NewColumn("tags", "Tags"),
-		spit.NewColumn("currency", "Devise"),
-		spit.NewColumn("itemLabel", "Article"),
-		spit.NewColumn("quantity", "Quantité"),
-		spit.NewColumn("unitPrice", "Prix unitaire"),
-		spit.NewColumn("retailUnitPrice", "Prix retail unitaire"),
-		spit.NewColumn("lineTotal", "Total ligne"),
-		spit.NewColumn("orderNumber", "N° commande"),
-		spit.NewColumn("note", "Note"),
-	}
-}
-
 // purchaseItemExportRows expands each purchase into one row per item, repeating the
 // purchase context on every row. A purchase with no item still yields one row so it
 // is not silently dropped.
@@ -315,17 +369,17 @@ func purchaseItemExportRows(list []purchases.PurchaseWithRelations, names map[uu
 	for i := range list {
 		p := list[i]
 		context := spit.Data{
-			"purchasedAt":   exportDate(p.PurchasedAt),
-			"purchaseLabel": p.Label,
-			"status":        p.Status,
-			"brand":         refName(names, p.BrandID),
-			"platform":      refName(names, p.PlatformID),
-			"broker":        refName(names, p.BrokerID),
-			"category":      refName(names, p.CategoryID),
-			"tags":          joinTagNames(p.Tags),
-			"currency":      p.Currency,
-			"orderNumber":   p.OrderNumber,
-			"note":          p.Note,
+			"purchasedAt": exportDate(p.PurchasedAt),
+			"purchase":    p.Label,
+			"status":      p.Status,
+			"brand":       refName(names, p.BrandID),
+			"platform":    refName(names, p.PlatformID),
+			"broker":      refName(names, p.BrokerID),
+			"category":    refName(names, p.CategoryID),
+			"tags":        joinTagNames(p.Tags),
+			"currency":    p.Currency,
+			"orderNumber": p.OrderNumber,
+			"note":        p.Note,
 		}
 		if len(p.Items) == 0 {
 			data = append(data, context)

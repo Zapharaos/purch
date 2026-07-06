@@ -1,0 +1,42 @@
+# English translations (default language).
+# Loaded by lingo (go-i18n) at startup; see internal/app/i18n.go.
+# Message IDs are flat, dotted keys. Keep in sync with messages.<locale>.yaml.
+
+# Purchase export — column headers (one row per purchase).
+export.col.purchasedAt: "Purchase date"
+export.col.label: "Label"
+export.col.status: "Status"
+export.col.brand: "Brand"
+export.col.platform: "Platform"
+export.col.broker: "Broker"
+export.col.category: "Category"
+export.col.tags: "Tags"
+export.col.paymentMethods: "Payment methods"
+export.col.currency: "Currency"
+export.col.price: "Price"
+export.col.retailPrice: "Retail price"
+export.col.cashback: "Cashback"
+export.col.cashbackStatus: "Cashback status"
+export.col.refunded: "Refunded"
+export.col.resaleProceeds: "Resale proceeds (net)"
+export.col.finalCost: "Final cost"
+export.col.margin: "Potential margin"
+export.col.roi: "ROI % (potential)"
+export.col.realizedMargin: "Realized margin"
+export.col.realizedRoi: "ROI % (realized)"
+export.col.orderNumber: "Order no."
+export.col.link: "Link"
+export.col.note: "Note"
+export.col.expectedRefundAt: "Expected refund date"
+export.col.createdAt: "Created at"
+
+# Purchase export — extra column headers (one row per item).
+export.col.purchase: "Purchase"
+export.col.itemLabel: "Item"
+export.col.quantity: "Quantity"
+export.col.unitPrice: "Unit price"
+export.col.retailUnitPrice: "Retail unit price"
+export.col.lineTotal: "Line total"
+
+# Purchase export — XLSX sheet name.
+export.sheet.purchases: "Purchases"

@@ -72,6 +72,19 @@ logger:
 # Default value: "Europe/Paris"
 timezone: 'Europe/Paris'
 
+# Internationalization (translation catalogue used for localized outputs such as
+# file exports). Requests select a language via ?lang or the Accept-Language
+# header; unknown locales fall back to the default language below.
+i18n:
+  # Directory holding the translation files, named "messages.<locale>.yaml"
+  # (also .toml/.json). Add a locale file to support a new language.
+  # Default value: "config/translations"
+  translations_path: "config/translations"
+
+  # BCP 47 language tag used when a requested locale has no translation file.
+  # Default value: "en"
+  default_language: "en"
+
 # File storage configuration (purchase attachments, invoices, proofs, …)
 storage:
   # Directory where uploaded attachment files are stored (local disk backend).
