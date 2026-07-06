@@ -18,72 +18,7 @@ import { isLocked, lockedUntil } from '@shared/utils/user-lock';
   selector: 'app-admin-users-list',
   imports: [DatePipe, ReactiveFormsModule, TranslatePipe, TableModule, InputText, ProgressSpinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="flex flex-col gap-5">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-baseline gap-2">
-          <h2 class="text-base font-semibold m-0">{{ 'admin.users.title' | translate }}</h2>
-          <span class="text-sm text-surface-500 dark:text-surface-400">
-            {{ 'admin.users.count' | translate: { count: count() } }}
-          </span>
-        </div>
-        @if (canSearch) {
-          <span class="relative w-full sm:w-80">
-            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
-            <input
-              pInputText
-              [formControl]="search"
-              [placeholder]="'admin.users.searchPlaceholder' | translate"
-              class="w-full !pl-9" />
-          </span>
-        }
-      </div>
-
-      <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
-        @if (loading()) {
-          <div class="flex justify-center py-12">
-            <p-progressspinner strokeWidth="4" [style]="{ width: '2.25rem', height: '2.25rem' }" />
-          </div>
-        } @else {
-          <p-table [value]="users()" [rowHover]="true" [tableStyle]="{ 'min-width': '44rem' }">
-            <ng-template pTemplate="header">
-              <tr>
-                <th>{{ 'admin.users.name' | translate }}</th>
-                <th>{{ 'admin.users.email' | translate }}</th>
-                <th>{{ 'admin.users.createdAt' | translate }}</th>
-                <th>{{ 'admin.users.status' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template pTemplate="body" let-user>
-              <tr class="cursor-pointer" (click)="open(user)">
-                <td class="font-medium">{{ user.firstName }} {{ user.lastName }}</td>
-                <td class="text-surface-600 dark:text-surface-300">{{ user.email }}</td>
-                <td class="text-surface-500">{{ user.createdAt | date: 'mediumDate' }}</td>
-                <td>
-                  @if (locked(user)) {
-                    <span
-                      class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                      [title]="'admin.users.lockedUntil' | translate: { date: lockLabel(user) }">
-                      <i class="pi pi-lock text-[10px]"></i>{{ 'admin.users.locked' | translate }}
-                    </span>
-                  } @else {
-                    <span class="text-xs text-surface-400">{{ 'admin.users.active' | translate }}</span>
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template pTemplate="emptymessage">
-              <tr>
-                <td colspan="4" class="text-center text-surface-500 py-8">
-                  {{ 'admin.users.empty' | translate }}
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        }
-      </div>
-    </div>
-  `,
+  templateUrl: './users-list.component.html',
 })
 export class UsersListComponent implements OnInit {
   private readonly api = inject(AdminApiService);

@@ -35,6 +35,8 @@ formulaire. Labels de champ : `class="text-xs font-medium uppercase tracking-wid
 
 ## Autres conventions
 - Composants **standalone**, `ChangeDetectionStrategy.OnPush`, état en **signals**.
+- Un composant = un `.ts` + un `.html` séparé (`templateUrl`), **pas de template inline**
+  (comme flav). Les `styles` PrimeNG spécifiques restent inline (`styles: [...]`).
 - i18n **runtime** via ngx-translate : aucun texte en dur ; toute clé ajoutée va dans
   `fr.json` (défaut) **et** `en.json` (parité stricte des clés).
 - Ne jamais éditer `src/app/core/api/` à la main (client OpenAPI généré).

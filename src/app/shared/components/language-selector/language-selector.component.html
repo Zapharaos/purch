@@ -1,0 +1,9 @@
+    <p-select
+      [options]="language.languages"
+      [ngModel]="language.current()"
+      (ngModelChange)="language.use($event)"
+      optionLabel="label"
+      optionValue="code"
+      [ariaLabel]="'common.language' | translate"
+      appendTo="body"
+      styleClass="w-full" />

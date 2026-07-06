@@ -25,67 +25,7 @@ import { SecurityTabsComponent } from './security-tabs.component';
     SecurityTabsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="flex flex-col gap-5">
-      <div class="flex items-center justify-between gap-3">
-        <app-security-tabs />
-        @if (canCreate) {
-          <p-button size="small" icon="pi pi-plus" [label]="'admin.roles.create' | translate" (onClick)="openCreate()" />
-        }
-      </div>
-
-      <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
-        <p-table [value]="roles()" [rowHover]="true" [tableStyle]="{ 'min-width': '32rem' }">
-          <ng-template pTemplate="header">
-            <tr>
-              <th>{{ 'admin.roles.name' | translate }}</th>
-              <th>{{ 'admin.roles.default' | translate }}</th>
-              <th></th>
-            </tr>
-          </ng-template>
-          <ng-template pTemplate="body" let-role>
-            <tr class="cursor-pointer" (click)="open(role)">
-              <td class="font-medium">{{ role.name }}</td>
-              <td class="text-surface-500">{{ (role.isAddedByDefault ? 'admin.roles.yes' : 'admin.roles.no') | translate }}</td>
-              <td class="text-right whitespace-nowrap" (click)="$event.stopPropagation()">
-                @if (canUpdate) {
-                  <p-button size="small" [text]="true" severity="secondary" icon="pi pi-pencil" (onClick)="openEdit(role)" />
-                }
-                @if (canDelete) {
-                  <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" (onClick)="confirmDelete(role)" />
-                }
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template pTemplate="emptymessage">
-            <tr><td colspan="3" class="text-center text-surface-500 py-8">{{ 'admin.roles.empty' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
-      </div>
-    </div>
-
-    <p-dialog
-      [visible]="dialogOpen()"
-      (visibleChange)="dialogOpen.set($event)"
-      [modal]="true"
-      [style]="{ width: '26rem' }"
-      [header]="(editingId() ? 'admin.roles.edit' : 'admin.roles.create') | translate">
-      <form [formGroup]="form" (ngSubmit)="save()" class="flex flex-col gap-4 pt-2">
-        <div class="flex flex-col gap-1.5">
-          <label for="roleName" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.roles.name' | translate }}</label>
-          <input pInputText id="roleName" formControlName="name" class="w-full" />
-        </div>
-        <label class="flex items-center gap-2.5 cursor-pointer select-none">
-          <input type="checkbox" class="h-4 w-4 rounded accent-primary-500" formControlName="isAddedByDefault" />
-          <span class="text-sm">{{ 'admin.roles.isDefault' | translate }}</span>
-        </label>
-        <div class="flex justify-end gap-2 pt-2">
-          <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'admin.common.cancel' | translate" (onClick)="dialogOpen.set(false)" />
-          <p-button type="submit" size="small" [label]="'admin.common.save' | translate" [loading]="saving()" [disabled]="saving() || form.invalid" />
-        </div>
-      </form>
-    </p-dialog>
-  `,
+  templateUrl: './roles-list.component.html',
 })
 export class RolesListComponent implements OnInit {
   private readonly api = inject(AdminApiService);

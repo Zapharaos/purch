@@ -9,17 +9,7 @@ import { LanguageService } from '@core/i18n/language.service';
   selector: 'app-language-selector',
   imports: [FormsModule, Select, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <p-select
-      [options]="language.languages"
-      [ngModel]="language.current()"
-      (ngModelChange)="language.use($event)"
-      optionLabel="label"
-      optionValue="code"
-      [ariaLabel]="'common.language' | translate"
-      appendTo="body"
-      styleClass="w-full" />
-  `,
+  templateUrl: './language-selector.component.html',
 })
 export class LanguageSelectorComponent {
   protected readonly language = inject(LanguageService);

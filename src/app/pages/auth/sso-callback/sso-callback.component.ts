@@ -10,21 +10,7 @@ import { AuthService } from '@core/auth';
   selector: 'app-sso-callback',
   imports: [RouterLink, TranslatePipe, ProgressSpinner, ButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="min-h-screen flex flex-col items-center justify-center gap-4 p-4 text-center">
-      @if (error()) {
-        <i class="pi pi-times-circle text-4xl text-red-500"></i>
-        <p class="text-lg m-0">{{ 'auth.callback.error' | translate }}</p>
-        <p-button
-          routerLink="/login"
-          [label]="'auth.callback.retry' | translate"
-          severity="secondary" />
-      } @else {
-        <p-progressspinner strokeWidth="4" [style]="{ width: '3rem', height: '3rem' }" />
-        <p class="text-lg m-0">{{ 'auth.callback.loading' | translate }}</p>
-      }
-    </div>
-  `,
+  templateUrl: './sso-callback.component.html',
 })
 export class SsoCallbackComponent implements OnInit {
   private readonly auth = inject(AuthService);

@@ -28,11 +28,7 @@ const ATTRIBUTION = '&copy; OpenStreetMap contributors &copy; CARTO';
   imports: [],
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div
-      #map
-      class="w-full h-[28rem] rounded-xl overflow-hidden border border-surface-200 dark:border-surface-800 z-0"></div>
-  `,
+  templateUrl: './world-map.component.html',
 })
 export class WorldMapComponent implements OnDestroy {
   private readonly theme = inject(ThemeService);

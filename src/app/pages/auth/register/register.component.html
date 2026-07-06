@@ -1,0 +1,109 @@
+    <div class="min-h-screen flex items-center justify-center p-4 relative">
+      <div class="absolute top-4 right-4">
+        <app-language-selector />
+      </div>
+      <p-card styleClass="w-full max-w-lg">
+        <div class="flex flex-col gap-1 mb-6">
+          <h1 class="text-2xl font-semibold m-0">{{ 'auth.register.title' | translate }}</h1>
+          <p class="text-surface-500 dark:text-surface-400 m-0">
+            {{ 'auth.register.subtitle' | translate }}
+          </p>
+        </div>
+
+        @if (formError()) {
+          <div
+            role="alert"
+            class="mb-4 rounded-md bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-3 py-2 text-sm">
+            {{ formError() }}
+          </div>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <label for="email" class="text-sm font-medium">
+              {{ 'auth.register.email' | translate }}
+            </label>
+            <input pInputText id="email" type="email" autocomplete="email" formControlName="email" class="w-full" />
+            @if (isInvalid('email')) {
+              <small class="text-red-500">{{ fieldError('email') }}</small>
+            }
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="flex flex-col gap-1">
+              <label for="firstName" class="text-sm font-medium">
+                {{ 'auth.register.firstName' | translate }}
+              </label>
+              <input pInputText id="firstName" formControlName="firstName" class="w-full" />
+              @if (isInvalid('firstName')) {
+                <small class="text-red-500">{{ fieldError('firstName') }}</small>
+              }
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="lastName" class="text-sm font-medium">
+                {{ 'auth.register.lastName' | translate }}
+              </label>
+              <input pInputText id="lastName" formControlName="lastName" class="w-full" />
+              @if (isInvalid('lastName')) {
+                <small class="text-red-500">{{ fieldError('lastName') }}</small>
+              }
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="password" class="text-sm font-medium">
+              {{ 'auth.register.password' | translate }}
+            </label>
+            <p-password
+              inputId="password"
+              formControlName="password"
+              [toggleMask]="true"
+              autocomplete="new-password"
+              styleClass="w-full"
+              [inputStyleClass]="'w-full'" />
+            @if (isInvalid('password')) {
+              <small class="text-red-500">{{ fieldError('password') }}</small>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="confirmation" class="text-sm font-medium">
+              {{ 'auth.register.confirmation' | translate }}
+            </label>
+            <p-password
+              inputId="confirmation"
+              formControlName="confirmation"
+              [feedback]="false"
+              [toggleMask]="true"
+              autocomplete="new-password"
+              styleClass="w-full"
+              [inputStyleClass]="'w-full'" />
+            @if (confirmationInvalid()) {
+              <small class="text-red-500">
+                @if (form.controls.confirmation.hasError('server')) {
+                  {{ form.controls.confirmation.getError('server') }}
+                } @else if (form.controls.confirmation.hasError('required')) {
+                  {{ 'validation.required' | translate }}
+                } @else {
+                  {{ 'validation.passwordMismatch' | translate }}
+                }
+              </small>
+            }
+          </div>
+
+          <p-button
+            type="submit"
+            [label]="'auth.register.submit' | translate"
+            [loading]="loading()"
+            [disabled]="loading()"
+            styleClass="w-full" />
+        </form>
+
+        <p class="text-sm text-center mt-6 m-0">
+          {{ 'auth.register.haveAccount' | translate }}
+          <a routerLink="/login" class="text-primary-500 hover:underline font-medium">
+            {{ 'auth.register.login' | translate }}
+          </a>
+        </p>
+      </p-card>
+    </div>

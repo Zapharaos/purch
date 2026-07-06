@@ -10,11 +10,7 @@ import { ThemeService } from '@core/theme/theme.service';
   selector: 'app-root',
   imports: [RouterOutlet, Toast, ConfirmDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <p-toast />
-    <p-confirmdialog />
-    <router-outlet />
-  `,
+  templateUrl: './app.component.html',
 })
 export class AppComponent {
   private readonly language = inject(LanguageService);
