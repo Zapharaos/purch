@@ -112,14 +112,34 @@ html.dark body {
   width: 2.25rem !important;
 }
 
-/* Compact select / datepicker overlays. */
+/* Compact select / multiselect / datepicker overlays (incl. empty/no-results). */
 .p-select-option,
+.p-multiselect-option,
+.p-multiselect-label,
+.p-select-empty-message,
+.p-multiselect-empty-message,
 .p-datepicker {
   font-size: 0.8125rem !important;
 }
 
-.p-select-option {
+.p-select-option,
+.p-multiselect-option,
+.p-select-empty-message,
+.p-multiselect-empty-message {
   padding-block: 0.4rem !important;
+}
+
+/*
+ * Round the drawer close (X) button. The `.p-drawer-close-button` is the
+ * <p-button> host; the hover background lives on the inner <button>, which the
+ * global `.p-button` padding-block would otherwise stretch into an ellipse — so
+ * force it square here.
+ */
+.p-drawer-close-button .p-button {
+  width: 2rem !important;
+  height: 2rem !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
 }
 
 /* Smoothly animate the row-hover highlight on data tables. */

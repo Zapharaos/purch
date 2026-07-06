@@ -8,6 +8,7 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
 import { DatePicker } from 'primeng/datepicker';
+import { Drawer } from 'primeng/drawer';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
@@ -43,6 +44,7 @@ const PAGE_SIZE = 20;
     ButtonModule,
     Checkbox,
     DatePicker,
+    Drawer,
     InputNumber,
     InputText,
     MultiSelect,
@@ -155,6 +157,22 @@ export class PurchasesListComponent implements OnInit {
 
   protected currencyStats(): PurchasesCurrencyStats[] {
     return this.stats()?.byCurrency ?? [];
+  }
+
+  /** Number of advanced filters currently applied (for the Filters button badge). */
+  protected activeFilterCount(): number {
+    return (
+      this.categoryFilter.length +
+      this.tagFilter.length +
+      (this.brandFilter ? 1 : 0) +
+      (this.platformFilter ? 1 : 0) +
+      (this.brokerFilter ? 1 : 0) +
+      (this.dateFrom ? 1 : 0) +
+      (this.dateTo ? 1 : 0) +
+      (this.minPrice != null ? 1 : 0) +
+      (this.maxPrice != null ? 1 : 0) +
+      (this.refundedOnly ? 1 : 0)
+    );
   }
 
   private toDate(d: Date | null): string | undefined {
