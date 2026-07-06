@@ -240,6 +240,112 @@ func (r *PostgresRepository) List(userID uuid.UUID, filter ListFilter) ([]Purcha
 	return wrapped, total, nil
 }
 
+// ListForExport returns every purchase matching the filter (pagination ignored,
+// capped at MaxExportRows) plus an id→name map for the single-valued references
+// (brand/platform/broker/category). See the Repository interface for details.
+func (r *PostgresRepository) ListForExport(userID uuid.UUID, filter ListFilter) ([]PurchaseWithRelations, map[uuid.UUID]string, error) {
+	filter.Normalize() // resolves sort defaults; the clamped Limit is unused here.
+	conds := filter.conditions(userID)
+
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(purchaseFields...).
+		From(table).
+		Where(conds).
+		OrderBy(filter.orderBy()).
+		Limit(MaxExportRows).
+		Query()
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+
+	list, err := dbutils.ScanAllStruct[Purchase](rows)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	wrapped, err := r.attachRelations(list)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	names, err := r.referenceNames(userID, list)
+	if err != nil {
+		return nil, nil, err
+	}
+	return wrapped, names, nil
+}
+
+// referenceNames resolves the single-valued reference ids appearing on the given
+// purchases into an id→name map: brand/platform/broker from the global shared
+// catalog, category from the user's private references. Multi-valued relations
+// (tags, payment methods) are already resolved by attachRelations.
+func (r *PostgresRepository) referenceNames(userID uuid.UUID, list []Purchase) (map[uuid.UUID]string, error) {
+	names := make(map[uuid.UUID]string)
+	seen := make(map[uuid.UUID]struct{})
+	var sharedIDs, categoryIDs []uuid.UUID
+	collect := func(id *uuid.UUID, dst *[]uuid.UUID) {
+		if id == nil {
+			return
+		}
+		if _, ok := seen[*id]; ok {
+			return
+		}
+		seen[*id] = struct{}{}
+		*dst = append(*dst, *id)
+	}
+	for i := range list {
+		collect(list[i].BrandID, &sharedIDs)
+		collect(list[i].PlatformID, &sharedIDs)
+		collect(list[i].BrokerID, &sharedIDs)
+		collect(list[i].CategoryID, &categoryIDs)
+	}
+
+	if len(sharedIDs) > 0 {
+		rows, err := dbutils.NewStatement(r.conn).
+			Select("id", "name").
+			From(sharedRefTable).
+			Where(sq.Eq{"id": sharedIDs}).
+			Query()
+		if err != nil {
+			return nil, err
+		}
+		if err := scanNamesInto(rows, names); err != nil {
+			return nil, err
+		}
+	}
+
+	if len(categoryIDs) > 0 {
+		rows, err := dbutils.NewStatement(r.conn).
+			Select("id", "name").
+			From(refTable).
+			Where(sq.Eq{"id": categoryIDs, "user_id": userID}).
+			Query()
+		if err != nil {
+			return nil, err
+		}
+		if err := scanNamesInto(rows, names); err != nil {
+			return nil, err
+		}
+	}
+
+	return names, nil
+}
+
+// scanNamesInto scans (id, name) rows into dst, closing rows when done.
+func scanNamesInto(rows *sql.Rows, dst map[uuid.UUID]string) error {
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return err
+		}
+		dst[id] = name
+	}
+	return rows.Err()
+}
+
 // Patch applies a partial update (and optional link replacement) in a transaction.
 func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) error {
 	tx, err := r.conn.BeginTx(context.Background(), nil)

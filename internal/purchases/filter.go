@@ -12,6 +12,10 @@ import (
 const (
 	DefaultLimit = 25
 	MaxLimit     = 200
+	// MaxExportRows caps how many rows a single export may return, guarding
+	// against unbounded memory use on very large filtered sets. An export that
+	// hits this cap is silently truncated to the first MaxExportRows rows.
+	MaxExportRows = 50000
 )
 
 // sortableColumns whitelists the columns a client may sort by, guarding against

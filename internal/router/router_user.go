@@ -52,6 +52,7 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 		r.Get("/", handlers.ListPurchases)
 		r.Post("/", handlers.CreatePurchase)
 		// Static routes registered before the "/{id}" param route.
+		r.Get("/export", handlers.ExportPurchases)
 		r.Route("/stats", func(r chi.Router) {
 			r.Get("/", handlers.GetPurchaseStats)
 			r.Get("/by-month", handlers.GetPurchaseStatsByMonth)

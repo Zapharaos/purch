@@ -16,6 +16,12 @@ type Repository interface {
 	Create(userID uuid.UUID, input PurchaseInput) (uuid.UUID, error)
 	Get(userID, id uuid.UUID) (PurchaseWithRelations, bool, error)
 	List(userID uuid.UUID, filter ListFilter) ([]PurchaseWithRelations, int64, error)
+	// ListForExport returns every purchase matching the filter, ignoring
+	// pagination (limit/offset) and capped at MaxExportRows, together with an
+	// id→name map resolving the single-valued references (brand, platform,
+	// broker, category) so exporters can render human-readable labels. Tags and
+	// payment methods are already resolved on each PurchaseWithRelations.
+	ListForExport(userID uuid.UUID, filter ListFilter) ([]PurchaseWithRelations, map[uuid.UUID]string, error)
 	Patch(userID, id uuid.UUID, patch PurchasePatch) error
 	// Delete soft-deletes a purchase (sets deleted_at). Returns ErrNotFound if
 	// the purchase does not exist, is already deleted, or belongs to another user.

@@ -429,6 +429,22 @@ func (mr *MockRepositoryMockRecorder) ListAttachments(userID, purchaseID any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAttachments", reflect.TypeOf((*MockRepository)(nil).ListAttachments), userID, purchaseID)
 }
 
+// ListForExport mocks base method.
+func (m *MockRepository) ListForExport(userID uuid.UUID, filter purchases.ListFilter) ([]purchases.PurchaseWithRelations, map[uuid.UUID]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListForExport", userID, filter)
+	ret0, _ := ret[0].([]purchases.PurchaseWithRelations)
+	ret1, _ := ret[1].(map[uuid.UUID]string)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// ListForExport indicates an expected call of ListForExport.
+func (mr *MockRepositoryMockRecorder) ListForExport(userID, filter any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListForExport", reflect.TypeOf((*MockRepository)(nil).ListForExport), userID, filter)
+}
+
 // ListPendingAttachments mocks base method.
 func (m *MockRepository) ListPendingAttachments(limit uint64) ([]purchases.Attachment, error) {
 	m.ctrl.T.Helper()
