@@ -1,46 +1,94 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { ButtonModule } from 'primeng/button';
+import { Checkbox } from 'primeng/checkbox';
+import { DatePicker } from 'primeng/datepicker';
+import { Drawer } from 'primeng/drawer';
+import { InputNumber } from 'primeng/inputnumber';
+import { InputText } from 'primeng/inputtext';
+import { MultiSelect } from 'primeng/multiselect';
+import { Select } from 'primeng/select';
 import { ProgressSpinner } from 'primeng/progressspinner';
+import { UIChart } from 'primeng/chart';
 
 import {
   PurchasesBreakdownBucket,
   PurchasesConcentration,
   PurchasesConcentrationSlice,
   PurchasesCurrencyStats,
-  PurchasesService,
 } from '@core/api';
-import { PurchaseFacade } from '@core/purchases';
+import { PurchaseFacade, PurchaseQuery } from '@core/purchases';
+import { ThemeService } from '@core/theme/theme.service';
+import { formatMoney, localeForLang } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { ReferenceStore } from '@shared/references/reference-store.service';
 import { VocabService } from '@shared/vocab/vocab.service';
+
+/** Number of top entries kept per concentration (Pareto) dimension. */
+const TOP_N = 6;
 
 interface Bar {
   label: string;
   value: number;
-  pct: number;
 }
 
 interface ParetoPoint {
   label: string;
   value: number;
-  barPct: number;
   cumPct: number;
-  x: number;
-  y: number;
 }
 
 type ConcentrationDim = 'broker' | 'brand' | 'category';
 
+/**
+ * Spending analytics. Charts are rendered with PrimeNG `p-chart` (Chart.js),
+ * themed from the Aura CSS variables so they follow the light/dark toggle.
+ */
 @Component({
   selector: 'app-analytics',
-  imports: [TranslatePipe, MoneyPipe, ProgressSpinner],
+  imports: [
+    FormsModule,
+    ReactiveFormsModule,
+    TranslatePipe,
+    MoneyPipe,
+    ButtonModule,
+    Checkbox,
+    DatePicker,
+    Drawer,
+    InputNumber,
+    InputText,
+    MultiSelect,
+    Select,
+    ProgressSpinner,
+    UIChart,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './analytics.component.html',
+  styles: [
+    `
+      /* Canonical Chart.js responsive container: absolutely fill a positioned,
+         fixed-height wrapper so the canvas size never feeds back into layout. */
+      :host ::ng-deep p-chart {
+        display: block;
+        /* PrimeNG sets position:relative inline, so override with !important. */
+        position: absolute !important;
+        inset: 0;
+      }
+      :host ::ng-deep p-chart canvas {
+        display: block;
+      }
+    `,
+  ],
 })
 export class AnalyticsComponent implements OnInit {
-  private readonly api = inject(PurchasesService);
   private readonly facade = inject(PurchaseFacade);
+  private readonly theme = inject(ThemeService);
+  private readonly translate = inject(TranslateService);
   protected readonly vocab = inject(VocabService);
+  protected readonly refs = inject(ReferenceStore);
 
   protected readonly loading = signal(true);
   protected readonly agg = signal<PurchasesCurrencyStats | null>(null);
@@ -61,18 +109,109 @@ export class AnalyticsComponent implements OnInit {
   protected readonly concentrationDim = signal<ConcentrationDim>('broker');
   protected readonly concentrationDims: ConcentrationDim[] = ['broker', 'brand', 'category'];
 
+  // ── Filters (same contract as the purchases list) ───────────────────────────
+  protected readonly showFilters = signal(false);
+  protected readonly search = new FormControl('', { nonNullable: true });
+  protected statusFilter: string[] = [];
+  protected cashbackStatusFilter: string[] = [];
+  protected categoryFilter: string[] = [];
+  protected tagFilter: string[] = [];
+  protected brandFilter: string | null = null;
+  protected platformFilter: string | null = null;
+  protected brokerFilter: string | null = null;
+  protected dateFrom: Date | null = null;
+  protected dateTo: Date | null = null;
+  protected minPrice: number | null = null;
+  protected maxPrice: number | null = null;
+  protected refundedOnly = false;
+
   ngOnInit(): void {
+    this.refs.load();
+    this.load();
+    this.search.valueChanges
+      .pipe(debounceTime(300), distinctUntilChanged())
+      .subscribe(() => this.applyFilters());
+  }
+
+  protected applyFilters(): void {
+    this.load();
+  }
+
+  protected clearFilters(): void {
+    this.statusFilter = [];
+    this.cashbackStatusFilter = [];
+    this.categoryFilter = [];
+    this.tagFilter = [];
+    this.brandFilter = null;
+    this.platformFilter = null;
+    this.brokerFilter = null;
+    this.dateFrom = null;
+    this.dateTo = null;
+    this.minPrice = null;
+    this.maxPrice = null;
+    this.refundedOnly = false;
+    this.search.setValue('');
+    this.applyFilters();
+  }
+
+  /** Number of advanced filters currently applied (for the Filters button badge). */
+  protected activeFilterCount(): number {
+    return (
+      this.categoryFilter.length +
+      this.tagFilter.length +
+      (this.brandFilter ? 1 : 0) +
+      (this.platformFilter ? 1 : 0) +
+      (this.brokerFilter ? 1 : 0) +
+      (this.dateFrom ? 1 : 0) +
+      (this.dateTo ? 1 : 0) +
+      (this.minPrice != null ? 1 : 0) +
+      (this.maxPrice != null ? 1 : 0) +
+      (this.refundedOnly ? 1 : 0)
+    );
+  }
+
+  private toDate(d: Date | null): string | undefined {
+    if (!d) {
+      return undefined;
+    }
+    // Local YYYY-MM-DD (the API expects a calendar date, not a UTC instant).
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  /** Builds the shared filter object driving every analytics call on the page. */
+  private query(): PurchaseQuery {
+    return {
+      q: this.search.value.trim() || undefined,
+      status: this.statusFilter,
+      cashbackStatus: this.cashbackStatusFilter,
+      categoryIds: this.categoryFilter,
+      tagIds: this.tagFilter,
+      brandId: this.brandFilter ?? undefined,
+      platformId: this.platformFilter ?? undefined,
+      brokerId: this.brokerFilter ?? undefined,
+      dateFrom: this.toDate(this.dateFrom),
+      dateTo: this.toDate(this.dateTo),
+      minPrice: this.minPrice != null ? Math.round(this.minPrice * 100) : undefined,
+      maxPrice: this.maxPrice != null ? Math.round(this.maxPrice * 100) : undefined,
+      refunded: this.refundedOnly || undefined,
+    };
+  }
+
+  private load(): void {
+    this.loading.set(true);
+    const q = this.query();
     forkJoin({
-      stats: this.facade.stats({}),
-      byMonth: this.api.getPurchaseStatsByMonth(),
-      byBrand: this.api.getPurchaseStatsByBrand(),
-      byPlatform: this.api.getPurchaseStatsByPlatform(),
-      byCategory: this.api.getPurchaseStatsByCategory(),
-      byCashback: this.api.getPurchaseStatsByCashbackStatus(),
-      histogram: this.api.getPurchaseStatsHistogram(),
-      cBroker: this.api.getPurchaseConcentrationByBroker(6),
-      cBrand: this.api.getPurchaseConcentrationByBrand(6),
-      cCategory: this.api.getPurchaseConcentrationByCategory(6),
+      stats: this.facade.stats(q),
+      byMonth: this.facade.statsByMonth(q),
+      byBrand: this.facade.statsByBrand(q),
+      byPlatform: this.facade.statsByPlatform(q),
+      byCategory: this.facade.statsByCategory(q),
+      byCashback: this.facade.statsByCashbackStatus(q),
+      histogram: this.facade.statsHistogram(q),
+      cBroker: this.facade.concentrationByBroker(q, TOP_N),
+      cBrand: this.facade.concentrationByBrand(q, TOP_N),
+      cCategory: this.facade.concentrationByCategory(q, TOP_N),
     }).subscribe({
       next: (r) => {
         // Pick the currency with the highest total spend as the display currency.
@@ -95,82 +234,242 @@ export class AnalyticsComponent implements OnInit {
     });
   }
 
-  /** Spend for the display currency within a breakdown bucket. */
-  private bucketValue(b: PurchasesBreakdownBucket): number {
-    const cur = this.currency();
-    const entry = (b.byCurrency ?? []).find((c) => c.currency === cur) ?? b.byCurrency?.[0];
-    return entry?.totalSpentCents ?? 0;
-  }
-
-  private bars(buckets: PurchasesBreakdownBucket[], labelPrefix?: string): Bar[] {
-    const rows = buckets.map((b) => ({
-      label: labelPrefix ? this.vocab.label(labelPrefix, b.key) || b.label || b.key || '—' : b.label || b.key || '—',
-      value: this.bucketValue(b),
-    }));
-    const max = Math.max(1, ...rows.map((r) => r.value));
-    return rows.map((r) => ({ ...r, pct: Math.round((r.value / max) * 100) }));
-  }
-
-  readonly brandBars = computed(() => this.bars(this.byBrand()));
-  readonly platformBars = computed(() => this.bars(this.byPlatform()));
-  readonly categoryBars = computed(() => this.bars(this.byCategory()));
-  readonly cashbackBars = computed(() => this.bars(this.byCashback(), 'vocab.cashbackStatus.'));
-  readonly monthBars = computed(() => this.bars(this.byMonth()));
-
-  /** Histogram: bar height as a share of the busiest price bucket (by count). */
-  readonly histogramBars = computed<Bar[]>(() => {
-    const buckets = this.histogram();
-    const max = Math.max(1, ...buckets.map((b) => b.count ?? 0));
-    return buckets.map((b) => ({
-      label: b.label || b.key || '—',
-      value: b.count ?? 0,
-      pct: Math.round(((b.count ?? 0) / max) * 100),
-    }));
+  // ── Theme palette (reactive to the light/dark toggle) ───────────────────────
+  private readonly palette = computed(() => {
+    this.theme.isDark(); // establish reactive dependency on the theme
+    const cs = getComputedStyle(document.documentElement);
+    const read = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
+    const primary = read('--p-primary-color', '#6366f1');
+    return {
+      primary,
+      bar: this.withAlpha(primary, 'cc'),
+      barSoft: this.withAlpha(primary, 'b3'),
+      text: read('--p-text-color', '#334155'),
+      muted: read('--p-text-muted-color', '#94a3b8'),
+      grid: read('--p-content-border-color', 'rgba(148,163,184,0.25)'),
+    };
   });
 
+  /** Append an alpha byte to a `#rrggbb` colour; leaves other formats untouched. */
+  private withAlpha(color: string, alphaHex: string): string {
+    return /^#[0-9a-fA-F]{6}$/.test(color) ? color + alphaHex : color;
+  }
+
+  private money(cents: number): string {
+    const lang = this.translate.currentLang ?? this.translate.getDefaultLang();
+    return formatMoney(cents, this.currency(), localeForLang(lang));
+  }
+
+  // ── Bar datasets ────────────────────────────────────────────────────────────
+  private bars(buckets: PurchasesBreakdownBucket[], labelPrefix?: string): Bar[] {
+    const cur = this.currency();
+    return buckets.map((b) => {
+      const entry = (b.byCurrency ?? []).find((c) => c.currency === cur) ?? b.byCurrency?.[0];
+      return {
+        label: labelPrefix
+          ? this.vocab.label(labelPrefix, b.key) || b.label || b.key || '—'
+          : b.label || b.key || '—',
+        value: entry?.totalSpentCents ?? 0,
+      };
+    });
+  }
+
+  private readonly brandBars = computed(() => this.bars(this.byBrand()));
+  private readonly platformBars = computed(() => this.bars(this.byPlatform()));
+  private readonly categoryBars = computed(() => this.bars(this.byCategory()));
+  private readonly cashbackBars = computed(() => this.bars(this.byCashback(), 'vocab.cashbackStatus.'));
+  private readonly monthBars = computed(() => this.bars(this.byMonth()));
+
+  private readonly histogramBars = computed<Bar[]>(() =>
+    this.histogram().map((b) => ({ label: b.label || b.key || '—', value: b.count ?? 0 })),
+  );
+
+  /** `{ labels, datasets }` for a money bar chart, tagged for the empty check. */
+  private moneyBarData(bars: Bar[]) {
+    const p = this.palette();
+    return {
+      empty: !bars.some((b) => b.value > 0),
+      labels: bars.map((b) => b.label),
+      datasets: [
+        {
+          label: this.translate.instant('analytics.chart.spend'),
+          data: bars.map((b) => b.value),
+          backgroundColor: p.bar,
+          borderRadius: 6,
+          maxBarThickness: 44,
+        },
+      ],
+    };
+  }
+
+  protected readonly monthData = computed(() => this.moneyBarData(this.monthBars()));
+  protected readonly brandData = computed(() => this.moneyBarData(this.brandBars()));
+  protected readonly platformData = computed(() => this.moneyBarData(this.platformBars()));
+  protected readonly categoryData = computed(() => this.moneyBarData(this.categoryBars()));
+  protected readonly cashbackData = computed(() => this.moneyBarData(this.cashbackBars()));
+
+  /** The four horizontal breakdown charts, driven from the template. */
+  protected readonly breakdowns = computed(() => [
+    { title: 'analytics.byBrand', data: this.brandData() },
+    { title: 'analytics.byPlatform', data: this.platformData() },
+    { title: 'analytics.byCategory', data: this.categoryData() },
+    { title: 'analytics.byCashbackStatus', data: this.cashbackData() },
+  ]);
+
+  protected readonly histogramData = computed(() => {
+    const p = this.palette();
+    const bars = this.histogramBars();
+    return {
+      empty: !bars.length,
+      labels: bars.map((b) => b.label),
+      datasets: [
+        {
+          label: this.translate.instant('analytics.chart.count'),
+          data: bars.map((b) => b.value),
+          backgroundColor: p.barSoft,
+          borderRadius: 6,
+        },
+      ],
+    };
+  });
+
+  // ── Chart options ───────────────────────────────────────────────────────────
+  /** Base bar options; `horizontal` swaps the value axis and money-formats it. */
+  private moneyBarOptions(horizontal: boolean) {
+    const p = this.palette();
+    const valueTick = { color: p.muted, callback: (v: unknown) => this.money(Number(v)) };
+    const labelTick = { color: p.muted, autoSkip: false as const };
+    return {
+      indexAxis: horizontal ? ('y' as const) : ('x' as const),
+      maintainAspectRatio: false,
+      animation: false as const,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx: { parsed: { x: number; y: number } }) =>
+              this.money(horizontal ? ctx.parsed.x : ctx.parsed.y),
+          },
+        },
+      },
+      scales: {
+        x: {
+          ticks: horizontal ? valueTick : labelTick,
+          grid: { color: horizontal ? p.grid : 'transparent' },
+        },
+        y: {
+          ticks: horizontal ? labelTick : valueTick,
+          grid: { color: horizontal ? 'transparent' : p.grid },
+        },
+      },
+    };
+  }
+
+  protected readonly verticalMoneyOptions = computed(() => this.moneyBarOptions(false));
+  protected readonly horizontalMoneyOptions = computed(() => this.moneyBarOptions(true));
+
+  protected readonly histogramOptions = computed(() => {
+    const p = this.palette();
+    return {
+      maintainAspectRatio: false,
+      animation: false as const,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: p.muted }, grid: { color: 'transparent' } },
+        y: { ticks: { color: p.muted, precision: 0 }, grid: { color: p.grid }, beginAtZero: true },
+      },
+    };
+  });
+
+  // ── Concentration (Pareto) ──────────────────────────────────────────────────
   protected setConcentrationDim(dim: ConcentrationDim): void {
     this.concentrationDim.set(dim);
   }
 
-  private concentrationSlices(): { slices: PurchasesConcentrationSlice[]; total: number } {
+  private readonly paretoPoints = computed<ParetoPoint[]>(() => {
     const conc = this.concentrations()[this.concentrationDim()];
     const cur = this.currency();
     const entry = (conc?.byCurrency ?? []).find((c) => c.currency === cur) ?? conc?.byCurrency?.[0];
-    return { slices: entry?.slices ?? [], total: entry?.totalSpentCents ?? 0 };
-  }
-
-  /** Pareto points: descending bars with a cumulative-share polyline overlay. */
-  readonly paretoPoints = computed<ParetoPoint[]>(() => {
-    const { slices, total } = this.concentrationSlices();
+    const slices: PurchasesConcentrationSlice[] = entry?.slices ?? [];
+    const total = entry?.totalSpentCents ?? 0;
     if (!slices.length || total <= 0) {
       return [];
     }
-    const max = Math.max(1, ...slices.map((s) => s.totalSpentCents ?? 0));
-    const n = slices.length;
     let cum = 0;
-    return slices.map((s, i) => {
-      const value = s.totalSpentCents ?? 0;
-      cum += value;
-      const cumPct = Math.round((cum / total) * 100);
+    return slices.map((s) => {
+      cum += s.totalSpentCents ?? 0;
       return {
         label: s.label || s.key || '—',
-        value,
-        barPct: Math.round((value / max) * 100),
-        cumPct,
-        // Point coordinates for the cumulative polyline (viewBox 0 0 100 100).
-        x: n === 1 ? 50 : (i / (n - 1)) * 100,
-        y: 100 - cumPct,
+        value: s.totalSpentCents ?? 0,
+        cumPct: Math.round((cum / total) * 100),
       };
     });
   });
 
-  readonly paretoPolyline = computed(() =>
-    this.paretoPoints()
-      .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-      .join(' '),
-  );
+  protected readonly hasPareto = computed(() => this.paretoPoints().length > 0);
 
-  protected hasBars(bars: Bar[]): boolean {
-    return bars.some((b) => b.value > 0);
-  }
+  protected readonly paretoData = computed(() => {
+    const p = this.palette();
+    const pts = this.paretoPoints();
+    return {
+      labels: pts.map((x) => x.label),
+      datasets: [
+        {
+          type: 'bar' as const,
+          label: this.translate.instant('analytics.chart.spend'),
+          data: pts.map((x) => x.value),
+          backgroundColor: p.bar,
+          borderRadius: 6,
+          yAxisID: 'y',
+          order: 2,
+        },
+        {
+          type: 'line' as const,
+          label: this.translate.instant('analytics.concentration.cumulative'),
+          data: pts.map((x) => x.cumPct),
+          borderColor: p.primary,
+          backgroundColor: p.primary,
+          tension: 0.35,
+          pointRadius: 3,
+          fill: false,
+          yAxisID: 'y1',
+          order: 1,
+        },
+      ],
+    };
+  });
+
+  protected readonly paretoOptions = computed(() => {
+    const p = this.palette();
+    return {
+      maintainAspectRatio: false,
+      animation: false as const,
+      interaction: { intersect: false, mode: 'index' as const },
+      plugins: {
+        legend: { labels: { color: p.text } },
+        tooltip: {
+          callbacks: {
+            label: (ctx: { dataset: { yAxisID?: string }; parsed: { y: number } }) =>
+              ctx.dataset.yAxisID === 'y1' ? `${ctx.parsed.y}%` : this.money(ctx.parsed.y),
+          },
+        },
+      },
+      scales: {
+        x: { ticks: { color: p.muted }, grid: { color: 'transparent' } },
+        y: {
+          position: 'left' as const,
+          beginAtZero: true,
+          ticks: { color: p.muted, callback: (v: unknown) => this.money(Number(v)) },
+          grid: { color: p.grid },
+        },
+        y1: {
+          position: 'right' as const,
+          min: 0,
+          max: 100,
+          ticks: { color: p.muted, callback: (v: unknown) => `${v}%` },
+          grid: { drawOnChartArea: false },
+        },
+      },
+    };
+  });
 }

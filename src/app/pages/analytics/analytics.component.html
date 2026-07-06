@@ -4,6 +4,105 @@
     <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'analytics.subtitle' | translate }}</p>
   </header>
 
+  <!-- Filters (one state drives every chart on the page) -->
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="relative flex-1 min-w-[12rem]">
+      <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
+      <input
+        pInputText
+        pSize="small"
+        [formControl]="search"
+        [placeholder]="'purchases.searchPlaceholder' | translate"
+        class="w-full !pl-9" />
+    </span>
+    <p-multiselect
+      size="small"
+      [options]="vocab.statusOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [(ngModel)]="statusFilter"
+      (ngModelChange)="applyFilters()"
+      [placeholder]="'vocab.field.status' | translate"
+      styleClass="w-44" />
+    <p-multiselect
+      size="small"
+      [options]="vocab.cashbackStatusOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [(ngModel)]="cashbackStatusFilter"
+      (ngModelChange)="applyFilters()"
+      [placeholder]="'vocab.field.cashbackStatus' | translate"
+      styleClass="w-44" />
+    <p-button
+      [outlined]="true"
+      severity="secondary"
+      size="small"
+      icon="pi pi-filter"
+      [label]="'purchases.filters.title' | translate"
+      [badge]="activeFilterCount() > 0 ? (activeFilterCount() + '') : undefined"
+      (onClick)="showFilters.set(true)" />
+  </div>
+
+  <!-- Advanced filters drawer -->
+  <p-drawer
+    [visible]="showFilters()"
+    (visibleChange)="showFilters.set($event)"
+    position="right"
+    [header]="'purchases.filters.title' | translate"
+    styleClass="!w-[24rem] !max-w-full">
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.category' | translate }}</label>
+        <p-multiselect size="small" appendTo="body" [options]="refs.categories()" optionLabel="name" optionValue="id" [(ngModel)]="categoryFilter" (ngModelChange)="applyFilters()" [placeholder]="'common.all' | translate" styleClass="w-full" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.tags' | translate }}</label>
+        <p-multiselect size="small" appendTo="body" [options]="refs.tags()" optionLabel="name" optionValue="id" [(ngModel)]="tagFilter" (ngModelChange)="applyFilters()" [placeholder]="'common.all' | translate" styleClass="w-full" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.brand' | translate }}</label>
+        <p-select size="small" appendTo="body" [options]="refs.brands()" optionLabel="name" optionValue="id" [(ngModel)]="brandFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.platform' | translate }}</label>
+        <p-select size="small" appendTo="body" [options]="refs.platforms()" optionLabel="name" optionValue="id" [(ngModel)]="platformFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.broker' | translate }}</label>
+        <p-select size="small" appendTo="body" [options]="refs.brokers()" optionLabel="name" optionValue="id" [(ngModel)]="brokerFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.dateFrom' | translate }}</label>
+          <p-datepicker appendTo="body" [(ngModel)]="dateFrom" (ngModelChange)="applyFilters()" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.dateTo' | translate }}</label>
+          <p-datepicker appendTo="body" [(ngModel)]="dateTo" (ngModelChange)="applyFilters()" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.minPrice' | translate }}</label>
+          <p-inputnumber [(ngModel)]="minPrice" (ngModelChange)="applyFilters()" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.maxPrice' | translate }}</label>
+          <p-inputnumber [(ngModel)]="maxPrice" (ngModelChange)="applyFilters()" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        </div>
+      </div>
+      <label class="flex items-center gap-2 text-sm">
+        <p-checkbox [(ngModel)]="refundedOnly" (ngModelChange)="applyFilters()" [binary]="true" />
+        {{ 'purchases.filters.refunded' | translate }}
+      </label>
+
+      <div class="flex items-center justify-between gap-2 border-t border-surface-200 dark:border-surface-800 pt-4 mt-2">
+        <p-button [text]="true" severity="secondary" size="small" icon="pi pi-times" [label]="'purchases.filters.clear' | translate" (onClick)="clearFilters()" />
+        <p-button size="small" icon="pi pi-check" [label]="'common.close' | translate" (onClick)="showFilters.set(false)" />
+      </div>
+    </div>
+  </p-drawer>
+
   @if (loading()) {
     <div class="flex justify-center py-16">
       <p-progressspinner strokeWidth="4" [style]="{ width: '2.5rem', height: '2.5rem' }" />
@@ -50,17 +149,8 @@
     <!-- Spend by month (vertical bars) -->
     <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-4">
       <h2 class="text-sm font-semibold m-0">{{ 'analytics.byMonth' | translate }}</h2>
-      @if (hasBars(monthBars())) {
-        <div class="flex items-end gap-2 h-40">
-          @for (b of monthBars(); track b.label) {
-            <div class="flex-1 flex flex-col items-center gap-1 min-w-0">
-              <div class="w-full flex items-end justify-center h-full">
-                <div class="w-full max-w-[2.5rem] rounded-t bg-primary-500/80 hover:bg-primary-500 transition-colors" [style.height.%]="b.pct" [title]="b.value / 100"></div>
-              </div>
-              <span class="text-[10px] text-surface-500 truncate w-full text-center">{{ b.label }}</span>
-            </div>
-          }
-        </div>
+      @if (!monthData().empty) {
+        <div class="relative h-64"><p-chart type="bar" [data]="monthData()" [options]="verticalMoneyOptions()" /></div>
       } @else {
         <p class="text-sm text-surface-500 m-0">{{ 'analytics.empty' | translate }}</p>
       }
@@ -68,28 +158,11 @@
 
     <!-- Breakdowns (horizontal bars) -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      @for (section of [
-        { title: 'analytics.byBrand', bars: brandBars() },
-        { title: 'analytics.byPlatform', bars: platformBars() },
-        { title: 'analytics.byCategory', bars: categoryBars() },
-        { title: 'analytics.byCashbackStatus', bars: cashbackBars() }
-      ]; track section.title) {
+      @for (section of breakdowns(); track section.title) {
         <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
           <h2 class="text-sm font-semibold m-0">{{ section.title | translate }}</h2>
-          @if (hasBars(section.bars)) {
-            <div class="flex flex-col gap-2">
-              @for (b of section.bars; track b.label) {
-                <div class="flex flex-col gap-1">
-                  <div class="flex items-center justify-between text-xs">
-                    <span class="text-surface-600 dark:text-surface-300 truncate">{{ b.label }}</span>
-                    <span class="text-surface-500 shrink-0 ml-2">{{ b.value | money: currency() }}</span>
-                  </div>
-                  <div class="h-2 rounded-full bg-surface-100 dark:bg-surface-800 overflow-hidden">
-                    <div class="h-full rounded-full bg-primary-500/80" [style.width.%]="b.pct"></div>
-                  </div>
-                </div>
-              }
-            </div>
+          @if (!section.data.empty) {
+            <div class="relative h-56"><p-chart type="bar" [data]="section.data" [options]="horizontalMoneyOptions()" /></div>
           } @else {
             <p class="text-sm text-surface-500 m-0">{{ 'analytics.empty' | translate }}</p>
           }
@@ -100,23 +173,14 @@
     <!-- Price histogram -->
     <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-4">
       <h2 class="text-sm font-semibold m-0">{{ 'analytics.histogram' | translate }}</h2>
-      @if (histogramBars().length) {
-        <div class="flex items-end gap-1.5 h-40">
-          @for (b of histogramBars(); track b.label) {
-            <div class="flex-1 flex flex-col items-center gap-1 min-w-0">
-              <div class="w-full flex items-end justify-center h-full">
-                <div class="w-full rounded-t bg-primary-500/70" [style.height.%]="b.pct" [title]="b.value"></div>
-              </div>
-              <span class="text-[10px] text-surface-500 truncate w-full text-center">{{ b.label }}</span>
-            </div>
-          }
-        </div>
+      @if (!histogramData().empty) {
+        <div class="relative h-64"><p-chart type="bar" [data]="histogramData()" [options]="histogramOptions()" /></div>
       } @else {
         <p class="text-sm text-surface-500 m-0">{{ 'analytics.empty' | translate }}</p>
       }
     </section>
 
-    <!-- Concentration (Pareto) -->
+    <!-- Concentration (Pareto: bars + cumulative line) -->
     <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-sm font-semibold m-0">{{ 'analytics.concentration.title' | translate }}</h2>
@@ -133,37 +197,8 @@
         </div>
       </div>
 
-      @if (paretoPoints().length) {
-        <div class="flex flex-col lg:flex-row gap-6">
-          <!-- Bars + cumulative line -->
-          <div class="relative flex-1">
-            <div class="flex items-end gap-2 h-48">
-              @for (p of paretoPoints(); track p.label) {
-                <div class="flex-1 flex flex-col items-center justify-end h-full min-w-0">
-                  <div class="w-full max-w-[3rem] rounded-t bg-primary-500/70" [style.height.%]="p.barPct"></div>
-                </div>
-              }
-            </div>
-            <!-- Cumulative polyline overlay -->
-            <svg class="absolute inset-0 w-full h-48 pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
-              <polyline
-                [attr.points]="paretoPolyline()"
-                fill="none"
-                stroke="var(--p-primary-color, #6366f1)"
-                stroke-width="1"
-                vector-effect="non-scaling-stroke" />
-            </svg>
-          </div>
-          <!-- Legend -->
-          <ul class="flex flex-col gap-2 lg:w-64 text-sm">
-            @for (p of paretoPoints(); track p.label) {
-              <li class="flex items-center justify-between gap-2">
-                <span class="truncate text-surface-600 dark:text-surface-300">{{ p.label }}</span>
-                <span class="shrink-0 text-surface-500">{{ p.value | money: currency() }} · {{ p.cumPct }}%</span>
-              </li>
-            }
-          </ul>
-        </div>
+      @if (hasPareto()) {
+        <div class="relative h-72"><p-chart type="bar" [data]="paretoData()" [options]="paretoOptions()" /></div>
       } @else {
         <p class="text-sm text-surface-500 m-0">{{ 'analytics.empty' | translate }}</p>
       }

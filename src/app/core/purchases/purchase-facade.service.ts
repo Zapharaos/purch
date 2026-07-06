@@ -3,13 +3,21 @@ import { HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import {
+  PurchasesBreakdown,
   PurchasesConcentration,
   PurchasesListResult,
   PurchasesService,
   PurchasesStats,
 } from '@core/api';
 
-import { exportArgs, listArgs, PurchaseQuery, statsArgs } from './purchase-query';
+import {
+  breakdownArgs,
+  concentrationArgs,
+  exportArgs,
+  listArgs,
+  PurchaseQuery,
+  statsArgs,
+} from './purchase-query';
 
 export type ExportFormat = 'csv' | 'xlsx';
 export type ExportMode = 'purchases' | 'items';
@@ -36,16 +44,42 @@ export class PurchaseFacade {
     return this.purchases.getPurchaseStats(...statsArgs(q));
   }
 
-  concentrationByBrand(topN?: number): Observable<PurchasesConcentration> {
-    return this.purchases.getPurchaseConcentrationByBrand(topN);
+  // ── Breakdowns & histogram (same filter set as stats) ──────────────────────
+  statsByMonth(q: PurchaseQuery): Observable<PurchasesBreakdown> {
+    return this.purchases.getPurchaseStatsByMonth(...breakdownArgs(q));
   }
 
-  concentrationByBroker(topN?: number): Observable<PurchasesConcentration> {
-    return this.purchases.getPurchaseConcentrationByBroker(topN);
+  statsByBrand(q: PurchaseQuery): Observable<PurchasesBreakdown> {
+    return this.purchases.getPurchaseStatsByBrand(...breakdownArgs(q));
   }
 
-  concentrationByCategory(topN?: number): Observable<PurchasesConcentration> {
-    return this.purchases.getPurchaseConcentrationByCategory(topN);
+  statsByPlatform(q: PurchaseQuery): Observable<PurchasesBreakdown> {
+    return this.purchases.getPurchaseStatsByPlatform(...breakdownArgs(q));
+  }
+
+  statsByCategory(q: PurchaseQuery): Observable<PurchasesBreakdown> {
+    return this.purchases.getPurchaseStatsByCategory(...breakdownArgs(q));
+  }
+
+  statsByCashbackStatus(q: PurchaseQuery): Observable<PurchasesBreakdown> {
+    return this.purchases.getPurchaseStatsByCashbackStatus(...breakdownArgs(q));
+  }
+
+  statsHistogram(q: PurchaseQuery): Observable<PurchasesBreakdown> {
+    return this.purchases.getPurchaseStatsHistogram(...breakdownArgs(q));
+  }
+
+  // ── Concentration (Pareto): filters + topN ─────────────────────────────────
+  concentrationByBrand(q: PurchaseQuery, topN?: number): Observable<PurchasesConcentration> {
+    return this.purchases.getPurchaseConcentrationByBrand(...concentrationArgs(q, topN));
+  }
+
+  concentrationByBroker(q: PurchaseQuery, topN?: number): Observable<PurchasesConcentration> {
+    return this.purchases.getPurchaseConcentrationByBroker(...concentrationArgs(q, topN));
+  }
+
+  concentrationByCategory(q: PurchaseQuery, topN?: number): Observable<PurchasesConcentration> {
+    return this.purchases.getPurchaseConcentrationByCategory(...concentrationArgs(q, topN));
   }
 
   /**

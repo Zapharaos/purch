@@ -1030,14 +1030,27 @@ export class PurchasesService extends BaseService {
      * Per-currency top-N brands by spend plus an aggregated remainder. Accepts the same filters as the list endpoint.
      * @endpoint get /api/v1/user/purchases/stats/concentration/by-brand
      * @param topN number of top entries (default 5)
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseConcentrationByBrand(topN?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
-    public getPurchaseConcentrationByBrand(topN?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
-    public getPurchaseConcentrationByBrand(topN?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
-    public getPurchaseConcentrationByBrand(topN?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
+    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
+    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
+    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -1045,6 +1058,123 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'topN',
             <any>topN,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
             QueryParamStyle.Form,
             false,
         );
@@ -1099,14 +1229,27 @@ export class PurchasesService extends BaseService {
      * Per-currency top-N brokers by spend plus an aggregated remainder. Accepts the same filters as the list endpoint.
      * @endpoint get /api/v1/user/purchases/stats/concentration/by-broker
      * @param topN number of top entries (default 5)
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseConcentrationByBroker(topN?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
-    public getPurchaseConcentrationByBroker(topN?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
-    public getPurchaseConcentrationByBroker(topN?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
-    public getPurchaseConcentrationByBroker(topN?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
+    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
+    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
+    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -1114,6 +1257,123 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'topN',
             <any>topN,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
             QueryParamStyle.Form,
             false,
         );
@@ -1168,14 +1428,27 @@ export class PurchasesService extends BaseService {
      * Per-currency top-N categories (collections) by spend plus an aggregated remainder. Accepts the same filters as the list endpoint.
      * @endpoint get /api/v1/user/purchases/stats/concentration/by-category
      * @param topN number of top entries (default 5)
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseConcentrationByCategory(topN?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
-    public getPurchaseConcentrationByCategory(topN?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
-    public getPurchaseConcentrationByCategory(topN?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
-    public getPurchaseConcentrationByCategory(topN?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
+    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
+    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
+    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -1183,6 +1456,123 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'topN',
             <any>topN,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
             QueryParamStyle.Form,
             false,
         );
@@ -1425,14 +1815,146 @@ export class PurchasesService extends BaseService {
      * Purchase stats grouped by brand
      * Per-currency financial totals grouped by brand. Accepts the same filters as the list endpoint.
      * @endpoint get /api/v1/user/purchases/stats/by-brand
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByBrand(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByBrand(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByBrand(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByBrand(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -1467,6 +1989,7 @@ export class PurchasesService extends BaseService {
         return this.httpClient.request<PurchasesBreakdown>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
@@ -1481,14 +2004,146 @@ export class PurchasesService extends BaseService {
      * Purchase stats grouped by broker
      * Per-currency financial totals grouped by broker. Accepts the same filters as the list endpoint.
      * @endpoint get /api/v1/user/purchases/stats/by-broker
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByBroker(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByBroker(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByBroker(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByBroker(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -1523,6 +2178,7 @@ export class PurchasesService extends BaseService {
         return this.httpClient.request<PurchasesBreakdown>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
@@ -1537,14 +2193,146 @@ export class PurchasesService extends BaseService {
      * Purchase stats grouped by cashback status
      * Per-currency financial totals grouped by cashback status. Accepts the same filters as the list endpoint.
      * @endpoint get /api/v1/user/purchases/stats/by-cashback-status
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByCashbackStatus(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByCashbackStatus(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByCashbackStatus(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByCashbackStatus(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -1579,6 +2367,7 @@ export class PurchasesService extends BaseService {
         return this.httpClient.request<PurchasesBreakdown>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
@@ -1593,14 +2382,146 @@ export class PurchasesService extends BaseService {
      * Purchase stats grouped by category (collection)
      * Per-currency financial totals grouped by category. Each purchase belongs to at most one category, so totals do not double-count. Accepts the same filters as the list endpoint.
      * @endpoint get /api/v1/user/purchases/stats/by-category
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByCategory(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByCategory(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByCategory(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByCategory(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -1635,6 +2556,7 @@ export class PurchasesService extends BaseService {
         return this.httpClient.request<PurchasesBreakdown>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
@@ -1649,14 +2571,146 @@ export class PurchasesService extends BaseService {
      * Purchase stats grouped by month
      * Per-currency financial totals grouped by purchase month (YYYY-MM). Accepts the same filters as the list endpoint.
      * @endpoint get /api/v1/user/purchases/stats/by-month
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByMonth(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByMonth(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByMonth(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByMonth(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -1691,6 +2745,7 @@ export class PurchasesService extends BaseService {
         return this.httpClient.request<PurchasesBreakdown>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
@@ -1705,14 +2760,146 @@ export class PurchasesService extends BaseService {
      * Purchase stats grouped by platform
      * Per-currency financial totals grouped by platform. Accepts the same filters as the list endpoint.
      * @endpoint get /api/v1/user/purchases/stats/by-platform
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByPlatform(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByPlatform(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByPlatform(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByPlatform(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -1747,6 +2934,7 @@ export class PurchasesService extends BaseService {
         return this.httpClient.request<PurchasesBreakdown>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
@@ -1761,14 +2949,146 @@ export class PurchasesService extends BaseService {
      * Purchase amount distribution
      * Per-currency counts and totals bucketed into fixed price tiers. Accepts the same filters as the list endpoint.
      * @endpoint get /api/v1/user/purchases/stats/histogram
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsHistogram(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsHistogram(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsHistogram(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsHistogram(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -1803,6 +3123,7 @@ export class PurchasesService extends BaseService {
         return this.httpClient.request<PurchasesBreakdown>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

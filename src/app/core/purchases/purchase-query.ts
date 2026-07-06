@@ -56,6 +56,24 @@ export function statsArgs(q: PurchaseQuery) {
 }
 
 /**
+ * Argument tuple for the breakdown & histogram endpoints (`stats/by-*`,
+ * `stats/histogram`). They accept exactly the same filter set as the stats
+ * endpoint (pagination & sort ignored), in the same order.
+ */
+export function breakdownArgs(q: PurchaseQuery) {
+  return filterArgs(q);
+}
+
+/**
+ * Argument tuple for the concentration endpoints (`stats/concentration/by-*`):
+ * `topN` first, then the shared filters. `topN` adds to the filters, it does not
+ * replace them.
+ */
+export function concentrationArgs(q: PurchaseQuery, topN?: number) {
+  return [topN, ...filterArgs(q)] as const;
+}
+
+/**
  * Argument tuple for the export endpoint (format/mode/lang/sep, then filters +
  * sort; pagination is ignored server-side).
  */

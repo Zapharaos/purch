@@ -72,11 +72,13 @@ vérifiées dans le navigateur (auth réelle + backend `:3000`, zéro erreur con
 ## Décisions notables (tranchées comme flav-ui l'aurait fait)
 1. **Client OpenAPI** : déjà régénéré (présent dans `git status` au démarrage). Aucune édition
    manuelle sous `core/api/`. Tous les contrats en viennent.
-2. **Graphes analytics en SVG/CSS inline** au lieu de PrimeNG Chart : `chart.js` n'est pas
-   installé et **flav-ui ne l'utilise pas non plus**. Rendu maison (barres Tailwind + polyline
-   SVG pour le Pareto) → build vert sans nouvelle dépendance, DA cohérente. Si tu veux les
-   vrais `p-chart`, `npm i chart.js` puis remplacer les sections de
-   `analytics.component.html`.
+2. **Graphes analytics via PrimeNG `p-chart` (Chart.js).** ~~SVG/CSS inline~~ : migré. `chart.js`
+   (v4) est désormais une dépendance ; `analytics.component.ts` construit `data`/`options`
+   réactifs, thémés depuis les variables CSS Aura (`--p-primary-color`, `--p-text-color`, …) donc
+   ils suivent le toggle clair/sombre. Bars verticales (mois), horizontales (breakdowns),
+   histogramme, et combo bar+ligne cumulée pour le Pareto. `animation: false` (dashboard) et
+   pattern conteneur `relative h-*` + `p-chart` en `position:absolute !important` (PrimeNG pose
+   `position:relative` en inline) pour éviter la boucle de resize de Chart.js.
 3. **Liste des achats en table** (p-table) plutôt qu'en cartes : données financières
    tabulaires, cohérent avec `pages/admin/users-list` existant. Pas de `purchase-card` séparé.
 4. **`broker` affiché « Cashbacker »** (FR & EN) — c'est le site de cashback (iGraal, Poulpeo…).
@@ -102,17 +104,24 @@ vérifiées dans le navigateur (auth réelle + backend `:3000`, zéro erreur con
   impossible tel quel. Seuls `getPurchaseStats` (bandeau) et `export` acceptent les filtres.
 - **Multi-devises en analytics** : les breakdowns/agrégats affichent la devise dominante (plus
   gros total dépensé). Les autres devises ne sont pas affichées séparément dans les graphes.
-- **Admin shared-references (merge/lock/rename)** : l'upload de logo utilisateur fonctionne
-  (page Références), mais les endpoints d'admin (`adminMergeSharedReferences`,
-  `adminSetSharedReferenceLocked`, `adminUpdateSharedReference`, …) n'ont **aucun écran**. Manque
-  restant : un écran admin sous `/admin/references/{kind}` (rename + merge des doublons + lock).
+- ~~**Admin shared-references (merge/lock/rename)**~~ : **livré**. Écran
+  `/admin/references/:kind` (`pages/admin/references/`), onglet **Références** dans l'admin gaté
+  par `admin.references.list` (nouveau bloc `PERM.references`). Par kind partagé : renommer,
+  verrouiller/déverrouiller, fusionner les doublons (repointe puis supprime la source),
+  supprimer, et gérer le logo (upload/remplacer/retirer) — via `adminUpdateSharedReference`,
+  `adminSetSharedReferenceLocked`, `adminMergeSharedReferences`, `adminDeleteSharedReference`,
+  `adminUpload/DeleteSharedReferenceLogo`. Le tableau affiche les compteurs d'usage
+  (`adminListSharedReferences`). Note : non vérifiable dans le navigateur avec le compte smoke
+  (non-admin → `adminGuard` redirige) ; gate = `npm run build`.
 - **Ajustements d'items** : éditables uniquement en lecture dans le détail ; pas de saisie
   dans le formulaire de création (types `itemIndex`/percent plus complexes). Items simples
   (label/qté/prix) éditables.
 - **Note de vérif** : un compte jetable `smoke+…@test.dev` a été créé dans le backend de dev
   local pendant la vérification (les achats de test ont été supprimés). Une référence partagée
   de test « MonShopTest » (marque) peut subsister dans le catalogue global — à supprimer via
-  l'admin.
+  l'admin. Idem pour les refs de test créées lors de la vérif des graphes (`ZZ Test Brand A/B`
+  marques, `ZZ Test Cashbacker A/B` cashbackers) : les achats de test ont été supprimés, mais
+  ces refs partagées restent — à nettoyer via le nouvel écran `/admin/references/{kind}`.
 
 ## Commandes
 - `npm run build` — gate final (vert).
