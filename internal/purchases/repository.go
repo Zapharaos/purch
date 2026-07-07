@@ -147,6 +147,17 @@ type Repository interface {
 	// SubscriptionCommitment projects the user's active subscriptions into a
 	// monthly recurring commitment, split by currency.
 	SubscriptionCommitment(userID uuid.UUID) (SubscriptionCommitment, error)
+
+	// --- FX (multi-currency base projection) ---
+
+	// ReprojectUser recomputes the frozen base-currency projection of every purchase
+	// owned by the user (and each purchase's refunds/resales), against the user's
+	// current base currency. Used after a base-currency change; best-effort per row.
+	ReprojectUser(userID uuid.UUID) error
+	// BackfillFX projects up to limit purchases that have never been projected
+	// (base_currency IS NULL), converting each amount at the historical rate of its own
+	// event date. Returns the number processed. Used by the startup backfill.
+	BackfillFX(limit int) (int, error)
 }
 
 var (

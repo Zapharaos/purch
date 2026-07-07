@@ -9,6 +9,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/database"
+	"github.com/Zapharaos/purch-backend/internal/fx"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/migrations"
 	"github.com/Zapharaos/purch-backend/migrations/seeds"
@@ -81,6 +82,10 @@ func initPostgresRepositories() {
 	users.ReplaceGlobals(users.NewPostgresRepository(db))
 	events.ReplaceGlobals(events.NewPostgresRepository(db))
 	mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db))
+
+	// FX rate service (must be set before the purchases repo, which reads fx.S() on
+	// every write to snapshot the base-currency projection).
+	fx.ReplaceGlobals(fx.NewServiceFromConfig(db))
 
 	// Purchases
 	purchases.ReplaceGlobals(purchases.NewPostgresRepository(db))

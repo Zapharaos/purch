@@ -13,6 +13,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"go.uber.org/zap"
 )
 
 const (
@@ -105,6 +106,15 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 	id := uuid.New()
 	now := utils.GetNowTZ()
 
+	// Resolve the purchase's FX rate (currency -> user base) at purchased_at BEFORE
+	// opening the tx, since resolution may hit the network. The purchase's own amounts
+	// and the create-time shorthand refund share this purchased_at rate. When FX is off
+	// we leave conv zero-valued so base columns stay NULL (picked up by a later backfill).
+	var conv fxConversion
+	if fxEnabled() {
+		conv = resolveConversion(input.PurchasedAt, input.Currency, r.baseCurrencyFor(userID))
+	}
+
 	tx, err := r.conn.BeginTx(context.Background(), nil)
 	if err != nil {
 		return uuid.Nil, err
@@ -140,13 +150,24 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 		return uuid.Nil, err
 	}
 
+	// Freeze the base-currency projection of the purchase's own amounts (must run
+	// after recomputeCachedTotals, which sets the final price/retail cents). Skipped
+	// entirely when FX is off, leaving base columns NULL for a later backfill.
+	if fxEnabled() {
+		if err := applyPurchaseFXSnapshot(tx, id, conv); err != nil {
+			return uuid.Nil, err
+		}
+	}
+
 	// Shorthand: a positive RefundedCents on create becomes a single purchase-level
-	// refund, keeping refunded_cents == SUM(purchase_refunds).
+	// refund, keeping refunded_cents == SUM(purchase_refunds). It shares the purchase's
+	// purchased_at FX rate.
 	if input.RefundedCents > 0 {
 		if _, err := tx.Exec(
-			`INSERT INTO `+refundTable+` (id, purchase_id, user_id, amount_cents)
-			 VALUES ($1,$2,$3,$4)`,
-			uuid.New(), id, userID, input.RefundedCents,
+			`INSERT INTO `+refundTable+` (id, purchase_id, user_id, amount_cents, refunded_at, amount_base_cents, fx_rate)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+			uuid.New(), id, userID, input.RefundedCents, input.PurchasedAt,
+			conv.centsNullable(input.RefundedCents), conv.rateNullable(),
 		); err != nil {
 			return uuid.Nil, err
 		}
@@ -469,7 +490,23 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 		}
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	// Re-freeze the base-currency projection when an FX-relevant field changed:
+	// currency or purchased_at move every rate, cashback changes the cashback base,
+	// and a new item breakdown changes price/retail. Refunds/resales are re-projected
+	// too (their currency basis follows the purchase). Best-effort: the write is
+	// already committed, so a projection failure is logged, not surfaced.
+	if fxEnabled() && (patch.Currency.Present || patch.PurchasedAt.Present ||
+		patch.CashbackCents.Present || patch.Items.Present) {
+		if err := r.reprojectPurchase(id); err != nil {
+			zap.L().Warn("fx: failed to re-project purchase after patch",
+				zap.String("purchase_id", id.String()), zap.Error(err))
+		}
+	}
+	return nil
 }
 
 // Delete soft-deletes a purchase by setting deleted_at.
@@ -494,19 +531,41 @@ func (r *PostgresRepository) Delete(userID, id uuid.UUID) error {
 	return nil
 }
 
+// baseSumCols are the base-currency aggregate columns appended (in this order) after
+// the per-currency sums in Stats/Breakdown/AmountHistogram. They sum the frozen base
+// projections (NULL-safe) and count converted vs missing (un-projected) purchases.
+var baseSumCols = []string{
+	"COALESCE(SUM(price_base_cents), 0)",
+	"COALESCE(SUM(retail_base_cents), 0)",
+	"COALESCE(SUM(cashback_base_cents), 0)",
+	"COALESCE(SUM(refunded_base_cents), 0)",
+	"COALESCE(SUM(resale_proceeds_base_cents), 0)",
+	"COALESCE(SUM(CASE WHEN price_base_cents IS NOT NULL THEN 1 ELSE 0 END), 0)",
+	"COALESCE(SUM(CASE WHEN price_base_cents IS NULL THEN 1 ELSE 0 END), 0)",
+}
+
+// baseScanTargets returns the Scan destinations for baseSumCols, filling bc.
+func baseScanTargets(bc *baseContribution) []interface{} {
+	return []interface{}{
+		&bc.spent, &bc.retail, &bc.cashback, &bc.refunded, &bc.resale,
+		&bc.converted, &bc.missing,
+	}
+}
+
 // Stats returns aggregated financial totals over the filtered set.
 func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, error) {
 	conds := filter.conditions(userID)
+	cols := append([]string{
+		"currency",
+		"count(*)",
+		"COALESCE(SUM(price_cents), 0)",
+		"COALESCE(SUM(retail_price_cents), 0)",
+		"COALESCE(SUM(cashback_cents), 0)",
+		"COALESCE(SUM(refunded_cents), 0)",
+		"COALESCE(SUM(resale_proceeds_cents), 0)",
+	}, baseSumCols...)
 	rows, err := dbutils.NewStatement(r.conn).
-		Select(
-			"currency",
-			"count(*)",
-			"COALESCE(SUM(price_cents), 0)",
-			"COALESCE(SUM(retail_price_cents), 0)",
-			"COALESCE(SUM(cashback_cents), 0)",
-			"COALESCE(SUM(refunded_cents), 0)",
-			"COALESCE(SUM(resale_proceeds_cents), 0)",
-		).
+		Select(cols...).
 		From(table).
 		Where(conds).
 		GroupBy("currency").
@@ -517,18 +576,32 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 	}
 	defer rows.Close()
 
+	withBase := fxEnabled()
 	stats := Stats{ByCurrency: []CurrencyStats{}}
+	var base BaseStats
 	for rows.Next() {
 		var c CurrencyStats
-		if err := rows.Scan(&c.Currency, &c.Count, &c.TotalSpentCents, &c.TotalRetailCents,
-			&c.TotalCashbackCents, &c.TotalRefundedCents, &c.TotalResaleProceedsCents); err != nil {
+		var bc baseContribution
+		dest := append([]interface{}{&c.Currency, &c.Count, &c.TotalSpentCents, &c.TotalRetailCents,
+			&c.TotalCashbackCents, &c.TotalRefundedCents, &c.TotalResaleProceedsCents}, baseScanTargets(&bc)...)
+		if err := rows.Scan(dest...); err != nil {
 			return Stats{}, err
 		}
 		c.finalize()
 		stats.Count += c.Count
 		stats.ByCurrency = append(stats.ByCurrency, c)
+		base.add(bc)
 	}
-	return stats, rows.Err()
+	if err := rows.Err(); err != nil {
+		return Stats{}, err
+	}
+	if withBase {
+		base.Currency = r.baseCurrencyFor(userID)
+		base.finalize()
+		stats.BaseCurrency = base.Currency
+		stats.Base = &base
+	}
+	return stats, nil
 }
 
 // breakdownKeyExpr maps a dimension to the SQL expression producing its group key
@@ -567,17 +640,18 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 	}
 
 	conds := filter.conditions(userID)
+	cols := append([]string{
+		keyExpr + " AS bkey",
+		"currency",
+		"count(*)",
+		"COALESCE(SUM(price_cents), 0)",
+		"COALESCE(SUM(retail_price_cents), 0)",
+		"COALESCE(SUM(cashback_cents), 0)",
+		"COALESCE(SUM(refunded_cents), 0)",
+		"COALESCE(SUM(resale_proceeds_cents), 0)",
+	}, baseSumCols...)
 	rows, err := dbutils.NewStatement(r.conn).
-		Select(
-			keyExpr+" AS bkey",
-			"currency",
-			"count(*)",
-			"COALESCE(SUM(price_cents), 0)",
-			"COALESCE(SUM(retail_price_cents), 0)",
-			"COALESCE(SUM(cashback_cents), 0)",
-			"COALESCE(SUM(refunded_cents), 0)",
-			"COALESCE(SUM(resale_proceeds_cents), 0)",
-		).
+		Select(cols...).
 		From(table).
 		Where(conds).
 		GroupBy("bkey", "currency").
@@ -588,20 +662,26 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 	}
 	defer rows.Close()
 
+	withBase := fxEnabled()
 	b := Breakdown{Dimension: string(dim), Buckets: []BreakdownBucket{}}
 	idx := map[string]int{} // bucket key -> position in b.Buckets
 	for rows.Next() {
 		var key sql.NullString
 		var c CurrencyStats
-		if err := rows.Scan(&key, &c.Currency, &c.Count, &c.TotalSpentCents,
+		var bc baseContribution
+		dest := append([]interface{}{&key, &c.Currency, &c.Count, &c.TotalSpentCents,
 			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents,
-			&c.TotalResaleProceedsCents); err != nil {
+			&c.TotalResaleProceedsCents}, baseScanTargets(&bc)...)
+		if err := rows.Scan(dest...); err != nil {
 			return Breakdown{}, err
 		}
-		accumulateBucket(&b, idx, key.String, c) // "" key when the grouping column is NULL
+		accumulateBucket(&b, idx, key.String, c, bc, withBase) // "" key when the grouping column is NULL
 	}
 	if err := rows.Err(); err != nil {
 		return Breakdown{}, err
+	}
+	if withBase {
+		finalizeBreakdownBase(&b, r.baseCurrencyFor(userID))
 	}
 
 	if src, ok := breakdownRefSource[dim]; ok {
@@ -614,8 +694,10 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 
 // accumulateBucket appends a scanned per-currency row to the bucket identified by
 // key, finalizing its derived fields and creating the bucket (preserving row order)
-// on first sight. Shared by Breakdown and AmountHistogram.
-func accumulateBucket(b *Breakdown, idx map[string]int, key string, c CurrencyStats) {
+// on first sight. When withBase is set it also folds the row's base-currency
+// contribution into the bucket's unified Base total. Shared by Breakdown and
+// AmountHistogram.
+func accumulateBucket(b *Breakdown, idx map[string]int, key string, c CurrencyStats, bc baseContribution, withBase bool) {
 	c.finalize()
 	i, seen := idx[key]
 	if !seen {
@@ -625,6 +707,23 @@ func accumulateBucket(b *Breakdown, idx map[string]int, key string, c CurrencySt
 	}
 	b.Buckets[i].ByCurrency = append(b.Buckets[i].ByCurrency, c)
 	b.Buckets[i].Count += c.Count
+	if withBase {
+		if b.Buckets[i].Base == nil {
+			b.Buckets[i].Base = &BaseStats{}
+		}
+		b.Buckets[i].Base.add(bc)
+	}
+}
+
+// finalizeBreakdownBase stamps the base currency code and finalizes the derived base
+// totals of every bucket that accumulated one.
+func finalizeBreakdownBase(b *Breakdown, baseCurrency string) {
+	for i := range b.Buckets {
+		if b.Buckets[i].Base != nil {
+			b.Buckets[i].Base.Currency = baseCurrency
+			b.Buckets[i].Base.finalize()
+		}
+	}
 }
 
 // amountTiers defines the price histogram buckets (in cents). Each tier matches
@@ -660,17 +759,18 @@ func amountTierCase() string {
 // with Dimension "amountRange"; bucket keys are the tier labels, in ascending order.
 func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter) (Breakdown, error) {
 	conds := filter.conditions(userID)
+	cols := append([]string{
+		amountTierCase() + " AS tier",
+		"currency",
+		"count(*)",
+		"COALESCE(SUM(price_cents), 0)",
+		"COALESCE(SUM(retail_price_cents), 0)",
+		"COALESCE(SUM(cashback_cents), 0)",
+		"COALESCE(SUM(refunded_cents), 0)",
+		"COALESCE(SUM(resale_proceeds_cents), 0)",
+	}, baseSumCols...)
 	rows, err := dbutils.NewStatement(r.conn).
-		Select(
-			amountTierCase()+" AS tier",
-			"currency",
-			"count(*)",
-			"COALESCE(SUM(price_cents), 0)",
-			"COALESCE(SUM(retail_price_cents), 0)",
-			"COALESCE(SUM(cashback_cents), 0)",
-			"COALESCE(SUM(refunded_cents), 0)",
-			"COALESCE(SUM(resale_proceeds_cents), 0)",
-		).
+		Select(cols...).
 		From(table).
 		Where(conds).
 		GroupBy("tier", "currency").
@@ -681,23 +781,32 @@ func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter
 	}
 	defer rows.Close()
 
+	withBase := fxEnabled()
 	b := Breakdown{Dimension: "amountRange", Buckets: []BreakdownBucket{}}
 	idx := map[string]int{}
 	for rows.Next() {
 		var tier int
 		var c CurrencyStats
-		if err := rows.Scan(&tier, &c.Currency, &c.Count, &c.TotalSpentCents,
+		var bc baseContribution
+		dest := append([]interface{}{&tier, &c.Currency, &c.Count, &c.TotalSpentCents,
 			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents,
-			&c.TotalResaleProceedsCents); err != nil {
+			&c.TotalResaleProceedsCents}, baseScanTargets(&bc)...)
+		if err := rows.Scan(dest...); err != nil {
 			return Breakdown{}, err
 		}
 		label := "?"
 		if tier >= 0 && tier < len(amountTiers) {
 			label = amountTiers[tier].Label
 		}
-		accumulateBucket(&b, idx, label, c)
+		accumulateBucket(&b, idx, label, c, bc, withBase)
 	}
-	return b, rows.Err()
+	if err := rows.Err(); err != nil {
+		return Breakdown{}, err
+	}
+	if withBase {
+		finalizeBreakdownBase(&b, r.baseCurrencyFor(userID))
+	}
+	return b, nil
 }
 
 // Concentration returns a per-currency Pareto view of spending along a
@@ -1372,6 +1481,19 @@ func (r *PostgresRepository) ListPendingAttachments(limit uint64) ([]Attachment,
 // checking the purchase is owned by the user and (when scoped) the item belongs
 // to it.
 func (r *PostgresRepository) CreateRefund(refund PurchaseRefund) error {
+	if refund.ID == uuid.Nil {
+		refund.ID = uuid.New()
+	}
+	if refund.RefundedAt.IsZero() {
+		now := utils.GetNowTZ()
+		refund.RefundedAt = utils.NewDate(now.Year(), now.Month(), now.Day())
+	}
+
+	// Resolve the refund's FX rate at its OWN date (refunded_at) before the tx.
+	// A best-effort currency read; if the purchase is missing/foreign the tx's
+	// ownership check below returns the proper error.
+	conv := r.eventConversion(refund.PurchaseID, refund.UserID, refund.RefundedAt)
+
 	tx, err := r.conn.BeginTx(context.Background(), nil)
 	if err != nil {
 		return err
@@ -1402,18 +1524,12 @@ func (r *PostgresRepository) CreateRefund(refund PurchaseRefund) error {
 		}
 	}
 
-	if refund.ID == uuid.Nil {
-		refund.ID = uuid.New()
-	}
-	if refund.RefundedAt.IsZero() {
-		now := utils.GetNowTZ()
-		refund.RefundedAt = utils.NewDate(now.Year(), now.Month(), now.Day())
-	}
 	if _, err := tx.Exec(
-		`INSERT INTO `+refundTable+` (id, purchase_id, user_id, item_id, amount_cents, refunded_at, note)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+		`INSERT INTO `+refundTable+` (id, purchase_id, user_id, item_id, amount_cents, refunded_at, note, amount_base_cents, fx_rate)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
 		refund.ID, refund.PurchaseID, refund.UserID, refund.ItemID,
 		refund.AmountCents, refund.RefundedAt, refund.Note,
+		conv.centsNullable(refund.AmountCents), conv.rateNullable(),
 	); err != nil {
 		return err
 	}
@@ -1465,12 +1581,16 @@ func (r *PostgresRepository) DeleteRefund(userID, refundID uuid.UUID) (uuid.UUID
 }
 
 // recomputeRefundedTotal refreshes the cached refunded_cents column from the sum
-// of a purchase's refunds.
+// of a purchase's refunds, and likewise the frozen base-currency sum
+// (refunded_base_cents = Σ amount_base_cents). The base sum is NULL when no refund
+// carries a base projection (FX off, or every refund fx_missing); refunds without a
+// base value are simply ignored by SUM, matching how they are excluded from base totals.
 func recomputeRefundedTotal(tx *sql.Tx, purchaseID uuid.UUID) error {
 	_, err := tx.Exec(
-		`UPDATE `+table+` SET refunded_cents = (
-			SELECT COALESCE(SUM(amount_cents), 0) FROM `+refundTable+` WHERE purchase_id=$1
-		) WHERE id=$1`,
+		`UPDATE `+table+` SET
+			refunded_cents = (SELECT COALESCE(SUM(amount_cents), 0) FROM `+refundTable+` WHERE purchase_id=$1),
+			refunded_base_cents = (SELECT SUM(amount_base_cents) FROM `+refundTable+` WHERE purchase_id=$1)
+		 WHERE id=$1`,
 		purchaseID,
 	)
 	return err
@@ -1482,6 +1602,19 @@ func recomputeRefundedTotal(tx *sql.Tx, purchaseID uuid.UUID) error {
 // after checking the purchase is owned by the user and (when scoped) the item
 // belongs to it. Mirrors CreateRefund.
 func (r *PostgresRepository) CreateResale(resale PurchaseResale) error {
+	if resale.ID == uuid.Nil {
+		resale.ID = uuid.New()
+	}
+	if resale.SoldAt.IsZero() {
+		now := utils.GetNowTZ()
+		resale.SoldAt = utils.NewDate(now.Year(), now.Month(), now.Day())
+	}
+
+	// Resolve the resale's FX rate at its OWN date (sold_at) before the tx. The net
+	// proceeds (amount − commission − fees) are what gets projected into the base.
+	netProceeds := resale.AmountCents - resale.CommissionCents - resale.FeesCents
+	conv := r.eventConversion(resale.PurchaseID, resale.UserID, resale.SoldAt)
+
 	tx, err := r.conn.BeginTx(context.Background(), nil)
 	if err != nil {
 		return err
@@ -1512,18 +1645,12 @@ func (r *PostgresRepository) CreateResale(resale PurchaseResale) error {
 		}
 	}
 
-	if resale.ID == uuid.Nil {
-		resale.ID = uuid.New()
-	}
-	if resale.SoldAt.IsZero() {
-		now := utils.GetNowTZ()
-		resale.SoldAt = utils.NewDate(now.Year(), now.Month(), now.Day())
-	}
 	if _, err := tx.Exec(
-		`INSERT INTO `+resaleTable+` (id, purchase_id, user_id, item_id, amount_cents, commission_cents, fees_cents, sold_at, note)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		`INSERT INTO `+resaleTable+` (id, purchase_id, user_id, item_id, amount_cents, commission_cents, fees_cents, sold_at, note, net_proceeds_base_cents, fx_rate)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
 		resale.ID, resale.PurchaseID, resale.UserID, resale.ItemID,
 		resale.AmountCents, resale.CommissionCents, resale.FeesCents, resale.SoldAt, resale.Note,
+		conv.centsNullable(netProceeds), conv.rateNullable(),
 	); err != nil {
 		return err
 	}
@@ -1582,13 +1709,19 @@ func (r *PostgresRepository) DeleteResale(userID, resaleID uuid.UUID) (uuid.UUID
 }
 
 // recomputeResaleTotal refreshes the cached resale_proceeds_cents column from the
-// sum of net proceeds (amount − commission − fees) of a purchase's resales.
+// sum of net proceeds (amount − commission − fees) of a purchase's resales, and
+// likewise the frozen base-currency sum (resale_proceeds_base_cents = Σ
+// net_proceeds_base_cents). The base sum is NULL when no resale carries a base
+// projection.
 func recomputeResaleTotal(tx *sql.Tx, purchaseID uuid.UUID) error {
 	_, err := tx.Exec(
-		`UPDATE `+table+` SET resale_proceeds_cents = (
-			SELECT COALESCE(SUM(amount_cents - commission_cents - fees_cents), 0)
-			FROM `+resaleTable+` WHERE purchase_id=$1
-		) WHERE id=$1`,
+		`UPDATE `+table+` SET
+			resale_proceeds_cents = (
+				SELECT COALESCE(SUM(amount_cents - commission_cents - fees_cents), 0)
+				FROM `+resaleTable+` WHERE purchase_id=$1),
+			resale_proceeds_base_cents = (
+				SELECT SUM(net_proceeds_base_cents) FROM `+resaleTable+` WHERE purchase_id=$1)
+		 WHERE id=$1`,
 		purchaseID,
 	)
 	return err

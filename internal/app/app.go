@@ -6,6 +6,7 @@ import (
 
 	"github.com/Zapharaos/purch-backend/internal/auth/sso"
 	"github.com/Zapharaos/purch-backend/internal/database"
+	"github.com/Zapharaos/purch-backend/internal/fx"
 	"github.com/Zapharaos/purch-backend/internal/kvstore"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/storage"
@@ -74,6 +75,13 @@ func Init(version, buildDate string) {
 		// Background generation of purchases from due subscriptions.
 		if viper.GetBool("subscriptions.enabled") {
 			startSubscriptionGenerator()
+		}
+
+		// Multi-currency: backfill any un-projected purchases, then keep the current
+		// day's rates warm for the currency pairs in use.
+		if viper.GetBool("fx.enabled") {
+			startFXBackfill()
+			startExchangeRateRefresher()
 		}
 	}
 
@@ -160,6 +168,85 @@ func startSubscriptionGenerator() {
 	go func() {
 		run()
 		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for range ticker.C {
+			run()
+		}
+	}()
+}
+
+// startFXBackfill projects, in the background, any purchases that have never been
+// converted into their user's base currency (base_currency IS NULL) — e.g. rows that
+// predate this feature. Runs once at startup in batches until the backlog is drained.
+func startFXBackfill() {
+	go func() {
+		const batch = 500
+		total := 0
+		for {
+			n, err := purchases.R().BackfillFX(batch)
+			if err != nil {
+				zap.L().Warn("fx backfill: run failed", zap.Error(err))
+				return
+			}
+			total += n
+			if n < batch {
+				break
+			}
+		}
+		if total > 0 {
+			zap.L().Info("fx backfill: projected purchases into base currency", zap.Int("count", total))
+		}
+	}()
+}
+
+// startExchangeRateRefresher keeps the current day's rates warm for the currency
+// pairs actually in use (purchase currency -> the owner's base currency). It runs
+// once immediately and then on the configured interval. Historical dates are fetched
+// lazily on demand at write time; this only avoids a first-hit latency for same-day
+// purchases.
+func startExchangeRateRefresher() {
+	interval := time.Duration(viper.GetInt("fx.refresh_interval_hours")) * time.Hour
+	if interval <= 0 {
+		interval = 24 * time.Hour
+	}
+	run := func() {
+		svc := fx.S()
+		if svc == nil || !svc.Enabled() {
+			return
+		}
+		db := database.DB().Postgres()
+		if db.DB == nil {
+			return
+		}
+		rows, err := db.DB.Query(
+			`SELECT DISTINCT p.currency, u.base_currency
+			   FROM purchases p JOIN users u ON u.id = p.user_id
+			  WHERE p.deleted_at IS NULL AND p.currency <> u.base_currency`)
+		if err != nil {
+			zap.L().Warn("fx refresher: could not list currency pairs", zap.Error(err))
+			return
+		}
+		defer rows.Close()
+		now := utils.GetNowTZ()
+		today := utils.NewDate(now.Year(), now.Month(), now.Day())
+		warmed := 0
+		for rows.Next() {
+			var from, to string
+			if err := rows.Scan(&from, &to); err != nil {
+				continue
+			}
+			if _, ok, _ := svc.RateOn(today, from, to); ok {
+				warmed++
+			}
+		}
+		if warmed > 0 {
+			zap.L().Info("fx refresher: warmed current-day rates", zap.Int("pairs", warmed))
+		}
+	}
+
+	go func() {
+		run()
+		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for range ticker.C {
 			run()

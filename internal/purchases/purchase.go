@@ -614,12 +614,63 @@ func (c *CurrencyStats) finalize() {
 	c.CashbackRate = pct(c.TotalCashbackCents, c.TotalSpentCents)
 }
 
+// BaseStats is the unified total expressed in a single base currency, obtained by
+// summing each purchase's frozen base projection (converted at the FX rate of its own
+// event date). Unlike CurrencyStats, amounts of different original currencies ARE
+// combined here — that is the whole point of the base projection. ConvertedCount /
+// MissingCount report how many matched purchases could (not) be projected; missing
+// ones are excluded from the totals rather than counted at a wrong rate.
+type BaseStats struct {
+	Currency                 string  `json:"currency"` // base currency code
+	ConvertedCount           int64   `json:"convertedCount"`
+	MissingCount             int64   `json:"missingCount"`
+	TotalSpentCents          int64   `json:"totalSpentCents"`
+	TotalRetailCents         int64   `json:"totalRetailCents"`
+	TotalCashbackCents       int64   `json:"totalCashbackCents"`
+	TotalRefundedCents       int64   `json:"totalRefundedCents"`
+	TotalResaleProceedsCents int64   `json:"totalResaleProceedsCents"`
+	NetCostCents             int64   `json:"netCostCents"`
+	MarginCents              int64   `json:"marginCents"`
+	RealizedMarginCents      int64   `json:"realizedMarginCents"`
+	CashbackRate             float64 `json:"cashbackRate"`
+}
+
+// baseContribution is one scanned row's contribution to a BaseStats accumulator. The
+// base amounts are already in the base currency, so they are additive across the
+// per-currency rows the aggregation query returns.
+type baseContribution struct {
+	spent, retail, cashback, refunded, resale int64
+	converted, missing                        int64
+}
+
+// add folds one scanned contribution into the running base totals.
+func (s *BaseStats) add(bc baseContribution) {
+	s.ConvertedCount += bc.converted
+	s.MissingCount += bc.missing
+	s.TotalSpentCents += bc.spent
+	s.TotalRetailCents += bc.retail
+	s.TotalCashbackCents += bc.cashback
+	s.TotalRefundedCents += bc.refunded
+	s.TotalResaleProceedsCents += bc.resale
+}
+
+// finalize derives NetCost/Margin/RealizedMargin/CashbackRate once accumulation is done.
+func (s *BaseStats) finalize() {
+	s.NetCostCents = s.TotalSpentCents - s.TotalCashbackCents - s.TotalRefundedCents
+	s.MarginCents = s.TotalRetailCents - s.NetCostCents
+	s.RealizedMarginCents = s.TotalResaleProceedsCents - s.NetCostCents
+	s.CashbackRate = pct(s.TotalCashbackCents, s.TotalSpentCents)
+}
+
 // Stats aggregates the financial totals over a filtered set of purchases, grouped
 // by currency. Count is the overall number of matched purchases (currency-agnostic);
-// all monetary totals live in the per-currency breakdown.
+// per-original-currency totals live in ByCurrency. When FX conversion is enabled,
+// Base carries the unified total in BaseCurrency (see BaseStats).
 type Stats struct {
-	Count      int64           `json:"count"`
-	ByCurrency []CurrencyStats `json:"byCurrency"`
+	Count        int64           `json:"count"`
+	ByCurrency   []CurrencyStats `json:"byCurrency"`
+	BaseCurrency string          `json:"baseCurrency,omitempty"`
+	Base         *BaseStats      `json:"base,omitempty"`
 }
 
 // BreakdownDimension names an axis along which purchase stats can be grouped.
@@ -651,6 +702,8 @@ type BreakdownBucket struct {
 	Label      string          `json:"label,omitempty"`
 	Count      int64           `json:"count"`
 	ByCurrency []CurrencyStats `json:"byCurrency"`
+	// Base is the bucket's unified total in the base currency (nil when FX is off).
+	Base *BaseStats `json:"base,omitempty"`
 }
 
 // Breakdown is the result of grouping the filtered purchases along one dimension.

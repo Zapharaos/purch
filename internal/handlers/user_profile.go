@@ -4,12 +4,15 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/auth"
 	"github.com/Zapharaos/purch-backend/internal/auth/events"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
+	"github.com/Zapharaos/purch-backend/internal/fx"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
+	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -113,6 +116,7 @@ func UpdateUserSelf(w http.ResponseWriter, r *http.Request) {
 		render.BadRequest(w, r, nil)
 		return
 	}
+	updateData.Normalize()
 
 	if ok, err := updateData.IsValid(); !ok {
 		render.BadRequest(w, r, err)
@@ -147,6 +151,19 @@ func UpdateUserSelf(w http.ResponseWriter, r *http.Request) {
 		zap.L().Error("UpdateUserSelf.UpdateSelf", zap.Error(err))
 		render.Error(w, r, err, "")
 		return
+	}
+
+	// When the analytics base currency changed, re-project this user's purchases
+	// against the new base (each amount re-converted at the historical rate of its own
+	// event date). Runs in the background: the profile update already succeeded and the
+	// re-projection may perform per-event network lookups.
+	if svc := fx.S(); svc != nil && svc.Enabled() && !strings.EqualFold(updateData.BaseCurrency, user.BaseCurrency) {
+		go func() {
+			if err := purchases.R().ReprojectUser(userID); err != nil {
+				zap.L().Warn("fx: re-projecting purchases after base-currency change failed",
+					zap.String("user_id", userID.String()), zap.Error(err))
+			}
+		}()
 	}
 
 	render.JSON(w, r, updateData)

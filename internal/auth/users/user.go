@@ -3,6 +3,7 @@ package users
 import (
 	"errors"
 	"net/mail"
+	"strings"
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
@@ -33,6 +34,9 @@ var (
 	// ErrSSOPasswordNotAllowed is returned when an SSO user attempts to set a
 	// local password through the self-service flow.
 	ErrSSOPasswordNotAllowed = errors.New("sso-password-not-allowed")
+	// ErrBaseCurrencyInvalid is returned when the analytics base currency is not a
+	// 3-letter ISO code.
+	ErrBaseCurrencyInvalid = errors.New("base-currency-invalid")
 )
 
 type User struct {
@@ -40,6 +44,9 @@ type User struct {
 	Email     string    `json:"email"`
 	FirstName string    `json:"firstName"`
 	LastName  string    `json:"lastName"`
+	// BaseCurrency is the ISO currency code all analytics amounts are converted into
+	// (per-user). Defaults to EUR.
+	BaseCurrency string `json:"baseCurrency"`
 	// LockedUntil is set when a soft lock is active due to repeated failed logins.
 	// Not serialized to JSON — callers should only expose the lock status, not the exact time.
 	LockedUntil *time.Time `json:"-"`
@@ -135,6 +142,16 @@ type UserUpdateSelf struct {
 	FirstName string `json:"firstName"`
 	LastName  string `json:"lastName"`
 	Email     string `json:"email"`
+	// BaseCurrency is the analytics base currency (ISO code). Empty defaults to EUR.
+	BaseCurrency string `json:"baseCurrency"`
+}
+
+// Normalize defaults and upper-cases the base currency so lookups are consistent.
+func (u *UserUpdateSelf) Normalize() {
+	u.BaseCurrency = strings.ToUpper(strings.TrimSpace(u.BaseCurrency))
+	if u.BaseCurrency == "" {
+		u.BaseCurrency = "EUR"
+	}
 }
 
 // IsValid checks if a UserUpdateSelf input is valid
@@ -142,6 +159,7 @@ type UserUpdateSelf struct {
 // * Email must be valid
 // * FirstName must not be empty
 // * LastName must not be empty
+// * BaseCurrency must be a 3-letter ISO code
 func (u UserUpdateSelf) IsValid() (bool, error) {
 	if u.Email == "" {
 		return false, ErrEmailRequired
@@ -154,6 +172,9 @@ func (u UserUpdateSelf) IsValid() (bool, error) {
 	}
 	if u.LastName == "" {
 		return false, ErrLastNameRequired
+	}
+	if u.BaseCurrency != "" && len(u.BaseCurrency) != 3 {
+		return false, ErrBaseCurrencyInvalid
 	}
 	return true, nil
 }

@@ -18,7 +18,7 @@ import (
 
 const PGTable = "users"
 
-var PGFields = []string{"id", "email", "first_name", "last_name", "locked_until", "updated_at", "created_at"}
+var PGFields = []string{"id", "email", "first_name", "last_name", "locked_until", "updated_at", "created_at", "base_currency"}
 
 // PostgresRepository is a repository containing the user users data based on a PSQL database and
 // implementing the repository interface
@@ -186,11 +186,13 @@ func (r *PostgresRepository) Update(user User) error {
 
 // UpdateSelf updates only the personal information fields of a User in the repository.
 func (r *PostgresRepository) UpdateSelf(userUUID uuid.UUID, updateData UserUpdateSelf) error {
+	updateData.Normalize()
 	result, err := dbutils.NewStatement(r.conn).
 		Update(PGTable).
 		Set("first_name", updateData.FirstName).
 		Set("last_name", updateData.LastName).
 		Set("email", updateData.Email).
+		Set("base_currency", updateData.BaseCurrency).
 		Set("updated_at", utils.GetNowTZ()).
 		Where("id = ?", userUUID).
 		Exec()
@@ -280,7 +282,7 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 
 	if rows.Next() {
 		var currentPass string
-		err = rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &currentPass)
+		err = rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &user.BaseCurrency, &currentPass)
 
 		if err != nil {
 			zap.L().Error("couldn't Scan the retrieved data", zap.Error(err))
@@ -401,7 +403,7 @@ func (r *PostgresRepository) UpdateLastActivity(userID uuid.UUID) error {
 // Scan scans the current row of the given rows and returns a User
 func (r *PostgresRepository) Scan(rows *sql.Rows) (User, error) {
 	user := User{}
-	err := rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt)
+	err := rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &user.BaseCurrency)
 	if err != nil {
 		return User{}, errors.New("couldn't Scan the retrieved data: " + err.Error())
 	}

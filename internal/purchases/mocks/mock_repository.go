@@ -56,6 +56,21 @@ func (mr *MockRepositoryMockRecorder) AmountHistogram(userID, filter any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AmountHistogram", reflect.TypeOf((*MockRepository)(nil).AmountHistogram), userID, filter)
 }
 
+// BackfillFX mocks base method.
+func (m *MockRepository) BackfillFX(limit int) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BackfillFX", limit)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BackfillFX indicates an expected call of BackfillFX.
+func (mr *MockRepositoryMockRecorder) BackfillFX(limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BackfillFX", reflect.TypeOf((*MockRepository)(nil).BackfillFX), limit)
+}
+
 // Breakdown mocks base method.
 func (m *MockRepository) Breakdown(userID uuid.UUID, filter purchases.ListFilter, dim purchases.BreakdownDimension) (purchases.Breakdown, error) {
 	m.ctrl.T.Helper()
@@ -576,6 +591,20 @@ func (m *MockRepository) Patch(userID, id uuid.UUID, patch purchases.PurchasePat
 func (mr *MockRepositoryMockRecorder) Patch(userID, id, patch any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Patch", reflect.TypeOf((*MockRepository)(nil).Patch), userID, id, patch)
+}
+
+// ReprojectUser mocks base method.
+func (m *MockRepository) ReprojectUser(userID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReprojectUser", userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ReprojectUser indicates an expected call of ReprojectUser.
+func (mr *MockRepositoryMockRecorder) ReprojectUser(userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReprojectUser", reflect.TypeOf((*MockRepository)(nil).ReprojectUser), userID)
 }
 
 // ResolveReference mocks base method.

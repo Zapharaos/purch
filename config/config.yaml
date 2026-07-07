@@ -372,6 +372,46 @@ subscriptions:
   # Default value: true
   enabled: true
 
+# Foreign-exchange (multi-currency analytics)
+#
+# Purchases are stored in their own currency. For a unified analytics total each
+# amount is converted into a per-user base currency at the FX rate of its own event
+# date and then frozen (historical cost — never reconverted at the current rate).
+# Rates come from the European Central Bank via the free, keyless Frankfurter API
+# and are cached locally in the exchange_rates table.
+fx:
+  # Enable FX conversion (snapshotting on write, base totals in analytics, the daily
+  # refresher). When false, purchases keep only their original-currency amounts.
+  # Default value: true
+  enabled: true
+
+  # Rate provider. Only "frankfurter" (ECB reference rates) is supported today.
+  # Default value: "frankfurter"
+  provider: "frankfurter"
+
+  # Base URL of the Frankfurter API. Self-host (github.com/lineofflight/frankfurter)
+  # and override this to avoid the public instance in production.
+  # Default value: "https://api.frankfurter.dev/v1"
+  base_url: "https://api.frankfurter.dev/v1"
+
+  # Fallback base currency used when a user has no base_currency set.
+  # Default value: "EUR"
+  default_base_currency: "EUR"
+
+  # How often the background refresher pre-loads the current day's rates for the
+  # currencies already in use. Expressed in hours.
+  # Default value: 24
+  refresh_interval_hours: 24
+
+  # Per-request timeout (seconds) for calls to the rate provider.
+  # Default value: 10
+  request_timeout_seconds: 10
+
+  # Optional API key for a paid provider. Frankfurter needs none; kept for future
+  # providers. Override via PURCH_FX_API_KEY.
+  # Default value: ""
+  api_key: ""
+
 # Security configuration
 security:
 
