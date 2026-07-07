@@ -152,7 +152,11 @@ export class CommandPaletteComponent {
 
   protected readonly view = computed<View>(() => {
     const query = this.query().trim();
-    const sections: Section[] = [...this.staticSections(query), ...this.remoteSections(query)];
+    // With an active query, surface business results (recipes, collections,
+    // shared items) above the static navigation/action commands.
+    const sections: Section[] = query
+      ? [...this.remoteSections(query), ...this.staticSections(query)]
+      : [...this.staticSections(query), ...this.remoteSections(query)];
 
     const flat: Item[] = [];
     for (const section of sections) {
