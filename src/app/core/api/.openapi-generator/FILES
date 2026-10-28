@@ -49,6 +49,12 @@ model/models.ts
 model/notificationsListResult.ts
 model/notificationsNotification.ts
 model/permissionsPermission.ts
+model/purchaseimportColumnMapping.ts
+model/purchaseimportField.ts
+model/purchaseimportMappedColumn.ts
+model/purchaseimportResult.ts
+model/purchaseimportRow.ts
+model/purchaseimportRowError.ts
 model/purchasesAttachment.ts
 model/purchasesBaseStats.ts
 model/purchasesBreakdown.ts

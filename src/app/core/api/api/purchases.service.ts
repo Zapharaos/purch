@@ -19,6 +19,8 @@ import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 // @ts-ignore
 import { HandlersSharedReferenceNameInput } from '../model/handlersSharedReferenceNameInput';
 // @ts-ignore
+import { PurchaseimportResult } from '../model/purchaseimportResult';
+// @ts-ignore
 import { PurchasesAttachment } from '../model/purchasesAttachment';
 // @ts-ignore
 import { PurchasesBreakdown } from '../model/purchasesBreakdown';
@@ -1623,6 +1625,75 @@ export class PurchasesService extends BaseService {
     }
 
     /**
+     * Download the purchase import template
+     * Returns an empty spreadsheet with every importable column (localized headers, one example row) to fill in and upload to the import endpoint. CSV follows the same locale rules as the export (\&#39;;\&#39; and decimal comma for French).
+     * @endpoint get /api/v1/user/purchases/import/template
+     * @param format csv (default) or xlsx
+     * @param lang language for the headers and CSV locale (e.g. en, fr); defaults from Accept-Language
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getPurchaseImportTemplate(format?: string, lang?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
+    public getPurchaseImportTemplate(format?: string, lang?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
+    public getPurchaseImportTemplate(format?: string, lang?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
+    public getPurchaseImportTemplate(format?: string, lang?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'format',
+            <any>format,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'lang',
+            <any>lang,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'text/csv',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let localVarPath = `/api/v1/user/purchases/import/template`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
+                responseType: "blob",
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * Aggregated purchase statistics
      * Returns financial totals (spent, cashback, refunded, margin…) over the filtered set. Accepts the same filters as the list endpoint (pagination/sort ignored).
      * @endpoint get /api/v1/user/purchases/stats
@@ -3188,6 +3259,112 @@ export class PurchasesService extends BaseService {
     }
 
     /**
+     * Import purchases from a spreadsheet
+     * Imports purchases from a CSV or XLSX file (multipart field \&quot;file\&quot;, max 5 MB / 2000 rows). Columns are matched by field key or by the export\&#39;s localized labels (an export can be re-imported as is); purchasedAt, label and price are required. Brand / platform / broker / payment-method names are found or created in the shared catalog, category / tag names in your references. With dryRun&#x3D;true nothing is created: the response previews every row (parsed values, errors, duplicates) and the references that would be created. Rows matching an existing purchase (same order number, or same label + date + price) are skipped unless skipDuplicates&#x3D;false.
+     * @endpoint post /api/v1/user/purchases/import
+     * @param file CSV or XLSX file
+     * @param dryRun preview only, create nothing (default false)
+     * @param skipDuplicates skip rows that look like existing purchases (default true)
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public importPurchases(file: Blob, dryRun?: boolean, skipDuplicates?: boolean, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchaseimportResult>;
+    public importPurchases(file: Blob, dryRun?: boolean, skipDuplicates?: boolean, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchaseimportResult>>;
+    public importPurchases(file: Blob, dryRun?: boolean, skipDuplicates?: boolean, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchaseimportResult>>;
+    public importPurchases(file: Blob, dryRun?: boolean, skipDuplicates?: boolean, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (file === null || file === undefined) {
+            throw new Error('Required parameter file was null or undefined when calling importPurchases.');
+        }
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dryRun',
+            <any>dryRun,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'skipDuplicates',
+            <any>skipDuplicates,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'multipart/form-data'
+        ];
+
+        const canConsumeForm = this.canConsumeForm(consumes);
+
+        let localVarFormParams: { append(param: string, value: any): any; };
+        let localVarUseForm = false;
+        let localVarConvertFormParamsToString = false;
+        // use FormData to transmit files using content-type "multipart/form-data"
+        // see https://stackoverflow.com/questions/4007969/application-x-www-form-urlencoded-or-multipart-form-data
+        localVarUseForm = canConsumeForm;
+        if (localVarUseForm) {
+            localVarFormParams = new FormData();
+        } else {
+            localVarFormParams = new HttpParams({encoder: this.encoder});
+        }
+
+        if (file !== undefined) {
+            localVarFormParams = localVarFormParams.append('file', <any>file) as any || localVarFormParams;
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/purchases/import`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<PurchaseimportResult>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: localVarConvertFormParamsToString ? localVarFormParams.toString() : localVarFormParams,
+                params: localVarQueryParameters.toHttpParams(),
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * List purchase attachments
      * Lists the attachments of one of the authenticated user\&#39;s purchases.
      * @endpoint get /api/v1/user/purchases/{id}/attachments
@@ -3264,8 +3441,12 @@ export class PurchasesService extends BaseService {
      * @param maxPrice maximum price in cents
      * @param refunded filter by refunded (refunded_cents &gt; 0)
      * @param refundOverdue only purchases whose expected refund date has passed and that are not settled yet
+     * @param returnDeadlineFrom return deadline from (YYYY-MM-DD); excludes purchases without one
+     * @param returnDeadlineTo return deadline to (YYYY-MM-DD)
+     * @param warrantyUntilFrom warranty end from (YYYY-MM-DD) — e.g. today for \\
+     * @param warrantyUntilTo warranty end to (YYYY-MM-DD)
      * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
-     * @param sortBy sort field: purchasedAt, createdAt, priceCents, cashbackCents, status
+     * @param sortBy sort field: purchasedAt, createdAt, priceCents, cashbackCents, status, returnDeadline, warrantyUntil
      * @param sortDir asc or desc
      * @param limit page size (default 25, max 200)
      * @param offset page offset
@@ -3273,10 +3454,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesListResult>;
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesListResult>>;
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesListResult>>;
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesListResult>;
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesListResult>>;
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesListResult>>;
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -3392,6 +3573,42 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'refundOverdue',
             <any>refundOverdue,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'returnDeadlineFrom',
+            <any>returnDeadlineFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'returnDeadlineTo',
+            <any>returnDeadlineTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'warrantyUntilFrom',
+            <any>warrantyUntilFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'warrantyUntilTo',
+            <any>warrantyUntilTo,
             QueryParamStyle.Form,
             false,
         );

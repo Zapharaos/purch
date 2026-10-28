@@ -39,7 +39,7 @@ export class DashboardService extends BaseService {
 
     /**
      * Get the home dashboard
-     * Aggregates the authenticated user\&#39;s home screen in one call: spend this month vs last month, pending cashback totals, purchases needing attention (overdue refunds, awaiting delivery, oldest pending cashbacks), recent purchases, subscriptions due in the next 30 days and the unread-notification count.
+     * Aggregates the authenticated user\&#39;s home screen in one call: spend this month vs last month, pending cashback totals, purchases needing attention (overdue refunds, awaiting delivery, oldest pending cashbacks, return deadlines within 14 days, warranties ending within 60 days), recent purchases, subscriptions due in the next 30 days and the unread-notification count.
      * @endpoint get /api/v1/user/dashboard
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.

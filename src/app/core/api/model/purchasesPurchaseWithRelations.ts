@@ -58,6 +58,10 @@ export interface PurchasesPurchaseWithRelations {
     resaleProceedsCents?: number;
     resales?: Array<PurchasesPurchaseResale>;
     retailPriceCents?: number;
+    /**
+     * ReturnDeadline is the last day the item can be sent back (withdrawal period, merchant return policy). WarrantyUntil is the last day it is covered by the warranty. Both optional; reminders fire as they approach.
+     */
+    returnDeadline?: string;
     roi?: number;
     status?: string;
     /**
@@ -67,5 +71,6 @@ export interface PurchasesPurchaseWithRelations {
     tags?: Array<PurchasesReference>;
     updatedAt?: string;
     userId?: string;
+    warrantyUntil?: string;
 }
 

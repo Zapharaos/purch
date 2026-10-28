@@ -37,10 +37,18 @@ export interface HandlersDashboardResponse {
     pendingCashbackItems?: HandlersDashboardList;
     recentPurchases?: Array<PurchasesPurchaseWithRelations>;
     /**
+     * ReturnsClosingSoon: open purchases whose return deadline is within 14 days.
+     */
+    returnsClosingSoon?: HandlersDashboardList;
+    /**
      * ThisMonth / LastMonth: purchases dated in the current / previous calendar month.
      */
     thisMonth?: PurchasesStats;
     unreadNotifications?: number;
     upcomingSubscriptions?: Array<PurchasesSubscription>;
+    /**
+     * WarrantiesExpiring: warranties ending within 60 days, soonest first.
+     */
+    warrantiesExpiring?: HandlersDashboardList;
 }
 
