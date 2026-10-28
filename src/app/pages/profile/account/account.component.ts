@@ -9,11 +9,12 @@ import { ButtonModule } from 'primeng/button';
 import { UsersUserUpdateSelf } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage, errorMessage } from '@core/i18n/error-message';
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { applyServerFieldError } from '@shared/utils/server-errors';
 
 @Component({
   selector: 'app-account',
-  imports: [ReactiveFormsModule, TranslatePipe, InputText, ButtonModule],
+  imports: [ReactiveFormsModule, TranslatePipe, InputText, ButtonModule, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account.component.html',
 })
@@ -27,6 +28,10 @@ export class AccountComponent {
   protected readonly saving = signal(false);
   protected readonly deleting = signal(false);
   protected readonly loggingOut = signal(false);
+  protected readonly uploadingAvatar = signal(false);
+
+  protected readonly user = this.auth.currentUser;
+  protected readonly avatarVersion = this.auth.avatarVersion;
   protected readonly roles = signal<string[]>([]);
   /** Email is read-only for SSO users (proactively via isSso, or after a sso-email-read-only error). */
   protected readonly emailReadonly = signal(this.auth.isSso());
@@ -118,6 +123,65 @@ export class AccountComponent {
             detail: apiErrorMessage(this.translate, err),
           });
         }
+      },
+    });
+  }
+
+  protected displayName(): string {
+    const u = this.user();
+    return `${u?.firstName ?? ''} ${u?.lastName ?? ''}`.trim();
+  }
+
+  /** Handle a file picked from the hidden <input type="file">. */
+  protected onAvatarSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // allow re-selecting the same file later
+    if (!file || this.uploadingAvatar()) {
+      return;
+    }
+    this.uploadingAvatar.set(true);
+    this.auth.uploadAvatar(file).subscribe({
+      next: () => {
+        this.uploadingAvatar.set(false);
+        this.messages.add({
+          severity: 'success',
+          summary: this.translate.instant('toast.success'),
+          detail: this.translate.instant('profile.avatarUpdated'),
+        });
+      },
+      error: (err: ApiError) => {
+        this.uploadingAvatar.set(false);
+        this.messages.add({
+          severity: 'error',
+          summary: this.translate.instant('toast.error'),
+          detail: apiErrorMessage(this.translate, err),
+        });
+      },
+    });
+  }
+
+  protected removeAvatar(): void {
+    if (this.uploadingAvatar()) {
+      return;
+    }
+    this.uploadingAvatar.set(true);
+    this.auth.deleteAvatar().subscribe({
+      next: () => {
+        this.uploadingAvatar.set(false);
+        this.messages.add({
+          severity: 'success',
+          summary: this.translate.instant('toast.success'),
+          detail: this.translate.instant('profile.avatarRemoved'),
+        });
+      },
+      error: (err: ApiError) => {
+        this.uploadingAvatar.set(false);
+        this.messages.add({
+          severity: 'error',
+          summary: this.translate.instant('toast.error'),
+          detail: apiErrorMessage(this.translate, err),
+        });
       },
     });
   }

@@ -160,6 +160,11 @@ export const routes: Routes = [
                     (m) => m.PermissionsListComponent,
                   ),
               },
+              {
+                path: 'audit',
+                loadComponent: () =>
+                  import('@pages/admin/security/audit.component').then((m) => m.AuditComponent),
+              },
               { path: '', pathMatch: 'full', redirectTo: 'roles' },
             ],
           },

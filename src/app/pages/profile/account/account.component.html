@@ -1,4 +1,46 @@
     <div class="flex flex-col gap-6">
+      <!-- Profile picture -->
+      <section
+        class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center gap-6">
+        <app-user-avatar
+          [userId]="user()?.id"
+          [name]="displayName()"
+          [hasAvatar]="user()?.hasAvatar"
+          [version]="avatarVersion()"
+          sizeClass="w-20 h-20 text-2xl" />
+        <div class="flex flex-col gap-1 flex-1">
+          <h2 class="text-base font-semibold m-0">{{ 'profile.avatar' | translate }}</h2>
+          <p class="text-xs text-surface-500 dark:text-surface-400 m-0">
+            {{ 'profile.avatarDesc' | translate }}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input
+            #avatarInput
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            class="hidden"
+            (change)="onAvatarSelected($event)" />
+          <p-button
+            size="small"
+            severity="secondary"
+            icon="pi pi-upload"
+            [label]="'profile.avatarUpload' | translate"
+            [loading]="uploadingAvatar()"
+            (onClick)="avatarInput.click()" />
+          @if (user()?.hasAvatar) {
+            <p-button
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              icon="pi pi-trash"
+              [label]="'common.remove' | translate"
+              [disabled]="uploadingAvatar()"
+              (onClick)="removeAvatar()" />
+          }
+        </div>
+      </section>
+
       <!-- Personal information -->
       <section
         class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 sm:p-8">

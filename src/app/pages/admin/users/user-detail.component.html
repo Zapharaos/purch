@@ -83,9 +83,14 @@
             <h2 class="text-base font-semibold m-0">{{ 'admin.users.sessions' | translate }}</h2>
             <p class="text-xs text-surface-500 m-0">{{ 'admin.users.sessionsDesc' | translate }}</p>
           </div>
-          @if (sessions().length) {
-            <p-button size="small" severity="danger" [outlined]="true" icon="pi pi-ban" [label]="'admin.users.revokeAll' | translate" [loading]="revokingAll()" (onClick)="confirmRevokeAll()" />
-          }
+          <div class="flex items-center gap-2">
+            @if (canAudit) {
+              <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-history" [label]="'admin.audit.viewHistory' | translate" [routerLink]="['/admin/security/audit']" [queryParams]="{ view: 'user', userId: id() }" />
+            }
+            @if (sessions().length) {
+              <p-button size="small" severity="danger" [outlined]="true" icon="pi pi-ban" [label]="'admin.users.revokeAll' | translate" [loading]="revokingAll()" (onClick)="confirmRevokeAll()" />
+            }
+          </div>
         </div>
         <p-table [value]="sessions()" [tableStyle]="{ 'min-width': '40rem' }">
           <ng-template pTemplate="header">
@@ -104,7 +109,7 @@
                 {{ country(s) }}
               </td>
               <td class="text-surface-600 dark:text-surface-300">{{ device(s) }}</td>
-              <td class="text-surface-500">{{ s.lastSeenAt | date: 'short' }}</td>
+              <td class="text-surface-500">{{ s.lastSeenAt | localDate: 'short' }}</td>
               <td>
                 @if (s.revokedAt) {
                   <span class="text-xs px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-500">{{ 'admin.users.revoked' | translate }}</span>

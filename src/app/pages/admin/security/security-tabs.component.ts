@@ -20,4 +20,5 @@ export class SecurityTabsComponent {
   protected readonly auth = inject(AuthService);
   protected readonly rolesList = PERM.roles.list;
   protected readonly permsList = PERM.permissions.list;
+  protected readonly auditRead = PERM.audit.read;
 }

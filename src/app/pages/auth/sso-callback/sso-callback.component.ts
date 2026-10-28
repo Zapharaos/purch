@@ -4,7 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { ButtonModule } from 'primeng/button';
 
-import { AuthService } from '@core/auth';
+import { AuthService, HOME_URL } from '@core/auth';
 
 @Component({
   selector: 'app-sso-callback',
@@ -28,7 +28,7 @@ export class SsoCallbackComponent implements OnInit {
       return;
     }
     this.auth.ssoExchange(code).subscribe({
-      next: () => void this.router.navigateByUrl('/app/profile'),
+      next: () => void this.router.navigateByUrl(HOME_URL),
       error: () => this.error.set(true),
     });
   }

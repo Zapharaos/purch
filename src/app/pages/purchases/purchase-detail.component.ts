@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -21,6 +20,8 @@ import {
 } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
+import { formatPercent, localeForLang } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { triggerBlobDownload } from '@shared/utils/download';
@@ -29,7 +30,7 @@ import { VocabService } from '@shared/vocab/vocab.service';
 @Component({
   selector: 'app-purchase-detail',
   imports: [
-    DatePipe,
+    LocalDatePipe,
     FormsModule,
     RouterLink,
     TranslatePipe,
@@ -96,6 +97,11 @@ export class PurchaseDetailComponent implements OnInit {
 
   protected currency(): string | undefined {
     return this.purchase()?.currency;
+  }
+
+  /** The API sends roi / realizedRoi already in percent (e.g. 42.14). */
+  protected percent(value: number | undefined): string {
+    return formatPercent(value, localeForLang(this.translate.currentLang));
   }
 
   protected paymentMethodsLabel(p: PurchasesPurchaseWithRelations): string {

@@ -21,14 +21,15 @@ export function parseUserAgent(ua: string | undefined): DeviceInfo {
             ? 'Safari'
             : '';
 
-  const os = /Windows/.test(ua)
-    ? 'Windows'
-    : /Mac OS X|Macintosh/.test(ua)
-      ? 'macOS'
+  // iOS first: iPhone/iPad UAs also contain "like Mac OS X".
+  const os = /iPhone|iPad|iPod/.test(ua)
+    ? 'iOS'
+    : /Windows/.test(ua)
+      ? 'Windows'
       : /Android/.test(ua)
         ? 'Android'
-        : /iPhone|iPad|iPod/.test(ua)
-          ? 'iOS'
+        : /Mac OS X|Macintosh/.test(ua)
+          ? 'macOS'
           : /Linux/.test(ua)
             ? 'Linux'
             : '';

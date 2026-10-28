@@ -7,7 +7,7 @@ import { Password } from 'primeng/password';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 
-import { ApiError, AuthService } from '@core/auth';
+import { ApiError, AuthService, safeReturnUrl } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageSelectorComponent } from '@shared/components/language-selector/language-selector.component';
 
@@ -41,6 +41,8 @@ export class LoginComponent {
 
   /** Bound from the `?reason=` query param via withComponentInputBinding. */
   readonly reason = input<string>();
+  /** `?returnUrl=` set by the auth guard: where to go once logged in. */
+  readonly returnUrl = input<string>();
 
   protected readonly providers = SSO_PROVIDERS;
   protected readonly loading = signal(false);
@@ -76,7 +78,7 @@ export class LoginComponent {
     const { email, password } = this.form.getRawValue();
 
     this.auth.login(email, password).subscribe({
-      next: () => void this.router.navigateByUrl('/app/profile'),
+      next: () => void this.router.navigateByUrl(safeReturnUrl(this.returnUrl())),
       error: (err: ApiError) => {
         this.loading.set(false);
         this.formError.set(this.mapLoginError(err));

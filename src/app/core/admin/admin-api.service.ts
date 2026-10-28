@@ -4,6 +4,10 @@ import { map } from 'rxjs/operators';
 
 import {
   AdminService,
+  AuditService,
+  EventsAuthEventPage,
+  EventsLoginCountryStats,
+  EventsSuspiciousLoginPage,
   PermissionService,
   PermissionsPermission,
   RoleService,
@@ -25,6 +29,14 @@ export interface RoleInput {
   isAddedByDefault: boolean;
 }
 
+/** Date range (RFC3339, inclusive) + 1-based pagination for audit queries. */
+export interface AuditFilter {
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 export interface PermissionInput {
   value: string;
   scope: string;
@@ -41,6 +53,7 @@ export class AdminApiService {
   private readonly rolesApi = inject(RoleService);
   private readonly permsApi = inject(PermissionService);
   private readonly adminApi = inject(AdminService);
+  private readonly auditApi = inject(AuditService);
 
   // ── Users ────────────────────────────────────────────────────────────────
   listUsers(): Observable<UsersUser[]> {
@@ -133,5 +146,17 @@ export class AdminApiService {
   }
   deletePermission(id: string): Observable<unknown> {
     return this.permsApi.deletePermission(id);
+  }
+
+  // ── Security audit ───────────────────────────────────────────────────────
+  listSuspiciousLogins(filter: AuditFilter): Observable<EventsSuspiciousLoginPage> {
+    return this.auditApi.listSuspiciousLoginsAdmin(filter.from, filter.to, filter.page, filter.pageSize);
+  }
+  listUserAuthEvents(userId: string, filter: AuditFilter & { types?: string[] }): Observable<EventsAuthEventPage> {
+    const types = filter.types?.length ? filter.types.join(',') : undefined;
+    return this.auditApi.listUserAuthEventsAdmin(userId, types, filter.from, filter.to, filter.page, filter.pageSize);
+  }
+  loginCountryStats(userId?: string): Observable<EventsLoginCountryStats[]> {
+    return this.auditApi.getLoginCountryStatsAdmin(userId);
   }
 }

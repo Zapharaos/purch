@@ -1,6 +1,6 @@
 # purch-ui — conventions
 
-Angular 21 standalone / **zoneless** / signals SPA. PrimeNG 21 (preset Aura) + TailwindCSS 3 +
+Angular 21 standalone / **zoneless** / signals SPA. PrimeNG 21 (preset `AppPreset` = Aura + palette émeraude, `@core/theme/app-preset`) + TailwindCSS 3 +
 `@ngx-translate`. Twin project: `../flav/flav-ui` — imite ses conventions. Le domaine métier
 "purchases" est décrit dans [`FRONTEND-HANDOFF.md`](FRONTEND-HANDOFF.md).
 

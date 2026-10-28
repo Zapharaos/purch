@@ -14,6 +14,6 @@ import { AuthService } from '@core/auth';
 export class AdminLayoutComponent {
   protected readonly auth = inject(AuthService);
   protected readonly usersPerms = [PERM.users.list, PERM.users.read];
-  protected readonly securityPerms = [PERM.roles.list, PERM.permissions.list];
+  protected readonly securityPerms = [PERM.roles.list, PERM.permissions.list, PERM.audit.read];
   protected readonly referencesPerms = [PERM.references.list];
 }

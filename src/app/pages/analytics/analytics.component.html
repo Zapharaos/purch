@@ -1,8 +1,31 @@
 <div class="flex flex-col gap-6">
-  <header class="flex flex-col gap-1">
-    <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'analytics.title' | translate }}</h1>
-    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'analytics.subtitle' | translate }}</p>
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'analytics.title' | translate }}</h1>
+      <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'analytics.subtitle' | translate }}</p>
+    </div>
+    @if (viewOptions().length > 1) {
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'analytics.currency.label' | translate }}</label>
+        <p-select
+          size="small"
+          appendTo="body"
+          [options]="viewOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="view()"
+          (ngModelChange)="view.set($event)"
+          styleClass="w-64 max-w-full" />
+      </div>
+    }
   </header>
+
+  @if (missingCount() > 0) {
+    <p class="text-xs text-amber-600 dark:text-amber-400 m-0 flex items-center gap-2">
+      <i class="pi pi-exclamation-triangle"></i>
+      {{ 'analytics.currency.missing' | translate: { count: missingCount() } }}
+    </p>
+  }
 
   <!-- Filters (one state drives every chart on the page) -->
   <div class="flex flex-wrap items-center gap-2">
@@ -197,6 +220,11 @@
         </div>
       </div>
 
+      @if (isBaseView() && concentrationCurrency()) {
+        <p class="text-xs text-surface-500 m-0">
+          {{ 'analytics.currency.concentrationOnly' | translate: { currency: concentrationCurrency() } }}
+        </p>
+      }
       @if (hasPareto()) {
         <div class="relative h-72"><p-chart type="bar" [data]="paretoData()" [options]="paretoOptions()" /></div>
       } @else {

@@ -157,3 +157,69 @@ html.dark body {
   width: 1.15rem !important;
   height: 1.15rem !important;
 }
+
+/* Vertically center the trigger text in selects/multiselects: the label is a
+   block whose height can exceed its line-height (theme min-height, chips row…),
+   which otherwise top-aligns the text. Flex-centering keeps it centered always. */
+.p-select-label,
+.p-multiselect-label {
+  display: flex !important;
+  align-items: center !important;
+}
+
+/* Smaller, tighter tooltips. */
+.p-tooltip .p-tooltip-text {
+  font-size: 0.72rem !important;
+  line-height: 1.35 !important;
+  padding: 0.3rem 0.5rem !important;
+  max-width: 15rem;
+  font-weight: 400;
+}
+
+/* ── Data-table density (app-wide, single source of truth) ──────────────────
+   Keep every table harmonious without per-table overrides:
+   - column headers are small UPPERCASE labels that clearly stand out from rows;
+   - data rows are noticeably smaller than the default;
+   - tags inside tables are compact. */
+.p-datatable-thead > tr > th {
+  font-size: 0.75rem !important;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.p-datatable-tbody > tr > td {
+  font-size: 0.8125rem !important;
+}
+.p-datatable .p-tag {
+  font-size: 0.68rem !important;
+  padding: 0.1rem 0.4rem !important;
+  font-weight: 600;
+}
+
+/* Dialog close button: same circular hover target as the drawer one above. */
+.p-dialog-close-button {
+  width: 2.25rem !important;
+  height: 2.25rem !important;
+  min-width: 2.25rem !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  flex: 0 0 auto;
+}
+
+/* ── Mobile: denser & smaller ────────────────────────────────────────────────
+   Phones should feel more compact than desktop, not larger. Everything here is
+   rem-based, so shrinking the root font size scales the whole UI down together —
+   fonts, control heights, paddings and Tailwind gaps — in one lever. */
+@media (max-width: 767.98px) {
+  :root {
+    font-size: 13px;
+  }
+
+  /* Dialogs pin a fixed rem width without per-dialog `[breakpoints]`. Cap every
+     dialog to the viewport so none overflow horizontally; content scrolls
+     vertically instead. */
+  .p-dialog {
+    max-width: 96vw !important;
+    max-height: 90vh !important;
+  }
+}

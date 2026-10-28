@@ -36,7 +36,7 @@
         <dl class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3 text-sm">
           <div>
             <dt class="text-xs text-surface-500">{{ 'purchases.detail.purchasedAt' | translate }}</dt>
-            <dd class="m-0">{{ p.purchasedAt ? (p.purchasedAt | date: 'mediumDate') : '—' }}</dd>
+            <dd class="m-0">{{ p.purchasedAt ? (p.purchasedAt | localDate: 'mediumDate') : '—' }}</dd>
           </div>
           <div>
             <dt class="text-xs text-surface-500">{{ 'purchases.detail.orderNumber' | translate }}</dt>
@@ -66,11 +66,11 @@
           </div>
           <div>
             <dt class="text-xs text-surface-500">{{ 'purchases.detail.expectedRefundAt' | translate }}</dt>
-            <dd class="m-0">{{ p.expectedRefundAt ? (p.expectedRefundAt | date: 'mediumDate') : '—' }}</dd>
+            <dd class="m-0">{{ p.expectedRefundAt ? (p.expectedRefundAt | localDate: 'mediumDate') : '—' }}</dd>
           </div>
           <div>
             <dt class="text-xs text-surface-500">{{ 'purchases.detail.refundedAt' | translate }}</dt>
-            <dd class="m-0">{{ p.refundedAt ? (p.refundedAt | date: 'mediumDate') : '—' }}</dd>
+            <dd class="m-0">{{ p.refundedAt ? (p.refundedAt | localDate: 'mediumDate') : '—' }}</dd>
           </div>
         </dl>
 
@@ -110,10 +110,10 @@
           <div class="flex justify-between border-t border-surface-200 dark:border-surface-800 pt-2"><dt class="text-surface-700 dark:text-surface-200 font-medium">{{ 'purchases.detail.finalCost' | translate }}</dt><dd class="m-0 font-semibold">{{ p.finalCostCents | money: currency() }}</dd></div>
           @if (p.retailPriceCents) {
             <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.retailPrice' | translate }}</dt><dd class="m-0">{{ p.retailPriceCents | money: currency() }}</dd></div>
-            <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.margin' | translate }}</dt><dd class="m-0">{{ p.marginCents | money: currency() }}<span class="text-surface-400"> · {{ ((p.roi ?? 0) * 100).toFixed(0) }}%</span></dd></div>
+            <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.margin' | translate }}</dt><dd class="m-0">{{ p.marginCents | money: currency() }}<span class="text-surface-400"> · {{ percent(p.roi) }}</span></dd></div>
           }
           @if (p.resaleProceedsCents) {
-            <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.realizedMargin' | translate }}</dt><dd class="m-0">{{ p.realizedMarginCents | money: currency() }}<span class="text-surface-400"> · {{ ((p.realizedRoi ?? 0) * 100).toFixed(0) }}%</span></dd></div>
+            <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.realizedMargin' | translate }}</dt><dd class="m-0">{{ p.realizedMarginCents | money: currency() }}<span class="text-surface-400"> · {{ percent(p.realizedRoi) }}</span></dd></div>
           }
         </dl>
       </section>
@@ -159,7 +159,7 @@
               <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
                 <div class="min-w-0">
                   <span class="font-medium">{{ r.amountCents | money: currency() }}</span>
-                  <span class="text-surface-400"> · {{ r.refundedAt ? (r.refundedAt | date: 'mediumDate') : '—' }}</span>
+                  <span class="text-surface-400"> · {{ r.refundedAt ? (r.refundedAt | localDate: 'mediumDate') : '—' }}</span>
                   @if (r.note) { <span class="text-surface-500 block truncate">{{ r.note }}</span> }
                 </div>
                 <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteRefund(r)"><i class="pi pi-trash"></i></button>
@@ -187,7 +187,7 @@
                 <div class="min-w-0">
                   <span class="font-medium">{{ r.netProceedsCents | money: currency() }}</span>
                   <span class="text-surface-400"> ({{ r.amountCents | money: currency() }} − {{ ((r.commissionCents ?? 0) + (r.feesCents ?? 0)) | money: currency() }})</span>
-                  <span class="text-surface-400"> · {{ r.soldAt ? (r.soldAt | date: 'mediumDate') : '—' }}</span>
+                  <span class="text-surface-400"> · {{ r.soldAt ? (r.soldAt | localDate: 'mediumDate') : '—' }}</span>
                 </div>
                 <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteResale(r)"><i class="pi pi-trash"></i></button>
               </div>

@@ -32,9 +32,16 @@ export class AuthService {
 
   private readonly _currentUser = signal<UsersUserWithRoles | null>(null);
   private readonly _loaded = signal(false);
+  private readonly _avatarVersion = signal(0);
 
   /** The authenticated user, or null when logged out. */
   readonly currentUser = this._currentUser.asReadonly();
+  /**
+   * Monotonic counter bumped whenever the current user's avatar changes
+   * (upload/removal). Bind it to `<app-user-avatar [version]>` so the picture
+   * re-fetches immediately instead of showing a stale cached blob.
+   */
+  readonly avatarVersion = this._avatarVersion.asReadonly();
   /** True once a user object has been resolved into memory. */
   readonly isAuthenticated = computed(() => this._currentUser() !== null);
   /**
@@ -135,6 +142,32 @@ export class AuthService {
         if (current) {
           this._currentUser.set({ ...current, ...updated });
         }
+      }),
+    );
+  }
+
+  /** Upload (or replace) the current user's profile picture, then reconcile state. */
+  uploadAvatar(file: Blob): Observable<unknown> {
+    return this.usersApi.uploadAvatar(file).pipe(
+      tap(() => {
+        const current = this._currentUser();
+        if (current) {
+          this._currentUser.set({ ...current, hasAvatar: true });
+        }
+        this._avatarVersion.update((v) => v + 1);
+      }),
+    );
+  }
+
+  /** Remove the current user's profile picture, then reconcile state. */
+  deleteAvatar(): Observable<unknown> {
+    return this.usersApi.deleteAvatar().pipe(
+      tap(() => {
+        const current = this._currentUser();
+        if (current) {
+          this._currentUser.set({ ...current, hasAvatar: false });
+        }
+        this._avatarVersion.update((v) => v + 1);
       }),
     );
   }

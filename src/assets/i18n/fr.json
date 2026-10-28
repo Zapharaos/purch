@@ -148,6 +148,12 @@
     "group": {
       "manage": "Gérer",
       "insights": "Analyses"
+    },
+    "menu": "Menu",
+    "short": {
+      "search": "Recherche",
+      "subscriptions": "Abonnements",
+      "references": "Références"
     }
   },
   "toast": {
@@ -261,7 +267,10 @@
     "themeDark": "Sombre",
     "themeSystem": "Système",
     "language": "Langue",
-    "languageDesc": "Langue de l'interface."
+    "languageDesc": "Langue de l'interface.",
+    "baseCurrency": "Devise d’analyse",
+    "baseCurrencyDesc": "Tous vos montants sont convertis dans cette devise pour les statistiques, au taux du jour de chaque achat.",
+    "baseCurrencySaved": "Devise d’analyse : {{ currency }}. Les montants sont reconvertis en arrière-plan."
   },
   "shell": {
     "loggedOut": "Vous avez été déconnecté."
@@ -291,7 +300,12 @@
     "deleteAccount": "Supprimer le compte",
     "deleteConfirm": "Cette action est irréversible et supprimera définitivement votre compte.",
     "deleteConfirmHeader": "Supprimer le compte",
-    "deleted": "Votre compte a été supprimé."
+    "deleted": "Votre compte a été supprimé.",
+    "avatar": "Photo de profil",
+    "avatarDesc": "Affichée à côté de votre nom dans l’application. JPEG, PNG, WebP ou GIF, 5 Mo maximum.",
+    "avatarUpload": "Importer une photo",
+    "avatarUpdated": "Photo de profil mise à jour.",
+    "avatarRemoved": "Photo de profil supprimée."
   },
   "password": {
     "title": "Mot de passe",
@@ -448,7 +462,8 @@
     "security": {
       "tabs": {
         "roles": "Rôles",
-        "permissions": "Permissions"
+        "permissions": "Permissions",
+        "audit": "Audit"
       }
     },
     "references": {
@@ -479,6 +494,51 @@
       "logoRemoved": "Logo supprimé.",
       "logoRemoveHeader": "Supprimer le logo",
       "logoRemoveConfirm": "Supprimer le logo de « {{ name }} » ?"
+    },
+    "audit": {
+      "views": {
+        "suspicious": "Connexions suspectes",
+        "user": "Historique utilisateur",
+        "countries": "Par pays"
+      },
+      "suspiciousDesc": "Connexions réussies depuis un pays différent de la dernière connexion connue de l’utilisateur.",
+      "suspiciousEmpty": "Aucune connexion suspecte sur cette période.",
+      "userDesc": "Journal d’authentification d’un utilisateur : connexions, échecs, changements de mot de passe, déconnexions.",
+      "countriesDesc": "Connexions réussies et suspectes, regroupées par pays.",
+      "from": "Du",
+      "to": "Au",
+      "date": "Date",
+      "user": "Utilisateur",
+      "event": "Événement",
+      "ip": "Adresse IP",
+      "deletedUser": "Compte supprimé",
+      "viewHistory": "Historique d’audit",
+      "openUser": "Ouvrir la fiche utilisateur",
+      "pickUser": "Choisir un utilisateur",
+      "pickUserHint": "Choisissez un utilisateur pour afficher son historique.",
+      "noUserList": "Ouvrez l’historique depuis une connexion suspecte ou depuis la fiche d’un utilisateur.",
+      "eventsCount": "{{ count }} événement(s)",
+      "eventsEmpty": "Aucun événement pour ces critères.",
+      "scopeGlobal": "Tous les utilisateurs",
+      "scopeUser": "Utilisateur sélectionné",
+      "scopeUserHint": "Choisissez d’abord un utilisateur dans l’onglet Historique.",
+      "countriesEmpty": "Aucune connexion enregistrée.",
+      "totalLogins": "Connexions",
+      "totalSuspicious": "Suspectes",
+      "totalCountries": "Pays",
+      "logins": "Connexions",
+      "suspicious": "Suspectes",
+      "share": "Part",
+      "types": {
+        "label": "Événements",
+        "login_success": "Connexion réussie",
+        "login_failure": "Échec de connexion",
+        "login_suspicious": "Connexion suspecte",
+        "password_reset": "Mot de passe réinitialisé",
+        "password_change": "Mot de passe modifié",
+        "logout": "Déconnexion",
+        "token_invalidated": "Sessions invalidées"
+      }
     }
   },
   "vocab": {
@@ -552,7 +612,8 @@
       "refunded": "Remboursé",
       "retail": "Valeur retail",
       "margin": "Marge potentielle",
-      "realizedMargin": "Marge réalisée"
+      "realizedMargin": "Marge réalisée",
+      "countConverted": "Achats · toutes devises (en {{ currency }})"
     },
     "columns": {
       "label": "Achat",
@@ -697,7 +758,6 @@
     "empty": "Aucun abonnement.",
     "active": "Actif",
     "inactive": "Inactif",
-    "every": "Tous les",
     "nextOccurrence": "Prochain",
     "lastGenerated": "Dernière génération",
     "generate": "Générer maintenant",
@@ -707,7 +767,8 @@
       "monthly": "Mensuel",
       "monthlyNet": "Net mensuel",
       "yearlyNet": "Net annuel",
-      "count": "{{ count }} abonnement(s)"
+      "count": "{{ count }} abonnement(s)",
+      "perMonth": "/ mois"
     },
     "form": {
       "createTitle": "Nouvel abonnement",
@@ -735,7 +796,25 @@
     "updated": "Abonnement mis à jour.",
     "deleted": "Abonnement supprimé.",
     "deleteConfirm": "Supprimer cet abonnement ?",
-    "deleteConfirmHeader": "Supprimer l'abonnement"
+    "deleteConfirmHeader": "Supprimer l'abonnement",
+    "interval": {
+      "day": {
+        "one": "Tous les jours",
+        "many": "Tous les {{ count }} jours"
+      },
+      "week": {
+        "one": "Toutes les semaines",
+        "many": "Toutes les {{ count }} semaines"
+      },
+      "month": {
+        "one": "Tous les mois",
+        "many": "Tous les {{ count }} mois"
+      },
+      "year": {
+        "one": "Tous les ans",
+        "many": "Tous les {{ count }} ans"
+      }
+    }
   },
   "references": {
     "title": "Références",
@@ -811,6 +890,12 @@
     "chart": {
       "spend": "Dépenses",
       "count": "Nombre d'achats"
+    },
+    "currency": {
+      "label": "Devise",
+      "all": "Toutes devises (en {{ currency }})",
+      "missing": "{{ count }} achat(s) pas encore converti(s) : exclus de cette vue.",
+      "concentrationOnly": "Concentration calculée sur les achats en {{ currency }} uniquement."
     }
   }
 }

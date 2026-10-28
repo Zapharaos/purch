@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -25,6 +24,7 @@ import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
 import { ExportFormat, PurchaseFacade, PurchaseQuery } from '@core/purchases';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { VocabService } from '@shared/vocab/vocab.service';
@@ -35,7 +35,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'app-purchases-list',
   imports: [
-    DatePipe,
+    LocalDatePipe,
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
@@ -155,8 +155,19 @@ export class PurchasesListComponent implements OnInit {
     return this.refs.platforms().find((b) => b.id === id)?.name ?? '';
   }
 
-  protected currencyStats(): PurchasesCurrencyStats[] {
-    return this.stats()?.byCurrency ?? [];
+  /**
+   * Summary blocks. With several currencies and the FX projection available, a
+   * single block in the base currency (`converted: true`); otherwise one block
+   * per currency, in its own amounts.
+   */
+  protected currencyStats(): (PurchasesCurrencyStats & { converted?: boolean })[] {
+    const s = this.stats();
+    const byCurrency = s?.byCurrency ?? [];
+    if (byCurrency.length > 1 && s?.base && !s.base.missingCount) {
+      const { convertedCount, missingCount: _missing, ...totals } = s.base;
+      return [{ ...totals, count: convertedCount, converted: true }];
+    }
+    return byCurrency;
   }
 
   /** Number of advanced filters currently applied (for the Filters button badge). */

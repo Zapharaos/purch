@@ -19,6 +19,7 @@ import {
   PurchasesConcentration,
   PurchasesConcentrationSlice,
   PurchasesCurrencyStats,
+  PurchasesStats,
 } from '@core/api';
 import { PurchaseFacade, PurchaseQuery } from '@core/purchases';
 import { ThemeService } from '@core/theme/theme.service';
@@ -29,6 +30,9 @@ import { VocabService } from '@shared/vocab/vocab.service';
 
 /** Number of top entries kept per concentration (Pareto) dimension. */
 const TOP_N = 6;
+
+/** `view` value for "every currency, converted into the base currency". */
+const BASE_VIEW = 'base';
 
 interface Bar {
   label: string;
@@ -91,8 +95,55 @@ export class AnalyticsComponent implements OnInit {
   protected readonly refs = inject(ReferenceStore);
 
   protected readonly loading = signal(true);
-  protected readonly agg = signal<PurchasesCurrencyStats | null>(null);
-  protected readonly currency = signal<string | undefined>(undefined);
+  private readonly stats = signal<PurchasesStats | null>(null);
+
+  /**
+   * What the page displays: BASE_VIEW = every purchase converted into the user's
+   * base currency (when the backend FX projection is available), or one ISO code
+   * to look at a single currency's raw amounts.
+   */
+  protected readonly view = signal<string>(BASE_VIEW);
+  protected readonly isBaseView = computed(() => this.view() === BASE_VIEW && !!this.stats()?.base);
+
+  /** Currencies present in the current result set, biggest spend first. */
+  private readonly currencies = computed(() =>
+    [...(this.stats()?.byCurrency ?? [])].sort((a, b) => (b.totalSpentCents ?? 0) - (a.totalSpentCents ?? 0)),
+  );
+
+  protected readonly viewOptions = computed(() => {
+    const s = this.stats();
+    const options = this.currencies().map((c) => ({ value: c.currency ?? '', label: c.currency ?? '' }));
+    if (s?.base) {
+      options.unshift({
+        value: BASE_VIEW,
+        label: this.translate.instant('analytics.currency.all', { currency: s.base.currency }),
+      });
+    }
+    return options;
+  });
+
+  /** Aggregate cards: the base-currency totals, or the selected currency's own totals. */
+  protected readonly agg = computed<PurchasesCurrencyStats | null>(() => {
+    const s = this.stats();
+    if (this.isBaseView() && s?.base) {
+      const { convertedCount, missingCount: _missing, ...totals } = s.base;
+      return { ...totals, count: convertedCount };
+    }
+    return this.currencies().find((c) => c.currency === this.view()) ?? this.currencies()[0] ?? null;
+  });
+
+  /** Currency of every amount shown on the page. */
+  protected readonly currency = computed(() => this.agg()?.currency);
+  /** Purchases that could not be converted (no FX rate yet): left out of the base view. */
+  protected readonly missingCount = computed(() => (this.isBaseView() ? (this.stats()?.base?.missingCount ?? 0) : 0));
+
+  /**
+   * The backend has no base-currency projection for concentration, so in the base
+   * view the Pareto chart falls back to the biggest single currency.
+   */
+  protected readonly concentrationCurrency = computed(() =>
+    this.isBaseView() ? this.currencies()[0]?.currency : this.currency(),
+  );
 
   protected readonly byMonth = signal<PurchasesBreakdownBucket[]>([]);
   protected readonly byBrand = signal<PurchasesBreakdownBucket[]>([]);
@@ -214,13 +265,12 @@ export class AnalyticsComponent implements OnInit {
       cCategory: this.facade.concentrationByCategory(q, TOP_N),
     }).subscribe({
       next: (r) => {
-        // Pick the currency with the highest total spend as the display currency.
-        const currencies = r.stats.byCurrency ?? [];
-        const primary = [...currencies].sort(
-          (a, b) => (b.totalSpentCents ?? 0) - (a.totalSpentCents ?? 0),
-        )[0];
-        this.agg.set(primary ?? null);
-        this.currency.set(primary?.currency);
+        this.stats.set(r.stats);
+        // Keep a single-currency view only while that currency is still in the results.
+        const view = this.view();
+        if (view !== BASE_VIEW && !(r.stats.byCurrency ?? []).some((c) => c.currency === view)) {
+          this.view.set(BASE_VIEW);
+        }
         this.byMonth.set(r.byMonth.buckets ?? []);
         this.byBrand.set(r.byBrand.buckets ?? []);
         this.byPlatform.set(r.byPlatform.buckets ?? []);
@@ -255,16 +305,18 @@ export class AnalyticsComponent implements OnInit {
     return /^#[0-9a-fA-F]{6}$/.test(color) ? color + alphaHex : color;
   }
 
-  private money(cents: number): string {
+  private money(cents: number, currency = this.currency()): string {
     const lang = this.translate.currentLang ?? this.translate.getDefaultLang();
-    return formatMoney(cents, this.currency(), localeForLang(lang));
+    return formatMoney(cents, currency, localeForLang(lang));
   }
 
   // ── Bar datasets ────────────────────────────────────────────────────────────
   private bars(buckets: PurchasesBreakdownBucket[], labelPrefix?: string): Bar[] {
     const cur = this.currency();
+    const base = this.isBaseView();
     return buckets.map((b) => {
-      const entry = (b.byCurrency ?? []).find((c) => c.currency === cur) ?? b.byCurrency?.[0];
+      // A bucket without the selected currency contributes 0 (never another currency's amount).
+      const entry = base ? b.base : (b.byCurrency ?? []).find((c) => c.currency === cur);
       return {
         label: labelPrefix
           ? this.vocab.label(labelPrefix, b.key) || b.label || b.key || '—'
@@ -388,7 +440,7 @@ export class AnalyticsComponent implements OnInit {
 
   private readonly paretoPoints = computed<ParetoPoint[]>(() => {
     const conc = this.concentrations()[this.concentrationDim()];
-    const cur = this.currency();
+    const cur = this.concentrationCurrency();
     const entry = (conc?.byCurrency ?? []).find((c) => c.currency === cur) ?? conc?.byCurrency?.[0];
     const slices: PurchasesConcentrationSlice[] = entry?.slices ?? [];
     const total = entry?.totalSpentCents ?? 0;
@@ -450,7 +502,7 @@ export class AnalyticsComponent implements OnInit {
         tooltip: {
           callbacks: {
             label: (ctx: { dataset: { yAxisID?: string }; parsed: { y: number } }) =>
-              ctx.dataset.yAxisID === 'y1' ? `${ctx.parsed.y}%` : this.money(ctx.parsed.y),
+              ctx.dataset.yAxisID === 'y1' ? `${ctx.parsed.y}%` : this.money(ctx.parsed.y, this.concentrationCurrency()),
           },
         },
       },
@@ -459,7 +511,7 @@ export class AnalyticsComponent implements OnInit {
         y: {
           position: 'left' as const,
           beginAtZero: true,
-          ticks: { color: p.muted, callback: (v: unknown) => this.money(Number(v)) },
+          ticks: { color: p.muted, callback: (v: unknown) => this.money(Number(v), this.concentrationCurrency()) },
           grid: { color: p.grid },
         },
         y1: {

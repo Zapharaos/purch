@@ -13,7 +13,7 @@
       @for (c of commitment(); track c.currency) {
         <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-1">
           <div class="text-xs text-surface-500">{{ 'subscriptions.commitment.title' | translate }} · {{ c.currency }}</div>
-          <div class="text-2xl font-semibold">{{ c.monthlyNetCents | money: c.currency }}<span class="text-sm text-surface-400"> / {{ 'subscriptions.commitment.monthly' | translate | lowercase }}</span></div>
+          <div class="text-2xl font-semibold">{{ c.monthlyNetCents | money: c.currency }}<span class="text-sm text-surface-400"> {{ 'subscriptions.commitment.perMonth' | translate }}</span></div>
           <div class="text-xs text-surface-500">
             {{ 'subscriptions.commitment.yearlyNet' | translate }}: {{ c.yearlyNetCents | money: c.currency }} ·
             {{ 'subscriptions.commitment.count' | translate: { count: c.count ?? 0 } }}
@@ -43,17 +43,16 @@
           </div>
           <div class="text-2xl font-semibold">{{ s.amountCents | money: s.currency }}</div>
           <div class="text-sm text-surface-500">
-            {{ 'subscriptions.every' | translate }} {{ s.intervalCount ?? 1 }}
-            {{ vocab.label('vocab.intervalUnit.', s.intervalUnit) | lowercase }}
+            {{ intervalKey(s.intervalUnit, s.intervalCount) | translate: { count: s.intervalCount ?? 1 } }}
           </div>
           <dl class="text-xs text-surface-500 flex flex-col gap-1">
             <div class="flex justify-between">
               <dt>{{ 'subscriptions.nextOccurrence' | translate }}</dt>
-              <dd class="m-0">{{ s.nextOccurrenceAt ? (s.nextOccurrenceAt | date: 'mediumDate') : '—' }}</dd>
+              <dd class="m-0">{{ s.nextOccurrenceAt ? (s.nextOccurrenceAt | localDate: 'mediumDate') : '—' }}</dd>
             </div>
             <div class="flex justify-between">
               <dt>{{ 'subscriptions.lastGenerated' | translate }}</dt>
-              <dd class="m-0">{{ s.lastGeneratedAt ? (s.lastGeneratedAt | date: 'mediumDate') : '—' }}</dd>
+              <dd class="m-0">{{ s.lastGeneratedAt ? (s.lastGeneratedAt | localDate: 'mediumDate') : '—' }}</dd>
             </div>
           </dl>
           <div class="flex items-center gap-1 border-t border-surface-200 dark:border-surface-800 pt-3">
