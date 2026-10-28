@@ -1,10 +1,12 @@
 .gitignore
+.openapi-generator-ignore
 README.md
 api.base.service.ts
 api.module.ts
 api/admin.service.ts
 api/api.ts
 api/attachments.service.ts
+api/audit.service.ts
 api/auth.service.ts
 api/mCP.service.ts
 api/permission.service.ts
@@ -24,6 +26,12 @@ index.ts
 model/authJwtToken.ts
 model/authSsoExchangeRequest.ts
 model/authSsoExchangeResponse.ts
+model/eventsAuthEvent.ts
+model/eventsAuthEventPage.ts
+model/eventsEventType.ts
+model/eventsLoginCountryStats.ts
+model/eventsSuspiciousLoginPage.ts
+model/eventsSuspiciousLoginRecord.ts
 model/handlersChangePasswordRequest.ts
 model/handlersCreateMCPTokenRequest.ts
 model/handlersCreateMCPTokenResponse.ts
@@ -35,6 +43,7 @@ model/mcptokensMCPToken.ts
 model/models.ts
 model/permissionsPermission.ts
 model/purchasesAttachment.ts
+model/purchasesBaseStats.ts
 model/purchasesBreakdown.ts
 model/purchasesBreakdownBucket.ts
 model/purchasesConcentration.ts

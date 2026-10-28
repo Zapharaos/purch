@@ -8,9 +8,14 @@
  * Do not edit the class manually.
  */
 import { PurchasesCurrencyStats } from './purchasesCurrencyStats';
+import { PurchasesBaseStats } from './purchasesBaseStats';
 
 
 export interface PurchasesBreakdownBucket { 
+    /**
+     * Base is the bucket\'s unified total in the base currency (nil when FX is off).
+     */
+    base?: PurchasesBaseStats;
     byCurrency?: Array<PurchasesCurrencyStats>;
     count?: number;
     /**
