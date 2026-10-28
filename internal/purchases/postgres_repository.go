@@ -60,6 +60,7 @@ var purchaseFields = []string{
 	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "category_id", "currency",
 	"price_cents", "retail_price_cents", "cashback_cents", "refunded_cents", "resale_proceeds_cents",
 	"status", "cashback_status", "purchased_at", "expected_refund_at", "refunded_at",
+	"return_deadline", "warranty_until",
 	"order_number", "link", "note", "subscription_id", "updated_at", "created_at",
 }
 
@@ -134,6 +135,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 		Values(id, userID, input.Label, input.BrandID, input.PlatformID, input.BrokerID, input.CategoryID,
 			input.Currency, input.PriceCents, input.RetailPriceCents, input.CashbackCents, input.RefundedCents, int64(0),
 			input.Status, input.CashbackStatus, input.PurchasedAt, input.ExpectedRefundAt, input.RefundedAt,
+			input.ReturnDeadline, input.WarrantyUntil,
 			input.OrderNumber, input.Link, input.Note, input.SubscriptionID, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
@@ -427,6 +429,12 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	}
 	if patch.RefundedAt.Present {
 		ub = ub.Set("refunded_at", patch.RefundedAt.Value)
+	}
+	if patch.ReturnDeadline.Present {
+		ub = ub.Set("return_deadline", patch.ReturnDeadline.Value)
+	}
+	if patch.WarrantyUntil.Present {
+		ub = ub.Set("warranty_until", patch.WarrantyUntil.Value)
 	}
 	if patch.OrderNumber.Present {
 		ub = ub.Set("order_number", patch.OrderNumber.Value)

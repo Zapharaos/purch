@@ -19,6 +19,12 @@ const dashboardListSize = 5
 // dashboardUpcomingDays is the horizon of the "upcoming subscriptions" list.
 const dashboardUpcomingDays = 30
 
+// Horizons of the after-sales deadline lists.
+const (
+	dashboardReturnDays   = 14
+	dashboardWarrantyDays = 60
+)
+
 // DashboardList is a short list of purchases plus the total number matching, so the
 // client can render "5 of 12 — see all".
 type DashboardList struct {
@@ -42,6 +48,10 @@ type DashboardResponse struct {
 	AwaitingDelivery DashboardList `json:"awaitingDelivery"`
 	// PendingCashbackItems: oldest pending cashbacks first.
 	PendingCashbackItems DashboardList `json:"pendingCashbackItems"`
+	// ReturnsClosingSoon: open purchases whose return deadline is within 14 days.
+	ReturnsClosingSoon DashboardList `json:"returnsClosingSoon"`
+	// WarrantiesExpiring: warranties ending within 60 days, soonest first.
+	WarrantiesExpiring DashboardList `json:"warrantiesExpiring"`
 
 	RecentPurchases       []purchases.PurchaseWithRelations `json:"recentPurchases"`
 	UpcomingSubscriptions []purchases.Subscription          `json:"upcomingSubscriptions"`
@@ -52,7 +62,7 @@ type DashboardResponse struct {
 //
 //	@ID				GetDashboard
 //	@Summary		Get the home dashboard
-//	@Description	Aggregates the authenticated user's home screen in one call: spend this month vs last month, pending cashback totals, purchases needing attention (overdue refunds, awaiting delivery, oldest pending cashbacks), recent purchases, subscriptions due in the next 30 days and the unread-notification count.
+//	@Description	Aggregates the authenticated user's home screen in one call: spend this month vs last month, pending cashback totals, purchases needing attention (overdue refunds, awaiting delivery, oldest pending cashbacks, return deadlines within 14 days, warranties ending within 60 days), recent purchases, subscriptions due in the next 30 days and the unread-notification count.
 //	@Tags			Dashboard
 //	@Produce		json
 //	@Security		Bearer
@@ -93,6 +103,9 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	returnTo := utils.Date{Time: today.AddDate(0, 0, dashboardReturnDays)}
+	warrantyTo := utils.Date{Time: today.AddDate(0, 0, dashboardWarrantyDays)}
+
 	lists := []struct {
 		dst    *DashboardList
 		filter purchases.ListFilter
@@ -100,6 +113,8 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 		{&resp.OverdueRefunds, purchases.ListFilter{RefundOverdueAsOf: &today, SortBy: "purchasedAt", SortDir: "asc"}},
 		{&resp.AwaitingDelivery, purchases.ListFilter{Statuses: purchases.AwaitingDeliveryStatuses, SortBy: "purchasedAt", SortDir: "asc"}},
 		{&resp.PendingCashbackItems, purchases.ListFilter{CashbackStatuses: purchases.PendingCashbackStatuses, SortBy: "purchasedAt", SortDir: "asc"}},
+		{&resp.ReturnsClosingSoon, purchases.ListFilter{Statuses: purchases.OpenStatuses, ReturnDeadlineFrom: &today, ReturnDeadlineTo: &returnTo, SortBy: "returnDeadline", SortDir: "asc"}},
+		{&resp.WarrantiesExpiring, purchases.ListFilter{Statuses: purchases.WarrantyRelevantStatuses, WarrantyUntilFrom: &today, WarrantyUntilTo: &warrantyTo, SortBy: "warrantyUntil", SortDir: "asc"}},
 	}
 	for _, l := range lists {
 		l.filter.Limit = dashboardListSize

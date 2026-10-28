@@ -43,6 +43,13 @@ var SettledStatuses = []string{StatusRefunded, StatusClosed, StatusCancelled}
 // AwaitingDeliveryStatuses are the statuses of purchases not received yet.
 var AwaitingDeliveryStatuses = []string{StatusOrdered, StatusPaid}
 
+// OpenStatuses are every status except the settled ones (see SettledStatuses).
+var OpenStatuses = []string{StatusOrdered, StatusPaid, StatusReceived, StatusCashbackRequested, StatusDisputed}
+
+// WarrantyRelevantStatuses excludes purchases whose item is gone (cancelled or
+// refunded): their warranty no longer matters.
+var WarrantyRelevantStatuses = []string{StatusOrdered, StatusPaid, StatusReceived, StatusCashbackRequested, StatusClosed, StatusDisputed}
+
 // PendingCashbackStatuses are the cashback statuses still waiting for a payout.
 var PendingCashbackStatuses = []string{CashbackExpected, CashbackWaiting}
 
@@ -103,13 +110,14 @@ func IsValidAdjustmentType(t string) bool {
 }
 
 var (
-	ErrNotFound              = errors.New("purchase-not-found")
-	ErrStatusInvalid         = errors.New("purchase-status-invalid")
-	ErrCashbackStatusInvalid = errors.New("purchase-cashback-status-invalid")
-	ErrPurchasedAtInvalid    = errors.New("purchase-purchased-at-required")
-	ErrCurrencyInvalid       = errors.New("purchase-currency-invalid")
-	ErrAmountNegative        = errors.New("purchase-amount-negative")
-	ErrReferenceNotOwned     = errors.New("purchase-reference-not-found")
+	ErrNotFound               = errors.New("purchase-not-found")
+	ErrStatusInvalid          = errors.New("purchase-status-invalid")
+	ErrCashbackStatusInvalid  = errors.New("purchase-cashback-status-invalid")
+	ErrPurchasedAtInvalid     = errors.New("purchase-purchased-at-required")
+	ErrDeadlineBeforePurchase = errors.New("purchase-deadline-before-purchase") // return / warranty end before the purchase date
+	ErrCurrencyInvalid        = errors.New("purchase-currency-invalid")
+	ErrAmountNegative         = errors.New("purchase-amount-negative")
+	ErrReferenceNotOwned      = errors.New("purchase-reference-not-found")
 
 	ErrItemQuantityInvalid   = errors.New("purchase-item-quantity-invalid")
 	ErrAdjustmentTypeInvalid = errors.New("purchase-adjustment-type-invalid")
@@ -155,6 +163,11 @@ type Purchase struct {
 	PurchasedAt      utils.Date `json:"purchasedAt" db:"purchased_at" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" db:"expected_refund_at" swaggertype:"string" format:"date"`
 	RefundedAt       *time.Time `json:"refundedAt,omitempty" db:"refunded_at"`
+	// ReturnDeadline is the last day the item can be sent back (withdrawal period,
+	// merchant return policy). WarrantyUntil is the last day it is covered by the
+	// warranty. Both optional; reminders fire as they approach.
+	ReturnDeadline utils.Date `json:"returnDeadline" db:"return_deadline" swaggertype:"string" format:"date"`
+	WarrantyUntil  utils.Date `json:"warrantyUntil" db:"warranty_until" swaggertype:"string" format:"date"`
 
 	OrderNumber string `json:"orderNumber" db:"order_number"`
 	Link        string `json:"link" db:"link"`
@@ -428,6 +441,8 @@ type PurchaseInput struct {
 	PurchasedAt      utils.Date `json:"purchasedAt" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" swaggertype:"string" format:"date"`
 	RefundedAt       *time.Time `json:"refundedAt"`
+	ReturnDeadline   utils.Date `json:"returnDeadline" swaggertype:"string" format:"date"`
+	WarrantyUntil    utils.Date `json:"warrantyUntil" swaggertype:"string" format:"date"`
 
 	OrderNumber string `json:"orderNumber"`
 	Link        string `json:"link"`
@@ -520,6 +535,11 @@ func (in PurchaseInput) IsValid() (bool, error) {
 	if in.PriceCents < 0 || in.RetailPriceCents < 0 || in.CashbackCents < 0 || in.RefundedCents < 0 {
 		return false, ErrAmountNegative
 	}
+	for _, d := range []utils.Date{in.ReturnDeadline, in.WarrantyUntil} {
+		if !d.IsZero() && d.Before(in.PurchasedAt.Time) {
+			return false, ErrDeadlineBeforePurchase
+		}
+	}
 	// Validate the effective breakdown (explicit items, or the shorthand item).
 	return validateBreakdown(in.effectiveItems(), in.Adjustments)
 }
@@ -545,6 +565,8 @@ type PurchasePatch struct {
 	PurchasedAt      utils.Optional[utils.Date] `json:"purchasedAt" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Optional[utils.Date] `json:"expectedRefundAt" swaggertype:"string" format:"date"`
 	RefundedAt       utils.Optional[*time.Time] `json:"refundedAt" swaggertype:"string" format:"date-time"`
+	ReturnDeadline   utils.Optional[utils.Date] `json:"returnDeadline" swaggertype:"string" format:"date"`
+	WarrantyUntil    utils.Optional[utils.Date] `json:"warrantyUntil" swaggertype:"string" format:"date"`
 
 	OrderNumber utils.Optional[string] `json:"orderNumber" swaggertype:"string"`
 	Link        utils.Optional[string] `json:"link" swaggertype:"string"`

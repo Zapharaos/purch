@@ -200,6 +200,35 @@ var reminderQueries = []reminderQuery{
 		args: func(_ string, _ ReminderSettings, lookback time.Time) []any { return []any{lookback} },
 	},
 
+	// Return deadline coming up for a purchase that is still open.
+	{
+		sql: `INSERT INTO notifications (user_id, type, purchase_id, data, dedupe_key)
+	 SELECT p.user_id, '` + TypeReturnDeadline + `', p.id,
+	        jsonb_build_object('returnDeadline', p.return_deadline, 'days', p.return_deadline - $1::date,
+	                           'amountCents', p.price_cents, 'currency', p.currency),
+	        '` + TypeReturnDeadline + `:' || p.id || ':' || p.return_deadline
+	 FROM purchases p
+	 WHERE p.deleted_at IS NULL
+	   AND p.return_deadline BETWEEN $1::date AND $1::date + $2::int
+	   AND p.status NOT IN ` + settledStatuses + `
+	 ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+		args: func(today string, s ReminderSettings, _ time.Time) []any { return []any{today, s.ReturnDeadlineDays} },
+	},
+
+	// Warranty ending soon (not for cancelled / refunded purchases).
+	{
+		sql: `INSERT INTO notifications (user_id, type, purchase_id, data, dedupe_key)
+	 SELECT p.user_id, '` + TypeWarrantyExpiring + `', p.id,
+	        jsonb_build_object('warrantyUntil', p.warranty_until, 'days', p.warranty_until - $1::date),
+	        '` + TypeWarrantyExpiring + `:' || p.id || ':' || p.warranty_until
+	 FROM purchases p
+	 WHERE p.deleted_at IS NULL
+	   AND p.warranty_until BETWEEN $1::date AND $1::date + $2::int
+	   AND p.status NOT IN ('cancelled', 'refunded')
+	 ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+		args: func(today string, s ReminderSettings, _ time.Time) []any { return []any{today, s.WarrantyExpiringDays} },
+	},
+
 	// Sign-in from an unusual country (flagged at login time).
 	{
 		sql: `INSERT INTO notifications (user_id, type, data, dedupe_key)

@@ -181,6 +181,8 @@ func startReminders() {
 			Today:                    time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC),
 			CashbackPendingDays:      positive("notifications.cashback_pending_days", 60),
 			SubscriptionUpcomingDays: positive("notifications.subscription_upcoming_days", 3),
+			ReturnDeadlineDays:       positive("notifications.return_deadline_days", 3),
+			WarrantyExpiringDays:     positive("notifications.warranty_expiring_days", 30),
 			LookbackDays:             positive("notifications.lookback_days", 7),
 		})
 		if err != nil {

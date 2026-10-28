@@ -31,6 +31,10 @@ const (
 	TypeSubscriptionGenerated = "subscription_generated"
 	// TypeLoginSuspicious: the user's account was signed into from an unusual country.
 	TypeLoginSuspicious = "login_suspicious"
+	// TypeReturnDeadline: the last day to return a purchase is coming up.
+	TypeReturnDeadline = "return_deadline"
+	// TypeWarrantyExpiring: a purchase's warranty ends soon.
+	TypeWarrantyExpiring = "warranty_expiring"
 )
 
 // ErrNotFound is returned when a notification does not exist or is not owned by the
@@ -76,6 +80,12 @@ type ReminderSettings struct {
 	// SubscriptionUpcomingDays: an active subscription whose next occurrence falls
 	// within this many days triggers a reminder.
 	SubscriptionUpcomingDays int
+	// ReturnDeadlineDays: a purchase whose return deadline falls within this many
+	// days (and that is not settled) triggers a reminder.
+	ReturnDeadlineDays int
+	// WarrantyExpiringDays: a purchase whose warranty ends within this many days
+	// triggers a reminder.
+	WarrantyExpiringDays int
 	// LookbackDays bounds how far back "event" notifications (generated purchases,
 	// suspicious logins) are picked up, so enabling the feature does not flood an
 	// inbox with history.
