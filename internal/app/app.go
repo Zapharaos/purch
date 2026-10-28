@@ -6,8 +6,10 @@ import (
 
 	"github.com/Zapharaos/purch-backend/internal/auth/sso"
 	"github.com/Zapharaos/purch-backend/internal/database"
+	"github.com/Zapharaos/purch-backend/internal/documents"
 	"github.com/Zapharaos/purch-backend/internal/fx"
 	"github.com/Zapharaos/purch-backend/internal/kvstore"
+	"github.com/Zapharaos/purch-backend/internal/mailin"
 	"github.com/Zapharaos/purch-backend/internal/notifications"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/storage"
@@ -82,6 +84,11 @@ func Init(version, buildDate string) {
 		if viper.GetBool("notifications.enabled") {
 			startReminders()
 		}
+
+		// Document inbox: read uploaded / e-mailed documents into purchase drafts,
+		// and poll the inbound mailbox when one is configured.
+		documents.Start()
+		mailin.Start()
 
 		// Multi-currency: backfill any un-projected purchases, then keep the current
 		// day's rates warm for the currency pairs in use.
@@ -196,6 +203,13 @@ func startReminders() {
 			zap.L().Warn("reminders: purge failed", zap.Error(err))
 		} else if purged > 0 {
 			zap.L().Info("reminders: old notifications purged", zap.Int64("count", purged))
+		}
+	}
+
+	// A document forwarded by e-mail is notified as soon as it has been read.
+	documents.OnRead = func(d documents.Draft) {
+		if d.Source == documents.SourceEmail {
+			run()
 		}
 	}
 

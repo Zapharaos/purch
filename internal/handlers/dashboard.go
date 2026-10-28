@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/Zapharaos/purch-backend/internal/documents"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/notifications"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
@@ -56,6 +57,8 @@ type DashboardResponse struct {
 	RecentPurchases       []purchases.PurchaseWithRelations `json:"recentPurchases"`
 	UpcomingSubscriptions []purchases.Subscription          `json:"upcomingSubscriptions"`
 	UnreadNotifications   int64                             `json:"unreadNotifications"`
+	// OpenDrafts counts documents of the inbox still to review.
+	OpenDrafts int64 `json:"openDrafts"`
 }
 
 // GetDashboard godoc
@@ -144,6 +147,14 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 			resp.UnreadNotifications = n
 		} else {
 			zap.L().Warn("dashboard: unread notifications count", zap.Error(err))
+		}
+	}
+
+	if dr := documents.R(); dr != nil {
+		if n, err := dr.CountOpenDrafts(userID); err == nil {
+			resp.OpenDrafts = n
+		} else {
+			zap.L().Warn("dashboard: open drafts count", zap.Error(err))
 		}
 	}
 

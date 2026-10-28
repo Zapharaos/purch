@@ -18,6 +18,21 @@ func (router *Router) buildUser() func(r chi.Router) {
 		// upcoming subscriptions and the unread-notification count in one call.
 		r.Get("/dashboard", handlers.GetDashboard)
 
+		// Document library (every attachment, searchable by its text) and the
+		// document inbox: drafts read from uploaded invoices / forwarded e-mails.
+		r.Get("/documents", handlers.ListDocuments)
+		r.Route("/drafts", func(r chi.Router) {
+			r.Get("/", handlers.ListDrafts)
+			r.Post("/", handlers.CreateDraft)
+			r.Route("/{id}", func(r chi.Router) {
+				r.Get("/", handlers.GetDraft)
+				r.Delete("/", handlers.DeleteDraft)
+				r.Get("/file", handlers.DownloadDraftFile)
+				r.Post("/retry", handlers.RetryDraft)
+				r.Post("/complete", handlers.CompleteDraft)
+			})
+		})
+
 		// In-app notifications (reminders produced by the background job).
 		r.Route("/notifications", func(r chi.Router) {
 			r.Get("/", handlers.ListNotifications)
@@ -146,6 +161,10 @@ func (router *Router) buildUserAccount() func(r chi.Router) {
 		r.Put("/", handlers.UpdateUserSelf)
 		r.Delete("/", handlers.DeleteUserSelf)
 		r.Post("/logout", handlers.LogoutUser)
+
+		// Personal inbound address for forwarding invoices / order e-mails.
+		r.Get("/inbox", handlers.GetInbox)
+		r.Post("/inbox/rotate", handlers.RotateInbox)
 
 		// Profile picture (avatar): single-image, a new upload replaces the previous.
 		r.Route("/avatar", func(r chi.Router) {

@@ -9,6 +9,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/database"
+	"github.com/Zapharaos/purch-backend/internal/documents"
 	"github.com/Zapharaos/purch-backend/internal/fx"
 	"github.com/Zapharaos/purch-backend/internal/notifications"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
@@ -90,6 +91,9 @@ func initPostgresRepositories() {
 
 	// Purchases
 	purchases.ReplaceGlobals(purchases.NewPostgresRepository(db))
+
+	// Document library + inbox (drafts from invoices / forwarded e-mails)
+	documents.ReplaceGlobals(documents.NewPostgresRepository(db))
 
 	// In-app notifications (reminders)
 	notifications.ReplaceGlobals(notifications.NewPostgresRepository(db))

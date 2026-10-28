@@ -229,6 +229,19 @@ var reminderQueries = []reminderQuery{
 		args: func(today string, s ReminderSettings, _ time.Time) []any { return []any{today, s.WarrantyExpiringDays} },
 	},
 
+	// Document forwarded by e-mail, read and waiting in the inbox.
+	{
+		sql: `INSERT INTO notifications (user_id, type, data, dedupe_key)
+	 SELECT d.user_id, '` + TypeDraftReady + `',
+	        jsonb_build_object('draftId', d.id, 'fileName', d.file_name,
+	                           'label', coalesce(d.suggestion->>'label', ''), 'subject', d.email_subject),
+	        '` + TypeDraftReady + `:' || d.id
+	 FROM document_drafts d
+	 WHERE d.source = 'email' AND d.status IN ('ready', 'failed') AND d.created_at >= $1
+	 ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+		args: func(_ string, _ ReminderSettings, lookback time.Time) []any { return []any{lookback} },
+	},
+
 	// Sign-in from an unusual country (flagged at login time).
 	{
 		sql: `INSERT INTO notifications (user_id, type, data, dedupe_key)

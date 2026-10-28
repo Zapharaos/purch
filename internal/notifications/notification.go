@@ -35,6 +35,8 @@ const (
 	TypeReturnDeadline = "return_deadline"
 	// TypeWarrantyExpiring: a purchase's warranty ends soon.
 	TypeWarrantyExpiring = "warranty_expiring"
+	// TypeDraftReady: a document received by e-mail has been read and waits for review.
+	TypeDraftReady = "draft_ready"
 )
 
 // ErrNotFound is returned when a notification does not exist or is not owned by the
