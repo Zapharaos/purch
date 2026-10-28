@@ -3263,6 +3263,7 @@ export class PurchasesService extends BaseService {
      * @param minPrice minimum price in cents
      * @param maxPrice maximum price in cents
      * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param refundOverdue only purchases whose expected refund date has passed and that are not settled yet
      * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
      * @param sortBy sort field: purchasedAt, createdAt, priceCents, cashbackCents, status
      * @param sortDir asc or desc
@@ -3272,10 +3273,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesListResult>;
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesListResult>>;
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesListResult>>;
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesListResult>;
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesListResult>>;
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesListResult>>;
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -3382,6 +3383,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'refunded',
             <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refundOverdue',
+            <any>refundOverdue,
             QueryParamStyle.Form,
             false,
         );

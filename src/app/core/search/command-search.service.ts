@@ -8,6 +8,7 @@ import {
   PurchasesSubscription,
   SubscriptionsService,
 } from '@core/api';
+import { listArgs } from '@core/purchases';
 
 import { scoreText } from './command-match';
 
@@ -58,11 +59,9 @@ export class CommandSearchService {
     if (q.length < MIN_QUERY) {
       return of([]);
     }
-    // listPurchases takes 12 filter args before `q`; only `q` and `limit` matter here.
-    const u = undefined;
     return forkJoin({
       purchases: this.purchases
-        .listPurchases(u, u, u, u, u, u, u, u, u, u, u, u, q, u, u, LIMIT)
+        .listPurchases(...listArgs({ q, limit: LIMIT }))
         .pipe(catchError(() => of<PurchasesListResult>({}))),
       subscriptions: this.subscriptions
         .listSubscriptions()

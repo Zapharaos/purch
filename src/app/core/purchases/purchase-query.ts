@@ -18,6 +18,8 @@ export interface PurchaseQuery {
   minPrice?: number;
   maxPrice?: number;
   refunded?: boolean;
+  /** List only: expected refund date passed and purchase not settled yet. */
+  refundOverdue?: boolean;
   sortBy?: string;
   sortDir?: string;
   limit?: number;
@@ -45,9 +47,33 @@ function filterArgs(q: PurchaseQuery) {
   ] as const;
 }
 
-/** Full argument tuple for the list endpoint (filters + sort + pagination). */
+/**
+ * Full argument tuple for the list endpoint (filters + sort + pagination). The list
+ * alone also takes `refundOverdue`, right after `refunded`.
+ */
 export function listArgs(q: PurchaseQuery) {
-  return [...filterArgs(q), q.sortBy, q.sortDir, q.limit, q.offset] as const;
+  const [status, cashbackStatus, categoryIds, tagIds, brandId, platformId, brokerId, dateFrom, dateTo, minPrice, maxPrice, refunded, search] =
+    filterArgs(q);
+  return [
+    status,
+    cashbackStatus,
+    categoryIds,
+    tagIds,
+    brandId,
+    platformId,
+    brokerId,
+    dateFrom,
+    dateTo,
+    minPrice,
+    maxPrice,
+    refunded,
+    q.refundOverdue,
+    search,
+    q.sortBy,
+    q.sortDir,
+    q.limit,
+    q.offset,
+  ] as const;
 }
 
 /** Argument tuple for the stats endpoint (filters only). */
