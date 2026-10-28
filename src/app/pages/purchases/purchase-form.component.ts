@@ -30,6 +30,7 @@ import { triggerBlobDownload } from '@shared/utils/download';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { addToDate, fromCalendarDate, toCalendarDate, today } from '@shared/utils/calendar-date';
 
 /** Resolved reference ids for a purchase payload. */
 interface ResolvedRefs {
@@ -103,6 +104,8 @@ export class PurchaseFormComponent implements OnInit {
     currency: new FormControl('EUR', { nonNullable: true }),
     purchasedAt: new FormControl<Date | null>(new Date(), { validators: [Validators.required] }),
     expectedRefundAt: new FormControl<Date | null>(null),
+    returnDeadline: new FormControl<Date | null>(null),
+    warrantyUntil: new FormControl<Date | null>(null),
     link: new FormControl('', { nonNullable: true }),
     note: new FormControl('', { nonNullable: true }),
     items: new FormArray<FormGroup>([]),
@@ -356,8 +359,10 @@ export class PurchaseFormComponent implements OnInit {
       cashbackStatus: v.cashbackStatus || undefined,
       cashbackCents: unitToCents(v.cashbackCents),
       currency: v.currency || undefined,
-      purchasedAt: v.purchasedAt?.toISOString(),
-      expectedRefundAt: v.expectedRefundAt?.toISOString(),
+      purchasedAt: toCalendarDate(v.purchasedAt),
+      expectedRefundAt: toCalendarDate(v.expectedRefundAt),
+      returnDeadline: toCalendarDate(v.returnDeadline),
+      warrantyUntil: toCalendarDate(v.warrantyUntil),
       categoryId: ids.categoryId,
       brandId: ids.brandId,
       platformId: ids.platformId,
@@ -386,10 +391,41 @@ export class PurchaseFormComponent implements OnInit {
    */
   private buildPatch(ids: ResolvedRefs): PurchasesPurchasePatch {
     const items = this.itemInputs();
+    const v = this.form.getRawValue();
+    // An omitted field is left untouched by PATCH: send an explicit null for an
+    // emptied optional date so clearing it in the form clears it server-side.
+    const clearable = (d: Date | null) => (toCalendarDate(d) ?? null) as string | undefined;
     return {
       ...this.commonFields(ids),
+      expectedRefundAt: clearable(v.expectedRefundAt),
+      returnDeadline: clearable(v.returnDeadline),
+      warrantyUntil: clearable(v.warrantyUntil),
       items: items.length ? items : undefined,
     };
+  }
+
+  protected readonly returnPresets = [
+    { labelKey: 'purchases.form.preset.days14', offset: { days: 14 } },
+    { labelKey: 'purchases.form.preset.days30', offset: { days: 30 } },
+  ];
+  protected readonly warrantyPresets = [
+    { labelKey: 'purchases.form.preset.year1', offset: { years: 1 } },
+    { labelKey: 'purchases.form.preset.year2', offset: { years: 2 } },
+    { labelKey: 'purchases.form.preset.year3', offset: { years: 3 } },
+  ];
+
+  /**
+   * Quick fill for the after-sales deadlines, counted from the purchase date (or
+   * today): e.g. +14 days for the EU withdrawal period, +2 years for the legal
+   * warranty.
+   */
+  protected setDeadline(
+    control: 'returnDeadline' | 'warrantyUntil',
+    offset: { days?: number; months?: number; years?: number },
+  ): void {
+    const base = this.form.controls.purchasedAt.value ?? today();
+    this.form.controls[control].setValue(addToDate(base, offset));
+    this.form.controls[control].markAsDirty();
   }
 
   private patchFrom(p: PurchasesPurchaseWithRelations): void {
@@ -402,8 +438,10 @@ export class PurchaseFormComponent implements OnInit {
       cashbackCents: p.cashbackCents != null ? p.cashbackCents / 100 : null,
       retailPriceCents: p.retailPriceCents != null ? p.retailPriceCents / 100 : null,
       currency: p.currency ?? 'EUR',
-      purchasedAt: p.purchasedAt ? new Date(p.purchasedAt) : null,
-      expectedRefundAt: p.expectedRefundAt ? new Date(p.expectedRefundAt) : null,
+      purchasedAt: fromCalendarDate(p.purchasedAt),
+      expectedRefundAt: fromCalendarDate(p.expectedRefundAt),
+      returnDeadline: fromCalendarDate(p.returnDeadline),
+      warrantyUntil: fromCalendarDate(p.warrantyUntil),
       link: p.link ?? '',
       note: p.note ?? '',
     });

@@ -11,6 +11,12 @@
         [outlined]="true"
         [label]="'purchases.export.label' | translate"
         (onClick)="exportMenu.toggle($event)" />
+      <p-button
+        icon="pi pi-upload"
+        severity="secondary"
+        [outlined]="true"
+        [label]="'import.button' | translate"
+        (onClick)="showImport.set(true)" />
       <p-menu #exportMenu [model]="exportItems()" [popup]="true" appendTo="body" />
       <p-button icon="pi pi-plus" [label]="'purchases.create' | translate" routerLink="/app/purchases/new" />
     </div>
@@ -163,6 +169,14 @@
         <p-checkbox [(ngModel)]="refundedOnly" (ngModelChange)="applyFilters()" [binary]="true" />
         {{ 'purchases.filters.refunded' | translate }}
       </label>
+      <label class="flex items-center gap-2 text-sm">
+        <p-checkbox [(ngModel)]="warrantyActive" (ngModelChange)="applyFilters()" [binary]="true" />
+        {{ 'purchases.filters.warrantyActive' | translate }}
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <p-checkbox [(ngModel)]="returnOpen" (ngModelChange)="applyFilters()" [binary]="true" />
+        {{ 'purchases.filters.returnOpen' | translate }}
+      </label>
 
       <div class="flex items-center justify-between gap-2 border-t border-surface-200 dark:border-surface-800 pt-4 mt-2">
         <p-button [text]="true" severity="secondary" size="small" icon="pi pi-times" [label]="'purchases.filters.clear' | translate" (onClick)="clearFilters()" />
@@ -214,4 +228,5 @@
   @if (!loading() && total() > pageSize) {
     <p-paginator [rows]="pageSize" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
   }
+  <app-purchase-import-dialog [(visible)]="showImport" (imported)="applyFilters()" />
 </div>

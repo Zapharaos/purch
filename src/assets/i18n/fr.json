@@ -233,7 +233,9 @@
     "shared-reference-merge-same": "Une référence ne peut pas être fusionnée avec elle-même.",
     "subscription-not-found": "Abonnement introuvable.",
     "subscription-interval-count-invalid": "Nombre d'intervalles invalide.",
-    "subscription-interval-unit-invalid": "Unité d'intervalle invalide."
+    "subscription-interval-unit-invalid": "Unité d'intervalle invalide.",
+    "purchase-deadline-before-purchase": "Les dates de retour et de garantie doivent être postérieures à la date d’achat.",
+    "import-failed": "La création a échoué."
   },
   "auth": {
     "login": {
@@ -607,7 +609,9 @@
       "maxPrice": "Prix max",
       "refunded": "Remboursés uniquement",
       "clear": "Effacer les filtres",
-      "refundOverdue": "Remboursement en retard"
+      "refundOverdue": "Remboursement en retard",
+      "warrantyActive": "Sous garantie",
+      "returnOpen": "Retour encore possible"
     },
     "sort": {
       "label": "Trier",
@@ -615,7 +619,9 @@
       "oldest": "Plus anciens",
       "priceDesc": "Prix (décroissant)",
       "priceAsc": "Prix (croissant)",
-      "cashbackDesc": "Cashback (décroissant)"
+      "cashbackDesc": "Cashback (décroissant)",
+      "returnDeadline": "Retour le plus proche",
+      "warrantyUntil": "Fin de garantie la plus proche"
     },
     "stats": {
       "count": "Achats",
@@ -670,7 +676,9 @@
       "link": "Lien",
       "note": "Note",
       "changeStatus": "Changer le statut",
-      "statusUpdated": "Statut mis à jour."
+      "statusUpdated": "Statut mis à jour.",
+      "returnDeadline": "Retour possible jusqu’au",
+      "warrantyUntil": "Garantie jusqu’au"
     },
     "items": {
       "title": "Articles",
@@ -756,13 +764,31 @@
       "paymentMethods": "Moyens de paiement",
       "link": "Lien",
       "note": "Note",
-      "priceLockedHint": "Le prix et le prix retail ne peuvent être définis qu'à la création de l'achat."
+      "priceLockedHint": "Le prix et le prix retail ne peuvent être définis qu'à la création de l'achat.",
+      "returnDeadline": "Retour possible jusqu’au",
+      "warrantyUntil": "Garantie jusqu’au",
+      "preset": {
+        "days14": "+14 jours",
+        "days30": "+30 jours",
+        "year1": "+1 an",
+        "year2": "+2 ans",
+        "year3": "+3 ans"
+      }
     },
     "created": "Achat créé.",
     "updated": "Achat mis à jour.",
     "deleted": "Achat supprimé.",
     "deleteConfirm": "Supprimer cet achat ?",
-    "deleteConfirmHeader": "Supprimer l'achat"
+    "deleteConfirmHeader": "Supprimer l'achat",
+    "deadline": {
+      "daysLeft": "Encore {{ count }} j",
+      "lastDay": "Dernier jour",
+      "returnPassed": "Délai dépassé",
+      "returnNotNeeded": "Achat clôturé",
+      "warrantyActive": "Sous garantie",
+      "warrantyEndsIn": "Expire dans {{ count }} j",
+      "warrantyExpired": "Expirée"
+    }
   },
   "subscriptions": {
     "title": "Abonnements",
@@ -944,6 +970,14 @@
       "unknown": {
         "title": "Notification",
         "body": ""
+      },
+      "return_deadline": {
+        "title": "Retour bientôt impossible",
+        "body": "{{ label }} : retour possible jusqu’au {{ date }} (encore {{ days }} j)."
+      },
+      "warranty_expiring": {
+        "title": "Garantie bientôt expirée",
+        "body": "{{ label }} : garantie jusqu’au {{ date }} (encore {{ days }} j). Pensez à vérifier l’article."
       }
     }
   },
@@ -973,7 +1007,11 @@
       "overdueRefunds": "Remboursements en retard",
       "awaitingDelivery": "À recevoir",
       "pendingCashback": "Cashbacks en attente",
-      "expectedOn": "Attendu le {{ date }}"
+      "expectedOn": "Attendu le {{ date }}",
+      "returnsClosingSoon": "Retours bientôt impossibles",
+      "warrantiesExpiring": "Garanties qui expirent",
+      "returnBy": "Retour jusqu’au {{ date }}",
+      "warrantyUntil": "Garantie jusqu’au {{ date }}"
     },
     "notifications": {
       "title": "Rappels non lus",
@@ -985,6 +1023,83 @@
     },
     "recent": {
       "title": "Derniers achats"
+    }
+  },
+  "import": {
+    "button": "Importer",
+    "title": "Importer des achats",
+    "intro": "Importez vos achats depuis un fichier CSV ou Excel : un export Purch, un tableur personnel ou l’export d’un autre outil. Rien n’est créé avant votre confirmation.",
+    "drop": "Déposez un fichier ici ou cliquez pour le choisir",
+    "reading": "Lecture du fichier…",
+    "formats": "CSV ou XLSX · 5 Mo et 2 000 lignes maximum",
+    "template": "Modèle :",
+    "hint": "Colonnes obligatoires : date d’achat, libellé et prix. Les marques, plateformes, catégories et tags inconnus sont créés automatiquement.",
+    "skipDuplicates": "Ignorer les achats déjà présents",
+    "columns": "Colonnes reconnues",
+    "ignored": "Colonne ignorée",
+    "newReferences": "Seront créés",
+    "missingColumns": "Colonnes obligatoires introuvables :",
+    "moreRows": "… et {{ count }} ligne(s) de plus (incluses dans le total).",
+    "otherFile": "Autre fichier",
+    "another": "Importer un autre fichier",
+    "confirm": "Importer {{ count }} achat(s)",
+    "summary": {
+      "total": "{{ count }} ligne(s)",
+      "valid": "{{ count }} prête(s)",
+      "created": "{{ count }} importée(s)",
+      "errors": "{{ count }} en erreur",
+      "duplicates": "{{ count }} doublon(s)"
+    },
+    "table": {
+      "line": "Ligne",
+      "result": "Résultat"
+    },
+    "row": {
+      "ready": "Prêt",
+      "created": "Importé",
+      "notImported": "Non importé",
+      "duplicate": "Déjà présent (sera importé quand même)",
+      "duplicateSkipped": "Déjà présent : ignoré"
+    },
+    "field": {
+      "purchasedAt": "Date d’achat",
+      "label": "Libellé",
+      "status": "Statut",
+      "brand": "Marque",
+      "platform": "Plateforme",
+      "broker": "Cashbacker",
+      "category": "Catégorie",
+      "tags": "Tags",
+      "paymentMethods": "Moyens de paiement",
+      "currency": "Devise",
+      "price": "Prix",
+      "retailPrice": "Prix retail",
+      "cashback": "Cashback",
+      "cashbackStatus": "Statut cashback",
+      "refunded": "Remboursé",
+      "orderNumber": "N° de commande",
+      "link": "Lien",
+      "note": "Note",
+      "expectedRefundAt": "Remboursement prévu le",
+      "returnDeadline": "Retour possible jusqu’au",
+      "warrantyUntil": "Garantie jusqu’au"
+    },
+    "cell": {
+      "required": "obligatoire",
+      "invalid": "valeur non reconnue",
+      "invalid-date": "date invalide",
+      "invalid-amount": "montant invalide",
+      "negative-amount": "montant négatif"
+    },
+    "errors": {
+      "format": "Format non pris en charge : utilisez un fichier .csv ou .xlsx.",
+      "tooLarge": "Fichier trop volumineux (5 Mo maximum).",
+      "template": "Impossible de télécharger le modèle.",
+      "import-unsupported-format": "Format non pris en charge : utilisez un fichier .csv ou .xlsx.",
+      "import-empty-file": "Le fichier est vide.",
+      "import-too-many-rows": "Trop de lignes (2 000 maximum par import).",
+      "import-not-utf8": "Le CSV n’est pas encodé en UTF-8 : réenregistrez-le en « CSV UTF-8 ».",
+      "import-unreadable-file": "Fichier illisible ou corrompu."
     }
   }
 }

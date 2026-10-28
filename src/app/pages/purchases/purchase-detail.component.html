@@ -70,6 +70,21 @@
             <dt class="text-xs text-surface-500">{{ 'purchases.detail.refundedAt' | translate }}</dt>
             <dd class="m-0">{{ p.refundedAt ? (p.refundedAt | localDate: 'mediumDate') : '—' }}</dd>
           </div>
+          @for (dl of deadlines(); track dl.key) {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.' + dl.key | translate }}</dt>
+              <dd class="m-0 flex flex-wrap items-center gap-2">
+                @if (dl.date) {
+                  {{ dl.date | localDate: 'mediumDate' }}
+                  <span class="text-[11px] px-2 py-0.5 rounded-full font-medium" [class]="dl.tone">
+                    {{ dl.stateKey | translate: { count: dl.days } }}
+                  </span>
+                } @else {
+                  —
+                }
+              </dd>
+            </div>
+          }
         </dl>
 
         @if (p.tags?.length) {

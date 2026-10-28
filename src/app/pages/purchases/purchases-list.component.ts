@@ -29,13 +29,17 @@ import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { downloadResponse } from '@shared/utils/download';
+import { toCalendarDate, today } from '@shared/utils/calendar-date';
 
 const PAGE_SIZE = 20;
+
+import { PurchaseImportDialogComponent } from './purchase-import-dialog.component';
 
 @Component({
   selector: 'app-purchases-list',
   imports: [
     ListSkeletonComponent,
+    PurchaseImportDialogComponent,
     LocalDatePipe,
     FormsModule,
     ReactiveFormsModule,
@@ -74,6 +78,7 @@ export class PurchasesListComponent implements OnInit {
   protected readonly offset = signal(0);
   protected readonly loading = signal(false);
   protected readonly showFilters = signal(false);
+  protected readonly showImport = signal(false);
 
   protected readonly search = new FormControl('', { nonNullable: true });
   protected statusFilter: string[] = [];
@@ -90,6 +95,10 @@ export class PurchasesListComponent implements OnInit {
   protected refundedOnly = false;
   /** "Expected refund date passed" filter (set from the dashboard via ?refundOverdue=true). */
   protected refundOverdue = false;
+  /** Warranty end is today or later (?warrantyActive=true). */
+  protected warrantyActive = false;
+  /** Return deadline is today or later (?returnOpen=true). */
+  protected returnOpen = false;
   protected sort = 'purchasedAt:desc';
 
   protected readonly sortOptions = computed(() =>
@@ -100,6 +109,8 @@ export class PurchasesListComponent implements OnInit {
         ['priceCents:desc', 'purchases.sort.priceDesc'],
         ['priceCents:asc', 'purchases.sort.priceAsc'],
         ['cashbackCents:desc', 'purchases.sort.cashbackDesc'],
+        ['returnDeadline:asc', 'purchases.sort.returnDeadline'],
+        ['warrantyUntil:asc', 'purchases.sort.warrantyUntil'],
       ] as const
     ).map(([value, key]) => ({ value, label: this.vocab.label('', key) || this.translate.instant(key) })),
   );
@@ -109,10 +120,14 @@ export class PurchasesListComponent implements OnInit {
     { label: this.translate.instant('purchases.export.xlsx'), icon: 'pi pi-file-excel', command: () => this.export('xlsx') },
   ]);
 
-  /** Deep-link filters (`?status=ordered,paid`, `?cashbackStatus=…`, `?refundOverdue=true`), read once on init. */
+  /** Deep-link filters (`?status=ordered,paid`, `?cashbackStatus=…`, `?refundOverdue=true`, `?warrantyActive=true`, `?returnOpen=true`), read once on init. */
   readonly status = input<string>();
   readonly cashbackStatus = input<string>();
   readonly refundOverdueParam = input<string>(undefined, { alias: 'refundOverdue' });
+  readonly warrantyActiveParam = input<string>(undefined, { alias: 'warrantyActive' });
+  readonly returnOpenParam = input<string>(undefined, { alias: 'returnOpen' });
+  /** `?sort=field:dir`, one of the sortOptions values. */
+  readonly sortParam = input<string>(undefined, { alias: 'sort' });
 
   ngOnInit(): void {
     this.refs.load();
@@ -120,6 +135,12 @@ export class PurchasesListComponent implements OnInit {
     this.statusFilter = split(this.status());
     this.cashbackStatusFilter = split(this.cashbackStatus());
     this.refundOverdue = this.refundOverdueParam() === 'true';
+    this.warrantyActive = this.warrantyActiveParam() === 'true';
+    this.returnOpen = this.returnOpenParam() === 'true';
+    const sort = this.sortParam();
+    if (sort && this.sortOptions().some((o) => o.value === sort)) {
+      this.sort = sort;
+    }
     this.load();
     this.search.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged())
@@ -145,6 +166,8 @@ export class PurchasesListComponent implements OnInit {
     this.maxPrice = null;
     this.refundedOnly = false;
     this.refundOverdue = false;
+    this.warrantyActive = false;
+    this.returnOpen = false;
     this.search.setValue('');
     this.applyFilters();
   }
@@ -200,7 +223,9 @@ export class PurchasesListComponent implements OnInit {
       (this.minPrice != null ? 1 : 0) +
       (this.maxPrice != null ? 1 : 0) +
       (this.refundedOnly ? 1 : 0) +
-      (this.refundOverdue ? 1 : 0)
+      (this.refundOverdue ? 1 : 0) +
+      (this.warrantyActive ? 1 : 0) +
+      (this.returnOpen ? 1 : 0)
     );
   }
 
@@ -230,6 +255,8 @@ export class PurchasesListComponent implements OnInit {
       maxPrice: this.maxPrice != null ? Math.round(this.maxPrice * 100) : undefined,
       refunded: this.refundedOnly || undefined,
       refundOverdue: this.refundOverdue || undefined,
+      warrantyUntilFrom: this.warrantyActive ? toCalendarDate(today()) : undefined,
+      returnDeadlineFrom: this.returnOpen ? toCalendarDate(today()) : undefined,
       sortBy,
       sortDir,
       limit: paginated ? this.pageSize : undefined,

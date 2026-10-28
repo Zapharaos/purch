@@ -81,6 +81,22 @@ export function notificationView(n: NotificationsNotification, lang: string): No
         params: { label: n.purchaseLabel || n.subscriptionLabel || '', amount: money('amountCents'), date: date('purchasedAt') },
         link: purchase,
       };
+    case 'return_deadline':
+      return {
+        ...base,
+        icon: 'pi pi-replay',
+        tone: TONES.danger,
+        params: { label: n.purchaseLabel ?? '', date: date('returnDeadline'), days: num('days') },
+        link: purchase,
+      };
+    case 'warranty_expiring':
+      return {
+        ...base,
+        icon: 'pi pi-shield',
+        tone: TONES.warn,
+        params: { label: n.purchaseLabel ?? '', date: date('warrantyUntil'), days: num('days') },
+        link: purchase,
+      };
     case 'login_suspicious': {
       const { browser, os } = parseUserAgent(str('userAgent'));
       return {

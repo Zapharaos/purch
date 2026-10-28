@@ -27,6 +27,7 @@ import { unitToCents } from '@shared/money/money';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
 
 interface ResolvedRefs {
   categoryId?: string;
@@ -238,8 +239,8 @@ export class SubscriptionFormComponent implements OnInit {
       currency: v.currency || undefined,
       intervalCount: v.intervalCount ?? 1,
       intervalUnit: v.intervalUnit || undefined,
-      nextOccurrenceAt: v.nextOccurrenceAt?.toISOString(),
-      endAt: v.endAt?.toISOString(),
+      nextOccurrenceAt: toCalendarDate(v.nextOccurrenceAt),
+      endAt: toCalendarDate(v.endAt),
       active: v.active,
       categoryId: ids.categoryId,
       brandId: ids.brandId,
@@ -261,8 +262,8 @@ export class SubscriptionFormComponent implements OnInit {
       currency: s.currency ?? 'EUR',
       intervalCount: s.intervalCount ?? 1,
       intervalUnit: s.intervalUnit ?? 'month',
-      nextOccurrenceAt: s.nextOccurrenceAt ? new Date(s.nextOccurrenceAt) : null,
-      endAt: s.endAt ? new Date(s.endAt) : null,
+      nextOccurrenceAt: fromCalendarDate(s.nextOccurrenceAt),
+      endAt: fromCalendarDate(s.endAt),
       active: s.active ?? true,
       link: s.link ?? '',
       note: s.note ?? '',

@@ -111,6 +111,12 @@
                             @case ('overdueRefunds') {
                               {{ 'dashboard.todo.expectedOn' | translate: { date: (p.expectedRefundAt | localDate) } }}
                             }
+                            @case ('returnsClosingSoon') {
+                              {{ 'dashboard.todo.returnBy' | translate: { date: (p.returnDeadline | localDate) } }}
+                            }
+                            @case ('warrantiesExpiring') {
+                              {{ 'dashboard.todo.warrantyUntil' | translate: { date: (p.warrantyUntil | localDate) } }}
+                            }
                             @case ('pendingCashback') {
                               {{ vocab.label('vocab.cashbackStatus.', p.cashbackStatus) }} · {{ p.purchasedAt | localDate }}
                             }

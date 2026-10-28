@@ -233,7 +233,9 @@
     "shared-reference-merge-same": "A reference cannot be merged into itself.",
     "subscription-not-found": "Subscription not found.",
     "subscription-interval-count-invalid": "Invalid interval count.",
-    "subscription-interval-unit-invalid": "Invalid interval unit."
+    "subscription-interval-unit-invalid": "Invalid interval unit.",
+    "purchase-deadline-before-purchase": "Return and warranty dates must be after the purchase date.",
+    "import-failed": "Creation failed."
   },
   "auth": {
     "login": {
@@ -607,7 +609,9 @@
       "maxPrice": "Max price",
       "refunded": "Refunded only",
       "clear": "Clear filters",
-      "refundOverdue": "Refund overdue"
+      "refundOverdue": "Refund overdue",
+      "warrantyActive": "Under warranty",
+      "returnOpen": "Return still possible"
     },
     "sort": {
       "label": "Sort",
@@ -615,7 +619,9 @@
       "oldest": "Oldest first",
       "priceDesc": "Price (high → low)",
       "priceAsc": "Price (low → high)",
-      "cashbackDesc": "Cashback (high → low)"
+      "cashbackDesc": "Cashback (high → low)",
+      "returnDeadline": "Return deadline soonest",
+      "warrantyUntil": "Warranty end soonest"
     },
     "stats": {
       "count": "Purchases",
@@ -670,7 +676,9 @@
       "link": "Link",
       "note": "Note",
       "changeStatus": "Change status",
-      "statusUpdated": "Status updated."
+      "statusUpdated": "Status updated.",
+      "returnDeadline": "Return deadline",
+      "warrantyUntil": "Warranty until"
     },
     "items": {
       "title": "Items",
@@ -756,13 +764,31 @@
       "paymentMethods": "Payment methods",
       "link": "Link",
       "note": "Note",
-      "priceLockedHint": "Price and retail price can only be set when creating the purchase."
+      "priceLockedHint": "Price and retail price can only be set when creating the purchase.",
+      "returnDeadline": "Return deadline",
+      "warrantyUntil": "Warranty until",
+      "preset": {
+        "days14": "+14 days",
+        "days30": "+30 days",
+        "year1": "+1 year",
+        "year2": "+2 years",
+        "year3": "+3 years"
+      }
     },
     "created": "Purchase created.",
     "updated": "Purchase updated.",
     "deleted": "Purchase deleted.",
     "deleteConfirm": "Delete this purchase?",
-    "deleteConfirmHeader": "Delete purchase"
+    "deleteConfirmHeader": "Delete purchase",
+    "deadline": {
+      "daysLeft": "{{ count }} days left",
+      "lastDay": "Last day",
+      "returnPassed": "Deadline passed",
+      "returnNotNeeded": "Purchase settled",
+      "warrantyActive": "Under warranty",
+      "warrantyEndsIn": "Ends in {{ count }} days",
+      "warrantyExpired": "Expired"
+    }
   },
   "subscriptions": {
     "title": "Subscriptions",
@@ -944,6 +970,14 @@
       "unknown": {
         "title": "Notification",
         "body": ""
+      },
+      "return_deadline": {
+        "title": "Return window closing",
+        "body": "{{ label }}: can be returned until {{ date }} ({{ days }} days left)."
+      },
+      "warranty_expiring": {
+        "title": "Warranty ending soon",
+        "body": "{{ label }}: warranty until {{ date }} ({{ days }} days left). Check the item while it is covered."
       }
     }
   },
@@ -973,7 +1007,11 @@
       "overdueRefunds": "Overdue refunds",
       "awaitingDelivery": "Awaiting delivery",
       "pendingCashback": "Pending cashbacks",
-      "expectedOn": "Expected on {{ date }}"
+      "expectedOn": "Expected on {{ date }}",
+      "returnsClosingSoon": "Returns closing soon",
+      "warrantiesExpiring": "Warranties ending",
+      "returnBy": "Return by {{ date }}",
+      "warrantyUntil": "Warranty until {{ date }}"
     },
     "notifications": {
       "title": "Unread reminders",
@@ -985,6 +1023,83 @@
     },
     "recent": {
       "title": "Latest purchases"
+    }
+  },
+  "import": {
+    "button": "Import",
+    "title": "Import purchases",
+    "intro": "Import your purchases from a CSV or Excel file: a Purch export, your own spreadsheet or another tool’s export. Nothing is created until you confirm.",
+    "drop": "Drop a file here or click to choose one",
+    "reading": "Reading the file…",
+    "formats": "CSV or XLSX · 5 MB and 2,000 rows max",
+    "template": "Template:",
+    "hint": "Required columns: purchase date, label and price. Unknown brands, platforms, categories and tags are created automatically.",
+    "skipDuplicates": "Skip purchases already recorded",
+    "columns": "Recognized columns",
+    "ignored": "Ignored column",
+    "newReferences": "Will be created",
+    "missingColumns": "Required columns not found:",
+    "moreRows": "… and {{ count }} more row(s) (included in the totals).",
+    "otherFile": "Other file",
+    "another": "Import another file",
+    "confirm": "Import {{ count }} purchase(s)",
+    "summary": {
+      "total": "{{ count }} row(s)",
+      "valid": "{{ count }} ready",
+      "created": "{{ count }} imported",
+      "errors": "{{ count }} with errors",
+      "duplicates": "{{ count }} duplicate(s)"
+    },
+    "table": {
+      "line": "Line",
+      "result": "Result"
+    },
+    "row": {
+      "ready": "Ready",
+      "created": "Imported",
+      "notImported": "Not imported",
+      "duplicate": "Already recorded (will be imported anyway)",
+      "duplicateSkipped": "Already recorded: skipped"
+    },
+    "field": {
+      "purchasedAt": "Purchase date",
+      "label": "Label",
+      "status": "Status",
+      "brand": "Brand",
+      "platform": "Platform",
+      "broker": "Cashbacker",
+      "category": "Category",
+      "tags": "Tags",
+      "paymentMethods": "Payment methods",
+      "currency": "Currency",
+      "price": "Price",
+      "retailPrice": "Retail price",
+      "cashback": "Cashback",
+      "cashbackStatus": "Cashback status",
+      "refunded": "Refunded",
+      "orderNumber": "Order number",
+      "link": "Link",
+      "note": "Note",
+      "expectedRefundAt": "Expected refund date",
+      "returnDeadline": "Return deadline",
+      "warrantyUntil": "Warranty until"
+    },
+    "cell": {
+      "required": "required",
+      "invalid": "unrecognized value",
+      "invalid-date": "invalid date",
+      "invalid-amount": "invalid amount",
+      "negative-amount": "negative amount"
+    },
+    "errors": {
+      "format": "Unsupported format: use a .csv or .xlsx file.",
+      "tooLarge": "File too large (5 MB max).",
+      "template": "Could not download the template.",
+      "import-unsupported-format": "Unsupported format: use a .csv or .xlsx file.",
+      "import-empty-file": "The file is empty.",
+      "import-too-many-rows": "Too many rows (2,000 max per import).",
+      "import-not-utf8": "The CSV is not UTF-8 encoded: save it again as “CSV UTF-8”.",
+      "import-unreadable-file": "Unreadable or corrupted file."
     }
   }
 }

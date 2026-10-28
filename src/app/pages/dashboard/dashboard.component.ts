@@ -30,7 +30,7 @@ type Totals = Pick<PurchasesCurrencyStats, 'count' | 'totalSpentCents' | 'totalC
 
 /** One "needs attention" group on the dashboard. */
 interface ActionGroup {
-  key: 'overdueRefunds' | 'awaitingDelivery' | 'pendingCashback';
+  key: 'overdueRefunds' | 'returnsClosingSoon' | 'warrantiesExpiring' | 'awaitingDelivery' | 'pendingCashback';
   icon: string;
   tone: string;
   items: PurchasesPurchaseWithRelations[];
@@ -121,6 +121,22 @@ export class DashboardComponent implements OnInit {
         items: d.overdueRefunds?.items ?? [],
         total: d.overdueRefunds?.total ?? 0,
         queryParams: { refundOverdue: 'true' },
+      },
+      {
+        key: 'returnsClosingSoon',
+        icon: 'pi pi-replay',
+        tone: 'bg-red-500/10 text-red-600 dark:text-red-400',
+        items: d.returnsClosingSoon?.items ?? [],
+        total: d.returnsClosingSoon?.total ?? 0,
+        queryParams: { returnOpen: 'true', sort: 'returnDeadline:asc' },
+      },
+      {
+        key: 'warrantiesExpiring',
+        icon: 'pi pi-shield',
+        tone: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+        items: d.warrantiesExpiring?.items ?? [],
+        total: d.warrantiesExpiring?.total ?? 0,
+        queryParams: { warrantyActive: 'true', sort: 'warrantyUntil:asc' },
       },
       {
         key: 'awaitingDelivery',
