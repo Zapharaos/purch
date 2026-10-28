@@ -35,6 +35,17 @@ var validStatuses = map[string]struct{}{
 	StatusDisputed:          {},
 }
 
+// SettledStatuses are the statuses after which nothing is expected any more from
+// the merchant (no delivery, no refund): used by the overdue-refund filter and
+// the reminders.
+var SettledStatuses = []string{StatusRefunded, StatusClosed, StatusCancelled}
+
+// AwaitingDeliveryStatuses are the statuses of purchases not received yet.
+var AwaitingDeliveryStatuses = []string{StatusOrdered, StatusPaid}
+
+// PendingCashbackStatuses are the cashback statuses still waiting for a payout.
+var PendingCashbackStatuses = []string{CashbackExpected, CashbackWaiting}
+
 // IsValidStatus reports whether s is a known purchase status.
 func IsValidStatus(s string) bool {
 	_, ok := validStatuses[s]

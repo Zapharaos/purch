@@ -128,6 +128,7 @@ func GetPurchase(w http.ResponseWriter, r *http.Request) {
 //	@Param			minPrice	query		integer	false	"minimum price in cents"
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
+//	@Param			refundOverdue	query		boolean	false	"only purchases whose expected refund date has passed and that are not settled yet"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
 //	@Param			sortBy		query		string	false	"sort field: purchasedAt, createdAt, priceCents, cashbackCents, status"
 //	@Param			sortDir		query		string	false	"asc or desc"
@@ -740,6 +741,17 @@ func parseListFilter(r *http.Request) (purchases.ListFilter, error) {
 			return f, errors.New("invalid refunded")
 		}
 		f.Refunded = &b
+	}
+	if v := q.Get("refundOverdue"); v != "" {
+		b, perr := strconv.ParseBool(v)
+		if perr != nil {
+			return f, errors.New("invalid refundOverdue")
+		}
+		if b {
+			now := utils.GetNowTZ()
+			today := utils.NewDate(now.Year(), now.Month(), now.Day())
+			f.RefundOverdueAsOf = &today
+		}
 	}
 
 	f.Search = q.Get("q")

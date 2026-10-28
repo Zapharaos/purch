@@ -44,7 +44,11 @@ type ListFilter struct {
 	MinPrice         *int64
 	MaxPrice         *int64
 	Refunded         *bool // true: refunded_cents > 0, false: refunded_cents = 0
-	Search           string
+	// RefundOverdueAsOf keeps purchases whose expected refund date is before this
+	// day while the purchase is not settled yet (not refunded, closed or cancelled).
+	// The caller supplies "today" so the configured timezone is honoured.
+	RefundOverdueAsOf *utils.Date
+	Search            string
 
 	Limit   uint64
 	Offset  uint64
@@ -118,6 +122,13 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 		} else {
 			conds = append(conds, sq.Eq{"refunded_cents": 0})
 		}
+	}
+	if f.RefundOverdueAsOf != nil && !f.RefundOverdueAsOf.IsZero() {
+		conds = append(conds,
+			sq.NotEq{"expected_refund_at": nil},
+			sq.Lt{"expected_refund_at": *f.RefundOverdueAsOf},
+			sq.NotEq{"status": SettledStatuses},
+		)
 	}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + s + "%"
