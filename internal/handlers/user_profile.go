@@ -116,6 +116,11 @@ func UpdateUserSelf(w http.ResponseWriter, r *http.Request) {
 		render.BadRequest(w, r, nil)
 		return
 	}
+	// The base currency is optional on this endpoint: a client that only edits the
+	// profile fields (e.g. the account form) must not silently reset it to EUR.
+	if strings.TrimSpace(updateData.BaseCurrency) == "" {
+		updateData.BaseCurrency = user.BaseCurrency
+	}
 	updateData.Normalize()
 
 	if ok, err := updateData.IsValid(); !ok {
