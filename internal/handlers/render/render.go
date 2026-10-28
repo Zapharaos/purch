@@ -118,6 +118,28 @@ func UnprocessableEntity(w http.ResponseWriter, r *http.Request, err error) {
 	JSON(w, r, resp)
 }
 
+// TooLarge returns an HTTP status 413 with a specific error message
+func TooLarge(w http.ResponseWriter, r *http.Request, err error) {
+	resp := ErrorResponse{Title: "Payload Too Large"}
+	if err != nil {
+		zap.L().Debug("Payload Too Large", zap.Error(err))
+		resp.Message = err.Error()
+	}
+	w.WriteHeader(http.StatusRequestEntityTooLarge)
+	JSON(w, r, resp)
+}
+
+// UnsupportedMediaType returns an HTTP status 415 with a specific error message
+func UnsupportedMediaType(w http.ResponseWriter, r *http.Request, err error) {
+	resp := ErrorResponse{Title: "Unsupported Media Type"}
+	if err != nil {
+		zap.L().Debug("Unsupported Media Type", zap.Error(err))
+		resp.Message = err.Error()
+	}
+	w.WriteHeader(http.StatusUnsupportedMediaType)
+	JSON(w, r, resp)
+}
+
 func Accepted(w http.ResponseWriter, r *http.Request, data interface{}) {
 	w.WriteHeader(http.StatusAccepted)
 	JSON(w, r, data)

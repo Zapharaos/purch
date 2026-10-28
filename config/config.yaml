@@ -97,6 +97,11 @@ storage:
   # Default value: 10
   max_upload_mb: 10
 
+  # Maximum allowed size per uploaded profile picture (avatar), in megabytes.
+  # Accepted types: JPEG, PNG, WebP, GIF (sniffed server-side).
+  # Default value: 5
+  max_avatar_mb: 5
+
 # CORS configuration
 cors:
   # Enable or disable CORS

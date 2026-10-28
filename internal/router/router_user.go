@@ -10,6 +10,9 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/me", func(r chi.Router) {
 			r.Group(router.buildUserAccount())
 		})
+		// Any authenticated user may fetch another user's avatar so it can be shown
+		// next to their name.
+		r.Get("/users/{id}/avatar", handlers.DownloadUserAvatar)
 		r.Route("/purchases", func(r chi.Router) {
 			r.Group(router.buildPurchases())
 		})
@@ -125,6 +128,13 @@ func (router *Router) buildUserAccount() func(r chi.Router) {
 		r.Put("/", handlers.UpdateUserSelf)
 		r.Delete("/", handlers.DeleteUserSelf)
 		r.Post("/logout", handlers.LogoutUser)
+
+		// Profile picture (avatar): single-image, a new upload replaces the previous.
+		r.Route("/avatar", func(r chi.Router) {
+			r.Get("/", handlers.DownloadAvatar)
+			r.Post("/", handlers.UploadAvatar)
+			r.Delete("/", handlers.DeleteAvatar)
+		})
 
 		// Change password (authenticated).
 		r.Put("/password", handlers.ChangePassword)

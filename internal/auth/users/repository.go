@@ -85,6 +85,12 @@ type Repository interface {
 	// IsSSO reports whether the user has at least one external identity (i.e.
 	// authenticates via an SSO provider). Used to guard email/password self-service.
 	IsSSO(userID uuid.UUID) (bool, error)
+
+	// SetAvatar stores (or replaces) the user's profile-picture storage key and MIME type.
+	SetAvatar(userID uuid.UUID, key, mime string) error
+	// ClearAvatar removes the user's profile-picture reference (blob cleanup is the
+	// caller's responsibility). Idempotent.
+	ClearAvatar(userID uuid.UUID) error
 }
 
 var (
