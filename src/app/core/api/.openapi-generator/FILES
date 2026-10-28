@@ -9,6 +9,7 @@ api/attachments.service.ts
 api/audit.service.ts
 api/auth.service.ts
 api/dashboard.service.ts
+api/documents.service.ts
 api/mCP.service.ts
 api/notifications.service.ts
 api/permission.service.ts
@@ -28,6 +29,12 @@ index.ts
 model/authJwtToken.ts
 model/authSsoExchangeRequest.ts
 model/authSsoExchangeResponse.ts
+model/documentsDocument.ts
+model/documentsDocumentPage.ts
+model/documentsDraft.ts
+model/documentsInboxInfo.ts
+model/documentsSuggestedItem.ts
+model/documentsSuggestion.ts
 model/eventsAuthEvent.ts
 model/eventsAuthEventPage.ts
 model/eventsEventType.ts
@@ -35,10 +42,12 @@ model/eventsLoginCountryStats.ts
 model/eventsSuspiciousLoginPage.ts
 model/eventsSuspiciousLoginRecord.ts
 model/handlersChangePasswordRequest.ts
+model/handlersCompleteDraftRequest.ts
 model/handlersCreateMCPTokenRequest.ts
 model/handlersCreateMCPTokenResponse.ts
 model/handlersDashboardList.ts
 model/handlersDashboardResponse.ts
+model/handlersDraftListResponse.ts
 model/handlersGenerateSubscriptionResponse.ts
 model/handlersSharedReferenceLockInput.ts
 model/handlersSharedReferenceMergeInput.ts

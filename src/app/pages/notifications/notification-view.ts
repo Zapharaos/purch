@@ -97,6 +97,14 @@ export function notificationView(n: NotificationsNotification, lang: string): No
         params: { label: n.purchaseLabel ?? '', date: date('warrantyUntil'), days: num('days') },
         link: purchase,
       };
+    case 'draft_ready':
+      return {
+        ...base,
+        icon: 'pi pi-sparkles',
+        tone: TONES.info,
+        params: { label: str('label') || str('subject') || str('fileName') },
+        link: ['/app/documents'],
+      };
     case 'login_suspicious': {
       const { browser, os } = parseUserAgent(str('userAgent'));
       return {

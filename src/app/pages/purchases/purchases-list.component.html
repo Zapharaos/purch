@@ -18,6 +18,7 @@
         [label]="'import.button' | translate"
         (onClick)="showImport.set(true)" />
       <p-menu #exportMenu [model]="exportItems()" [popup]="true" appendTo="body" />
+      <p-button icon="pi pi-sparkles" severity="secondary" [outlined]="true" [label]="'documents.fromInvoice' | translate" routerLink="/app/documents" />
       <p-button icon="pi pi-plus" [label]="'purchases.create' | translate" routerLink="/app/purchases/new" />
     </div>
   </header>

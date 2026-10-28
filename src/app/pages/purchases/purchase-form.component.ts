@@ -12,6 +12,9 @@ import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 
 import {
+  DocumentsDraft,
+  DocumentsService,
+  DocumentsSuggestion,
   PurchasesAttachment,
   PurchasesPurchaseInput,
   PurchasesPurchaseItemInput,
@@ -63,6 +66,7 @@ interface ResolvedRefs {
 export class PurchaseFormComponent implements OnInit {
   private readonly api = inject(PurchasesService);
   private readonly refApi = inject(ReferencesService);
+  private readonly documentsApi = inject(DocumentsService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -71,6 +75,11 @@ export class PurchaseFormComponent implements OnInit {
 
   /** Present in edit mode (`/app/purchases/:id/edit`), absent when creating. */
   readonly id = input<string>();
+  /** `?draft=` (create mode): pre-fill from a document-inbox draft, attach its file on save. */
+  readonly draft = input<string>();
+
+  /** The draft this purchase is being created from, if any. */
+  protected readonly fromDraft = signal<DocumentsDraft | null>(null);
 
   protected readonly saving = signal(false);
 
@@ -122,6 +131,18 @@ export class PurchaseFormComponent implements OnInit {
   ngOnInit(): void {
     this.refs.load();
     const id = this.id();
+    const draftId = this.draft();
+    if (!id && draftId) {
+      this.documentsApi.getDraft(draftId).subscribe({
+        next: (d) => {
+          this.fromDraft.set(d);
+          if (d.suggestion) {
+            this.applySuggestion(d.suggestion);
+          }
+        },
+        error: (err: ApiError) => this.error(err),
+      });
+    }
     if (id) {
       forkJoin({
         p: this.api.getPurchase(id),
@@ -154,6 +175,60 @@ export class PurchaseFormComponent implements OnInit {
   }
   private sharedById(list: PurchasesSharedReference[], id?: string): string {
     return id ? (list.find((r) => r.id === id)?.name ?? '') : '';
+  }
+
+  /**
+   * Pre-fill the form from what was read in the document. Only fields the reader
+   * found are set; everything stays editable and nothing is saved until submit.
+   */
+  private applySuggestion(s: DocumentsSuggestion): void {
+    const validStatus = (v?: string) => (v && this.vocab.statusOptions().some((o) => o.value === v) ? v : undefined);
+    const patch: Record<string, unknown> = {
+      label: s.label || undefined,
+      orderNumber: s.orderNumber || undefined,
+      status: validStatus(s.status),
+      currency: s.currency || undefined,
+      priceCents: s.priceCents != null ? s.priceCents / 100 : undefined,
+      purchasedAt: fromCalendarDate(s.purchasedAt) ?? undefined,
+      returnDeadline: fromCalendarDate(s.returnDeadline) ?? undefined,
+      warrantyUntil: fromCalendarDate(s.warrantyUntil) ?? undefined,
+      link: s.link || undefined,
+      note: s.note || undefined,
+    };
+    this.form.patchValue(Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)));
+    if (s.items?.length) {
+      this.items.clear();
+      for (const it of s.items) {
+        this.items.push(
+          new FormGroup({
+            label: new FormControl(it.label ?? '', { nonNullable: true }),
+            quantity: new FormControl<number | null>(it.quantity ?? 1),
+            unitPrice: new FormControl<number | null>(it.unitPriceCents != null ? it.unitPriceCents / 100 : null),
+            retailUnitPrice: new FormControl<number | null>(null),
+          }),
+        );
+      }
+    }
+    this.platformName = s.platform ?? '';
+    this.brandName = s.brand ?? '';
+    // Only short, name-like payment methods (never something resembling card details).
+    if (s.paymentMethod && s.paymentMethod.length <= 30 && !/d{4}/.test(s.paymentMethod)) {
+      this.paymentMethodNames = [s.paymentMethod];
+    }
+    this.form.markAsDirty();
+  }
+
+  /** Open the draft's document in a new tab (blob fetched with the auth header). */
+  protected viewDraftFile(): void {
+    const d = this.fromDraft();
+    if (!d?.id) {
+      return;
+    }
+    this.documentsApi.downloadDraftFile(d.id).subscribe((blob) => {
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    });
   }
 
   protected addItem(): void {
@@ -310,10 +385,25 @@ export class PurchaseFormComponent implements OnInit {
       next: (p) => {
         this.refs.load(true); // any newly-created refs are now in the catalogue
         const staged = id ? [] : this.stagedFiles();
-        const finish = (): void => {
+        const draft = id ? null : this.fromDraft();
+        const done = (): void => {
           this.saving.set(false);
           this.toast(id ? 'purchases.updated' : 'purchases.created');
           void this.router.navigate(['/app/purchases', p.id]);
+        };
+        // Created from a draft: attach its document to the purchase and close the draft.
+        const finish = (): void => {
+          if (!draft?.id || !p.id) {
+            done();
+            return;
+          }
+          this.documentsApi.completeDraft(draft.id, { purchaseId: p.id }).subscribe({
+            next: done,
+            error: (err: ApiError) => {
+              this.error(err);
+              done();
+            },
+          });
         };
         // On create, upload any staged documents to the freshly created purchase first.
         if (staged.length && p.id) {

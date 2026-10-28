@@ -143,6 +143,10 @@
     "notifications": {
       "label": "Notifications",
       "keywords": "notifications reminders alerts bell"
+    },
+    "documents": {
+      "label": "Documents",
+      "keywords": "documents invoices receipts pdf proofs import"
     }
   },
   "nav": {
@@ -166,7 +170,8 @@
       "dashboard": "Home"
     },
     "dashboard": "Home",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "documents": "Documents"
   },
   "toast": {
     "success": "Success",
@@ -978,6 +983,10 @@
       "warranty_expiring": {
         "title": "Warranty ending soon",
         "body": "{{ label }}: warranty until {{ date }} ({{ days }} days left). Check the item while it is covered."
+      },
+      "draft_ready": {
+        "title": "Document received",
+        "body": "{{ label }}: ready to become a purchase."
       }
     }
   },
@@ -1023,7 +1032,8 @@
     },
     "recent": {
       "title": "Latest purchases"
-    }
+    },
+    "drafts": "{{ count }} document(s) to turn into purchases"
   },
   "import": {
     "button": "Import",
@@ -1100,6 +1110,69 @@
       "import-too-many-rows": "Too many rows (2,000 max per import).",
       "import-not-utf8": "The CSV is not UTF-8 encoded: save it again as “CSV UTF-8”.",
       "import-unreadable-file": "Unreadable or corrupted file."
+    }
+  },
+  "documents": {
+    "title": "Documents",
+    "subtitle": "Your invoices and proofs, and the ones waiting to become purchases.",
+    "tabs": {
+      "inbox": "To review",
+      "library": "All documents"
+    },
+    "drop": "Drop an invoice, a receipt or an order confirmation",
+    "formats": "PDF or photo (JPEG, PNG, WebP) · details are read automatically",
+    "fromInvoice": "From an invoice",
+    "createPurchase": "Create purchase",
+    "viewFile": "View document",
+    "retry": "Read again",
+    "download": "Download",
+    "empty": "Nothing to review: drop an invoice above or forward an order e-mail.",
+    "aiDisabled": "Automatic reading is not configured on this server: documents are kept and you fill in the purchase yourself.",
+    "discardHeader": "Delete document",
+    "discardConfirm": "Delete “{{ file }}”? It will not be kept.",
+    "status": {
+      "processing": "Reading…",
+      "ready": "Ready: check it and create the purchase"
+    },
+    "errors": {
+      "ai-disabled": "Automatic reading is not configured: fill in the purchase from the document.",
+      "ai-unavailable": "The reading service is temporarily unavailable: try again in a moment.",
+      "ai-refused": "The document could not be read automatically: fill in the purchase by hand.",
+      "ai-file-too-large": "Document too large for automatic reading (PDF 30 MB, image 5 MB).",
+      "ai-unsupported-type": "This format cannot be read automatically: fill in the purchase by hand.",
+      "ai-no-result": "No usable information found in the document.",
+      "ai-failed": "Automatic reading failed: fill in the purchase by hand.",
+      "draft-file-missing": "This document’s file could not be found.",
+      "unsupportedFile": "Unsupported format: PDF, JPEG, PNG, WebP or GIF."
+    },
+    "inbox": {
+      "title": "Forward by e-mail",
+      "hint": "Forward your order or invoice e-mails to this personal address:",
+      "copy": "Copy address",
+      "copied": "Address copied.",
+      "rotate": "Change address",
+      "rotateHeader": "Change address",
+      "rotateConfirm": "A new address will be created and the old one will stop working. Continue?",
+      "disabled": "Receiving by e-mail is not enabled on this server."
+    },
+    "searchPlaceholder": "Search document contents, a file name, a purchase…",
+    "allTypes": "All types",
+    "libraryEmpty": "No documents yet: add invoices to your purchases.",
+    "noMatch": "No document matches this search.",
+    "types": {
+      "invoice": "Invoice",
+      "payment_proof": "Payment proof",
+      "cashback_proof": "Cashback proof",
+      "other": "Other"
+    },
+    "text": {
+      "pendingHint": "Text being extracted (search available soon)",
+      "notSearchable": "Content not indexed: name search only"
+    },
+    "prefill": {
+      "title": "Pre-filled from “{{ file }}”",
+      "manualTitle": "Purchase to create from “{{ file }}”",
+      "hint": "Details read automatically: check them before saving. The document will be attached to the purchase."
     }
   }
 }

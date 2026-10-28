@@ -67,6 +67,7 @@ export class CommandRegistryService {
       nav('purchases', 'nav', 'pi pi-shopping-bag', '/app/purchases'),
       nav('purchase-new', 'nav', 'pi pi-plus', '/app/purchases/new'),
       nav('subscriptions', 'nav', 'pi pi-sync', '/app/subscriptions'),
+      nav('documents', 'nav', 'pi pi-folder-open', '/app/documents', 'invoice facture pdf receipt'),
       nav('subscription-new', 'nav', 'pi pi-plus', '/app/subscriptions/new'),
       nav('references', 'nav', 'pi pi-tags', '/app/references'),
       nav('analytics', 'nav', 'pi pi-chart-bar', '/app/analytics'),

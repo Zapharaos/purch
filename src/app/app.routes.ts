@@ -66,6 +66,11 @@ export const routes: Routes = [
           import('@pages/dashboard/dashboard.component').then((m) => m.DashboardComponent),
       },
       {
+        path: 'app/documents',
+        loadComponent: () =>
+          import('@pages/documents/documents-page.component').then((m) => m.DocumentsPageComponent),
+      },
+      {
         path: 'app/notifications',
         loadComponent: () =>
           import('@pages/notifications/notifications-page.component').then(

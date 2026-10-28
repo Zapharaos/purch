@@ -1,0 +1,170 @@
+<div class="flex flex-col gap-6">
+  <header class="flex flex-col gap-1">
+    <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'documents.title' | translate }}</h1>
+    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'documents.subtitle' | translate }}</p>
+  </header>
+
+  <nav class="flex gap-1 border-b border-surface-200 dark:border-surface-800 -mb-px">
+    @for (t of ['inbox', 'library']; track t) {
+      <button
+        type="button"
+        (click)="selectTab($any(t))"
+        class="px-4 py-2.5 text-sm border-b-2 transition-colors whitespace-nowrap flex items-center gap-2"
+        [class]="tab() === t ? 'border-primary-500 text-primary-500 font-medium' : 'border-transparent text-surface-500 hover:text-surface-800 dark:hover:text-surface-200'">
+        {{ 'documents.tabs.' + t | translate }}
+        @if (t === 'inbox' && drafts().length) {
+          <span class="min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary-500 text-white dark:text-surface-950 text-[10px] font-semibold flex items-center justify-center">{{ drafts().length }}</span>
+        }
+      </button>
+    }
+  </nav>
+
+  <!-- ── Inbox ──────────────────────────────────────────────────────────────── -->
+  @if (tab() === 'inbox') {
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+      <label
+        class="lg:col-span-2 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-8 text-center cursor-pointer transition-colors"
+        [class]="dragOver() ? 'border-primary-500 bg-primary-500/5' : 'border-surface-300 dark:border-surface-700 hover:border-primary-500/60'"
+        (dragover)="onDragOver($event, true)"
+        (dragleave)="onDragOver($event, false)"
+        (drop)="onDrop($event)">
+        <i class="pi text-3xl text-surface-400" [class]="uploading() ? 'pi-spin pi-spinner' : 'pi-cloud-upload'"></i>
+        <span class="text-sm font-medium">{{ 'documents.drop' | translate }}</span>
+        <span class="text-xs text-surface-500">{{ 'documents.formats' | translate }}</span>
+        <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" class="hidden" (change)="onFiles($event)" />
+      </label>
+
+      <!-- Inbound address -->
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-2">
+        <h2 class="text-sm font-semibold m-0 flex items-center gap-2"><i class="pi pi-envelope text-surface-400"></i>{{ 'documents.inbox.title' | translate }}</h2>
+        @if (inbox()?.enabled && inbox()?.address; as address) {
+          <p class="text-xs text-surface-500 m-0">{{ 'documents.inbox.hint' | translate }}</p>
+          <div class="flex items-center gap-2">
+            <code class="flex-1 min-w-0 truncate text-xs px-2 py-1.5 rounded-md bg-surface-100 dark:bg-surface-800">{{ address }}</code>
+            <p-button size="small" severity="secondary" [text]="true" icon="pi pi-copy" [attr.aria-label]="'documents.inbox.copy' | translate" (onClick)="copyAddress(address)" />
+          </div>
+          <button type="button" class="text-xs text-surface-500 hover:text-primary-500 w-fit" (click)="rotateAddress()">{{ 'documents.inbox.rotate' | translate }}</button>
+        } @else {
+          <p class="text-xs text-surface-500 m-0">{{ 'documents.inbox.disabled' | translate }}</p>
+        }
+      </section>
+    </div>
+
+    @if (!aiEnabled()) {
+      <p class="text-xs text-amber-600 dark:text-amber-400 m-0 flex items-center gap-2">
+        <i class="pi pi-info-circle"></i>{{ 'documents.aiDisabled' | translate }}
+      </p>
+    }
+
+    @if (draftsLoading()) {
+      <app-list-skeleton [rows]="3" />
+    } @else {
+      <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 rounded-xl border border-surface-200 dark:border-surface-800 m-0 p-0 list-none">
+        @for (d of drafts(); track d.id) {
+          <li class="flex flex-wrap items-center gap-3 p-4">
+            <span class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center bg-surface-100 dark:bg-surface-800 text-surface-500">
+              <i class="pi" [class]="d.source === 'email' ? 'pi-envelope' : d.mimeType === 'application/pdf' ? 'pi-file-pdf' : 'pi-image'"></i>
+            </span>
+            <div class="flex flex-col min-w-0 flex-1 gap-0.5">
+              <span class="text-sm font-medium truncate">
+                {{ d.suggestion?.label || d.fileName }}
+              </span>
+              <span class="text-xs text-surface-500 truncate">
+                @if (d.suggestion; as s) {
+                  @if (s.platform) { {{ s.platform }} · }
+                  @if (s.priceCents != null) { {{ s.priceCents | money: s.currency }} · }
+                  @if (s.purchasedAt) { {{ s.purchasedAt | localDate }} · }
+                }
+                {{ d.source === 'email' ? (d.emailSubject || d.emailFrom) : d.fileName }}
+              </span>
+              <span class="text-xs" [class]="d.status === 'failed' ? 'text-red-600 dark:text-red-400' : d.error ? 'text-amber-600 dark:text-amber-400' : 'text-surface-400'">
+                @if (d.status === 'processing') { <i class="pi pi-spin pi-spinner text-[10px] mr-1"></i> }
+                {{ draftHint(d) | translate }}
+              </span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <p-button size="small" severity="secondary" [text]="true" icon="pi pi-eye" [attr.aria-label]="'documents.viewFile' | translate" (onClick)="viewFile(d)" />
+              @if (d.status === 'failed' || (d.status === 'ready' && d.error === 'ai-unavailable')) {
+                <p-button size="small" severity="secondary" [text]="true" icon="pi pi-refresh" [label]="'documents.retry' | translate" (onClick)="retry(d)" />
+              }
+              <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" [attr.aria-label]="'common.delete' | translate" (onClick)="discard(d)" />
+              <p-button size="small" icon="pi pi-plus" [label]="'documents.createPurchase' | translate" [disabled]="d.status === 'processing'" (onClick)="createPurchase(d)" />
+            </div>
+          </li>
+        } @empty {
+          <li class="py-12 flex flex-col items-center gap-2 text-center">
+            <i class="pi pi-inbox text-2xl text-surface-400"></i>
+            <span class="text-sm text-surface-500">{{ 'documents.empty' | translate }}</span>
+          </li>
+        }
+      </ul>
+    }
+  }
+
+  <!-- ── Library ────────────────────────────────────────────────────────────── -->
+  @if (tab() === 'library') {
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="relative flex-1 min-w-[14rem]">
+        <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
+        <input pInputText pSize="small" [formControl]="search" [placeholder]="'documents.searchPlaceholder' | translate" class="w-full !pl-9" />
+      </span>
+      <p-select
+        size="small"
+        appendTo="body"
+        [options]="typeOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [(ngModel)]="typeFilter"
+        (ngModelChange)="onTypeChange()"
+        [showClear]="true"
+        [placeholder]="'documents.allTypes' | translate"
+        styleClass="w-48" />
+    </div>
+
+    @if (libraryLoading()) {
+      <app-list-skeleton [rows]="6" />
+    } @else {
+      <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 rounded-xl border border-surface-200 dark:border-surface-800 m-0 p-0 list-none">
+        @for (doc of documents(); track doc.id) {
+          <li class="flex items-start gap-3 p-4">
+            <span class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center bg-surface-100 dark:bg-surface-800 text-surface-500">
+              <i class="pi" [class]="doc.mimeType === 'application/pdf' ? 'pi-file-pdf' : (doc.mimeType || '').startsWith('image/') ? 'pi-image' : 'pi-file'"></i>
+            </span>
+            <div class="flex flex-col min-w-0 flex-1 gap-0.5">
+              <span class="text-sm font-medium truncate">{{ doc.fileName }}</span>
+              <span class="text-xs text-surface-500">
+                <a [routerLink]="['/app/purchases', doc.purchaseId]" class="hover:text-primary-500">{{ doc.purchaseLabel }}</a>
+                @if (doc.platform) { · {{ doc.platform }} }
+                @if (doc.purchasedAt) { · {{ doc.purchasedAt | localDate }} }
+              </span>
+              @if (doc.snippet) {
+                <span class="text-xs text-surface-600 dark:text-surface-300">
+                  …@for (part of snippetParts(doc.snippet); track $index) {@if (part.hit) {<mark class="bg-primary-500/20 text-inherit rounded px-0.5">{{ part.text }}</mark>} @else {{{ part.text }}}}…
+                </span>
+              }
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <p-tag [value]="'documents.types.' + doc.type | translate" severity="secondary" />
+              @if (doc.textStatus === 'pending') {
+                <span class="text-[11px] text-surface-400" [title]="'documents.text.pendingHint' | translate"><i class="pi pi-spin pi-spinner text-[10px]"></i></span>
+              } @else if (doc.textStatus !== 'done') {
+                <span class="text-[11px] text-surface-400" [title]="'documents.text.notSearchable' | translate"><i class="pi pi-eye-slash text-[10px]"></i></span>
+              }
+              <p-button size="small" severity="secondary" [text]="true" icon="pi pi-download" [attr.aria-label]="'documents.download' | translate" (onClick)="download(doc)" />
+            </div>
+          </li>
+        } @empty {
+          <li class="py-12 flex flex-col items-center gap-2 text-center">
+            <i class="pi pi-folder-open text-2xl text-surface-400"></i>
+            <span class="text-sm text-surface-500">
+              {{ (search.value ? 'documents.noMatch' : 'documents.libraryEmpty') | translate }}
+            </span>
+          </li>
+        }
+      </ul>
+      @if (total() > pageSize) {
+        <p-paginator [rows]="pageSize" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
+      }
+    }
+  }
+</div>

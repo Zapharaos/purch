@@ -143,6 +143,10 @@
     "notifications": {
       "label": "Notifications",
       "keywords": "notifications rappels alertes cloche"
+    },
+    "documents": {
+      "label": "Documents",
+      "keywords": "documents factures justificatifs pdf reçus importer"
     }
   },
   "nav": {
@@ -166,7 +170,8 @@
       "dashboard": "Accueil"
     },
     "dashboard": "Accueil",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "documents": "Documents"
   },
   "toast": {
     "success": "Succès",
@@ -978,6 +983,10 @@
       "warranty_expiring": {
         "title": "Garantie bientôt expirée",
         "body": "{{ label }} : garantie jusqu’au {{ date }} (encore {{ days }} j). Pensez à vérifier l’article."
+      },
+      "draft_ready": {
+        "title": "Document reçu",
+        "body": "{{ label }} : prêt à être transformé en achat."
       }
     }
   },
@@ -1023,7 +1032,8 @@
     },
     "recent": {
       "title": "Derniers achats"
-    }
+    },
+    "drafts": "{{ count }} document(s) à transformer en achat"
   },
   "import": {
     "button": "Importer",
@@ -1100,6 +1110,69 @@
       "import-too-many-rows": "Trop de lignes (2 000 maximum par import).",
       "import-not-utf8": "Le CSV n’est pas encodé en UTF-8 : réenregistrez-le en « CSV UTF-8 ».",
       "import-unreadable-file": "Fichier illisible ou corrompu."
+    }
+  },
+  "documents": {
+    "title": "Documents",
+    "subtitle": "Vos factures et justificatifs, et ceux qui attendent de devenir des achats.",
+    "tabs": {
+      "inbox": "À traiter",
+      "library": "Tous les documents"
+    },
+    "drop": "Déposez une facture, un ticket ou une confirmation de commande",
+    "formats": "PDF ou photo (JPEG, PNG, WebP) · les informations sont lues automatiquement",
+    "fromInvoice": "Depuis une facture",
+    "createPurchase": "Créer l’achat",
+    "viewFile": "Voir le document",
+    "retry": "Relire",
+    "download": "Télécharger",
+    "empty": "Rien à traiter : déposez une facture ci-dessus ou transférez un e-mail de commande.",
+    "aiDisabled": "La lecture automatique n’est pas configurée sur ce serveur : les documents sont gardés et vous remplissez l’achat vous-même.",
+    "discardHeader": "Supprimer le document",
+    "discardConfirm": "Supprimer « {{ file }} » ? Il ne sera pas conservé.",
+    "status": {
+      "processing": "Lecture en cours…",
+      "ready": "Prêt : vérifiez et créez l’achat"
+    },
+    "errors": {
+      "ai-disabled": "Lecture automatique non configurée : remplissez l’achat à partir du document.",
+      "ai-unavailable": "Service de lecture momentanément indisponible : réessayez dans un instant.",
+      "ai-refused": "Le document n’a pas pu être lu automatiquement : remplissez l’achat à la main.",
+      "ai-file-too-large": "Document trop volumineux pour la lecture automatique (PDF 30 Mo, image 5 Mo).",
+      "ai-unsupported-type": "Format non lisible automatiquement : remplissez l’achat à la main.",
+      "ai-no-result": "Aucune information exploitable trouvée dans le document.",
+      "ai-failed": "La lecture automatique a échoué : remplissez l’achat à la main.",
+      "draft-file-missing": "Le fichier de ce document est introuvable.",
+      "unsupportedFile": "Format non pris en charge : PDF, JPEG, PNG, WebP ou GIF."
+    },
+    "inbox": {
+      "title": "Transférer par e-mail",
+      "hint": "Transférez vos e-mails de commande ou de facture à cette adresse personnelle :",
+      "copy": "Copier l’adresse",
+      "copied": "Adresse copiée.",
+      "rotate": "Changer d’adresse",
+      "rotateHeader": "Changer d’adresse",
+      "rotateConfirm": "Une nouvelle adresse sera créée et l’ancienne cessera de fonctionner. Continuer ?",
+      "disabled": "La réception par e-mail n’est pas activée sur ce serveur."
+    },
+    "searchPlaceholder": "Rechercher dans le contenu des documents, un nom de fichier, un achat…",
+    "allTypes": "Tous les types",
+    "libraryEmpty": "Aucun document pour l’instant : ajoutez des factures à vos achats.",
+    "noMatch": "Aucun document ne correspond à cette recherche.",
+    "types": {
+      "invoice": "Facture",
+      "payment_proof": "Preuve de paiement",
+      "cashback_proof": "Preuve de cashback",
+      "other": "Autre"
+    },
+    "text": {
+      "pendingHint": "Texte en cours d’extraction (recherche bientôt disponible)",
+      "notSearchable": "Contenu non indexé : recherche par nom uniquement"
+    },
+    "prefill": {
+      "title": "Pré-rempli à partir de « {{ file }} »",
+      "manualTitle": "Achat à créer depuis « {{ file }} »",
+      "hint": "Informations lues automatiquement : vérifiez-les avant d’enregistrer. Le document sera joint à l’achat."
     }
   }
 }

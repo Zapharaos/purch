@@ -24,6 +24,10 @@ export interface HandlersDashboardResponse {
     baseCurrency?: string;
     lastMonth?: PurchasesStats;
     /**
+     * OpenDrafts counts documents of the inbox still to review.
+     */
+    openDrafts?: number;
+    /**
      * Action lists. OverdueRefunds: expected refund date passed, not settled.
      */
     overdueRefunds?: HandlersDashboardList;
