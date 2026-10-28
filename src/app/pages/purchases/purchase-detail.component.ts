@@ -7,7 +7,6 @@ import { ButtonModule } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
-import { ProgressSpinner } from 'primeng/progressspinner';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 
@@ -20,6 +19,7 @@ import {
 } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { formatPercent, localeForLang } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
@@ -30,6 +30,7 @@ import { VocabService } from '@shared/vocab/vocab.service';
 @Component({
   selector: 'app-purchase-detail',
   imports: [
+    FormDetailSkeletonComponent,
     LocalDatePipe,
     FormsModule,
     RouterLink,
@@ -39,7 +40,6 @@ import { VocabService } from '@shared/vocab/vocab.service';
     DatePicker,
     InputNumber,
     InputText,
-    ProgressSpinner,
     Select,
     Tag,
   ],

@@ -4,6 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { AuthService } from '@core/auth';
 import { CommandPaletteService } from '@core/search';
+import { NotificationNavComponent } from '@pages/notifications/notification-nav.component';
 import { CommandPaletteComponent } from '@shared/components/command-palette/command-palette.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
@@ -19,6 +20,7 @@ import { BOTTOM_NAV, MAIN_GROUPS } from './shell-nav';
     RouterLinkActive,
     TranslatePipe,
     CommandPaletteComponent,
+    NotificationNavComponent,
     UserAvatarComponent,
     BottomNavComponent,
     MobileMenuComponent,

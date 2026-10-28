@@ -98,6 +98,16 @@
         [label]="'purchases.filters.title' | translate"
         [badge]="activeFilterCount() > 0 ? (activeFilterCount() + '') : undefined"
         (onClick)="showFilters.set(true)" />
+      @if (refundOverdue) {
+        <button
+          type="button"
+          (click)="clearRefundOverdue()"
+          class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors">
+          <i class="pi pi-clock text-[10px]"></i>
+          {{ 'purchases.filters.refundOverdue' | translate }}
+          <i class="pi pi-times text-[10px]"></i>
+        </button>
+      }
     </div>
   </div>
 
@@ -163,9 +173,7 @@
 
   <!-- Results -->
   @if (loading()) {
-    <div class="flex justify-center py-16">
-      <p-progressspinner strokeWidth="4" [style]="{ width: '2.5rem', height: '2.5rem' }" />
-    </div>
+    <app-list-skeleton [rows]="8" [leading]="false" />
   } @else if (purchases().length === 0) {
     <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">
       {{ 'purchases.empty' | translate }}

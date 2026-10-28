@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -14,7 +14,6 @@ import { MultiSelect } from 'primeng/multiselect';
 import { Menu } from 'primeng/menu';
 import { MenuItem } from 'primeng/api';
 import { Paginator, PaginatorState } from 'primeng/paginator';
-import { ProgressSpinner } from 'primeng/progressspinner';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
@@ -24,6 +23,7 @@ import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
 import { ExportFormat, PurchaseFacade, PurchaseQuery } from '@core/purchases';
+import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceStore } from '@shared/references/reference-store.service';
@@ -35,6 +35,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'app-purchases-list',
   imports: [
+    ListSkeletonComponent,
     LocalDatePipe,
     FormsModule,
     ReactiveFormsModule,
@@ -50,7 +51,6 @@ const PAGE_SIZE = 20;
     MultiSelect,
     Menu,
     Paginator,
-    ProgressSpinner,
     Select,
     TableModule,
     Tag,
@@ -88,6 +88,8 @@ export class PurchasesListComponent implements OnInit {
   protected minPrice: number | null = null;
   protected maxPrice: number | null = null;
   protected refundedOnly = false;
+  /** "Expected refund date passed" filter (set from the dashboard via ?refundOverdue=true). */
+  protected refundOverdue = false;
   protected sort = 'purchasedAt:desc';
 
   protected readonly sortOptions = computed(() =>
@@ -107,8 +109,17 @@ export class PurchasesListComponent implements OnInit {
     { label: this.translate.instant('purchases.export.xlsx'), icon: 'pi pi-file-excel', command: () => this.export('xlsx') },
   ]);
 
+  /** Deep-link filters (`?status=ordered,paid`, `?cashbackStatus=…`, `?refundOverdue=true`), read once on init. */
+  readonly status = input<string>();
+  readonly cashbackStatus = input<string>();
+  readonly refundOverdueParam = input<string>(undefined, { alias: 'refundOverdue' });
+
   ngOnInit(): void {
     this.refs.load();
+    const split = (v?: string) => (v ? v.split(',').filter(Boolean) : []);
+    this.statusFilter = split(this.status());
+    this.cashbackStatusFilter = split(this.cashbackStatus());
+    this.refundOverdue = this.refundOverdueParam() === 'true';
     this.load();
     this.search.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged())
@@ -133,7 +144,13 @@ export class PurchasesListComponent implements OnInit {
     this.minPrice = null;
     this.maxPrice = null;
     this.refundedOnly = false;
+    this.refundOverdue = false;
     this.search.setValue('');
+    this.applyFilters();
+  }
+
+  protected clearRefundOverdue(): void {
+    this.refundOverdue = false;
     this.applyFilters();
   }
 
@@ -182,7 +199,8 @@ export class PurchasesListComponent implements OnInit {
       (this.dateTo ? 1 : 0) +
       (this.minPrice != null ? 1 : 0) +
       (this.maxPrice != null ? 1 : 0) +
-      (this.refundedOnly ? 1 : 0)
+      (this.refundedOnly ? 1 : 0) +
+      (this.refundOverdue ? 1 : 0)
     );
   }
 
@@ -211,6 +229,7 @@ export class PurchasesListComponent implements OnInit {
       minPrice: this.minPrice != null ? Math.round(this.minPrice * 100) : undefined,
       maxPrice: this.maxPrice != null ? Math.round(this.maxPrice * 100) : undefined,
       refunded: this.refundedOnly || undefined,
+      refundOverdue: this.refundOverdue || undefined,
       sortBy,
       sortDir,
       limit: paginated ? this.pageSize : undefined,

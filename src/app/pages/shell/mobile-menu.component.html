@@ -46,8 +46,9 @@
       }
     </nav>
 
-    <!-- settings/admin -->
+    <!-- notifications + settings/admin -->
     <nav class="flex flex-col gap-1 pt-2 mt-2 border-t border-surface-200 dark:border-surface-800">
+      <app-notification-nav (click)="open.set(false)" />
       @for (item of bottomNav(); track item.path) {
         <a
           [routerLink]="item.path"

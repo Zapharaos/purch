@@ -45,6 +45,7 @@
         </nav>
 
         <nav class="px-2 md:px-3 py-2 flex flex-col gap-1">
+          <app-notification-nav />
           @for (item of bottomNav(); track item.path) {
             <a
               [routerLink]="item.path"
@@ -87,6 +88,7 @@
             {{ 'common.appName' | translate }}
           </span>
           <div class="ml-auto flex items-center gap-1">
+            <app-notification-nav variant="icon" />
             @if (user(); as u) {
               <a
                 routerLink="/app/profile"

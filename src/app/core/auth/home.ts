@@ -1,5 +1,5 @@
 /** Where an authenticated user lands by default (after login, SSO, or a denied route). */
-export const HOME_URL = '/app/purchases';
+export const HOME_URL = '/app/dashboard';
 
 /**
  * Returns `raw` when it is a safe in-app path (single leading slash, not an

@@ -135,6 +135,14 @@
     "admin-permissions": {
       "label": "Permissions",
       "keywords": "administration permissions droits"
+    },
+    "dashboard": {
+      "label": "Accueil",
+      "keywords": "accueil tableau de bord dashboard résumé"
+    },
+    "notifications": {
+      "label": "Notifications",
+      "keywords": "notifications rappels alertes cloche"
     }
   },
   "nav": {
@@ -147,14 +155,18 @@
     "analytics": "Statistiques",
     "group": {
       "manage": "Gérer",
-      "insights": "Analyses"
+      "insights": "Analyses",
+      "home": "Vue d’ensemble"
     },
     "menu": "Menu",
     "short": {
       "search": "Recherche",
       "subscriptions": "Abonnements",
-      "references": "Références"
-    }
+      "references": "Références",
+      "dashboard": "Accueil"
+    },
+    "dashboard": "Accueil",
+    "notifications": "Notifications"
   },
   "toast": {
     "success": "Succès",
@@ -594,7 +606,8 @@
       "minPrice": "Prix min",
       "maxPrice": "Prix max",
       "refunded": "Remboursés uniquement",
-      "clear": "Effacer les filtres"
+      "clear": "Effacer les filtres",
+      "refundOverdue": "Remboursement en retard"
     },
     "sort": {
       "label": "Trier",
@@ -896,6 +909,82 @@
       "all": "Toutes devises (en {{ currency }})",
       "missing": "{{ count }} achat(s) pas encore converti(s) : exclus de cette vue.",
       "concentrationOnly": "Concentration calculée sur les achats en {{ currency }} uniquement."
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Rappels sur vos achats, cashbacks, abonnements et la sécurité de votre compte.",
+    "unreadOnly": "Non lues uniquement",
+    "markAll": "Tout marquer comme lu",
+    "markRead": "Marquer comme lu",
+    "remove": "Supprimer",
+    "empty": "Aucune notification pour l’instant.",
+    "emptyUnread": "Aucune notification non lue.",
+    "type": {
+      "refund_overdue": {
+        "title": "Remboursement en retard",
+        "body": "{{ label }} : {{ amount }} attendus le {{ date }}."
+      },
+      "cashback_pending": {
+        "title": "Cashback toujours en attente",
+        "body": "{{ label }} : {{ amount }} attendus depuis {{ days }} jours."
+      },
+      "subscription_upcoming": {
+        "title": "Abonnement bientôt dû",
+        "body": "{{ label }} : {{ amount }} le {{ date }}."
+      },
+      "subscription_generated": {
+        "title": "Achat créé par un abonnement",
+        "body": "{{ label }} : {{ amount }}, daté du {{ date }}."
+      },
+      "login_suspicious": {
+        "title": "Connexion inhabituelle",
+        "body": "Connexion depuis {{ country }} le {{ date }} ({{ device }}). Si ce n’était pas vous, changez votre mot de passe."
+      },
+      "unknown": {
+        "title": "Notification",
+        "body": ""
+      }
+    }
+  },
+  "dashboard": {
+    "title": "Accueil",
+    "greeting": "Bonjour {{ name }}",
+    "subtitle": "Ce qui demande votre attention et où en sont vos dépenses.",
+    "error": "Impossible de charger l’accueil. Réessayez dans un instant.",
+    "seeAll": "Tout voir",
+    "empty": {
+      "title": "Bienvenue sur Purch",
+      "body": "Ajoutez un premier achat (ou un abonnement) pour suivre vos cashbacks, remboursements et dépenses."
+    },
+    "kpi": {
+      "thisMonth": "Dépensé ce mois-ci",
+      "vsLastMonth": "vs le mois dernier",
+      "purchasesCount": "{{ count }} achat(s)",
+      "pendingCashback": "Cashback en attente",
+      "awaitingDelivery": "À recevoir",
+      "awaitingDeliveryHint": "Commandés ou payés",
+      "overdueRefunds": "Remboursements en retard",
+      "overdueRefundsHint": "Date attendue dépassée"
+    },
+    "todo": {
+      "title": "À traiter",
+      "none": "Rien à traiter pour le moment.",
+      "overdueRefunds": "Remboursements en retard",
+      "awaitingDelivery": "À recevoir",
+      "pendingCashback": "Cashbacks en attente",
+      "expectedOn": "Attendu le {{ date }}"
+    },
+    "notifications": {
+      "title": "Rappels non lus",
+      "none": "Aucun rappel non lu."
+    },
+    "subscriptions": {
+      "title": "Prochains abonnements",
+      "none": "Aucun abonnement dans les 30 prochains jours."
+    },
+    "recent": {
+      "title": "Derniers achats"
     }
   }
 }

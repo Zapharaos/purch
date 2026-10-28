@@ -61,6 +61,18 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'app/dashboard',
+        loadComponent: () =>
+          import('@pages/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+      },
+      {
+        path: 'app/notifications',
+        loadComponent: () =>
+          import('@pages/notifications/notifications-page.component').then(
+            (m) => m.NotificationsPageComponent,
+          ),
+      },
+      {
         path: 'app/purchases',
         loadComponent: () =>
           import('@pages/purchases/purchases-list.component').then((m) => m.PurchasesListComponent),
@@ -179,8 +191,8 @@ export const routes: Routes = [
           { path: '', pathMatch: 'full', redirectTo: 'users' },
         ],
       },
-      { path: '', pathMatch: 'full', redirectTo: 'app/purchases' },
+      { path: '', pathMatch: 'full', redirectTo: 'app/dashboard' },
     ],
   },
-  { path: '**', redirectTo: 'app/purchases' },
+  { path: '**', redirectTo: 'app/dashboard' },
 ];

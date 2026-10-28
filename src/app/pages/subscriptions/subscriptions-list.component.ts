@@ -3,7 +3,6 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { ProgressSpinner } from 'primeng/progressspinner';
 import { Tag } from 'primeng/tag';
 
 import {
@@ -13,12 +12,13 @@ import {
 } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { StatCardsSkeletonComponent } from '@shared/components/stat-cards-skeleton/stat-cards-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
 
 @Component({
   selector: 'app-subscriptions-list',
-  imports: [LocalDatePipe, RouterLink, TranslatePipe, MoneyPipe, ButtonModule, ProgressSpinner, Tag],
+  imports: [StatCardsSkeletonComponent, LocalDatePipe, RouterLink, TranslatePipe, MoneyPipe, ButtonModule, Tag],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './subscriptions-list.component.html',
 })

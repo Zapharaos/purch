@@ -135,6 +135,14 @@
     "admin-permissions": {
       "label": "Permissions",
       "keywords": "administration permissions rights"
+    },
+    "dashboard": {
+      "label": "Home",
+      "keywords": "home dashboard overview summary"
+    },
+    "notifications": {
+      "label": "Notifications",
+      "keywords": "notifications reminders alerts bell"
     }
   },
   "nav": {
@@ -147,14 +155,18 @@
     "analytics": "Analytics",
     "group": {
       "manage": "Manage",
-      "insights": "Insights"
+      "insights": "Insights",
+      "home": "Overview"
     },
     "menu": "Menu",
     "short": {
       "search": "Search",
       "subscriptions": "Subscriptions",
-      "references": "References"
-    }
+      "references": "References",
+      "dashboard": "Home"
+    },
+    "dashboard": "Home",
+    "notifications": "Notifications"
   },
   "toast": {
     "success": "Success",
@@ -594,7 +606,8 @@
       "minPrice": "Min price",
       "maxPrice": "Max price",
       "refunded": "Refunded only",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "refundOverdue": "Refund overdue"
     },
     "sort": {
       "label": "Sort",
@@ -896,6 +909,82 @@
       "all": "All currencies (in {{ currency }})",
       "missing": "{{ count }} purchase(s) not converted yet: left out of this view.",
       "concentrationOnly": "Concentration computed on {{ currency }} purchases only."
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Reminders about your purchases, cashbacks, subscriptions and account security.",
+    "unreadOnly": "Unread only",
+    "markAll": "Mark all as read",
+    "markRead": "Mark as read",
+    "remove": "Delete",
+    "empty": "No notifications yet.",
+    "emptyUnread": "No unread notifications.",
+    "type": {
+      "refund_overdue": {
+        "title": "Refund overdue",
+        "body": "{{ label }}: {{ amount }} expected on {{ date }}."
+      },
+      "cashback_pending": {
+        "title": "Cashback still pending",
+        "body": "{{ label }}: {{ amount }} pending for {{ days }} days."
+      },
+      "subscription_upcoming": {
+        "title": "Subscription due soon",
+        "body": "{{ label }}: {{ amount }} on {{ date }}."
+      },
+      "subscription_generated": {
+        "title": "Purchase created by a subscription",
+        "body": "{{ label }}: {{ amount }}, dated {{ date }}."
+      },
+      "login_suspicious": {
+        "title": "Unusual sign-in",
+        "body": "Sign-in from {{ country }} on {{ date }} ({{ device }}). If this wasn’t you, change your password."
+      },
+      "unknown": {
+        "title": "Notification",
+        "body": ""
+      }
+    }
+  },
+  "dashboard": {
+    "title": "Home",
+    "greeting": "Hello {{ name }}",
+    "subtitle": "What needs your attention and where your spending stands.",
+    "error": "Could not load the home page. Please try again shortly.",
+    "seeAll": "See all",
+    "empty": {
+      "title": "Welcome to Purch",
+      "body": "Add a first purchase (or a subscription) to track your cashbacks, refunds and spending."
+    },
+    "kpi": {
+      "thisMonth": "Spent this month",
+      "vsLastMonth": "vs last month",
+      "purchasesCount": "{{ count }} purchase(s)",
+      "pendingCashback": "Pending cashback",
+      "awaitingDelivery": "Awaiting delivery",
+      "awaitingDeliveryHint": "Ordered or paid",
+      "overdueRefunds": "Overdue refunds",
+      "overdueRefundsHint": "Expected date passed"
+    },
+    "todo": {
+      "title": "Needs attention",
+      "none": "Nothing needs your attention right now.",
+      "overdueRefunds": "Overdue refunds",
+      "awaitingDelivery": "Awaiting delivery",
+      "pendingCashback": "Pending cashbacks",
+      "expectedOn": "Expected on {{ date }}"
+    },
+    "notifications": {
+      "title": "Unread reminders",
+      "none": "No unread reminders."
+    },
+    "subscriptions": {
+      "title": "Upcoming subscriptions",
+      "none": "No subscription due in the next 30 days."
+    },
+    "recent": {
+      "title": "Latest purchases"
     }
   }
 }

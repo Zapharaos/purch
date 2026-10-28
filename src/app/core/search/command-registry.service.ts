@@ -62,6 +62,8 @@ export class CommandRegistryService {
 
     return [
       // Navigation
+      nav('dashboard', 'nav', 'pi pi-home', '/app/dashboard'),
+      nav('notifications', 'nav', 'pi pi-bell', '/app/notifications'),
       nav('purchases', 'nav', 'pi pi-shopping-bag', '/app/purchases'),
       nav('purchase-new', 'nav', 'pi pi-plus', '/app/purchases/new'),
       nav('subscriptions', 'nav', 'pi pi-sync', '/app/subscriptions'),

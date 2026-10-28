@@ -15,6 +15,17 @@ export interface NavGroup {
 /** Primary app features, grouped by domain (top of the sidebar). */
 export const MAIN_GROUPS: readonly NavGroup[] = [
   {
+    labelKey: 'nav.group.home',
+    items: [
+      {
+        path: '/app/dashboard',
+        icon: 'pi pi-home',
+        labelKey: 'nav.dashboard',
+        shortLabelKey: 'nav.short.dashboard',
+      },
+    ],
+  },
+  {
     labelKey: 'nav.group.manage',
     items: [
       { path: '/app/purchases', icon: 'pi pi-shopping-bag', labelKey: 'nav.purchases' },
@@ -49,8 +60,8 @@ export const BOTTOM_NAV: readonly NavItem[] = [
  * else is reachable through the burger menu. Paths must exist in MAIN_GROUPS.
  */
 export const MOBILE_PRIMARY_PATHS: readonly string[] = [
+  '/app/dashboard',
   '/app/purchases',
   '/app/subscriptions',
   '/app/analytics',
-  '/app/references',
 ];

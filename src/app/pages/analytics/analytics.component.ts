@@ -11,7 +11,6 @@ import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
-import { ProgressSpinner } from 'primeng/progressspinner';
 import { UIChart } from 'primeng/chart';
 
 import {
@@ -23,6 +22,8 @@ import {
 } from '@core/api';
 import { PurchaseFacade, PurchaseQuery } from '@core/purchases';
 import { ThemeService } from '@core/theme/theme.service';
+import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
+import { StatCardsSkeletonComponent } from '@shared/components/stat-cards-skeleton/stat-cards-skeleton.component';
 import { formatMoney, localeForLang } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceStore } from '@shared/references/reference-store.service';
@@ -54,6 +55,8 @@ type ConcentrationDim = 'broker' | 'brand' | 'category';
 @Component({
   selector: 'app-analytics',
   imports: [
+    ListSkeletonComponent,
+    StatCardsSkeletonComponent,
     FormsModule,
     ReactiveFormsModule,
     TranslatePipe,
@@ -66,7 +69,6 @@ type ConcentrationDim = 'broker' | 'brand' | 'category';
     InputText,
     MultiSelect,
     Select,
-    ProgressSpinner,
     UIChart,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

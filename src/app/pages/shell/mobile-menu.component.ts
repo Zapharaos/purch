@@ -5,6 +5,7 @@ import { Drawer } from 'primeng/drawer';
 
 import { AuthService } from '@core/auth';
 import { CommandPaletteService } from '@core/search';
+import { NotificationNavComponent } from '@pages/notifications/notification-nav.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
 import { BOTTOM_NAV, MAIN_GROUPS } from './shell-nav';
@@ -12,7 +13,7 @@ import { BOTTOM_NAV, MAIN_GROUPS } from './shell-nav';
 /**
  * Mobile-only burger menu shown in the topbar (right side). Opens a right drawer
  * that mirrors the desktop sidebar — same search launcher, grouped nav,
- * settings/admin and profile footer. Hidden at `md`+.
+ * notifications, settings/admin and profile footer. Hidden at `md`+.
  */
 @Component({
   selector: 'app-mobile-menu',
@@ -21,6 +22,7 @@ import { BOTTOM_NAV, MAIN_GROUPS } from './shell-nav';
     RouterLinkActive,
     TranslatePipe,
     Drawer,
+    NotificationNavComponent,
     UserAvatarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,0 +1,28 @@
+@if (variant() === 'icon') {
+  <a
+    routerLink="/app/notifications"
+    [attr.aria-label]="'nav.notifications' | translate"
+    class="relative w-10 h-10 flex items-center justify-center rounded-lg text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 transition-colors">
+    <i class="pi pi-bell text-lg"></i>
+    @if (unread() > 0) {
+      <span
+        class="absolute top-1.5 right-1.5 min-w-[1rem] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-semibold flex items-center justify-center">
+        {{ unread() > 99 ? '99+' : unread() }}
+      </span>
+    }
+  </a>
+} @else {
+  <a
+    routerLink="/app/notifications"
+    routerLinkActive="!bg-primary-500/10 !text-primary-500 font-medium"
+    class="relative flex items-center gap-3 h-10 px-3 rounded-lg text-sm text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 hover:text-surface-800 dark:hover:text-surface-200 transition-colors">
+    <i class="pi pi-bell text-base w-5 text-center"></i>
+    <span>{{ 'nav.notifications' | translate }}</span>
+    @if (unread() > 0) {
+      <span
+        class="ml-auto min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary-500 text-white dark:text-surface-950 text-[10px] font-semibold flex items-center justify-center">
+        {{ unread() > 99 ? '99+' : unread() }}
+      </span>
+    }
+  </a>
+}
