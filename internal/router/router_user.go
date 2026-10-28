@@ -13,6 +13,22 @@ func (router *Router) buildUser() func(r chi.Router) {
 		// Any authenticated user may fetch another user's avatar so it can be shown
 		// next to their name.
 		r.Get("/users/{id}/avatar", handlers.DownloadUserAvatar)
+
+		// Home screen: spend, pending cashback, purchases needing attention,
+		// upcoming subscriptions and the unread-notification count in one call.
+		r.Get("/dashboard", handlers.GetDashboard)
+
+		// In-app notifications (reminders produced by the background job).
+		r.Route("/notifications", func(r chi.Router) {
+			r.Get("/", handlers.ListNotifications)
+			// Static routes registered before the "/{id}" param route.
+			r.Get("/unread-count", handlers.CountUnreadNotifications)
+			r.Post("/read-all", handlers.MarkAllNotificationsRead)
+			r.Route("/{id}", func(r chi.Router) {
+				r.Post("/read", handlers.MarkNotificationRead)
+				r.Delete("/", handlers.DeleteNotification)
+			})
+		})
 		r.Route("/purchases", func(r chi.Router) {
 			r.Group(router.buildPurchases())
 		})

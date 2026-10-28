@@ -8,6 +8,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/fx"
 	"github.com/Zapharaos/purch-backend/internal/kvstore"
+	"github.com/Zapharaos/purch-backend/internal/notifications"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/storage"
 	"github.com/Zapharaos/purch-backend/internal/textextract"
@@ -75,6 +76,11 @@ func Init(version, buildDate string) {
 		// Background generation of purchases from due subscriptions.
 		if viper.GetBool("subscriptions.enabled") {
 			startSubscriptionGenerator()
+		}
+
+		// In-app reminders (overdue refunds, pending cashbacks, subscriptions, …).
+		if viper.GetBool("notifications.enabled") {
+			startReminders()
 		}
 
 		// Multi-currency: backfill any un-projected purchases, then keep the current
@@ -153,6 +159,54 @@ func startSessionJanitor() {
 // startSubscriptionGenerator launches a background goroutine that generates
 // purchases from due subscriptions. It runs once immediately (backfilling any
 // occurrences missed while the server was down) and then daily.
+// startReminders launches a background goroutine that emits due reminder
+// notifications (idempotent, see notifications.GenerateReminders) and purges old
+// read ones. It runs once immediately and then every notifications.interval_minutes.
+func startReminders() {
+	positive := func(key string, def int) int {
+		if v := viper.GetInt(key); v > 0 {
+			return v
+		}
+		return def
+	}
+	interval := time.Duration(positive("notifications.interval_minutes", 60)) * time.Minute
+	retention := viper.GetInt("notifications.retention_days")
+	if !viper.IsSet("notifications.retention_days") {
+		retention = 90
+	}
+
+	run := func() {
+		now := utils.GetNowTZ()
+		n, err := notifications.R().GenerateReminders(notifications.ReminderSettings{
+			Today:                    time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC),
+			CashbackPendingDays:      positive("notifications.cashback_pending_days", 60),
+			SubscriptionUpcomingDays: positive("notifications.subscription_upcoming_days", 3),
+			LookbackDays:             positive("notifications.lookback_days", 7),
+		})
+		if err != nil {
+			zap.L().Warn("reminders: run failed", zap.Error(err))
+			return
+		}
+		if n > 0 {
+			zap.L().Info("reminders: notifications created", zap.Int64("count", n))
+		}
+		if purged, err := notifications.R().PurgeRead(retention); err != nil {
+			zap.L().Warn("reminders: purge failed", zap.Error(err))
+		} else if purged > 0 {
+			zap.L().Info("reminders: old notifications purged", zap.Int64("count", purged))
+		}
+	}
+
+	go func() {
+		run()
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for range ticker.C {
+			run()
+		}
+	}()
+}
+
 func startSubscriptionGenerator() {
 	run := func() {
 		n, err := purchases.R().GenerateDueSubscriptions()

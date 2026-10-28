@@ -10,6 +10,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/fx"
+	"github.com/Zapharaos/purch-backend/internal/notifications"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/migrations"
 	"github.com/Zapharaos/purch-backend/migrations/seeds"
@@ -89,6 +90,9 @@ func initPostgresRepositories() {
 
 	// Purchases
 	purchases.ReplaceGlobals(purchases.NewPostgresRepository(db))
+
+	// In-app notifications (reminders)
+	notifications.ReplaceGlobals(notifications.NewPostgresRepository(db))
 }
 
 func createSuperUser() {
