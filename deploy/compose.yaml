@@ -1,11 +1,13 @@
 # Purch in production (Komodo stack), behind caddy-docker-proxy.
 #
-# Images built by GitHub Actions on registry.schawnndev.fr. Komodo variables
-# (see .env.example and README.md):
+# Images built by GitHub Actions on registry.schawnndev.fr.
+#
+# Secrets are NOT in Komodo nor in git: they live in an env file on the server
+# (PURCH_ENV_FILE, default /home/dev/matthieu/purch/purch.env), created once with
+# deploy/make-env.sh (see README.md). Optional stack variables, all with defaults:
 #   BACK_TAG / FRONT_TAG: latest, a version (v1.2.0) or sha-<commit> to roll back.
-#   PURCH_DOMAIN: the public host name.
-#   Secrets: POSTGRES_PASSWORD, JWT_SIGNING_KEY, MCP_TOKEN_SECRET, SUPERUSER_*,
-#   and the optional ANTHROPIC_API_KEY / MAIL_INBOX_*.
+#   PURCH_DOMAIN: the public host name (purch.freits.fr).
+#   PURCH_ENV_FILE: another location for the secrets file.
 #
 # Only the frontend is on the proxy network: it serves the app and forwards
 # /api to the backend. The database is on the stack's private network only.
@@ -15,10 +17,13 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    # POSTGRES_PASSWORD comes from the secrets file.
+    env_file:
+      - path: ${PURCH_ENV_FILE:-/home/dev/matthieu/purch/purch.env}
+        required: true
     environment:
       - POSTGRES_DB=purch
       - POSTGRES_USER=purch
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       - TZ=Europe/Paris
     volumes:
       - /home/dev/matthieu/purch/postgres:/var/lib/postgresql/data
@@ -41,6 +46,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Secrets (database password, signing keys, administrator, API keys) and the
+    # optional features (sign-up, AI reading, forwarded e-mails): PURCH_* lines
+    # of the secrets file.
+    env_file:
+      - path: ${PURCH_ENV_FILE:-/home/dev/matthieu/purch/purch.env}
+        required: true
     environment:
       - APP_ENV=prod
       - TZ=Europe/Paris
@@ -50,21 +61,6 @@ services:
       - PURCH_POSTGRES_HOSTNAME=postgres
       - PURCH_POSTGRES_USERNAME=purch
       - PURCH_POSTGRES_DBNAME=purch
-      - PURCH_POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      - PURCH_AUTH_JWT_SIGNING_KEY=${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY}
-      - PURCH_MCP_TOKEN_SECRET=${MCP_TOKEN_SECRET:?set MCP_TOKEN_SECRET}
-      - PURCH_AUTH_SUPERUSER_USERNAME=${SUPERUSER_EMAIL:?set SUPERUSER_EMAIL}
-      - PURCH_AUTH_SUPERUSER_PASSWORD=${SUPERUSER_PASSWORD:?set SUPERUSER_PASSWORD}
-      - PURCH_AUTH_REGISTRATION_ENABLED=${REGISTRATION_ENABLED:-false}
-      # Automatic reading of invoices (optional: without a key, drafts are filled by hand).
-      - PURCH_AI_API_KEY=${ANTHROPIC_API_KEY:-}
-      # Forwarded e-mails (optional, see README.md).
-      - PURCH_MAIL_INBOX_ENABLED=${MAIL_INBOX_ENABLED:-false}
-      - PURCH_MAIL_INBOX_ADDRESS=${MAIL_INBOX_ADDRESS:-}
-      - PURCH_MAIL_INBOX_IMAP_HOST=${MAIL_INBOX_IMAP_HOST:-}
-      - PURCH_MAIL_INBOX_IMAP_PORT=${MAIL_INBOX_IMAP_PORT:-993}
-      - PURCH_MAIL_INBOX_IMAP_USERNAME=${MAIL_INBOX_IMAP_USERNAME:-}
-      - PURCH_MAIL_INBOX_IMAP_PASSWORD=${MAIL_INBOX_IMAP_PASSWORD:-}
     volumes:
       # Attachments (invoices, avatars, logos, drafts) and the optional GeoIP
       # database: kept across deployments, backed up nightly with the database.

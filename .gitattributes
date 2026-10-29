@@ -1,0 +1,2 @@
+# Shell scripts run on Linux servers (e.g. ssh ... bash -s < script): never CRLF.
+*.sh text eol=lf

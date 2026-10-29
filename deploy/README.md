@@ -18,44 +18,53 @@ The stack ([`compose.yaml`](compose.yaml)) serves https://purch.freits.fr (`PURC
   Caddy the domain, the certificate (Cloudflare DNS challenge with `CF_TOKEN_FREITS`) and the upstream.
   No port is published.
 
-In production the backend refuses to start with a default or weak secret, superuser password or
+In production the backend refuses to start with a default or weak secret, administrator password or
 database password, and lists the offending settings in its log.
 
-## 1. Secrets
+## 1. Secrets: a file on the server
 
-Generate them once, on your computer or the server:
-
-```bash
-openssl rand -base64 32 | tr -d '/+=' | cut -c1-32
-```
-
-for `PURCH_POSTGRES_PASSWORD` (letters and digits only, so it never needs quoting), and
+The secrets are neither in git nor in Komodo: they live in `/home/dev/matthieu/purch/purch.env` on the
+server, read by the `postgres` and `backend` containers (`env_file` in `compose.yaml`; the frontend gets
+none). Create the folders and that file once, from your computer:
 
 ```bash
-openssl rand -base64 64 | tr -d '\n'; echo
+ssh dev@server mkdir -p /home/dev/matthieu/purch/postgres /home/dev/matthieu/purch/data /home/dev/matthieu/purch/logs
 ```
-
-twice, once for `PURCH_JWT_SIGNING_KEY` and once for `PURCH_MCP_TOKEN_SECRET` (each at least 32
-characters). Choose `PURCH_SUPERUSER_PASSWORD` yourself (at least 12 characters) or generate one:
 
 ```bash
-openssl rand -base64 18
+ssh dev@server 'bash -s' < deploy/make-env.sh you@example.com
 ```
 
-In Komodo, **Settings → Variables**, add each one with **Secret** ticked:
+[`make-env.sh`](make-env.sh) generates every secret on the server (they never leave it), writes the file
+with mode 600 and prints the administrator password once: note it. It refuses to overwrite an existing
+file.
 
-| Komodo variable | Required | What |
-|---|---|---|
-| `PURCH_POSTGRES_PASSWORD` | yes | password of the `purch` database user |
-| `PURCH_JWT_SIGNING_KEY` | yes | signs the login tokens |
-| `PURCH_MCP_TOKEN_SECRET` | yes | hashes the MCP tokens |
-| `PURCH_SUPERUSER_PASSWORD` | yes | password of the administrator account created on first start |
-| `PURCH_ANTHROPIC_API_KEY` | no | automatic reading of invoices (console.anthropic.com → API keys) |
-| `PURCH_MAIL_INBOX_IMAP_PASSWORD` | no | password of the mailbox receiving forwarded e-mails |
+| Line | What |
+|---|---|
+| `POSTGRES_PASSWORD`, `PURCH_POSTGRES_PASSWORD` | password of the `purch` database user (the same value, read by Postgres and by the API) |
+| `PURCH_AUTH_JWT_SIGNING_KEY` | signs the login tokens |
+| `PURCH_MCP_TOKEN_SECRET` | hashes the MCP tokens |
+| `PURCH_AUTH_SUPERUSER_USERNAME`, `PURCH_AUTH_SUPERUSER_PASSWORD` | administrator account created on first start |
+| `PURCH_AUTH_REGISTRATION_ENABLED` | sign-up page, `false` (see *Accounts*) |
+| `PURCH_AI_API_KEY` | optional: automatic reading of invoices (console.anthropic.com → API keys) |
+| `PURCH_MAIL_INBOX_*` | optional: forwarded e-mails |
 
-**Keep them.** Changing `PURCH_JWT_SIGNING_KEY` signs everyone out; changing `PURCH_MCP_TOKEN_SECRET`
-invalidates every MCP token; `PURCH_POSTGRES_PASSWORD` is written into the database on its first start
-and changing it afterwards needs an `ALTER USER` (see *Changing the database password*).
+To edit it later (e.g. add the Anthropic key), then redeploy the stack:
+
+```bash
+ssh -t dev@server nano /home/dev/matthieu/purch/purch.env
+```
+
+**Keep the values.** Changing `PURCH_AUTH_JWT_SIGNING_KEY` signs everyone out; changing
+`PURCH_MCP_TOKEN_SECRET` invalidates every MCP token; the database password is written into the database
+on its first start and changing it afterwards needs an `ALTER USER` (see *Changing the database
+password*). The file is not in the nightly backups (they hold the data, not the keys): keep a copy in
+your password manager.
+
+The file is read by Komodo's agent (periphery) when it runs `docker compose`. If periphery runs in a
+container that does not see `/home/dev/matthieu`, put the file under a folder it mounts (e.g.
+`/etc/komodo/secrets/purch.env`, with `PURCH_ENV_FILE=` in front of the `make-env.sh` command) and set
+`PURCH_ENV_FILE` to that path in the stack's environment.
 
 ## 2. The Komodo stack
 
@@ -63,57 +72,29 @@ and changing it afterwards needs an `ALTER USER` (see *Changing the database pas
   which the commands below and the backup script rely on).
 - **Source**: Git repo `Zapharaos/purch-backend`, branch `main`, run directory `deploy`, file `compose.yaml`.
 - **Registry**: the Komodo account of `registry.schawnndev.fr`.
-- **Environment** (copy [`.env.example`](.env.example) and adapt):
-
-  ```
-  BACK_TAG=latest
-  FRONT_TAG=latest
-  PURCH_DOMAIN=purch.freits.fr
-  POSTGRES_PASSWORD=[[PURCH_POSTGRES_PASSWORD]]
-  JWT_SIGNING_KEY=[[PURCH_JWT_SIGNING_KEY]]
-  MCP_TOKEN_SECRET=[[PURCH_MCP_TOKEN_SECRET]]
-  SUPERUSER_EMAIL=you@example.com
-  SUPERUSER_PASSWORD=[[PURCH_SUPERUSER_PASSWORD]]
-  REGISTRATION_ENABLED=false
-  ANTHROPIC_API_KEY=[[PURCH_ANTHROPIC_API_KEY]]
-  ```
-
-  `[[NAME]]` is replaced by the Komodo variable when the stack is deployed. Leave out the
-  `ANTHROPIC_API_KEY` line if you have no key: documents are then kept and filled in by hand.
+- **Environment**: nothing is required. Optional, non-secret: `BACK_TAG` / `FRONT_TAG` (rollback),
+  `PURCH_DOMAIN` (default `purch.freits.fr`), `PURCH_ENV_FILE` (another location for the secrets file).
 
 The DNS record of `purch.freits.fr` must point to the server in Cloudflare. Caddy picks the site up from
 the labels once the stack runs.
 
-Before the first deployment, create the folders on the server:
-
-```bash
-ssh dev@server mkdir -p /home/dev/matthieu/purch/postgres /home/dev/matthieu/purch/data /home/dev/matthieu/purch/logs
-```
-
 Then deploy the stack. On first start the backend creates the database tables, the base roles and the
-administrator account `SUPERUSER_EMAIL` / `PURCH_SUPERUSER_PASSWORD`; sign in with it at
-https://purch.freits.fr.
+administrator account; sign in with it at https://purch.freits.fr. Without the secrets file, Komodo
+reports `env file ... not found` and starts nothing.
 
 ### Accounts
 
-Sign-up is closed (`REGISTRATION_ENABLED=false`): an open sign-up page on a public server lets anyone
-use the instance and its paid AI reading. To let someone create an account (e.g. to join your
-household), set `REGISTRATION_ENABLED=true`, redeploy, let them sign up, then set it back to `false`.
+Sign-up is closed (`PURCH_AUTH_REGISTRATION_ENABLED=false`): an open sign-up page on a public server lets
+anyone use the instance and its paid AI reading. To let someone create an account (e.g. to join your
+household), set it to `true` in the secrets file, redeploy, let them sign up, then set it back to
+`false` and redeploy.
 
 ### Optional features
 
+- **Automatic reading of invoices**: uncomment `PURCH_AI_API_KEY=` in the secrets file, paste the key,
+  redeploy. Documents are sent to the Anthropic API; without a key they are kept and filled in by hand.
 - **Forwarded e-mails**: a dedicated mailbox whose provider delivers `factures+anything@…` to
-  `factures@…` (sub-addressing) or a catch-all. Add to the environment:
-
-  ```
-  MAIL_INBOX_ENABLED=true
-  MAIL_INBOX_ADDRESS=factures+{token}@example.com
-  MAIL_INBOX_IMAP_HOST=imap.example.com
-  MAIL_INBOX_IMAP_PORT=993
-  MAIL_INBOX_IMAP_USERNAME=factures@example.com
-  MAIL_INBOX_IMAP_PASSWORD=[[PURCH_MAIL_INBOX_IMAP_PASSWORD]]
-  ```
-
+  `factures@…` (sub-addressing) or a catch-all; uncomment and fill the `PURCH_MAIL_INBOX_*` lines.
   Details in [docs/DOCUMENTS.md](../docs/DOCUMENTS.md).
 - **Sign-in countries** (security audit, unusual-country alerts): put a GeoLite2 country database at
   `/home/dev/matthieu/purch/data/geoip/ip-to-country.mmdb` and restart the backend. Without it the
@@ -201,9 +182,12 @@ The backend starts on the restored schema; it only applies the migrations newer 
 
 ### Changing the database password
 
-Postgres keeps the password it was first started with. To change it, update the database first, then
-the Komodo variable, then redeploy:
+Postgres keeps the password it was first started with. To change it, set the new one in the database,
+then put it on the two password lines of the secrets file, then redeploy:
 
 ```bash
-docker exec -it purch-postgres-1 psql -U purch -d purch -c "ALTER USER purch PASSWORD 'the-new-password'"
+new=$(openssl rand -hex 24); echo "$new"
+```
+```bash
+docker exec purch-postgres-1 psql -U purch -d purch -c "ALTER USER purch PASSWORD '$new'"
 ```

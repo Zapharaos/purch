@@ -26,20 +26,18 @@ func isProductionEnv() bool {
 	return os.Getenv("APP_ENV") == "prod" || viper.GetString("app.env") == "production"
 }
 
-// weakCredentials maps credentials that have a well-known development value to
-// that value. They need not be long random keys, but must never keep it in
-// production: the superuser is created at startup with its password, and the
-// database is reachable by every container of the stack.
-var weakCredentials = map[string]string{
-	"auth.superuser.password": "admin",
-	"postgres.password":       "postgres",
-}
+// credentialKeys are the credentials checked in production. They need not be
+// long random keys, but must be at least minCredentialLength long, which also
+// rules out their development values in config.yaml (all shorter): the
+// superuser is created at startup with its password, and the database is
+// reachable by every container of the stack.
+var credentialKeys = []string{"auth.superuser.password", "postgres.password"}
 
 // minCredentialLength is the minimum length of a production credential.
 const minCredentialLength = 12
 
 // insecureProductionSettings returns the config keys whose value is unsafe in
-// production: a placeholder or short signing secret, or a default credential.
+// production: a placeholder or short signing secret, or a short credential.
 // The superuser password only matters when the superuser is created at startup.
 func insecureProductionSettings() []string {
 	var keys []string
@@ -49,12 +47,11 @@ func insecureProductionSettings() []string {
 			keys = append(keys, key)
 		}
 	}
-	for key, def := range weakCredentials {
+	for _, key := range credentialKeys {
 		if key == "auth.superuser.password" && !viper.GetBool("auth.superuser.create_on_startup") {
 			continue
 		}
-		value := viper.GetString(key)
-		if value == def || len(value) < minCredentialLength {
+		if len(viper.GetString(key)) < minCredentialLength {
 			keys = append(keys, key)
 		}
 	}
