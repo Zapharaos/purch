@@ -80,6 +80,8 @@ var purchaseColumns = []exportColumn{
 	{"link", "export.col.link", "Link"},
 	{"note", "export.col.note", "Note"},
 	{"expectedRefundAt", "export.col.expectedRefundAt", "Expected refund date"},
+	{"returnDeadline", "export.col.returnDeadline", "Return deadline"},
+	{"warrantyUntil", "export.col.warrantyUntil", "Warranty until"},
 	{"createdAt", "export.col.createdAt", "Created at"},
 }
 
@@ -355,6 +357,8 @@ func purchaseExportRows(list []purchases.PurchaseWithRelations, names map[uuid.U
 			"link":             p.Link,
 			"note":             p.Note,
 			"expectedRefundAt": exportDate(p.ExpectedRefundAt),
+			"returnDeadline":   exportDate(p.ReturnDeadline),
+			"warrantyUntil":    exportDate(p.WarrantyUntil),
 			"createdAt":        p.CreatedAt.Format(utils.DateLayout),
 		})
 	}

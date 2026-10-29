@@ -50,6 +50,13 @@ func (router *Router) buildAdminSecurity() func(r chi.Router) {
 		r.Route("/role", func(r chi.Router) {
 			r.Group(router.buildAdminSecurityRole())
 		})
+
+		// Security audit trail (suspicious logins, per-user event history, country stats).
+		r.Route("/audit", func(r chi.Router) {
+			r.Get("/suspicious-logins", handlers.ListSuspiciousLoginsAdmin)
+			r.Get("/events", handlers.ListUserAuthEventsAdmin)
+			r.Get("/logins-by-country", handlers.GetLoginCountryStatsAdmin)
+		})
 	}
 }
 

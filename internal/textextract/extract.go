@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/storage"
@@ -201,7 +202,30 @@ func kindOf(job Job) string {
 
 // --- config helpers -----------------------------------------------------------
 
-func ocrEnabled() bool { return viper.GetBool("documents.ocr.enabled") }
+// ocrEnabled reports whether OCR is both configured and possible: when the
+// Tesseract / pdftoppm binaries are missing (e.g. a dev machine without them), OCR
+// is skipped once with a warning instead of failing every scanned document.
+func ocrEnabled() bool {
+	if !viper.GetBool("documents.ocr.enabled") {
+		return false
+	}
+	ocrCheck.Do(func() {
+		for _, bin := range []string{binPath("documents.ocr.tesseract_path", "tesseract"), binPath("documents.ocr.pdftoppm_path", "pdftoppm")} {
+			if _, err := exec.LookPath(bin); err != nil {
+				zap.L().Warn("textextract: OCR enabled but a binary is missing — OCR skipped (scanned documents stay unsearchable)",
+					zap.String("binary", bin))
+				return
+			}
+		}
+		ocrAvailable = true
+	})
+	return ocrAvailable
+}
+
+var (
+	ocrCheck     sync.Once
+	ocrAvailable bool
+)
 
 func ocrLanguages() string {
 	if l := strings.TrimSpace(viper.GetString("documents.ocr.languages")); l != "" {

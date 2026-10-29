@@ -10,8 +10,69 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/me", func(r chi.Router) {
 			r.Group(router.buildUserAccount())
 		})
+		// Any authenticated user may fetch another user's avatar so it can be shown
+		// next to their name.
+		r.Get("/users/{id}/avatar", handlers.DownloadUserAvatar)
+
+		// Home screen: spend, pending cashback, purchases needing attention,
+		// upcoming subscriptions and the unread-notification count in one call.
+		r.Get("/dashboard", handlers.GetDashboard)
+
+		// Document library (every attachment, searchable by its text) and the
+		// document inbox: drafts read from uploaded invoices / forwarded e-mails.
+		r.Get("/documents", handlers.ListDocuments)
+		r.Route("/drafts", func(r chi.Router) {
+			r.Get("/", handlers.ListDrafts)
+			r.Post("/", handlers.CreateDraft)
+			r.Route("/{id}", func(r chi.Router) {
+				r.Get("/", handlers.GetDraft)
+				r.Delete("/", handlers.DeleteDraft)
+				r.Get("/file", handlers.DownloadDraftFile)
+				r.Post("/retry", handlers.RetryDraft)
+				r.Post("/complete", handlers.CompleteDraft)
+			})
+		})
+
+		// In-app notifications (reminders produced by the background job).
+		r.Route("/notifications", func(r chi.Router) {
+			r.Get("/", handlers.ListNotifications)
+			// Static routes registered before the "/{id}" param route.
+			r.Get("/unread-count", handlers.CountUnreadNotifications)
+			r.Post("/read-all", handlers.MarkAllNotificationsRead)
+			r.Route("/{id}", func(r chi.Router) {
+				r.Post("/read", handlers.MarkNotificationRead)
+				r.Delete("/", handlers.DeleteNotification)
+			})
+		})
 		r.Route("/purchases", func(r chi.Router) {
 			r.Group(router.buildPurchases())
+		})
+
+		// Households: users supervising their purchases together (shared purchases
+		// are read-only for the other members).
+		r.Route("/households", func(r chi.Router) {
+			r.Get("/", handlers.ListHouseholds)
+			r.Post("/", handlers.CreateHousehold)
+			r.Route("/{householdId}", func(r chi.Router) {
+				r.Get("/", handlers.GetHousehold)
+				r.Put("/", handlers.RenameHousehold)
+				r.Delete("/", handlers.DeleteHousehold)
+				r.Post("/leave", handlers.LeaveHousehold)
+				r.Put("/preferences", handlers.SetHouseholdPreferences)
+				r.Delete("/members/{userId}", handlers.RemoveHouseholdMember)
+				r.Put("/members/{userId}/role", handlers.SetHouseholdMemberRole)
+				r.Post("/invitations", handlers.InviteToHousehold)
+				r.Delete("/invitations/{id}", handlers.CancelHouseholdInvitation)
+				r.Get("/summary", handlers.GetHouseholdSummary)
+				r.Get("/purchases", handlers.ListHouseholdPurchases)
+				r.Get("/purchases/{purchaseId}", handlers.GetHouseholdPurchase)
+				r.Get("/purchases/{purchaseId}/attachments/{attachmentId}", handlers.DownloadHouseholdAttachment)
+			})
+		})
+		r.Route("/household-invitations", func(r chi.Router) {
+			r.Get("/", handlers.ListMyHouseholdInvitations)
+			r.Post("/{id}/accept", handlers.AcceptHouseholdInvitation)
+			r.Post("/{id}/decline", handlers.DeclineHouseholdInvitation)
 		})
 		r.Route("/references", func(r chi.Router) {
 			r.Group(router.buildReferences())
@@ -53,6 +114,8 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 		r.Post("/", handlers.CreatePurchase)
 		// Static routes registered before the "/{id}" param route.
 		r.Get("/export", handlers.ExportPurchases)
+		r.Post("/import", handlers.ImportPurchases)
+		r.Get("/import/template", handlers.GetPurchaseImportTemplate)
 		r.Route("/stats", func(r chi.Router) {
 			r.Get("/", handlers.GetPurchaseStats)
 			r.Get("/by-month", handlers.GetPurchaseStatsByMonth)
@@ -72,6 +135,9 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 		r.Patch("/{id}", handlers.PatchPurchase)
 		r.Delete("/{id}", handlers.DeletePurchase)
 
+		// Households this purchase is shared with (owner only).
+		r.Get("/{id}/households", handlers.GetPurchaseHouseholds)
+		r.Put("/{id}/households", handlers.SetPurchaseHouseholds)
 		r.Route("/{id}/attachments", func(r chi.Router) {
 			r.Get("/", handlers.ListAttachments)
 			r.Post("/", handlers.UploadAttachment)
@@ -125,6 +191,17 @@ func (router *Router) buildUserAccount() func(r chi.Router) {
 		r.Put("/", handlers.UpdateUserSelf)
 		r.Delete("/", handlers.DeleteUserSelf)
 		r.Post("/logout", handlers.LogoutUser)
+
+		// Personal inbound address for forwarding invoices / order e-mails.
+		r.Get("/inbox", handlers.GetInbox)
+		r.Post("/inbox/rotate", handlers.RotateInbox)
+
+		// Profile picture (avatar): single-image, a new upload replaces the previous.
+		r.Route("/avatar", func(r chi.Router) {
+			r.Get("/", handlers.DownloadAvatar)
+			r.Post("/", handlers.UploadAvatar)
+			r.Delete("/", handlers.DeleteAvatar)
+		})
 
 		// Change password (authenticated).
 		r.Put("/password", handlers.ChangePassword)

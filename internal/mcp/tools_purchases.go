@@ -66,6 +66,8 @@ type purchaseCreateInput struct {
 	CashbackStatus   string   `json:"cashbackStatus,omitempty" jsonschema:"Cashback status (default none): none, expected, waiting, paid, rejected"`
 	PurchasedAt      string   `json:"purchasedAt" jsonschema:"Purchase date, YYYY-MM-DD (required)"`
 	ExpectedRefundAt string   `json:"expectedRefundAt,omitempty" jsonschema:"Expected refund date, YYYY-MM-DD"`
+	ReturnDeadline   string   `json:"returnDeadline,omitempty" jsonschema:"Last day the item can be returned, YYYY-MM-DD (e.g. purchase date + 14 days)"`
+	WarrantyUntil    string   `json:"warrantyUntil,omitempty" jsonschema:"Last day of warranty coverage, YYYY-MM-DD (e.g. purchase date + 2 years)"`
 	OrderNumber      string   `json:"orderNumber,omitempty" jsonschema:"Order/reference number at the platform"`
 	Link             string   `json:"link,omitempty" jsonschema:"URL to the order/product"`
 	PaymentMethods   []string `json:"paymentMethods,omitempty" jsonschema:"Shared payment method names (a purchase can have several); created in the global catalog if new"`
@@ -89,6 +91,8 @@ type purchasePatchInput struct {
 	CashbackStatus   *string   `json:"cashbackStatus,omitempty" jsonschema:"New cashback status: none, expected, waiting, paid, rejected"`
 	PurchasedAt      *string   `json:"purchasedAt,omitempty" jsonschema:"Purchase date, YYYY-MM-DD"`
 	ExpectedRefundAt *string   `json:"expectedRefundAt,omitempty" jsonschema:"Expected refund date YYYY-MM-DD; empty string clears"`
+	ReturnDeadline   *string   `json:"returnDeadline,omitempty" jsonschema:"Return deadline YYYY-MM-DD; empty string clears"`
+	WarrantyUntil    *string   `json:"warrantyUntil,omitempty" jsonschema:"Warranty end YYYY-MM-DD; empty string clears"`
 	OrderNumber      *string   `json:"orderNumber,omitempty"`
 	Link             *string   `json:"link,omitempty"`
 	PaymentMethods   *[]string `json:"paymentMethods,omitempty" jsonschema:"Replace the payment method set with these shared names; empty array clears all"`
@@ -244,6 +248,12 @@ func toolPurchaseCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in purch
 	if input.ExpectedRefundAt, err = parseDate(in.ExpectedRefundAt); err != nil {
 		return nil, purchaseOutput{}, err
 	}
+	if input.ReturnDeadline, err = parseDate(in.ReturnDeadline); err != nil {
+		return nil, purchaseOutput{}, err
+	}
+	if input.WarrantyUntil, err = parseDate(in.WarrantyUntil); err != nil {
+		return nil, purchaseOutput{}, err
+	}
 	if input.BrandID, err = resolveCreateShared(purchases.KindBrand, in.Brand); err != nil {
 		return nil, purchaseOutput{}, err
 	}
@@ -344,6 +354,19 @@ func toolPurchasePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in purcha
 			return nil, purchaseOutput{}, err
 		}
 		patch.ExpectedRefundAt = utils.Optional[utils.Date]{Present: true, Value: d}
+	}
+	for _, f := range []struct {
+		in  *string
+		dst *utils.Optional[utils.Date]
+	}{{in.ReturnDeadline, &patch.ReturnDeadline}, {in.WarrantyUntil, &patch.WarrantyUntil}} {
+		if f.in == nil {
+			continue
+		}
+		d, err := parseDate(*f.in)
+		if err != nil {
+			return nil, purchaseOutput{}, err
+		}
+		*f.dst = utils.Optional[utils.Date]{Present: true, Value: d}
 	}
 	patchString(in.OrderNumber, &patch.OrderNumber)
 	patchString(in.Link, &patch.Link)

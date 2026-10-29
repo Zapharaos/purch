@@ -26,6 +26,10 @@ var sortableColumns = map[string]string{
 	"priceCents":    "price_cents",
 	"cashbackCents": "cashback_cents",
 	"status":        "status",
+	// NULLs sort last in ascending order (Postgres default), so purchases without a
+	// deadline trail the ones that have one.
+	"returnDeadline": "return_deadline",
+	"warrantyUntil":  "warranty_until",
 }
 
 // ListFilter holds every supported filter, sort and pagination option for the
@@ -44,7 +48,17 @@ type ListFilter struct {
 	MinPrice         *int64
 	MaxPrice         *int64
 	Refunded         *bool // true: refunded_cents > 0, false: refunded_cents = 0
-	Search           string
+	// RefundOverdueAsOf keeps purchases whose expected refund date is before this
+	// day while the purchase is not settled yet (not refunded, closed or cancelled).
+	// The caller supplies "today" so the configured timezone is honoured.
+	RefundOverdueAsOf *utils.Date
+	// After-sales deadline windows (inclusive bounds, each optional). A bound on a
+	// deadline excludes purchases without that deadline.
+	ReturnDeadlineFrom *utils.Date
+	ReturnDeadlineTo   *utils.Date
+	WarrantyUntilFrom  *utils.Date
+	WarrantyUntilTo    *utils.Date
+	Search             string
 
 	Limit   uint64
 	Offset  uint64
@@ -119,6 +133,15 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 			conds = append(conds, sq.Eq{"refunded_cents": 0})
 		}
 	}
+	if f.RefundOverdueAsOf != nil && !f.RefundOverdueAsOf.IsZero() {
+		conds = append(conds,
+			sq.NotEq{"expected_refund_at": nil},
+			sq.Lt{"expected_refund_at": *f.RefundOverdueAsOf},
+			sq.NotEq{"status": SettledStatuses},
+		)
+	}
+	conds = appendDateRange(conds, "return_deadline", f.ReturnDeadlineFrom, f.ReturnDeadlineTo)
+	conds = appendDateRange(conds, "warranty_until", f.WarrantyUntilFrom, f.WarrantyUntilTo)
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + s + "%"
 		conds = append(conds, sq.Or{
@@ -204,4 +227,16 @@ func linkSubquery(table string, ids []uuid.UUID) sq.Sqlizer {
 		args[i] = id
 	}
 	return sq.Expr("id IN (SELECT purchase_id FROM "+table+" WHERE reference_id IN ("+placeholders+"))", args...)
+}
+
+// appendDateRange adds inclusive bounds on a nullable date column; any bound also
+// excludes rows where the column is NULL.
+func appendDateRange(conds sq.And, column string, from, to *utils.Date) sq.And {
+	if from != nil && !from.IsZero() {
+		conds = append(conds, sq.GtOrEq{column: *from})
+	}
+	if to != nil && !to.IsZero() {
+		conds = append(conds, sq.LtOrEq{column: *to})
+	}
+	return conds
 }

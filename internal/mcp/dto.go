@@ -49,6 +49,8 @@ type purchaseDTO struct {
 	PurchasedAt      string `json:"purchasedAt,omitempty"`
 	ExpectedRefundAt string `json:"expectedRefundAt,omitempty"`
 	RefundedAt       string `json:"refundedAt,omitempty"`
+	ReturnDeadline   string `json:"returnDeadline,omitempty"`
+	WarrantyUntil    string `json:"warrantyUntil,omitempty"`
 
 	OrderNumber    string   `json:"orderNumber,omitempty"`
 	Link           string   `json:"link,omitempty"`
@@ -230,6 +232,8 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 		PurchasedAt:         fmtDate(p.PurchasedAt),
 		ExpectedRefundAt:    fmtDate(p.ExpectedRefundAt),
 		RefundedAt:          fmtTimePtr(p.RefundedAt),
+		ReturnDeadline:      fmtDate(p.ReturnDeadline),
+		WarrantyUntil:       fmtDate(p.WarrantyUntil),
 		OrderNumber:         p.OrderNumber,
 		Link:                p.Link,
 		PaymentMethods:      paymentMethods,

@@ -32,7 +32,14 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
 - **Export** — the filtered purchase set as CSV or XLSX, one row per purchase or per
   item, with localized column labels and a locale-aware CSV separator/decimal mark.
 - **Documents** — attachments (invoices, proofs) with background text extraction
-  (`pdftotext` / OCR) feeding full-text search.
+  (`pdftotext` / OCR) feeding full-text search, and an inbox where dropped or
+  e-mailed invoices are read by Claude into pre-filled purchase drafts. See
+  [docs/DOCUMENTS.md](docs/DOCUMENTS.md) (API key, IMAP, OCR setup).
+- **Households** — users supervising their purchases together (ported from flav's
+  family groups): owner/admin/member roles, invitations by e-mail with in-app
+  notifications, per-purchase sharing (new purchases auto-shared through a DB
+  trigger unless the member opts out), a read-only shared feed with per-member
+  totals, and access to the shared purchases' documents.
 - **MCP** — a Model Context Protocol server exposing the purchases domain to LLM
   agents, authenticated with dedicated MCP tokens. See [docs/MCP.md](docs/MCP.md).
 
@@ -49,6 +56,7 @@ internal/
   purchases/            # purchases domain: model, repository, filters, subscriptions
   handlers/             # http handlers (+ render helpers)
   mcp/                  # Model Context Protocol server + tools
+  documents/ invoiceai/ mailin/   # drafts, Claude extraction, IMAP inbound e-mail
   attachmentsvc/ storage/ textextract/ logosvc/   # documents, blob storage, OCR, logos
   router/               # chi routing (public / admin / user)
   kvstore/ utils/       # shared helpers
@@ -127,6 +135,23 @@ GET    /api/v1/user/shared-references/{kind}
 POST   /api/v1/user/shared-references/{kind}              # find-or-create
 GET    /api/v1/user/shared-references/{kind}/{id}/logo
 POST   /api/v1/user/shared-references/{kind}/{id}/logo
+
+# documents & drafts — see docs/DOCUMENTS.md
+GET    /api/v1/user/documents                 # library, full-text search
+GET    /api/v1/user/drafts                    # inbox
+POST   /api/v1/user/drafts                    # upload → read in the background
+POST   /api/v1/user/drafts/{id}/complete      # attach to the created purchase
+GET    /api/v1/user/me/inbox                  # personal forwarding address
+
+# households (members see shared purchases read-only)
+GET    /api/v1/user/households                # mine, with members & invitations
+POST   /api/v1/user/households
+POST   /api/v1/user/households/{id}/invitations           # {email}
+GET    /api/v1/user/households/{id}/purchases             # shared feed
+GET    /api/v1/user/households/{id}/summary               # totals per member
+GET    /api/v1/user/household-invitations                 # addressed to me
+POST   /api/v1/user/household-invitations/{id}/accept
+PUT    /api/v1/user/purchases/{id}/households             # choose who sees it
 
 # MCP tokens (Bearer) + MCP endpoint (MCP token)
 GET    /api/v1/user/mcp/tokens

@@ -28,6 +28,8 @@ export.col.orderNumber: "Order no."
 export.col.link: "Link"
 export.col.note: "Note"
 export.col.expectedRefundAt: "Expected refund date"
+export.col.returnDeadline: "Return deadline"
+export.col.warrantyUntil: "Warranty until"
 export.col.createdAt: "Created at"
 
 # Purchase export — extra column headers (one row per item).
@@ -40,3 +42,8 @@ export.col.lineTotal: "Line total"
 
 # Purchase export — XLSX sheet name.
 export.sheet.purchases: "Purchases"
+import.template.filename: "purchases_import_template"
+import.example.label: "Wireless headphones"
+import.example.category: "High-tech"
+import.example.tags: "Gift, Black Friday"
+import.example.paymentMethod: "Credit card"

@@ -128,8 +128,13 @@ func GetPurchase(w http.ResponseWriter, r *http.Request) {
 //	@Param			minPrice	query		integer	false	"minimum price in cents"
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
+//	@Param			refundOverdue	query		boolean	false	"only purchases whose expected refund date has passed and that are not settled yet"
+//	@Param			returnDeadlineFrom	query	string	false	"return deadline from (YYYY-MM-DD); excludes purchases without one"
+//	@Param			returnDeadlineTo	query	string	false	"return deadline to (YYYY-MM-DD)"
+//	@Param			warrantyUntilFrom	query	string	false	"warranty end from (YYYY-MM-DD) — e.g. today for \"still under warranty\""
+//	@Param			warrantyUntilTo	query	string	false	"warranty end to (YYYY-MM-DD)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
-//	@Param			sortBy		query		string	false	"sort field: purchasedAt, createdAt, priceCents, cashbackCents, status"
+//	@Param			sortBy		query		string	false	"sort field: purchasedAt, createdAt, priceCents, cashbackCents, status, returnDeadline, warrantyUntil"
 //	@Param			sortDir		query		string	false	"asc or desc"
 //	@Param			limit		query		integer	false	"page size (default 25, max 200)"
 //	@Param			offset		query		integer	false	"page offset"
@@ -728,6 +733,18 @@ func parseListFilter(r *http.Request) (purchases.ListFilter, error) {
 	if f.DateTo, err = parseOptionalDate(q.Get("dateTo")); err != nil {
 		return f, err
 	}
+	if f.ReturnDeadlineFrom, err = parseOptionalDate(q.Get("returnDeadlineFrom")); err != nil {
+		return f, err
+	}
+	if f.ReturnDeadlineTo, err = parseOptionalDate(q.Get("returnDeadlineTo")); err != nil {
+		return f, err
+	}
+	if f.WarrantyUntilFrom, err = parseOptionalDate(q.Get("warrantyUntilFrom")); err != nil {
+		return f, err
+	}
+	if f.WarrantyUntilTo, err = parseOptionalDate(q.Get("warrantyUntilTo")); err != nil {
+		return f, err
+	}
 	if f.MinPrice, err = parseOptionalInt64(q.Get("minPrice")); err != nil {
 		return f, err
 	}
@@ -740,6 +757,17 @@ func parseListFilter(r *http.Request) (purchases.ListFilter, error) {
 			return f, errors.New("invalid refunded")
 		}
 		f.Refunded = &b
+	}
+	if v := q.Get("refundOverdue"); v != "" {
+		b, perr := strconv.ParseBool(v)
+		if perr != nil {
+			return f, errors.New("invalid refundOverdue")
+		}
+		if b {
+			now := utils.GetNowTZ()
+			today := utils.NewDate(now.Year(), now.Month(), now.Day())
+			f.RefundOverdueAsOf = &today
+		}
 	}
 
 	f.Search = q.Get("q")

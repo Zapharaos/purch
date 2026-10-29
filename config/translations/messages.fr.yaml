@@ -28,6 +28,8 @@ export.col.orderNumber: "N° commande"
 export.col.link: "Lien"
 export.col.note: "Note"
 export.col.expectedRefundAt: "Remb. prévu le"
+export.col.returnDeadline: "Retour possible jusqu’au"
+export.col.warrantyUntil: "Garantie jusqu’au"
 export.col.createdAt: "Créé le"
 
 # Export des achats — en-têtes supplémentaires (une ligne par article).
@@ -40,3 +42,8 @@ export.col.lineTotal: "Total ligne"
 
 # Export des achats — nom de la feuille XLSX.
 export.sheet.purchases: "Achats"
+import.template.filename: "modele_import_achats"
+import.example.label: "Casque sans fil"
+import.example.category: "High-tech"
+import.example.tags: "Cadeau, Black Friday"
+import.example.paymentMethod: "Carte bancaire"

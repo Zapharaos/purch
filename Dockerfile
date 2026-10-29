@@ -30,7 +30,7 @@ WORKDIR /root/
 # - tesseract-ocr + language data: OCR fallback for scanned PDFs and images
 #   (only invoked when documents.ocr.enabled=true; bundled so it needs no rebuild)
 RUN apk --no-cache add tzdata ca-certificates poppler-utils \
-    tesseract-ocr tesseract-ocr-data-fra
+    tesseract-ocr tesseract-ocr-data-fra tesseract-ocr-data-eng
 
 # Create logs directory
 RUN mkdir -p /root/logs
