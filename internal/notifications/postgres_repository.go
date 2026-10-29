@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/utils"
@@ -307,4 +308,18 @@ func requireOne(affected int64, err error) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// Create emits one event notification (see Repository.Create).
+func (r *PostgresRepository) Create(userID uuid.UUID, ntype string, data any, dedupeKey string) error {
+	payload, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	_, err = r.conn.Exec(
+		`INSERT INTO `+table+` (user_id, type, data, dedupe_key) VALUES ($1, $2, $3, $4)
+		 ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+		userID, ntype, payload, dedupeKey,
+	)
+	return err
 }

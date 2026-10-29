@@ -56,6 +56,20 @@ func (mr *MockRepositoryMockRecorder) CountUnread(userID any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountUnread", reflect.TypeOf((*MockRepository)(nil).CountUnread), userID)
 }
 
+// Create mocks base method.
+func (m *MockRepository) Create(userID uuid.UUID, ntype string, data any, dedupeKey string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Create", userID, ntype, data, dedupeKey)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockRepositoryMockRecorder) Create(userID, ntype, data, dedupeKey any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockRepository)(nil).Create), userID, ntype, data, dedupeKey)
+}
+
 // Delete mocks base method.
 func (m *MockRepository) Delete(userID, id uuid.UUID) error {
 	m.ctrl.T.Helper()

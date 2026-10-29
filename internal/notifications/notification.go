@@ -37,6 +37,11 @@ const (
 	TypeWarrantyExpiring = "warranty_expiring"
 	// TypeDraftReady: a document received by e-mail has been read and waits for review.
 	TypeDraftReady = "draft_ready"
+	// TypeHouseholdInvited: the user was invited to join a household (event, not a
+	// reminder: emitted directly by the invitation handler).
+	TypeHouseholdInvited = "household_invited"
+	// TypeHouseholdJoined: someone accepted an invitation to one of the user's households.
+	TypeHouseholdJoined = "household_joined"
 )
 
 // ErrNotFound is returned when a notification does not exist or is not owned by the
@@ -120,6 +125,9 @@ type Repository interface {
 	GenerateReminders(settings ReminderSettings) (int64, error)
 	// PurgeRead deletes read notifications older than the given number of days.
 	PurgeRead(olderThanDays int) (int64, error)
+	// Create emits one event notification. dedupeKey makes it idempotent (a second
+	// call with the same key for the same user is a no-op).
+	Create(userID uuid.UUID, ntype string, data any, dedupeKey string) error
 }
 
 var (

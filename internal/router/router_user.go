@@ -47,6 +47,33 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/purchases", func(r chi.Router) {
 			r.Group(router.buildPurchases())
 		})
+
+		// Households: users supervising their purchases together (shared purchases
+		// are read-only for the other members).
+		r.Route("/households", func(r chi.Router) {
+			r.Get("/", handlers.ListHouseholds)
+			r.Post("/", handlers.CreateHousehold)
+			r.Route("/{householdId}", func(r chi.Router) {
+				r.Get("/", handlers.GetHousehold)
+				r.Put("/", handlers.RenameHousehold)
+				r.Delete("/", handlers.DeleteHousehold)
+				r.Post("/leave", handlers.LeaveHousehold)
+				r.Put("/preferences", handlers.SetHouseholdPreferences)
+				r.Delete("/members/{userId}", handlers.RemoveHouseholdMember)
+				r.Put("/members/{userId}/role", handlers.SetHouseholdMemberRole)
+				r.Post("/invitations", handlers.InviteToHousehold)
+				r.Delete("/invitations/{id}", handlers.CancelHouseholdInvitation)
+				r.Get("/summary", handlers.GetHouseholdSummary)
+				r.Get("/purchases", handlers.ListHouseholdPurchases)
+				r.Get("/purchases/{purchaseId}", handlers.GetHouseholdPurchase)
+				r.Get("/purchases/{purchaseId}/attachments/{attachmentId}", handlers.DownloadHouseholdAttachment)
+			})
+		})
+		r.Route("/household-invitations", func(r chi.Router) {
+			r.Get("/", handlers.ListMyHouseholdInvitations)
+			r.Post("/{id}/accept", handlers.AcceptHouseholdInvitation)
+			r.Post("/{id}/decline", handlers.DeclineHouseholdInvitation)
+		})
 		r.Route("/references", func(r chi.Router) {
 			r.Group(router.buildReferences())
 		})
@@ -108,6 +135,9 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 		r.Patch("/{id}", handlers.PatchPurchase)
 		r.Delete("/{id}", handlers.DeletePurchase)
 
+		// Households this purchase is shared with (owner only).
+		r.Get("/{id}/households", handlers.GetPurchaseHouseholds)
+		r.Put("/{id}/households", handlers.SetPurchaseHouseholds)
 		r.Route("/{id}/attachments", func(r chi.Router) {
 			r.Get("/", handlers.ListAttachments)
 			r.Post("/", handlers.UploadAttachment)
