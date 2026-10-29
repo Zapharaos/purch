@@ -3,8 +3,12 @@
 # Images built by GitHub Actions on registry.schawnndev.fr.
 #
 # Secrets are NOT in Komodo nor in git: they live in an env file on the server
-# (PURCH_ENV_FILE, default /home/dev/matthieu/purch/purch.env), created once with
-# deploy/make-env.sh (see README.md). Optional stack variables, all with defaults:
+# (PURCH_ENV_FILE, default /home/dev/matthieu/purch/.env), created once with
+# deploy/make-env.sh (see README.md). The absolute path works whether this file
+# is used from the git repo or copied to the server as docker-compose.yml.
+# Container names are fixed (purch-postgres, purch-backend, purch-frontend)
+# whatever the Komodo stack is called: the backup script and the commands of
+# README.md use them. Optional stack variables, all with defaults:
 #   BACK_TAG / FRONT_TAG: latest, a version (v1.2.0) or sha-<commit> to roll back.
 #   PURCH_DOMAIN: the public host name (purch.freits.fr).
 #   PURCH_ENV_FILE: another location for the secrets file.
@@ -16,10 +20,11 @@ name: purch
 services:
   postgres:
     image: postgres:17-alpine
+    container_name: purch-postgres
     restart: unless-stopped
     # POSTGRES_PASSWORD comes from the secrets file.
     env_file:
-      - path: ${PURCH_ENV_FILE:-/home/dev/matthieu/purch/purch.env}
+      - path: ${PURCH_ENV_FILE:-/home/dev/matthieu/purch/.env}
         required: true
     environment:
       - POSTGRES_DB=purch
@@ -42,6 +47,7 @@ services:
 
   backend:
     image: registry.schawnndev.fr/purch-backend:${BACK_TAG:-latest}
+    container_name: purch-backend
     restart: unless-stopped
     depends_on:
       postgres:
@@ -50,7 +56,7 @@ services:
     # optional features (sign-up, AI reading, forwarded e-mails): PURCH_* lines
     # of the secrets file.
     env_file:
-      - path: ${PURCH_ENV_FILE:-/home/dev/matthieu/purch/purch.env}
+      - path: ${PURCH_ENV_FILE:-/home/dev/matthieu/purch/.env}
         required: true
     environment:
       - APP_ENV=prod
@@ -81,6 +87,7 @@ services:
 
   frontend:
     image: registry.schawnndev.fr/purch-ui:${FRONT_TAG:-latest}
+    container_name: purch-frontend
     restart: unless-stopped
     depends_on:
       - backend

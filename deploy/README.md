@@ -23,7 +23,7 @@ database password, and lists the offending settings in its log.
 
 ## 1. Secrets: a file on the server
 
-The secrets are neither in git nor in Komodo: they live in `/home/dev/matthieu/purch/purch.env` on the
+The secrets are neither in git nor in Komodo: they live in `/home/dev/matthieu/purch/.env` on the
 server, read by the `postgres` and `backend` containers (`env_file` in `compose.yaml`; the frontend gets
 none). Create the folders and that file once, from your computer:
 
@@ -52,7 +52,7 @@ file.
 To edit it later (e.g. add the Anthropic key), then redeploy the stack:
 
 ```bash
-ssh -t dev@server nano /home/dev/matthieu/purch/purch.env
+ssh -t dev@server nano /home/dev/matthieu/purch/.env
 ```
 
 **Keep the values.** Changing `PURCH_AUTH_JWT_SIGNING_KEY` signs everyone out; changing
@@ -68,12 +68,31 @@ container that does not see `/home/dev/matthieu`, put the file under a folder it
 
 ## 2. The Komodo stack
 
-- **Name**: `purch` (the compose project name: containers are `purch-postgres-1`, `purch-backend-1`…,
-  which the commands below and the backup script rely on).
-- **Source**: Git repo `Zapharaos/purch-backend`, branch `main`, run directory `deploy`, file `compose.yaml`.
+Container names are fixed (`purch-postgres`, `purch-backend`, `purch-frontend`) whatever the stack is
+called; the commands below and the backup script use them.
+
+The stack runs in `/home/dev/matthieu/purch`, next to its data and secrets file:
+
+- **Run Directory**: `/home/dev/matthieu/purch`
+- **File Paths**: `docker-compose.yml`, a copy of [`compose.yaml`](compose.yaml) put there once:
+
+  ```bash
+  scp deploy/compose.yaml dev@server:/home/dev/matthieu/purch/docker-compose.yml
+  ```
+
+  Copy it again when `deploy/compose.yaml` changes (new setting, new service); new images need nothing,
+  the webhook redeploys them.
+- **Env File Path**: Komodo writes the stack's **Environment** there (e.g. `komodo.env`). Nothing is
+  required in it; optional, non-secret: `BACK_TAG` / `FRONT_TAG` (rollback), `PURCH_DOMAIN` (default
+  `purch.freits.fr`), `PURCH_ENV_FILE` (another location for the secrets file).
+- **Additional Env Files**: not needed. The containers get the secrets through `env_file` in the compose
+  file; listing `.env` here as well is harmless (it only makes its values available to `${…}` in the
+  compose file, which uses none of them).
 - **Registry**: the Komodo account of `registry.schawnndev.fr`.
-- **Environment**: nothing is required. Optional, non-secret: `BACK_TAG` / `FRONT_TAG` (rollback),
-  `PURCH_DOMAIN` (default `purch.freits.fr`), `PURCH_ENV_FILE` (another location for the secrets file).
+
+Alternatively, take the compose file from git so that it follows the repository by itself: **Source** Git
+repo `Zapharaos/purch-backend`, branch `main`, **Run Directory** `deploy`, **File Paths** `compose.yaml`.
+The secrets file stays at `/home/dev/matthieu/purch/.env` (absolute path in `env_file`).
 
 The DNS record of `purch.freits.fr` must point to the server in Cloudflare. Caddy picks the site up from
 the labels once the stack runs.
@@ -137,12 +156,12 @@ backend rollback across a database migration needs the database restored from a 
 The nightly script of the VPS (`vps-backups/dump-all.sh`, cron at 04:00) dumps the database with
 `pg_dump` inside the postgres container, checks the archive, and copies `data/attachments`, into
 `/home/dev/matthieu/infra/backups/dumps/purch/<date>/` (`purch.dump`, `attachments/`), keeping the last 7.
-It finds the database through the stack's compose labels (project `purch`, service `postgres`).
+It finds the database by its container name, `purch-postgres`.
 
 A dump made by hand, e.g. before an upgrade:
 
 ```bash
-docker exec purch-postgres-1 sh -c 'pg_dump -Fc --no-owner -U "$POSTGRES_USER" "$POSTGRES_DB"' > purch-$(date +%F).dump
+docker exec purch-postgres sh -c 'pg_dump -Fc --no-owner -U "$POSTGRES_USER" "$POSTGRES_DB"' > purch-$(date +%F).dump
 ```
 
 ### Restoring
@@ -157,15 +176,15 @@ D=/home/dev/matthieu/infra/backups/dumps/purch/2026-10-29
 1. Stop the backend and the frontend, keep the database running:
 
    ```bash
-   docker stop purch-backend-1 purch-frontend-1
+   docker stop purch-backend purch-frontend
    ```
 2. Recreate an empty database and load the dump:
 
    ```bash
-   docker exec purch-postgres-1 sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+   docker exec purch-postgres sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
    ```
    ```bash
-   docker exec -i purch-postgres-1 sh -c 'pg_restore --no-owner --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$D/purch.dump"
+   docker exec -i purch-postgres sh -c 'pg_restore --no-owner --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$D/purch.dump"
    ```
 3. Put the files back (over the current ones; files the database no longer knows are harmless):
 
@@ -175,7 +194,7 @@ D=/home/dev/matthieu/infra/backups/dumps/purch/2026-10-29
 4. Start them again (or redeploy the stack in Komodo):
 
    ```bash
-   docker start purch-backend-1 purch-frontend-1
+   docker start purch-backend purch-frontend
    ```
 
 The backend starts on the restored schema; it only applies the migrations newer than the backup.
@@ -189,5 +208,5 @@ then put it on the two password lines of the secrets file, then redeploy:
 new=$(openssl rand -hex 24); echo "$new"
 ```
 ```bash
-docker exec purch-postgres-1 psql -U purch -d purch -c "ALTER USER purch PASSWORD '$new'"
+docker exec purch-postgres psql -U purch -d purch -c "ALTER USER purch PASSWORD '$new'"
 ```

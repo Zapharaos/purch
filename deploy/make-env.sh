@@ -9,10 +9,10 @@
 # existing file: secrets must stay stable (see README.md, "Secrets").
 #
 # Settings: PURCH_ENV_FILE (where to write, default
-# /home/dev/matthieu/purch/purch.env).
+# /home/dev/matthieu/purch/.env, next to the stack's data).
 set -euo pipefail
 
-FILE=${PURCH_ENV_FILE:-/home/dev/matthieu/purch/purch.env}
+FILE=${PURCH_ENV_FILE:-/home/dev/matthieu/purch/.env}
 EMAIL=${1:-}
 
 [ -n "$EMAIL" ] || { echo "usage: make-env.sh <administrator e-mail>" >&2; exit 2; }
