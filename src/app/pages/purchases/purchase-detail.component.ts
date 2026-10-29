@@ -1,5 +1,4 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -8,7 +7,6 @@ import { ButtonModule } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
-import { ProgressSpinner } from 'primeng/progressspinner';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 
@@ -21,15 +19,20 @@ import {
 } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
+import { formatPercent, localeForLang } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { triggerBlobDownload } from '@shared/utils/download';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
 
 @Component({
   selector: 'app-purchase-detail',
   imports: [
-    DatePipe,
+    FormDetailSkeletonComponent,
+    LocalDatePipe,
     FormsModule,
     RouterLink,
     TranslatePipe,
@@ -38,7 +41,6 @@ import { VocabService } from '@shared/vocab/vocab.service';
     DatePicker,
     InputNumber,
     InputText,
-    ProgressSpinner,
     Select,
     Tag,
   ],
@@ -57,6 +59,53 @@ export class PurchaseDetailComponent implements OnInit {
   readonly id = input.required<string>();
 
   protected readonly purchase = signal<PurchasesPurchaseWithRelations | null>(null);
+
+  /**
+   * Return deadline and warranty end with their state relative to today (badge
+   * label key + tone). The return state only matters while the purchase is open.
+   */
+  protected readonly deadlines = computed(() => {
+    const p = this.purchase();
+    if (!p) {
+      return [];
+    }
+    const TONE = {
+      danger: 'bg-red-500/10 text-red-600 dark:text-red-400',
+      warn: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+      ok: 'bg-green-500/10 text-green-600 dark:text-green-400',
+      muted: 'bg-surface-200/60 dark:bg-surface-700/60 text-surface-500',
+    };
+    const settled = ['refunded', 'closed', 'cancelled'].includes(p.status ?? '');
+
+    const ret = daysUntil(p.returnDeadline);
+    let retState = { stateKey: '', tone: '' };
+    if (ret !== null) {
+      if (ret < 0 || settled) {
+        retState = { stateKey: ret < 0 ? 'purchases.deadline.returnPassed' : 'purchases.deadline.returnNotNeeded', tone: TONE.muted };
+      } else if (ret === 0) {
+        retState = { stateKey: 'purchases.deadline.lastDay', tone: TONE.danger };
+      } else {
+        retState = { stateKey: 'purchases.deadline.daysLeft', tone: ret <= 3 ? TONE.danger : TONE.warn };
+      }
+    }
+
+    const war = daysUntil(p.warrantyUntil);
+    let warState = { stateKey: '', tone: '' };
+    if (war !== null) {
+      if (war < 0) {
+        warState = { stateKey: 'purchases.deadline.warrantyExpired', tone: TONE.muted };
+      } else if (war <= 30) {
+        warState = { stateKey: 'purchases.deadline.warrantyEndsIn', tone: TONE.warn };
+      } else {
+        warState = { stateKey: 'purchases.deadline.warrantyActive', tone: TONE.ok };
+      }
+    }
+
+    return [
+      { key: 'returnDeadline', date: p.returnDeadline, days: ret ?? 0, ...retState },
+      { key: 'warrantyUntil', date: p.warrantyUntil, days: war ?? 0, ...warState },
+    ];
+  });
   protected readonly attachments = signal<PurchasesAttachment[]>([]);
   protected readonly loading = signal(true);
   protected statusModel = '';
@@ -96,6 +145,11 @@ export class PurchaseDetailComponent implements OnInit {
 
   protected currency(): string | undefined {
     return this.purchase()?.currency;
+  }
+
+  /** The API sends roi / realizedRoi already in percent (e.g. 42.14). */
+  protected percent(value: number | undefined): string {
+    return formatPercent(value, localeForLang(this.translate.currentLang));
   }
 
   protected paymentMethodsLabel(p: PurchasesPurchaseWithRelations): string {
@@ -142,7 +196,7 @@ export class PurchaseDetailComponent implements OnInit {
     this.api
       .addRefund(this.id(), {
         amountCents: Math.round(this.refundAmount * 100),
-        refundedAt: this.refundDate?.toISOString(),
+        refundedAt: toCalendarDate(this.refundDate),
         note: this.refundNote.trim() || undefined,
       })
       .subscribe({
@@ -182,7 +236,7 @@ export class PurchaseDetailComponent implements OnInit {
         amountCents: Math.round(this.resaleAmount * 100),
         commissionCents: this.resaleCommission != null ? Math.round(this.resaleCommission * 100) : undefined,
         feesCents: this.resaleFees != null ? Math.round(this.resaleFees * 100) : undefined,
-        soldAt: this.resaleDate?.toISOString(),
+        soldAt: toCalendarDate(this.resaleDate),
         note: this.resaleNote.trim() || undefined,
       })
       .subscribe({

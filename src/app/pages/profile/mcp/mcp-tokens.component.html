@@ -78,14 +78,14 @@
                   }
                 </div>
                 <span class="text-xs text-surface-500 dark:text-surface-400 truncate">
-                  {{ 'mcp.created' | translate }}: {{ t.createdAt | date: 'short' }}
+                  {{ 'mcp.created' | translate }}: {{ t.createdAt | localDate: 'short' }}
                   @if (t.lastUsedAt) {
-                    · {{ 'mcp.lastUsed' | translate }}: {{ t.lastUsedAt | date: 'short' }}
+                    · {{ 'mcp.lastUsed' | translate }}: {{ t.lastUsedAt | localDate: 'short' }}
                   } @else {
                     · {{ 'mcp.neverUsed' | translate }}
                   }
                   @if (t.expiresAt) {
-                    · {{ 'mcp.expires' | translate }}: {{ t.expiresAt | date: 'short' }}
+                    · {{ 'mcp.expires' | translate }}: {{ t.expiresAt | localDate: 'short' }}
                   }
                 </span>
               </div>

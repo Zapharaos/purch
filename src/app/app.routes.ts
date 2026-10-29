@@ -61,6 +61,40 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'app/dashboard',
+        loadComponent: () =>
+          import('@pages/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+      },
+      {
+        path: 'app/documents',
+        loadComponent: () =>
+          import('@pages/documents/documents-page.component').then((m) => m.DocumentsPageComponent),
+      },
+      {
+        path: 'app/capture',
+        loadComponent: () =>
+          import('@pages/capture/capture-page.component').then((m) => m.CapturePageComponent),
+      },
+      {
+        path: 'app/household',
+        loadComponent: () =>
+          import('@pages/household/household-page.component').then((m) => m.HouseholdPageComponent),
+      },
+      {
+        path: 'app/household/:householdId/purchases/:purchaseId',
+        loadComponent: () =>
+          import('@pages/household/household-purchase.component').then(
+            (m) => m.HouseholdPurchaseComponent,
+          ),
+      },
+      {
+        path: 'app/notifications',
+        loadComponent: () =>
+          import('@pages/notifications/notifications-page.component').then(
+            (m) => m.NotificationsPageComponent,
+          ),
+      },
+      {
         path: 'app/purchases',
         loadComponent: () =>
           import('@pages/purchases/purchases-list.component').then((m) => m.PurchasesListComponent),
@@ -160,6 +194,11 @@ export const routes: Routes = [
                     (m) => m.PermissionsListComponent,
                   ),
               },
+              {
+                path: 'audit',
+                loadComponent: () =>
+                  import('@pages/admin/security/audit.component').then((m) => m.AuditComponent),
+              },
               { path: '', pathMatch: 'full', redirectTo: 'roles' },
             ],
           },
@@ -174,8 +213,8 @@ export const routes: Routes = [
           { path: '', pathMatch: 'full', redirectTo: 'users' },
         ],
       },
-      { path: '', pathMatch: 'full', redirectTo: 'app/purchases' },
+      { path: '', pathMatch: 'full', redirectTo: 'app/dashboard' },
     ],
   },
-  { path: '**', redirectTo: 'app/purchases' },
+  { path: '**', redirectTo: 'app/dashboard' },
 ];

@@ -1,5 +1,4 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -15,7 +14,6 @@ import { MultiSelect } from 'primeng/multiselect';
 import { Menu } from 'primeng/menu';
 import { MenuItem } from 'primeng/api';
 import { Paginator, PaginatorState } from 'primeng/paginator';
-import { ProgressSpinner } from 'primeng/progressspinner';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
@@ -25,17 +23,24 @@ import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
 import { ExportFormat, PurchaseFacade, PurchaseQuery } from '@core/purchases';
+import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { downloadResponse } from '@shared/utils/download';
+import { toCalendarDate, today } from '@shared/utils/calendar-date';
 
 const PAGE_SIZE = 20;
+
+import { PurchaseImportDialogComponent } from './purchase-import-dialog.component';
 
 @Component({
   selector: 'app-purchases-list',
   imports: [
-    DatePipe,
+    ListSkeletonComponent,
+    PurchaseImportDialogComponent,
+    LocalDatePipe,
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
@@ -50,7 +55,6 @@ const PAGE_SIZE = 20;
     MultiSelect,
     Menu,
     Paginator,
-    ProgressSpinner,
     Select,
     TableModule,
     Tag,
@@ -74,6 +78,7 @@ export class PurchasesListComponent implements OnInit {
   protected readonly offset = signal(0);
   protected readonly loading = signal(false);
   protected readonly showFilters = signal(false);
+  protected readonly showImport = signal(false);
 
   protected readonly search = new FormControl('', { nonNullable: true });
   protected statusFilter: string[] = [];
@@ -88,6 +93,12 @@ export class PurchasesListComponent implements OnInit {
   protected minPrice: number | null = null;
   protected maxPrice: number | null = null;
   protected refundedOnly = false;
+  /** "Expected refund date passed" filter (set from the dashboard via ?refundOverdue=true). */
+  protected refundOverdue = false;
+  /** Warranty end is today or later (?warrantyActive=true). */
+  protected warrantyActive = false;
+  /** Return deadline is today or later (?returnOpen=true). */
+  protected returnOpen = false;
   protected sort = 'purchasedAt:desc';
 
   protected readonly sortOptions = computed(() =>
@@ -98,6 +109,8 @@ export class PurchasesListComponent implements OnInit {
         ['priceCents:desc', 'purchases.sort.priceDesc'],
         ['priceCents:asc', 'purchases.sort.priceAsc'],
         ['cashbackCents:desc', 'purchases.sort.cashbackDesc'],
+        ['returnDeadline:asc', 'purchases.sort.returnDeadline'],
+        ['warrantyUntil:asc', 'purchases.sort.warrantyUntil'],
       ] as const
     ).map(([value, key]) => ({ value, label: this.vocab.label('', key) || this.translate.instant(key) })),
   );
@@ -107,8 +120,27 @@ export class PurchasesListComponent implements OnInit {
     { label: this.translate.instant('purchases.export.xlsx'), icon: 'pi pi-file-excel', command: () => this.export('xlsx') },
   ]);
 
+  /** Deep-link filters (`?status=ordered,paid`, `?cashbackStatus=…`, `?refundOverdue=true`, `?warrantyActive=true`, `?returnOpen=true`), read once on init. */
+  readonly status = input<string>();
+  readonly cashbackStatus = input<string>();
+  readonly refundOverdueParam = input<string>(undefined, { alias: 'refundOverdue' });
+  readonly warrantyActiveParam = input<string>(undefined, { alias: 'warrantyActive' });
+  readonly returnOpenParam = input<string>(undefined, { alias: 'returnOpen' });
+  /** `?sort=field:dir`, one of the sortOptions values. */
+  readonly sortParam = input<string>(undefined, { alias: 'sort' });
+
   ngOnInit(): void {
     this.refs.load();
+    const split = (v?: string) => (v ? v.split(',').filter(Boolean) : []);
+    this.statusFilter = split(this.status());
+    this.cashbackStatusFilter = split(this.cashbackStatus());
+    this.refundOverdue = this.refundOverdueParam() === 'true';
+    this.warrantyActive = this.warrantyActiveParam() === 'true';
+    this.returnOpen = this.returnOpenParam() === 'true';
+    const sort = this.sortParam();
+    if (sort && this.sortOptions().some((o) => o.value === sort)) {
+      this.sort = sort;
+    }
     this.load();
     this.search.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged())
@@ -133,7 +165,15 @@ export class PurchasesListComponent implements OnInit {
     this.minPrice = null;
     this.maxPrice = null;
     this.refundedOnly = false;
+    this.refundOverdue = false;
+    this.warrantyActive = false;
+    this.returnOpen = false;
     this.search.setValue('');
+    this.applyFilters();
+  }
+
+  protected clearRefundOverdue(): void {
+    this.refundOverdue = false;
     this.applyFilters();
   }
 
@@ -155,8 +195,19 @@ export class PurchasesListComponent implements OnInit {
     return this.refs.platforms().find((b) => b.id === id)?.name ?? '';
   }
 
-  protected currencyStats(): PurchasesCurrencyStats[] {
-    return this.stats()?.byCurrency ?? [];
+  /**
+   * Summary blocks. With several currencies and the FX projection available, a
+   * single block in the base currency (`converted: true`); otherwise one block
+   * per currency, in its own amounts.
+   */
+  protected currencyStats(): (PurchasesCurrencyStats & { converted?: boolean })[] {
+    const s = this.stats();
+    const byCurrency = s?.byCurrency ?? [];
+    if (byCurrency.length > 1 && s?.base && !s.base.missingCount) {
+      const { convertedCount, missingCount: _missing, ...totals } = s.base;
+      return [{ ...totals, count: convertedCount, converted: true }];
+    }
+    return byCurrency;
   }
 
   /** Number of advanced filters currently applied (for the Filters button badge). */
@@ -171,7 +222,10 @@ export class PurchasesListComponent implements OnInit {
       (this.dateTo ? 1 : 0) +
       (this.minPrice != null ? 1 : 0) +
       (this.maxPrice != null ? 1 : 0) +
-      (this.refundedOnly ? 1 : 0)
+      (this.refundedOnly ? 1 : 0) +
+      (this.refundOverdue ? 1 : 0) +
+      (this.warrantyActive ? 1 : 0) +
+      (this.returnOpen ? 1 : 0)
     );
   }
 
@@ -200,6 +254,9 @@ export class PurchasesListComponent implements OnInit {
       minPrice: this.minPrice != null ? Math.round(this.minPrice * 100) : undefined,
       maxPrice: this.maxPrice != null ? Math.round(this.maxPrice * 100) : undefined,
       refunded: this.refundedOnly || undefined,
+      refundOverdue: this.refundOverdue || undefined,
+      warrantyUntilFrom: this.warrantyActive ? toCalendarDate(today()) : undefined,
+      returnDeadlineFrom: this.returnOpen ? toCalendarDate(today()) : undefined,
       sortBy,
       sortDir,
       limit: paginated ? this.pageSize : undefined,

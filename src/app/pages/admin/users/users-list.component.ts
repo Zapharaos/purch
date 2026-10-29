@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -12,11 +11,12 @@ import { ProgressSpinner } from 'primeng/progressspinner';
 import { UsersUser } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { AuthService } from '@core/auth';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { isLocked, lockedUntil } from '@shared/utils/user-lock';
 
 @Component({
   selector: 'app-admin-users-list',
-  imports: [DatePipe, ReactiveFormsModule, TranslatePipe, TableModule, InputText, ProgressSpinner],
+  imports: [LocalDatePipe, ReactiveFormsModule, TranslatePipe, TableModule, InputText, ProgressSpinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-list.component.html',
 })

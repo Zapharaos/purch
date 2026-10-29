@@ -1,19 +1,26 @@
-import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
+import { ApplicationConfig, isDevMode, provideZonelessChangeDetection } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localeFr from '@angular/common/locales/fr';
+import localeEn from '@angular/common/locales/en';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { provideServiceWorker } from '@angular/service-worker';
 import { providePrimeNG } from 'primeng/config';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import Aura from '@primeng/themes/aura';
 import { provideTranslateService } from '@ngx-translate/core';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 
 import { provideApi } from '@core/api';
 import { authInterceptor, LocalStorageTokenStorage, TokenStorage } from '@core/auth';
+import { AppPreset } from '@core/theme/app-preset';
 import { DEFAULT_LANGUAGE } from '@core/i18n/language.service';
 import { environment } from '@environments/environment';
 
 import { routes } from './app.routes';
+
+registerLocaleData(localeFr);
+registerLocaleData(localeEn);
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -35,7 +42,7 @@ export const appConfig: ApplicationConfig = {
 
     providePrimeNG({
       theme: {
-        preset: Aura,
+        preset: AppPreset,
         options: {
           // Matches the Tailwind dark-mode selector (see tailwind.config.js).
           darkModeSelector: '.dark',
@@ -47,6 +54,13 @@ export const appConfig: ApplicationConfig = {
       loader: provideTranslateHttpLoader({ prefix: '/assets/i18n/', suffix: '.json' }),
       fallbackLang: DEFAULT_LANGUAGE,
       lang: DEFAULT_LANGUAGE,
+    }),
+
+    // Installable PWA (offline shell, home-screen shortcuts). Production builds only:
+    // a service worker caching dev bundles would serve stale code while developing.
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
     }),
 
     MessageService,

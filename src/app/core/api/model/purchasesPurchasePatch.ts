@@ -33,7 +33,9 @@ export interface PurchasesPurchasePatch {
     platformId?: string;
     purchasedAt?: string;
     refundedAt?: string;
+    returnDeadline?: string;
     status?: string;
     tagIds?: Array<string>;
+    warrantyUntil?: string;
 }
 

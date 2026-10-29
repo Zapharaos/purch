@@ -1,10 +1,8 @@
-import { DatePipe, LowerCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { ProgressSpinner } from 'primeng/progressspinner';
 import { Tag } from 'primeng/tag';
 
 import {
@@ -14,12 +12,13 @@ import {
 } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { StatCardsSkeletonComponent } from '@shared/components/stat-cards-skeleton/stat-cards-skeleton.component';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
-import { VocabService } from '@shared/vocab/vocab.service';
 
 @Component({
   selector: 'app-subscriptions-list',
-  imports: [DatePipe, LowerCasePipe, RouterLink, TranslatePipe, MoneyPipe, ButtonModule, ProgressSpinner, Tag],
+  imports: [StatCardsSkeletonComponent, LocalDatePipe, RouterLink, TranslatePipe, MoneyPipe, ButtonModule, Tag],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './subscriptions-list.component.html',
 })
@@ -29,7 +28,6 @@ export class SubscriptionsListComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
-  protected readonly vocab = inject(VocabService);
 
   protected readonly subscriptions = signal<PurchasesSubscription[]>([]);
   protected readonly commitment = signal<PurchasesSubscriptionCommitmentCurrency[]>([]);
@@ -37,6 +35,12 @@ export class SubscriptionsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.reload();
+  }
+
+  /** i18n key for "every month" / "every 3 weeks" (one phrase per unit: French gender agreement). */
+  protected intervalKey(unit: string | undefined, count: number | undefined): string {
+    const u = unit && ['day', 'week', 'month', 'year'].includes(unit) ? unit : 'month';
+    return `subscriptions.interval.${u}.${(count ?? 1) > 1 ? 'many' : 'one'}`;
   }
 
   private reload(): void {

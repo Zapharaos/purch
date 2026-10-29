@@ -37,7 +37,7 @@
               <tr class="cursor-pointer" (click)="open(user)">
                 <td class="font-medium">{{ user.firstName }} {{ user.lastName }}</td>
                 <td class="text-surface-600 dark:text-surface-300">{{ user.email }}</td>
-                <td class="text-surface-500">{{ user.createdAt | date: 'mediumDate' }}</td>
+                <td class="text-surface-500">{{ user.createdAt | localDate: 'mediumDate' }}</td>
                 <td>
                   @if (locked(user)) {
                     <span

@@ -5,6 +5,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin, map, Observable, of } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { Checkbox } from 'primeng/checkbox';
 import { DatePicker } from 'primeng/datepicker';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
@@ -12,6 +13,10 @@ import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 
 import {
+  DocumentsDraft,
+  DocumentsService,
+  DocumentsSuggestion,
+  HouseholdsService,
   PurchasesAttachment,
   PurchasesPurchaseInput,
   PurchasesPurchaseItemInput,
@@ -22,7 +27,7 @@ import {
   PurchasesSharedReference,
   ReferencesService,
 } from '@core/api';
-import { ApiError } from '@core/auth';
+import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { unitToCents } from '@shared/money/money';
@@ -30,6 +35,7 @@ import { triggerBlobDownload } from '@shared/utils/download';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { addToDate, fromCalendarDate, toCalendarDate, today } from '@shared/utils/calendar-date';
 
 /** Resolved reference ids for a purchase payload. */
 interface ResolvedRefs {
@@ -49,6 +55,7 @@ interface ResolvedRefs {
     RouterLink,
     TranslatePipe,
     ButtonModule,
+    Checkbox,
     DatePicker,
     InputNumber,
     InputText,
@@ -62,6 +69,9 @@ interface ResolvedRefs {
 export class PurchaseFormComponent implements OnInit {
   private readonly api = inject(PurchasesService);
   private readonly refApi = inject(ReferencesService);
+  private readonly documentsApi = inject(DocumentsService);
+  private readonly householdsApi = inject(HouseholdsService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -70,8 +80,16 @@ export class PurchaseFormComponent implements OnInit {
 
   /** Present in edit mode (`/app/purchases/:id/edit`), absent when creating. */
   readonly id = input<string>();
+  /** `?draft=` (create mode): pre-fill from a document-inbox draft, attach its file on save. */
+  readonly draft = input<string>();
+
+  /** The draft this purchase is being created from, if any. */
+  protected readonly fromDraft = signal<DocumentsDraft | null>(null);
 
   protected readonly saving = signal(false);
+
+  /** The user's households and whether this purchase is shared with each (hidden when none). */
+  protected readonly households = signal<{ id: string; name: string; shared: boolean }[]>([]);
 
   // Attachments: existing ones in edit mode; staged (uploaded after save) in create mode.
   protected readonly attachments = signal<PurchasesAttachment[]>([]);
@@ -103,6 +121,8 @@ export class PurchaseFormComponent implements OnInit {
     currency: new FormControl('EUR', { nonNullable: true }),
     purchasedAt: new FormControl<Date | null>(new Date(), { validators: [Validators.required] }),
     expectedRefundAt: new FormControl<Date | null>(null),
+    returnDeadline: new FormControl<Date | null>(null),
+    warrantyUntil: new FormControl<Date | null>(null),
     link: new FormControl('', { nonNullable: true }),
     note: new FormControl('', { nonNullable: true }),
     items: new FormArray<FormGroup>([]),
@@ -119,6 +139,19 @@ export class PurchaseFormComponent implements OnInit {
   ngOnInit(): void {
     this.refs.load();
     const id = this.id();
+    this.loadHouseholds(id);
+    const draftId = this.draft();
+    if (!id && draftId) {
+      this.documentsApi.getDraft(draftId).subscribe({
+        next: (d) => {
+          this.fromDraft.set(d);
+          if (d.suggestion) {
+            this.applySuggestion(d.suggestion);
+          }
+        },
+        error: (err: ApiError) => this.error(err),
+      });
+    }
     if (id) {
       forkJoin({
         p: this.api.getPurchase(id),
@@ -151,6 +184,60 @@ export class PurchaseFormComponent implements OnInit {
   }
   private sharedById(list: PurchasesSharedReference[], id?: string): string {
     return id ? (list.find((r) => r.id === id)?.name ?? '') : '';
+  }
+
+  /**
+   * Pre-fill the form from what was read in the document. Only fields the reader
+   * found are set; everything stays editable and nothing is saved until submit.
+   */
+  private applySuggestion(s: DocumentsSuggestion): void {
+    const validStatus = (v?: string) => (v && this.vocab.statusOptions().some((o) => o.value === v) ? v : undefined);
+    const patch: Record<string, unknown> = {
+      label: s.label || undefined,
+      orderNumber: s.orderNumber || undefined,
+      status: validStatus(s.status),
+      currency: s.currency || undefined,
+      priceCents: s.priceCents != null ? s.priceCents / 100 : undefined,
+      purchasedAt: fromCalendarDate(s.purchasedAt) ?? undefined,
+      returnDeadline: fromCalendarDate(s.returnDeadline) ?? undefined,
+      warrantyUntil: fromCalendarDate(s.warrantyUntil) ?? undefined,
+      link: s.link || undefined,
+      note: s.note || undefined,
+    };
+    this.form.patchValue(Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)));
+    if (s.items?.length) {
+      this.items.clear();
+      for (const it of s.items) {
+        this.items.push(
+          new FormGroup({
+            label: new FormControl(it.label ?? '', { nonNullable: true }),
+            quantity: new FormControl<number | null>(it.quantity ?? 1),
+            unitPrice: new FormControl<number | null>(it.unitPriceCents != null ? it.unitPriceCents / 100 : null),
+            retailUnitPrice: new FormControl<number | null>(null),
+          }),
+        );
+      }
+    }
+    this.platformName = s.platform ?? '';
+    this.brandName = s.brand ?? '';
+    // Only short, name-like payment methods (never something resembling card details).
+    if (s.paymentMethod && s.paymentMethod.length <= 30 && !/d{4}/.test(s.paymentMethod)) {
+      this.paymentMethodNames = [s.paymentMethod];
+    }
+    this.form.markAsDirty();
+  }
+
+  /** Open the draft's document in a new tab (blob fetched with the auth header). */
+  protected viewDraftFile(): void {
+    const d = this.fromDraft();
+    if (!d?.id) {
+      return;
+    }
+    this.documentsApi.downloadDraftFile(d.id).subscribe((blob) => {
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    });
   }
 
   protected addItem(): void {
@@ -307,26 +394,88 @@ export class PurchaseFormComponent implements OnInit {
       next: (p) => {
         this.refs.load(true); // any newly-created refs are now in the catalogue
         const staged = id ? [] : this.stagedFiles();
-        const finish = (): void => {
+        const draft = id ? null : this.fromDraft();
+        const done = (): void => {
           this.saving.set(false);
           this.toast(id ? 'purchases.updated' : 'purchases.created');
           void this.router.navigate(['/app/purchases', p.id]);
+        };
+        // Created from a draft: attach its document to the purchase and close the draft.
+        const finish = (): void => {
+          if (!draft?.id || !p.id) {
+            done();
+            return;
+          }
+          this.documentsApi.completeDraft(draft.id, { purchaseId: p.id }).subscribe({
+            next: done,
+            error: (err: ApiError) => {
+              this.error(err);
+              done();
+            },
+          });
+        };
+        // Apply the household sharing choice (create: overrides the auto-share default).
+        const share = (): void => {
+          if (!this.households().length || !p.id) {
+            finish();
+            return;
+          }
+          const householdIds = this.households().filter((h) => h.shared).map((h) => h.id);
+          this.householdsApi.setPurchaseHouseholds(p.id, { householdIds }).subscribe({
+            next: finish,
+            error: (err: ApiError) => {
+              this.error(err);
+              finish();
+            },
+          });
         };
         // On create, upload any staged documents to the freshly created purchase first.
         if (staged.length && p.id) {
           const purchaseId = p.id;
           forkJoin(staged.map((f) => this.api.uploadAttachment(purchaseId, f))).subscribe({
-            next: finish,
-            error: finish,
+            next: share,
+            error: share,
           });
         } else {
-          finish();
+          share();
         }
       },
       error: (err: ApiError) => {
         this.saving.set(false);
         this.error(err);
       },
+    });
+  }
+
+  protected toggleHousehold(id: string, shared: boolean): void {
+    this.households.update((list) => list.map((h) => (h.id === id ? { ...h, shared } : h)));
+  }
+
+  /**
+   * Edit: the households the purchase is currently shared with. Create: each
+   * household's "share my new purchases" preference, i.e. what saving will do.
+   */
+  private loadHouseholds(purchaseId: string | undefined): void {
+    this.householdsApi.listHouseholds().subscribe({
+      next: (list) => {
+        const me = this.auth.currentUser()?.id;
+        const rows = list.map((h) => ({
+          id: h.id ?? '',
+          name: h.name ?? '',
+          shared: !purchaseId && !!h.members?.find((m) => m.userId === me)?.shareNewPurchases,
+        }));
+        this.households.set(rows);
+        if (purchaseId && rows.length) {
+          this.householdsApi.getPurchaseHouseholds(purchaseId).subscribe({
+            next: (shared) => {
+              const ids = new Set(shared.map((s) => s.id));
+              this.households.update((l) => l.map((h) => ({ ...h, shared: ids.has(h.id) })));
+            },
+            error: () => undefined,
+          });
+        }
+      },
+      error: () => undefined,
     });
   }
 
@@ -356,8 +505,10 @@ export class PurchaseFormComponent implements OnInit {
       cashbackStatus: v.cashbackStatus || undefined,
       cashbackCents: unitToCents(v.cashbackCents),
       currency: v.currency || undefined,
-      purchasedAt: v.purchasedAt?.toISOString(),
-      expectedRefundAt: v.expectedRefundAt?.toISOString(),
+      purchasedAt: toCalendarDate(v.purchasedAt),
+      expectedRefundAt: toCalendarDate(v.expectedRefundAt),
+      returnDeadline: toCalendarDate(v.returnDeadline),
+      warrantyUntil: toCalendarDate(v.warrantyUntil),
       categoryId: ids.categoryId,
       brandId: ids.brandId,
       platformId: ids.platformId,
@@ -386,10 +537,41 @@ export class PurchaseFormComponent implements OnInit {
    */
   private buildPatch(ids: ResolvedRefs): PurchasesPurchasePatch {
     const items = this.itemInputs();
+    const v = this.form.getRawValue();
+    // An omitted field is left untouched by PATCH: send an explicit null for an
+    // emptied optional date so clearing it in the form clears it server-side.
+    const clearable = (d: Date | null) => (toCalendarDate(d) ?? null) as string | undefined;
     return {
       ...this.commonFields(ids),
+      expectedRefundAt: clearable(v.expectedRefundAt),
+      returnDeadline: clearable(v.returnDeadline),
+      warrantyUntil: clearable(v.warrantyUntil),
       items: items.length ? items : undefined,
     };
+  }
+
+  protected readonly returnPresets = [
+    { labelKey: 'purchases.form.preset.days14', offset: { days: 14 } },
+    { labelKey: 'purchases.form.preset.days30', offset: { days: 30 } },
+  ];
+  protected readonly warrantyPresets = [
+    { labelKey: 'purchases.form.preset.year1', offset: { years: 1 } },
+    { labelKey: 'purchases.form.preset.year2', offset: { years: 2 } },
+    { labelKey: 'purchases.form.preset.year3', offset: { years: 3 } },
+  ];
+
+  /**
+   * Quick fill for the after-sales deadlines, counted from the purchase date (or
+   * today): e.g. +14 days for the EU withdrawal period, +2 years for the legal
+   * warranty.
+   */
+  protected setDeadline(
+    control: 'returnDeadline' | 'warrantyUntil',
+    offset: { days?: number; months?: number; years?: number },
+  ): void {
+    const base = this.form.controls.purchasedAt.value ?? today();
+    this.form.controls[control].setValue(addToDate(base, offset));
+    this.form.controls[control].markAsDirty();
   }
 
   private patchFrom(p: PurchasesPurchaseWithRelations): void {
@@ -402,8 +584,10 @@ export class PurchaseFormComponent implements OnInit {
       cashbackCents: p.cashbackCents != null ? p.cashbackCents / 100 : null,
       retailPriceCents: p.retailPriceCents != null ? p.retailPriceCents / 100 : null,
       currency: p.currency ?? 'EUR',
-      purchasedAt: p.purchasedAt ? new Date(p.purchasedAt) : null,
-      expectedRefundAt: p.expectedRefundAt ? new Date(p.expectedRefundAt) : null,
+      purchasedAt: fromCalendarDate(p.purchasedAt),
+      expectedRefundAt: fromCalendarDate(p.expectedRefundAt),
+      returnDeadline: fromCalendarDate(p.returnDeadline),
+      warrantyUntil: fromCalendarDate(p.warrantyUntil),
       link: p.link ?? '',
       note: p.note ?? '',
     });

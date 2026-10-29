@@ -30,11 +30,24 @@ export function formatMoney(
     return new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: currency || DEFAULT_CURRENCY,
+      // "£" / "$" rather than fr-FR's "£GB" / "$US": the ISO code is shown
+      // alongside wherever several currencies are mixed.
+      currencyDisplay: 'narrowSymbol',
     }).format(value);
   } catch {
     // Unknown currency code — fall back to a plain number with the raw code.
     return `${value.toFixed(2)} ${currency ?? ''}`.trim();
   }
+}
+
+/**
+ * Format a percentage *already expressed in percent* (the API's roi / cashbackRate,
+ * e.g. 42.14) as a localized string, e.g. "42,1 %".
+ */
+export function formatPercent(percent: number | undefined | null, locale: string): string {
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
+    (percent ?? 0) / 100,
+  );
 }
 
 /** Convert integer cents to a main-unit number (e.g. 1990 -> 19.9). */

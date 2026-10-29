@@ -10,9 +10,17 @@
 
 
 export interface UsersUserFormSignIn { 
+    /**
+     * BaseCurrency is the ISO currency code all analytics amounts are converted into (per-user). Defaults to EUR.
+     */
+    baseCurrency?: string;
     createdAt?: string;
     email?: string;
     firstName?: string;
+    /**
+     * HasAvatar is a derived flag exposed to clients so they know whether to render (and fetch) the profile picture.
+     */
+    hasAvatar?: boolean;
     id?: string;
     lastName?: string;
     password?: string;

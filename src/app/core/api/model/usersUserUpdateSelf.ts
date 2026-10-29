@@ -10,6 +10,10 @@
 
 
 export interface UsersUserUpdateSelf { 
+    /**
+     * BaseCurrency is the analytics base currency (ISO code). Empty defaults to EUR.
+     */
+    baseCurrency?: string;
     email?: string;
     firstName?: string;
     lastName?: string;

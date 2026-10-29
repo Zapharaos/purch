@@ -35,7 +35,9 @@ export interface PurchasesPurchaseInput {
     refundedAt?: string;
     refundedCents?: number;
     retailPriceCents?: number;
+    returnDeadline?: string;
     status?: string;
     tagIds?: Array<string>;
+    warrantyUntil?: string;
 }
 

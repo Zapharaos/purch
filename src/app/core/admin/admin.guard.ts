@@ -3,13 +3,13 @@ import { CanActivateFn, Router } from '@angular/router';
 import { map } from 'rxjs/operators';
 import { of } from 'rxjs';
 
-import { AuthService, hydrateFromToken } from '@core/auth';
+import { AuthService, HOME_URL, hydrateFromToken } from '@core/auth';
 
 /** Allows the route only for users that can reach the admin panel; otherwise sends them to the app. */
 export const adminGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  const home = router.createUrlTree(['/app/profile']);
+  const home = router.parseUrl(HOME_URL);
 
   const decide = () => (auth.isAdmin() ? true : home);
 

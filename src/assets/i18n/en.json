@@ -135,6 +135,26 @@
     "admin-permissions": {
       "label": "Permissions",
       "keywords": "administration permissions rights"
+    },
+    "dashboard": {
+      "label": "Home",
+      "keywords": "home dashboard overview summary"
+    },
+    "notifications": {
+      "label": "Notifications",
+      "keywords": "notifications reminders alerts bell"
+    },
+    "documents": {
+      "label": "Documents",
+      "keywords": "documents invoices receipts pdf proofs import"
+    },
+    "capture": {
+      "label": "Capture a receipt",
+      "keywords": "photo receipt camera scan capture ticket"
+    },
+    "household": {
+      "label": "Household",
+      "keywords": "household family share members invite"
     }
   },
   "nav": {
@@ -147,13 +167,28 @@
     "analytics": "Analytics",
     "group": {
       "manage": "Manage",
-      "insights": "Insights"
-    }
+      "insights": "Insights",
+      "home": "Overview"
+    },
+    "menu": "Menu",
+    "short": {
+      "search": "Search",
+      "subscriptions": "Subscriptions",
+      "references": "References",
+      "dashboard": "Home",
+      "capture": "Capture"
+    },
+    "dashboard": "Home",
+    "notifications": "Notifications",
+    "documents": "Documents",
+    "capture": "Capture",
+    "household": "Household"
   },
   "toast": {
     "success": "Success",
     "error": "Error",
-    "info": "Information"
+    "info": "Information",
+    "warning": "Warning"
   },
   "validation": {
     "required": "This field is required.",
@@ -215,7 +250,9 @@
     "shared-reference-merge-same": "A reference cannot be merged into itself.",
     "subscription-not-found": "Subscription not found.",
     "subscription-interval-count-invalid": "Invalid interval count.",
-    "subscription-interval-unit-invalid": "Invalid interval unit."
+    "subscription-interval-unit-invalid": "Invalid interval unit.",
+    "purchase-deadline-before-purchase": "Return and warranty dates must be after the purchase date.",
+    "import-failed": "Creation failed."
   },
   "auth": {
     "login": {
@@ -261,7 +298,10 @@
     "themeDark": "Dark",
     "themeSystem": "System",
     "language": "Language",
-    "languageDesc": "Interface language."
+    "languageDesc": "Interface language.",
+    "baseCurrency": "Analytics currency",
+    "baseCurrencyDesc": "All your amounts are converted into this currency for analytics, at each purchase’s own-day rate.",
+    "baseCurrencySaved": "Analytics currency: {{ currency }}. Amounts are being re-converted in the background."
   },
   "shell": {
     "loggedOut": "You have been signed out."
@@ -291,7 +331,12 @@
     "deleteAccount": "Delete account",
     "deleteConfirm": "This action is irreversible and will permanently delete your account.",
     "deleteConfirmHeader": "Delete account",
-    "deleted": "Your account has been deleted."
+    "deleted": "Your account has been deleted.",
+    "avatar": "Profile picture",
+    "avatarDesc": "Shown next to your name in the app. JPEG, PNG, WebP or GIF, 5 MB max.",
+    "avatarUpload": "Upload a photo",
+    "avatarUpdated": "Profile picture updated.",
+    "avatarRemoved": "Profile picture removed."
   },
   "password": {
     "title": "Password",
@@ -448,7 +493,8 @@
     "security": {
       "tabs": {
         "roles": "Roles",
-        "permissions": "Permissions"
+        "permissions": "Permissions",
+        "audit": "Audit"
       }
     },
     "references": {
@@ -479,6 +525,51 @@
       "logoRemoved": "Logo removed.",
       "logoRemoveHeader": "Remove logo",
       "logoRemoveConfirm": "Remove the logo of “{{ name }}”?"
+    },
+    "audit": {
+      "views": {
+        "suspicious": "Suspicious logins",
+        "user": "User history",
+        "countries": "By country"
+      },
+      "suspiciousDesc": "Successful logins from a country different from the user’s last known login.",
+      "suspiciousEmpty": "No suspicious login over this period.",
+      "userDesc": "A user’s authentication log: logins, failures, password changes, logouts.",
+      "countriesDesc": "Successful and suspicious logins, grouped by country.",
+      "from": "From",
+      "to": "To",
+      "date": "Date",
+      "user": "User",
+      "event": "Event",
+      "ip": "IP address",
+      "deletedUser": "Deleted account",
+      "viewHistory": "Audit history",
+      "openUser": "Open user profile",
+      "pickUser": "Pick a user",
+      "pickUserHint": "Pick a user to show their history.",
+      "noUserList": "Open the history from a suspicious login or from a user’s profile.",
+      "eventsCount": "{{ count }} event(s)",
+      "eventsEmpty": "No event matches these criteria.",
+      "scopeGlobal": "All users",
+      "scopeUser": "Selected user",
+      "scopeUserHint": "Pick a user in the History tab first.",
+      "countriesEmpty": "No login recorded.",
+      "totalLogins": "Logins",
+      "totalSuspicious": "Suspicious",
+      "totalCountries": "Countries",
+      "logins": "Logins",
+      "suspicious": "Suspicious",
+      "share": "Share",
+      "types": {
+        "label": "Events",
+        "login_success": "Successful login",
+        "login_failure": "Failed login",
+        "login_suspicious": "Suspicious login",
+        "password_reset": "Password reset",
+        "password_change": "Password changed",
+        "logout": "Logout",
+        "token_invalidated": "Sessions invalidated"
+      }
     }
   },
   "vocab": {
@@ -534,7 +625,10 @@
       "minPrice": "Min price",
       "maxPrice": "Max price",
       "refunded": "Refunded only",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "refundOverdue": "Refund overdue",
+      "warrantyActive": "Under warranty",
+      "returnOpen": "Return still possible"
     },
     "sort": {
       "label": "Sort",
@@ -542,7 +636,9 @@
       "oldest": "Oldest first",
       "priceDesc": "Price (high → low)",
       "priceAsc": "Price (low → high)",
-      "cashbackDesc": "Cashback (high → low)"
+      "cashbackDesc": "Cashback (high → low)",
+      "returnDeadline": "Return deadline soonest",
+      "warrantyUntil": "Warranty end soonest"
     },
     "stats": {
       "count": "Purchases",
@@ -552,7 +648,8 @@
       "refunded": "Refunded",
       "retail": "Retail value",
       "margin": "Potential margin",
-      "realizedMargin": "Realized margin"
+      "realizedMargin": "Realized margin",
+      "countConverted": "Purchases · all currencies (in {{ currency }})"
     },
     "columns": {
       "label": "Purchase",
@@ -596,7 +693,9 @@
       "link": "Link",
       "note": "Note",
       "changeStatus": "Change status",
-      "statusUpdated": "Status updated."
+      "statusUpdated": "Status updated.",
+      "returnDeadline": "Return deadline",
+      "warrantyUntil": "Warranty until"
     },
     "items": {
       "title": "Items",
@@ -682,13 +781,31 @@
       "paymentMethods": "Payment methods",
       "link": "Link",
       "note": "Note",
-      "priceLockedHint": "Price and retail price can only be set when creating the purchase."
+      "priceLockedHint": "Price and retail price can only be set when creating the purchase.",
+      "returnDeadline": "Return deadline",
+      "warrantyUntil": "Warranty until",
+      "preset": {
+        "days14": "+14 days",
+        "days30": "+30 days",
+        "year1": "+1 year",
+        "year2": "+2 years",
+        "year3": "+3 years"
+      }
     },
     "created": "Purchase created.",
     "updated": "Purchase updated.",
     "deleted": "Purchase deleted.",
     "deleteConfirm": "Delete this purchase?",
-    "deleteConfirmHeader": "Delete purchase"
+    "deleteConfirmHeader": "Delete purchase",
+    "deadline": {
+      "daysLeft": "{{ count }} days left",
+      "lastDay": "Last day",
+      "returnPassed": "Deadline passed",
+      "returnNotNeeded": "Purchase settled",
+      "warrantyActive": "Under warranty",
+      "warrantyEndsIn": "Ends in {{ count }} days",
+      "warrantyExpired": "Expired"
+    }
   },
   "subscriptions": {
     "title": "Subscriptions",
@@ -697,7 +814,6 @@
     "empty": "No subscriptions yet.",
     "active": "Active",
     "inactive": "Inactive",
-    "every": "Every",
     "nextOccurrence": "Next",
     "lastGenerated": "Last generated",
     "generate": "Generate now",
@@ -707,7 +823,8 @@
       "monthly": "Monthly",
       "monthlyNet": "Monthly net",
       "yearlyNet": "Yearly net",
-      "count": "{{ count }} subscription(s)"
+      "count": "{{ count }} subscription(s)",
+      "perMonth": "/ month"
     },
     "form": {
       "createTitle": "New subscription",
@@ -735,7 +852,25 @@
     "updated": "Subscription updated.",
     "deleted": "Subscription deleted.",
     "deleteConfirm": "Delete this subscription?",
-    "deleteConfirmHeader": "Delete subscription"
+    "deleteConfirmHeader": "Delete subscription",
+    "interval": {
+      "day": {
+        "one": "Every day",
+        "many": "Every {{ count }} days"
+      },
+      "week": {
+        "one": "Every week",
+        "many": "Every {{ count }} weeks"
+      },
+      "month": {
+        "one": "Every month",
+        "many": "Every {{ count }} months"
+      },
+      "year": {
+        "one": "Every year",
+        "many": "Every {{ count }} years"
+      }
+    }
   },
   "references": {
     "title": "References",
@@ -811,6 +946,342 @@
     "chart": {
       "spend": "Spend",
       "count": "Purchases"
+    },
+    "currency": {
+      "label": "Currency",
+      "all": "All currencies (in {{ currency }})",
+      "missing": "{{ count }} purchase(s) not converted yet: left out of this view.",
+      "concentrationOnly": "Concentration computed on {{ currency }} purchases only."
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Reminders about your purchases, cashbacks, subscriptions and account security.",
+    "unreadOnly": "Unread only",
+    "markAll": "Mark all as read",
+    "markRead": "Mark as read",
+    "remove": "Delete",
+    "empty": "No notifications yet.",
+    "emptyUnread": "No unread notifications.",
+    "type": {
+      "refund_overdue": {
+        "title": "Refund overdue",
+        "body": "{{ label }}: {{ amount }} expected on {{ date }}."
+      },
+      "cashback_pending": {
+        "title": "Cashback still pending",
+        "body": "{{ label }}: {{ amount }} pending for {{ days }} days."
+      },
+      "subscription_upcoming": {
+        "title": "Subscription due soon",
+        "body": "{{ label }}: {{ amount }} on {{ date }}."
+      },
+      "subscription_generated": {
+        "title": "Purchase created by a subscription",
+        "body": "{{ label }}: {{ amount }}, dated {{ date }}."
+      },
+      "login_suspicious": {
+        "title": "Unusual sign-in",
+        "body": "Sign-in from {{ country }} on {{ date }} ({{ device }}). If this wasn’t you, change your password."
+      },
+      "unknown": {
+        "title": "Notification",
+        "body": ""
+      },
+      "return_deadline": {
+        "title": "Return window closing",
+        "body": "{{ label }}: can be returned until {{ date }} ({{ days }} days left)."
+      },
+      "warranty_expiring": {
+        "title": "Warranty ending soon",
+        "body": "{{ label }}: warranty until {{ date }} ({{ days }} days left). Check the item while it is covered."
+      },
+      "draft_ready": {
+        "title": "Document received",
+        "body": "{{ label }}: ready to become a purchase."
+      },
+      "household_invited": {
+        "title": "Household invitation",
+        "body": "{{ name }} invites you to join “{{ household }}”."
+      },
+      "household_joined": {
+        "title": "New member",
+        "body": "{{ name }} joined “{{ household }}”."
+      }
+    }
+  },
+  "dashboard": {
+    "title": "Home",
+    "greeting": "Hello {{ name }}",
+    "subtitle": "What needs your attention and where your spending stands.",
+    "error": "Could not load the home page. Please try again shortly.",
+    "seeAll": "See all",
+    "empty": {
+      "title": "Welcome to Purch",
+      "body": "Add a first purchase (or a subscription) to track your cashbacks, refunds and spending."
+    },
+    "kpi": {
+      "thisMonth": "Spent this month",
+      "vsLastMonth": "vs last month",
+      "purchasesCount": "{{ count }} purchase(s)",
+      "pendingCashback": "Pending cashback",
+      "awaitingDelivery": "Awaiting delivery",
+      "awaitingDeliveryHint": "Ordered or paid",
+      "overdueRefunds": "Overdue refunds",
+      "overdueRefundsHint": "Expected date passed"
+    },
+    "todo": {
+      "title": "Needs attention",
+      "none": "Nothing needs your attention right now.",
+      "overdueRefunds": "Overdue refunds",
+      "awaitingDelivery": "Awaiting delivery",
+      "pendingCashback": "Pending cashbacks",
+      "expectedOn": "Expected on {{ date }}",
+      "returnsClosingSoon": "Returns closing soon",
+      "warrantiesExpiring": "Warranties ending",
+      "returnBy": "Return by {{ date }}",
+      "warrantyUntil": "Warranty until {{ date }}"
+    },
+    "notifications": {
+      "title": "Unread reminders",
+      "none": "No unread reminders."
+    },
+    "subscriptions": {
+      "title": "Upcoming subscriptions",
+      "none": "No subscription due in the next 30 days."
+    },
+    "recent": {
+      "title": "Latest purchases"
+    },
+    "drafts": "{{ count }} document(s) to turn into purchases"
+  },
+  "import": {
+    "button": "Import",
+    "title": "Import purchases",
+    "intro": "Import your purchases from a CSV or Excel file: a Purch export, your own spreadsheet or another tool’s export. Nothing is created until you confirm.",
+    "drop": "Drop a file here or click to choose one",
+    "reading": "Reading the file…",
+    "formats": "CSV or XLSX · 5 MB and 2,000 rows max",
+    "template": "Template:",
+    "hint": "Required columns: purchase date, label and price. Unknown brands, platforms, categories and tags are created automatically.",
+    "skipDuplicates": "Skip purchases already recorded",
+    "columns": "Recognized columns",
+    "ignored": "Ignored column",
+    "newReferences": "Will be created",
+    "missingColumns": "Required columns not found:",
+    "moreRows": "… and {{ count }} more row(s) (included in the totals).",
+    "otherFile": "Other file",
+    "another": "Import another file",
+    "confirm": "Import {{ count }} purchase(s)",
+    "summary": {
+      "total": "{{ count }} row(s)",
+      "valid": "{{ count }} ready",
+      "created": "{{ count }} imported",
+      "errors": "{{ count }} with errors",
+      "duplicates": "{{ count }} duplicate(s)"
+    },
+    "table": {
+      "line": "Line",
+      "result": "Result"
+    },
+    "row": {
+      "ready": "Ready",
+      "created": "Imported",
+      "notImported": "Not imported",
+      "duplicate": "Already recorded (will be imported anyway)",
+      "duplicateSkipped": "Already recorded: skipped"
+    },
+    "field": {
+      "purchasedAt": "Purchase date",
+      "label": "Label",
+      "status": "Status",
+      "brand": "Brand",
+      "platform": "Platform",
+      "broker": "Cashbacker",
+      "category": "Category",
+      "tags": "Tags",
+      "paymentMethods": "Payment methods",
+      "currency": "Currency",
+      "price": "Price",
+      "retailPrice": "Retail price",
+      "cashback": "Cashback",
+      "cashbackStatus": "Cashback status",
+      "refunded": "Refunded",
+      "orderNumber": "Order number",
+      "link": "Link",
+      "note": "Note",
+      "expectedRefundAt": "Expected refund date",
+      "returnDeadline": "Return deadline",
+      "warrantyUntil": "Warranty until"
+    },
+    "cell": {
+      "required": "required",
+      "invalid": "unrecognized value",
+      "invalid-date": "invalid date",
+      "invalid-amount": "invalid amount",
+      "negative-amount": "negative amount"
+    },
+    "errors": {
+      "format": "Unsupported format: use a .csv or .xlsx file.",
+      "tooLarge": "File too large (5 MB max).",
+      "template": "Could not download the template.",
+      "import-unsupported-format": "Unsupported format: use a .csv or .xlsx file.",
+      "import-empty-file": "The file is empty.",
+      "import-too-many-rows": "Too many rows (2,000 max per import).",
+      "import-not-utf8": "The CSV is not UTF-8 encoded: save it again as “CSV UTF-8”.",
+      "import-unreadable-file": "Unreadable or corrupted file."
+    }
+  },
+  "documents": {
+    "title": "Documents",
+    "subtitle": "Your invoices and proofs, and the ones waiting to become purchases.",
+    "tabs": {
+      "inbox": "To review",
+      "library": "All documents"
+    },
+    "drop": "Drop an invoice, a receipt or an order confirmation",
+    "formats": "PDF or photo (JPEG, PNG, WebP) · details are read automatically",
+    "fromInvoice": "From an invoice",
+    "createPurchase": "Create purchase",
+    "viewFile": "View document",
+    "retry": "Read again",
+    "download": "Download",
+    "empty": "Nothing to review: drop an invoice above or forward an order e-mail.",
+    "aiDisabled": "Automatic reading is not configured on this server: documents are kept and you fill in the purchase yourself.",
+    "discardHeader": "Delete document",
+    "discardConfirm": "Delete “{{ file }}”? It will not be kept.",
+    "status": {
+      "processing": "Reading…",
+      "ready": "Ready: check it and create the purchase"
+    },
+    "errors": {
+      "ai-disabled": "Automatic reading is not configured: fill in the purchase from the document.",
+      "ai-unavailable": "The reading service is temporarily unavailable: try again in a moment.",
+      "ai-refused": "The document could not be read automatically: fill in the purchase by hand.",
+      "ai-file-too-large": "Document too large for automatic reading (PDF 30 MB, image 5 MB).",
+      "ai-unsupported-type": "This format cannot be read automatically: fill in the purchase by hand.",
+      "ai-no-result": "No usable information found in the document.",
+      "ai-failed": "Automatic reading failed: fill in the purchase by hand.",
+      "draft-file-missing": "This document’s file could not be found.",
+      "unsupportedFile": "Unsupported format: PDF, JPEG, PNG, WebP or GIF."
+    },
+    "inbox": {
+      "title": "Forward by e-mail",
+      "hint": "Forward your order or invoice e-mails to this personal address:",
+      "copy": "Copy address",
+      "copied": "Address copied.",
+      "rotate": "Change address",
+      "rotateHeader": "Change address",
+      "rotateConfirm": "A new address will be created and the old one will stop working. Continue?",
+      "disabled": "Receiving by e-mail is not enabled on this server."
+    },
+    "searchPlaceholder": "Search document contents, a file name, a purchase…",
+    "allTypes": "All types",
+    "libraryEmpty": "No documents yet: add invoices to your purchases.",
+    "noMatch": "No document matches this search.",
+    "types": {
+      "invoice": "Invoice",
+      "payment_proof": "Payment proof",
+      "cashback_proof": "Cashback proof",
+      "other": "Other"
+    },
+    "text": {
+      "pendingHint": "Text being extracted (search available soon)",
+      "notSearchable": "Content not indexed: name search only"
+    },
+    "prefill": {
+      "title": "Pre-filled from “{{ file }}”",
+      "manualTitle": "Purchase to create from “{{ file }}”",
+      "hint": "Details read automatically: check them before saving. The document will be attached to the purchase."
+    }
+  },
+  "capture": {
+    "title": "Capture a receipt",
+    "subtitle": "Snap a receipt or an invoice: the purchase is pre-filled, you just confirm it.",
+    "offline": "Offline: your photos are kept on this device and sent as soon as the network is back.",
+    "takePhoto": "Take a photo",
+    "pickFile": "Choose an image or a PDF",
+    "pending": "{{ count }} capture(s) waiting to be sent",
+    "retry": "Send",
+    "recent": "To review",
+    "allDocuments": "All documents",
+    "empty": "No receipt waiting.",
+    "installHint": "Tip: install Purch on your home screen to capture in one tap.",
+    "sent": "Receipt sent: reading it now.",
+    "queued": "No network: the photo will be sent automatically later.",
+    "flushed": "{{ count }} waiting capture(s) sent."
+  },
+  "household": {
+    "title": "Household",
+    "subtitle": "Track the household’s purchases together: everyone chooses what they share, the others see it read-only.",
+    "invitedBy": "{{ name }} invites you to join the household “{{ household }}”.",
+    "accept": "Join",
+    "decline": "Decline",
+    "joined": "You joined “{{ name }}”.",
+    "emptyTitle": "Create your household",
+    "emptyHint": "Invite your partner or family to see the household’s spending, invoices and warranties together.",
+    "namePlaceholder": "Household name (e.g. Home)",
+    "create": "Create",
+    "new": "New household",
+    "shareNew": "Share my new purchases",
+    "shareNewHint": "Every purchase you create is shared with this household; untick it case by case in the form.",
+    "settings": "Household",
+    "rename": "Rename",
+    "leave": "Leave",
+    "delete": "Delete",
+    "leaveHeader": "Leave household",
+    "leaveConfirm": "Leave “{{ name }}”? Your purchases will no longer be shared with it.",
+    "deleteHeader": "Delete household",
+    "deleteConfirm": "Delete “{{ name }}” for all its members? The purchases themselves are kept.",
+    "errors": {
+      "lastAdmin": "Make someone else an admin before leaving this household.",
+      "inviteeNotFound": "No Purch account with this address: the person must sign up first.",
+      "inviteSelf": "You are already in this household.",
+      "alreadyMember": "This person is already in the household.",
+      "alreadyPending": "An invitation is already pending for this person."
+    },
+    "period": {
+      "month": "This month",
+      "quarter": "Last 3 months",
+      "year": "Last 12 months",
+      "all": "All time"
+    },
+    "allMembers": "All members",
+    "searchPlaceholder": "Search shared purchases…",
+    "spendTitle": "Spending per member",
+    "purchaseCount": "{{ count }} purchase(s)",
+    "cashback": "cashback",
+    "refunded": "refunded",
+    "noSpend": "No shared purchase over this period.",
+    "noPurchases": "No shared purchases yet: turn on sharing for your new purchases or tick this household on a purchase.",
+    "noMatch": "No shared purchase matches.",
+    "members": "Members",
+    "you": "you",
+    "role": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member"
+    },
+    "promote": "Make admin",
+    "demote": "Remove admin role",
+    "removeMember": "Remove from household",
+    "removeHeader": "Remove member",
+    "removeConfirm": "Remove {{ name }} from the household? Their purchases will no longer be shared.",
+    "pending": "Pending invitations",
+    "expires": "expires {{ date }}",
+    "cancelInvitation": "Cancel invitation",
+    "invite": "Invite someone",
+    "invitePlaceholder": "e-mail address",
+    "inviteHint": "They need a Purch account; they get a notification.",
+    "invited": "Invitation sent to {{ email }}.",
+    "sharedBy": "Shared by {{ name }}",
+    "readOnly": "Read-only",
+    "documents": "Documents",
+    "noDocuments": "No document attached.",
+    "notShared": "This purchase is not (or no longer) shared with this household.",
+    "form": {
+      "title": "Share with household",
+      "hint": "Ticked households see this purchase and its documents, without being able to edit it."
     }
   }
 }

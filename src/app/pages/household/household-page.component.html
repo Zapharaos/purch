@@ -1,0 +1,103 @@
+<div class="flex flex-col gap-6">
+  <header class="flex flex-col gap-1">
+    <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'household.title' | translate }}</h1>
+    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'household.subtitle' | translate }}</p>
+  </header>
+
+  <!-- Invitations addressed to me -->
+  @for (inv of invitations(); track inv.id) {
+    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-primary-500/40 bg-primary-500/5 px-4 py-3">
+      <i class="pi pi-envelope text-primary-500"></i>
+      <span class="text-sm flex-1 min-w-[12rem]">
+        {{ 'household.invitedBy' | translate: { name: inv.invitedByName, household: inv.householdName } }}
+      </span>
+      <div class="flex gap-2">
+        <p-button size="small" severity="secondary" [text]="true" [label]="'household.decline' | translate" (onClick)="decline(inv)" />
+        <p-button size="small" icon="pi pi-check" [label]="'household.accept' | translate" (onClick)="accept(inv)" />
+      </div>
+    </div>
+  }
+
+  @if (loading()) {
+    <app-form-detail-skeleton [sections]="2" />
+  } @else if (!households().length) {
+    <!-- Empty state: create a household -->
+    <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-8 flex flex-col items-center gap-4 text-center">
+      <span class="w-12 h-12 rounded-full flex items-center justify-center bg-primary-500/10 text-primary-500"><i class="pi pi-users text-xl"></i></span>
+      <div class="flex flex-col gap-1 max-w-md">
+        <h2 class="text-base font-semibold m-0">{{ 'household.emptyTitle' | translate }}</h2>
+        <p class="text-sm text-surface-500 m-0">{{ 'household.emptyHint' | translate }}</p>
+      </div>
+      <form class="flex gap-2 w-full max-w-sm" (ngSubmit)="create()">
+        <input pInputText pSize="small" name="newName" [(ngModel)]="newName" [placeholder]="'household.namePlaceholder' | translate" class="flex-1" />
+        <p-button size="small" type="submit" icon="pi pi-plus" [label]="'household.create' | translate" [disabled]="!newName.trim()" />
+      </form>
+    </section>
+  } @else {
+    <!-- Household switcher -->
+    <nav class="flex flex-wrap items-center gap-1 border-b border-surface-200 dark:border-surface-800 -mb-px">
+      @for (h of households(); track h.id) {
+        <button
+          type="button"
+          (click)="select(h.id)"
+          class="px-4 py-2.5 text-sm border-b-2 transition-colors whitespace-nowrap"
+          [class]="selected()?.id === h.id ? 'border-primary-500 text-primary-500 font-medium' : 'border-transparent text-surface-500 hover:text-surface-800 dark:hover:text-surface-200'">
+          {{ h.name }}
+        </button>
+      }
+      @if (creating()) {
+        <form class="flex items-center gap-2 px-2 py-1" (ngSubmit)="create()">
+          <input pInputText pSize="small" name="newName" [(ngModel)]="newName" [placeholder]="'household.namePlaceholder' | translate" class="w-44" />
+          <p-button size="small" type="submit" icon="pi pi-check" [attr.aria-label]="'household.create' | translate" [disabled]="!newName.trim()" />
+          <p-button size="small" severity="secondary" [text]="true" icon="pi pi-times" [attr.aria-label]="'common.cancel' | translate" (onClick)="creating.set(false)" />
+        </form>
+      } @else {
+        <button type="button" class="px-3 py-2.5 text-sm text-surface-500 hover:text-primary-500" (click)="creating.set(true)">
+          <i class="pi pi-plus text-xs mr-1"></i>{{ 'household.new' | translate }}
+        </button>
+      }
+    </nav>
+
+    @if (selected(); as h) {
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+        <div class="xl:col-span-2 min-w-0">
+          <app-household-feed [householdId]="h.id!" [members]="h.members ?? []" />
+        </div>
+
+        <aside class="flex flex-col gap-4 min-w-0">
+          <!-- My sharing preference -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex items-start gap-3">
+            <div class="flex flex-col gap-1 flex-1">
+              <span class="text-sm font-medium">{{ 'household.shareNew' | translate }}</span>
+              <span class="text-xs text-surface-500">{{ 'household.shareNewHint' | translate }}</span>
+            </div>
+            <p-toggleswitch [ngModel]="myMembership()?.shareNewPurchases ?? false" (ngModelChange)="setShareNew($event)" />
+          </section>
+
+          <app-household-members [household]="h" [me]="me()" (changed)="refresh()" />
+
+          <!-- Household settings -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-3">
+            <h2 class="text-sm font-semibold m-0">{{ 'household.settings' | translate }}</h2>
+            @if (renaming()) {
+              <form class="flex gap-2" (ngSubmit)="saveRename()">
+                <input pInputText pSize="small" name="rename" [(ngModel)]="rename" class="flex-1" />
+                <p-button size="small" type="submit" icon="pi pi-check" [attr.aria-label]="'common.save' | translate" [disabled]="!rename.trim()" />
+                <p-button size="small" severity="secondary" [text]="true" icon="pi pi-times" [attr.aria-label]="'common.cancel' | translate" (onClick)="renaming.set(false)" />
+              </form>
+            }
+            <div class="flex flex-wrap gap-2">
+              @if (canManage() && !renaming()) {
+                <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="'household.rename' | translate" (onClick)="startRename()" />
+              }
+              <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-sign-out" [label]="'household.leave' | translate" (onClick)="leave()" />
+              @if (isOwner()) {
+                <p-button size="small" severity="danger" [outlined]="true" icon="pi pi-trash" [label]="'household.delete' | translate" (onClick)="remove()" />
+              }
+            </div>
+          </section>
+        </aside>
+      </div>
+    }
+  }
+</div>

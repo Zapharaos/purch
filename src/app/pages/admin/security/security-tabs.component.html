@@ -15,4 +15,12 @@
           {{ 'admin.security.tabs.permissions' | translate }}
         </a>
       }
+      @if (auth.hasPermission(auditRead)) {
+        <a
+          routerLink="/admin/security/audit"
+          routerLinkActive="!bg-surface-0 dark:!bg-surface-700 !text-surface-900 dark:!text-surface-0 shadow-sm"
+          class="inline-flex items-center h-8 px-3 rounded-md text-sm font-medium text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 transition-colors">
+          {{ 'admin.security.tabs.audit' | translate }}
+        </a>
+      }
     </nav>

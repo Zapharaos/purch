@@ -49,7 +49,7 @@
                   <span class="text-xs text-surface-500 dark:text-surface-400 truncate">
                     {{ s.device }}
                     @if (s.lastSeenAt) {
-                      · {{ s.lastSeenAt | date: 'short' }}
+                      · {{ s.lastSeenAt | localDate: 'short' }}
                     }
                   </span>
                 </div>

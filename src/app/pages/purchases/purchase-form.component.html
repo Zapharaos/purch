@@ -10,6 +10,23 @@
     </div>
   </header>
 
+  @if (fromDraft(); as d) {
+    <div
+      class="rounded-xl border px-4 py-3 flex flex-wrap items-center gap-3 text-sm"
+      [class]="d.suggestion ? 'border-primary-500/40 bg-primary-500/5' : 'border-amber-500/40 bg-amber-500/5'">
+      <i class="pi" [class]="d.suggestion ? 'pi-sparkles text-primary-500' : 'pi-file text-amber-500'"></i>
+      <div class="flex flex-col flex-1 min-w-0">
+        <span class="font-medium">
+          {{ (d.suggestion ? 'documents.prefill.title' : 'documents.prefill.manualTitle') | translate: { file: d.fileName } }}
+        </span>
+        <span class="text-xs text-surface-500">
+          {{ (d.suggestion ? 'documents.prefill.hint' : 'documents.errors.' + (d.error || 'ai-failed')) | translate }}
+        </span>
+      </div>
+      <p-button type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-external-link" [label]="'documents.viewFile' | translate" (onClick)="viewDraftFile()" />
+    </div>
+  }
+
   <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
     <div class="flex flex-col gap-1.5 sm:col-span-2">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.label' | translate }}</label>
@@ -56,6 +73,32 @@
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.expectedRefundAt' | translate }}</label>
       <p-datepicker formControlName="expectedRefundAt" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+    </div>
+
+    <!-- After-sales deadlines (quick fill counted from the purchase date) -->
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.returnDeadline' | translate }}</label>
+      <p-datepicker formControlName="returnDeadline" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+      <div class="flex flex-wrap gap-1.5">
+        @for (o of returnPresets; track o.labelKey) {
+          <button type="button" (click)="setDeadline('returnDeadline', o.offset)"
+            class="px-2 py-0.5 rounded-full text-[11px] border border-surface-200 dark:border-surface-700 text-surface-500 hover:border-primary-500 hover:text-primary-500 transition-colors">
+            {{ o.labelKey | translate }}
+          </button>
+        }
+      </div>
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.warrantyUntil' | translate }}</label>
+      <p-datepicker formControlName="warrantyUntil" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+      <div class="flex flex-wrap gap-1.5">
+        @for (o of warrantyPresets; track o.labelKey) {
+          <button type="button" (click)="setDeadline('warrantyUntil', o.offset)"
+            class="px-2 py-0.5 rounded-full text-[11px] border border-surface-200 dark:border-surface-700 text-surface-500 hover:border-primary-500 hover:text-primary-500 transition-colors">
+            {{ o.labelKey | translate }}
+          </button>
+        }
+      </div>
     </div>
 
     <div class="flex flex-col gap-1.5">
@@ -115,6 +158,24 @@
       <p class="text-sm text-surface-500 m-0">{{ 'purchases.items.empty' | translate }}</p>
     }
   </section>
+
+  <!-- Household sharing (only for members of at least one household) -->
+  @if (households().length) {
+    <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-6 flex flex-col gap-3">
+      <div class="flex flex-col gap-1">
+        <h2 class="text-sm font-semibold m-0">{{ 'household.form.title' | translate }}</h2>
+        <p class="text-xs text-surface-500 m-0">{{ 'household.form.hint' | translate }}</p>
+      </div>
+      <div class="flex flex-wrap gap-x-6 gap-y-2">
+        @for (h of households(); track h.id) {
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <p-checkbox [binary]="true" [ngModel]="h.shared" [ngModelOptions]="{ standalone: true }" (ngModelChange)="toggleHousehold(h.id, $event)" />
+            <i class="pi pi-users text-surface-400 text-xs"></i>{{ h.name }}
+          </label>
+        }
+      </div>
+    </section>
+  }
 
   <!-- Documents -->
   <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-6 flex flex-col gap-3">

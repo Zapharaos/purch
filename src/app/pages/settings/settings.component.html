@@ -46,5 +46,28 @@
             <app-language-selector />
           </div>
         </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 sm:p-6">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-sm font-medium">{{ 'settings.baseCurrency' | translate }}</span>
+            <span class="text-xs text-surface-500 dark:text-surface-400">
+              {{ 'settings.baseCurrencyDesc' | translate }}
+            </span>
+          </div>
+          <div class="w-full sm:w-64">
+            <p-select
+              size="small"
+              appendTo="body"
+              [options]="currencyOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [filter]="true"
+              filterBy="label"
+              [ngModel]="baseCurrency()"
+              (ngModelChange)="setBaseCurrency($event)"
+              [disabled]="savingCurrency()"
+              styleClass="w-full" />
+          </div>
+        </div>
       </section>
     </div>

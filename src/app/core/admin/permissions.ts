@@ -29,6 +29,9 @@ export const PERM = {
     update: 'admin.permissions.update',
     delete: 'admin.permissions.delete',
   },
+  audit: {
+    read: 'admin.audit.read',
+  },
   references: {
     list: 'admin.references.list',
     read: 'admin.references.read',

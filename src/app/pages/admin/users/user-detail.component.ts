@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -12,12 +11,13 @@ import { TableModule } from 'primeng/table';
 import { RolesRole, UsersUser, UsersUserSession } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { countryName, flagUrl } from '@shared/utils/country';
 import { parseUserAgent } from '@shared/utils/user-agent';
 
 @Component({
   selector: 'app-admin-user-detail',
-  imports: [DatePipe, RouterLink, ReactiveFormsModule, TranslatePipe, InputText, Password, ButtonModule, TableModule],
+  imports: [LocalDatePipe, RouterLink, ReactiveFormsModule, TranslatePipe, InputText, Password, ButtonModule, TableModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-detail.component.html',
 })
@@ -34,6 +34,7 @@ export class UserDetailComponent implements OnInit {
   protected readonly canUpdate = this.auth.hasPermission(PERM.users.update);
   protected readonly canDelete = this.auth.hasPermission(PERM.users.delete);
   protected readonly canPassword = this.auth.hasPermission(PERM.users.password);
+  protected readonly canAudit = this.auth.hasPermission(PERM.audit.read);
   protected readonly canRolesList = this.auth.hasPermission(PERM.users.rolesList);
   protected readonly canRolesUpdate = this.auth.hasPermission(PERM.users.rolesUpdate);
 
@@ -170,7 +171,8 @@ export class UserDetailComponent implements OnInit {
   }
 
   private loadSessions(): void {
-    this.api.getUserSessions(this.id()).subscribe((s) => this.sessions.set(s));
+    // The API returns null (not []) for a user without sessions.
+    this.api.getUserSessions(this.id()).subscribe((s) => this.sessions.set(s ?? []));
   }
 
   private toast(severity: 'success' | 'info', key: string): void {

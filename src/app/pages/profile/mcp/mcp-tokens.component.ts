@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -12,6 +11,7 @@ import { ProgressSpinner } from 'primeng/progressspinner';
 import { HandlersCreateMCPTokenRequest, McptokensMCPToken, MCPService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 
 type TokenStatus = 'active' | 'expired' | 'revoked';
 
@@ -27,7 +27,7 @@ interface TokenView {
 @Component({
   selector: 'app-profile-mcp-tokens',
   imports: [
-    DatePipe,
+    LocalDatePipe,
     ReactiveFormsModule,
     TranslatePipe,
     ButtonModule,

@@ -8,9 +8,12 @@
  * Do not edit the class manually.
  */
 import { PurchasesCurrencyStats } from './purchasesCurrencyStats';
+import { PurchasesBaseStats } from './purchasesBaseStats';
 
 
 export interface PurchasesStats { 
+    base?: PurchasesBaseStats;
+    baseCurrency?: string;
     byCurrency?: Array<PurchasesCurrencyStats>;
     count?: number;
 }

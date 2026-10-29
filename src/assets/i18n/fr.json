@@ -135,6 +135,26 @@
     "admin-permissions": {
       "label": "Permissions",
       "keywords": "administration permissions droits"
+    },
+    "dashboard": {
+      "label": "Accueil",
+      "keywords": "accueil tableau de bord dashboard résumé"
+    },
+    "notifications": {
+      "label": "Notifications",
+      "keywords": "notifications rappels alertes cloche"
+    },
+    "documents": {
+      "label": "Documents",
+      "keywords": "documents factures justificatifs pdf reçus importer"
+    },
+    "capture": {
+      "label": "Capturer un ticket",
+      "keywords": "photo ticket reçu appareil scanner capturer"
+    },
+    "household": {
+      "label": "Foyer",
+      "keywords": "foyer famille partage membres inviter"
     }
   },
   "nav": {
@@ -147,13 +167,28 @@
     "analytics": "Statistiques",
     "group": {
       "manage": "Gérer",
-      "insights": "Analyses"
-    }
+      "insights": "Analyses",
+      "home": "Vue d’ensemble"
+    },
+    "menu": "Menu",
+    "short": {
+      "search": "Recherche",
+      "subscriptions": "Abonnements",
+      "references": "Références",
+      "dashboard": "Accueil",
+      "capture": "Capturer"
+    },
+    "dashboard": "Accueil",
+    "notifications": "Notifications",
+    "documents": "Documents",
+    "capture": "Capture",
+    "household": "Foyer"
   },
   "toast": {
     "success": "Succès",
     "error": "Erreur",
-    "info": "Information"
+    "info": "Information",
+    "warning": "Attention"
   },
   "validation": {
     "required": "Ce champ est obligatoire.",
@@ -215,7 +250,9 @@
     "shared-reference-merge-same": "Une référence ne peut pas être fusionnée avec elle-même.",
     "subscription-not-found": "Abonnement introuvable.",
     "subscription-interval-count-invalid": "Nombre d'intervalles invalide.",
-    "subscription-interval-unit-invalid": "Unité d'intervalle invalide."
+    "subscription-interval-unit-invalid": "Unité d'intervalle invalide.",
+    "purchase-deadline-before-purchase": "Les dates de retour et de garantie doivent être postérieures à la date d’achat.",
+    "import-failed": "La création a échoué."
   },
   "auth": {
     "login": {
@@ -261,7 +298,10 @@
     "themeDark": "Sombre",
     "themeSystem": "Système",
     "language": "Langue",
-    "languageDesc": "Langue de l'interface."
+    "languageDesc": "Langue de l'interface.",
+    "baseCurrency": "Devise d’analyse",
+    "baseCurrencyDesc": "Tous vos montants sont convertis dans cette devise pour les statistiques, au taux du jour de chaque achat.",
+    "baseCurrencySaved": "Devise d’analyse : {{ currency }}. Les montants sont reconvertis en arrière-plan."
   },
   "shell": {
     "loggedOut": "Vous avez été déconnecté."
@@ -291,7 +331,12 @@
     "deleteAccount": "Supprimer le compte",
     "deleteConfirm": "Cette action est irréversible et supprimera définitivement votre compte.",
     "deleteConfirmHeader": "Supprimer le compte",
-    "deleted": "Votre compte a été supprimé."
+    "deleted": "Votre compte a été supprimé.",
+    "avatar": "Photo de profil",
+    "avatarDesc": "Affichée à côté de votre nom dans l’application. JPEG, PNG, WebP ou GIF, 5 Mo maximum.",
+    "avatarUpload": "Importer une photo",
+    "avatarUpdated": "Photo de profil mise à jour.",
+    "avatarRemoved": "Photo de profil supprimée."
   },
   "password": {
     "title": "Mot de passe",
@@ -448,7 +493,8 @@
     "security": {
       "tabs": {
         "roles": "Rôles",
-        "permissions": "Permissions"
+        "permissions": "Permissions",
+        "audit": "Audit"
       }
     },
     "references": {
@@ -479,6 +525,51 @@
       "logoRemoved": "Logo supprimé.",
       "logoRemoveHeader": "Supprimer le logo",
       "logoRemoveConfirm": "Supprimer le logo de « {{ name }} » ?"
+    },
+    "audit": {
+      "views": {
+        "suspicious": "Connexions suspectes",
+        "user": "Historique utilisateur",
+        "countries": "Par pays"
+      },
+      "suspiciousDesc": "Connexions réussies depuis un pays différent de la dernière connexion connue de l’utilisateur.",
+      "suspiciousEmpty": "Aucune connexion suspecte sur cette période.",
+      "userDesc": "Journal d’authentification d’un utilisateur : connexions, échecs, changements de mot de passe, déconnexions.",
+      "countriesDesc": "Connexions réussies et suspectes, regroupées par pays.",
+      "from": "Du",
+      "to": "Au",
+      "date": "Date",
+      "user": "Utilisateur",
+      "event": "Événement",
+      "ip": "Adresse IP",
+      "deletedUser": "Compte supprimé",
+      "viewHistory": "Historique d’audit",
+      "openUser": "Ouvrir la fiche utilisateur",
+      "pickUser": "Choisir un utilisateur",
+      "pickUserHint": "Choisissez un utilisateur pour afficher son historique.",
+      "noUserList": "Ouvrez l’historique depuis une connexion suspecte ou depuis la fiche d’un utilisateur.",
+      "eventsCount": "{{ count }} événement(s)",
+      "eventsEmpty": "Aucun événement pour ces critères.",
+      "scopeGlobal": "Tous les utilisateurs",
+      "scopeUser": "Utilisateur sélectionné",
+      "scopeUserHint": "Choisissez d’abord un utilisateur dans l’onglet Historique.",
+      "countriesEmpty": "Aucune connexion enregistrée.",
+      "totalLogins": "Connexions",
+      "totalSuspicious": "Suspectes",
+      "totalCountries": "Pays",
+      "logins": "Connexions",
+      "suspicious": "Suspectes",
+      "share": "Part",
+      "types": {
+        "label": "Événements",
+        "login_success": "Connexion réussie",
+        "login_failure": "Échec de connexion",
+        "login_suspicious": "Connexion suspecte",
+        "password_reset": "Mot de passe réinitialisé",
+        "password_change": "Mot de passe modifié",
+        "logout": "Déconnexion",
+        "token_invalidated": "Sessions invalidées"
+      }
     }
   },
   "vocab": {
@@ -534,7 +625,10 @@
       "minPrice": "Prix min",
       "maxPrice": "Prix max",
       "refunded": "Remboursés uniquement",
-      "clear": "Effacer les filtres"
+      "clear": "Effacer les filtres",
+      "refundOverdue": "Remboursement en retard",
+      "warrantyActive": "Sous garantie",
+      "returnOpen": "Retour encore possible"
     },
     "sort": {
       "label": "Trier",
@@ -542,7 +636,9 @@
       "oldest": "Plus anciens",
       "priceDesc": "Prix (décroissant)",
       "priceAsc": "Prix (croissant)",
-      "cashbackDesc": "Cashback (décroissant)"
+      "cashbackDesc": "Cashback (décroissant)",
+      "returnDeadline": "Retour le plus proche",
+      "warrantyUntil": "Fin de garantie la plus proche"
     },
     "stats": {
       "count": "Achats",
@@ -552,7 +648,8 @@
       "refunded": "Remboursé",
       "retail": "Valeur retail",
       "margin": "Marge potentielle",
-      "realizedMargin": "Marge réalisée"
+      "realizedMargin": "Marge réalisée",
+      "countConverted": "Achats · toutes devises (en {{ currency }})"
     },
     "columns": {
       "label": "Achat",
@@ -596,7 +693,9 @@
       "link": "Lien",
       "note": "Note",
       "changeStatus": "Changer le statut",
-      "statusUpdated": "Statut mis à jour."
+      "statusUpdated": "Statut mis à jour.",
+      "returnDeadline": "Retour possible jusqu’au",
+      "warrantyUntil": "Garantie jusqu’au"
     },
     "items": {
       "title": "Articles",
@@ -682,13 +781,31 @@
       "paymentMethods": "Moyens de paiement",
       "link": "Lien",
       "note": "Note",
-      "priceLockedHint": "Le prix et le prix retail ne peuvent être définis qu'à la création de l'achat."
+      "priceLockedHint": "Le prix et le prix retail ne peuvent être définis qu'à la création de l'achat.",
+      "returnDeadline": "Retour possible jusqu’au",
+      "warrantyUntil": "Garantie jusqu’au",
+      "preset": {
+        "days14": "+14 jours",
+        "days30": "+30 jours",
+        "year1": "+1 an",
+        "year2": "+2 ans",
+        "year3": "+3 ans"
+      }
     },
     "created": "Achat créé.",
     "updated": "Achat mis à jour.",
     "deleted": "Achat supprimé.",
     "deleteConfirm": "Supprimer cet achat ?",
-    "deleteConfirmHeader": "Supprimer l'achat"
+    "deleteConfirmHeader": "Supprimer l'achat",
+    "deadline": {
+      "daysLeft": "Encore {{ count }} j",
+      "lastDay": "Dernier jour",
+      "returnPassed": "Délai dépassé",
+      "returnNotNeeded": "Achat clôturé",
+      "warrantyActive": "Sous garantie",
+      "warrantyEndsIn": "Expire dans {{ count }} j",
+      "warrantyExpired": "Expirée"
+    }
   },
   "subscriptions": {
     "title": "Abonnements",
@@ -697,7 +814,6 @@
     "empty": "Aucun abonnement.",
     "active": "Actif",
     "inactive": "Inactif",
-    "every": "Tous les",
     "nextOccurrence": "Prochain",
     "lastGenerated": "Dernière génération",
     "generate": "Générer maintenant",
@@ -707,7 +823,8 @@
       "monthly": "Mensuel",
       "monthlyNet": "Net mensuel",
       "yearlyNet": "Net annuel",
-      "count": "{{ count }} abonnement(s)"
+      "count": "{{ count }} abonnement(s)",
+      "perMonth": "/ mois"
     },
     "form": {
       "createTitle": "Nouvel abonnement",
@@ -735,7 +852,25 @@
     "updated": "Abonnement mis à jour.",
     "deleted": "Abonnement supprimé.",
     "deleteConfirm": "Supprimer cet abonnement ?",
-    "deleteConfirmHeader": "Supprimer l'abonnement"
+    "deleteConfirmHeader": "Supprimer l'abonnement",
+    "interval": {
+      "day": {
+        "one": "Tous les jours",
+        "many": "Tous les {{ count }} jours"
+      },
+      "week": {
+        "one": "Toutes les semaines",
+        "many": "Toutes les {{ count }} semaines"
+      },
+      "month": {
+        "one": "Tous les mois",
+        "many": "Tous les {{ count }} mois"
+      },
+      "year": {
+        "one": "Tous les ans",
+        "many": "Tous les {{ count }} ans"
+      }
+    }
   },
   "references": {
     "title": "Références",
@@ -811,6 +946,342 @@
     "chart": {
       "spend": "Dépenses",
       "count": "Nombre d'achats"
+    },
+    "currency": {
+      "label": "Devise",
+      "all": "Toutes devises (en {{ currency }})",
+      "missing": "{{ count }} achat(s) pas encore converti(s) : exclus de cette vue.",
+      "concentrationOnly": "Concentration calculée sur les achats en {{ currency }} uniquement."
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Rappels sur vos achats, cashbacks, abonnements et la sécurité de votre compte.",
+    "unreadOnly": "Non lues uniquement",
+    "markAll": "Tout marquer comme lu",
+    "markRead": "Marquer comme lu",
+    "remove": "Supprimer",
+    "empty": "Aucune notification pour l’instant.",
+    "emptyUnread": "Aucune notification non lue.",
+    "type": {
+      "refund_overdue": {
+        "title": "Remboursement en retard",
+        "body": "{{ label }} : {{ amount }} attendus le {{ date }}."
+      },
+      "cashback_pending": {
+        "title": "Cashback toujours en attente",
+        "body": "{{ label }} : {{ amount }} attendus depuis {{ days }} jours."
+      },
+      "subscription_upcoming": {
+        "title": "Abonnement bientôt dû",
+        "body": "{{ label }} : {{ amount }} le {{ date }}."
+      },
+      "subscription_generated": {
+        "title": "Achat créé par un abonnement",
+        "body": "{{ label }} : {{ amount }}, daté du {{ date }}."
+      },
+      "login_suspicious": {
+        "title": "Connexion inhabituelle",
+        "body": "Connexion depuis {{ country }} le {{ date }} ({{ device }}). Si ce n’était pas vous, changez votre mot de passe."
+      },
+      "unknown": {
+        "title": "Notification",
+        "body": ""
+      },
+      "return_deadline": {
+        "title": "Retour bientôt impossible",
+        "body": "{{ label }} : retour possible jusqu’au {{ date }} (encore {{ days }} j)."
+      },
+      "warranty_expiring": {
+        "title": "Garantie bientôt expirée",
+        "body": "{{ label }} : garantie jusqu’au {{ date }} (encore {{ days }} j). Pensez à vérifier l’article."
+      },
+      "draft_ready": {
+        "title": "Document reçu",
+        "body": "{{ label }} : prêt à être transformé en achat."
+      },
+      "household_invited": {
+        "title": "Invitation à un foyer",
+        "body": "{{ name }} vous invite à rejoindre « {{ household }} »."
+      },
+      "household_joined": {
+        "title": "Nouveau membre",
+        "body": "{{ name }} a rejoint « {{ household }} »."
+      }
+    }
+  },
+  "dashboard": {
+    "title": "Accueil",
+    "greeting": "Bonjour {{ name }}",
+    "subtitle": "Ce qui demande votre attention et où en sont vos dépenses.",
+    "error": "Impossible de charger l’accueil. Réessayez dans un instant.",
+    "seeAll": "Tout voir",
+    "empty": {
+      "title": "Bienvenue sur Purch",
+      "body": "Ajoutez un premier achat (ou un abonnement) pour suivre vos cashbacks, remboursements et dépenses."
+    },
+    "kpi": {
+      "thisMonth": "Dépensé ce mois-ci",
+      "vsLastMonth": "vs le mois dernier",
+      "purchasesCount": "{{ count }} achat(s)",
+      "pendingCashback": "Cashback en attente",
+      "awaitingDelivery": "À recevoir",
+      "awaitingDeliveryHint": "Commandés ou payés",
+      "overdueRefunds": "Remboursements en retard",
+      "overdueRefundsHint": "Date attendue dépassée"
+    },
+    "todo": {
+      "title": "À traiter",
+      "none": "Rien à traiter pour le moment.",
+      "overdueRefunds": "Remboursements en retard",
+      "awaitingDelivery": "À recevoir",
+      "pendingCashback": "Cashbacks en attente",
+      "expectedOn": "Attendu le {{ date }}",
+      "returnsClosingSoon": "Retours bientôt impossibles",
+      "warrantiesExpiring": "Garanties qui expirent",
+      "returnBy": "Retour jusqu’au {{ date }}",
+      "warrantyUntil": "Garantie jusqu’au {{ date }}"
+    },
+    "notifications": {
+      "title": "Rappels non lus",
+      "none": "Aucun rappel non lu."
+    },
+    "subscriptions": {
+      "title": "Prochains abonnements",
+      "none": "Aucun abonnement dans les 30 prochains jours."
+    },
+    "recent": {
+      "title": "Derniers achats"
+    },
+    "drafts": "{{ count }} document(s) à transformer en achat"
+  },
+  "import": {
+    "button": "Importer",
+    "title": "Importer des achats",
+    "intro": "Importez vos achats depuis un fichier CSV ou Excel : un export Purch, un tableur personnel ou l’export d’un autre outil. Rien n’est créé avant votre confirmation.",
+    "drop": "Déposez un fichier ici ou cliquez pour le choisir",
+    "reading": "Lecture du fichier…",
+    "formats": "CSV ou XLSX · 5 Mo et 2 000 lignes maximum",
+    "template": "Modèle :",
+    "hint": "Colonnes obligatoires : date d’achat, libellé et prix. Les marques, plateformes, catégories et tags inconnus sont créés automatiquement.",
+    "skipDuplicates": "Ignorer les achats déjà présents",
+    "columns": "Colonnes reconnues",
+    "ignored": "Colonne ignorée",
+    "newReferences": "Seront créés",
+    "missingColumns": "Colonnes obligatoires introuvables :",
+    "moreRows": "… et {{ count }} ligne(s) de plus (incluses dans le total).",
+    "otherFile": "Autre fichier",
+    "another": "Importer un autre fichier",
+    "confirm": "Importer {{ count }} achat(s)",
+    "summary": {
+      "total": "{{ count }} ligne(s)",
+      "valid": "{{ count }} prête(s)",
+      "created": "{{ count }} importée(s)",
+      "errors": "{{ count }} en erreur",
+      "duplicates": "{{ count }} doublon(s)"
+    },
+    "table": {
+      "line": "Ligne",
+      "result": "Résultat"
+    },
+    "row": {
+      "ready": "Prêt",
+      "created": "Importé",
+      "notImported": "Non importé",
+      "duplicate": "Déjà présent (sera importé quand même)",
+      "duplicateSkipped": "Déjà présent : ignoré"
+    },
+    "field": {
+      "purchasedAt": "Date d’achat",
+      "label": "Libellé",
+      "status": "Statut",
+      "brand": "Marque",
+      "platform": "Plateforme",
+      "broker": "Cashbacker",
+      "category": "Catégorie",
+      "tags": "Tags",
+      "paymentMethods": "Moyens de paiement",
+      "currency": "Devise",
+      "price": "Prix",
+      "retailPrice": "Prix retail",
+      "cashback": "Cashback",
+      "cashbackStatus": "Statut cashback",
+      "refunded": "Remboursé",
+      "orderNumber": "N° de commande",
+      "link": "Lien",
+      "note": "Note",
+      "expectedRefundAt": "Remboursement prévu le",
+      "returnDeadline": "Retour possible jusqu’au",
+      "warrantyUntil": "Garantie jusqu’au"
+    },
+    "cell": {
+      "required": "obligatoire",
+      "invalid": "valeur non reconnue",
+      "invalid-date": "date invalide",
+      "invalid-amount": "montant invalide",
+      "negative-amount": "montant négatif"
+    },
+    "errors": {
+      "format": "Format non pris en charge : utilisez un fichier .csv ou .xlsx.",
+      "tooLarge": "Fichier trop volumineux (5 Mo maximum).",
+      "template": "Impossible de télécharger le modèle.",
+      "import-unsupported-format": "Format non pris en charge : utilisez un fichier .csv ou .xlsx.",
+      "import-empty-file": "Le fichier est vide.",
+      "import-too-many-rows": "Trop de lignes (2 000 maximum par import).",
+      "import-not-utf8": "Le CSV n’est pas encodé en UTF-8 : réenregistrez-le en « CSV UTF-8 ».",
+      "import-unreadable-file": "Fichier illisible ou corrompu."
+    }
+  },
+  "documents": {
+    "title": "Documents",
+    "subtitle": "Vos factures et justificatifs, et ceux qui attendent de devenir des achats.",
+    "tabs": {
+      "inbox": "À traiter",
+      "library": "Tous les documents"
+    },
+    "drop": "Déposez une facture, un ticket ou une confirmation de commande",
+    "formats": "PDF ou photo (JPEG, PNG, WebP) · les informations sont lues automatiquement",
+    "fromInvoice": "Depuis une facture",
+    "createPurchase": "Créer l’achat",
+    "viewFile": "Voir le document",
+    "retry": "Relire",
+    "download": "Télécharger",
+    "empty": "Rien à traiter : déposez une facture ci-dessus ou transférez un e-mail de commande.",
+    "aiDisabled": "La lecture automatique n’est pas configurée sur ce serveur : les documents sont gardés et vous remplissez l’achat vous-même.",
+    "discardHeader": "Supprimer le document",
+    "discardConfirm": "Supprimer « {{ file }} » ? Il ne sera pas conservé.",
+    "status": {
+      "processing": "Lecture en cours…",
+      "ready": "Prêt : vérifiez et créez l’achat"
+    },
+    "errors": {
+      "ai-disabled": "Lecture automatique non configurée : remplissez l’achat à partir du document.",
+      "ai-unavailable": "Service de lecture momentanément indisponible : réessayez dans un instant.",
+      "ai-refused": "Le document n’a pas pu être lu automatiquement : remplissez l’achat à la main.",
+      "ai-file-too-large": "Document trop volumineux pour la lecture automatique (PDF 30 Mo, image 5 Mo).",
+      "ai-unsupported-type": "Format non lisible automatiquement : remplissez l’achat à la main.",
+      "ai-no-result": "Aucune information exploitable trouvée dans le document.",
+      "ai-failed": "La lecture automatique a échoué : remplissez l’achat à la main.",
+      "draft-file-missing": "Le fichier de ce document est introuvable.",
+      "unsupportedFile": "Format non pris en charge : PDF, JPEG, PNG, WebP ou GIF."
+    },
+    "inbox": {
+      "title": "Transférer par e-mail",
+      "hint": "Transférez vos e-mails de commande ou de facture à cette adresse personnelle :",
+      "copy": "Copier l’adresse",
+      "copied": "Adresse copiée.",
+      "rotate": "Changer d’adresse",
+      "rotateHeader": "Changer d’adresse",
+      "rotateConfirm": "Une nouvelle adresse sera créée et l’ancienne cessera de fonctionner. Continuer ?",
+      "disabled": "La réception par e-mail n’est pas activée sur ce serveur."
+    },
+    "searchPlaceholder": "Rechercher dans le contenu des documents, un nom de fichier, un achat…",
+    "allTypes": "Tous les types",
+    "libraryEmpty": "Aucun document pour l’instant : ajoutez des factures à vos achats.",
+    "noMatch": "Aucun document ne correspond à cette recherche.",
+    "types": {
+      "invoice": "Facture",
+      "payment_proof": "Preuve de paiement",
+      "cashback_proof": "Preuve de cashback",
+      "other": "Autre"
+    },
+    "text": {
+      "pendingHint": "Texte en cours d’extraction (recherche bientôt disponible)",
+      "notSearchable": "Contenu non indexé : recherche par nom uniquement"
+    },
+    "prefill": {
+      "title": "Pré-rempli à partir de « {{ file }} »",
+      "manualTitle": "Achat à créer depuis « {{ file }} »",
+      "hint": "Informations lues automatiquement : vérifiez-les avant d’enregistrer. Le document sera joint à l’achat."
+    }
+  },
+  "capture": {
+    "title": "Capturer un ticket",
+    "subtitle": "Photographiez un ticket ou une facture : l’achat est pré-rempli, vous n’avez plus qu’à valider.",
+    "offline": "Hors ligne : vos photos sont gardées sur l’appareil et envoyées dès le retour du réseau.",
+    "takePhoto": "Prendre une photo",
+    "pickFile": "Choisir une image ou un PDF",
+    "pending": "{{ count }} capture(s) en attente d’envoi",
+    "retry": "Envoyer",
+    "recent": "À traiter",
+    "allDocuments": "Tous les documents",
+    "empty": "Aucun ticket en attente.",
+    "installHint": "Astuce : installez Purch sur l’écran d’accueil pour capturer en un geste.",
+    "sent": "Ticket envoyé : lecture en cours.",
+    "queued": "Pas de réseau : la photo sera envoyée automatiquement plus tard.",
+    "flushed": "{{ count }} capture(s) en attente envoyée(s)."
+  },
+  "household": {
+    "title": "Foyer",
+    "subtitle": "Suivez les achats de la maison à plusieurs : chacun choisit ce qu’il partage, les autres le voient en lecture seule.",
+    "invitedBy": "{{ name }} vous invite à rejoindre le foyer « {{ household }} ».",
+    "accept": "Rejoindre",
+    "decline": "Refuser",
+    "joined": "Vous avez rejoint « {{ name }} ».",
+    "emptyTitle": "Créez votre foyer",
+    "emptyHint": "Invitez votre conjoint ou votre famille pour voir ensemble les dépenses, factures et garanties de la maison.",
+    "namePlaceholder": "Nom du foyer (ex. Maison)",
+    "create": "Créer",
+    "new": "Nouveau foyer",
+    "shareNew": "Partager mes nouveaux achats",
+    "shareNewHint": "Chaque achat que vous créez est partagé avec ce foyer ; décochez-le au cas par cas dans le formulaire.",
+    "settings": "Foyer",
+    "rename": "Renommer",
+    "leave": "Quitter",
+    "delete": "Supprimer",
+    "leaveHeader": "Quitter le foyer",
+    "leaveConfirm": "Quitter « {{ name }} » ? Vos achats ne seront plus partagés avec ce foyer.",
+    "deleteHeader": "Supprimer le foyer",
+    "deleteConfirm": "Supprimer « {{ name }} » pour tous ses membres ? Les achats eux-mêmes sont conservés.",
+    "errors": {
+      "lastAdmin": "Nommez d’abord un autre administrateur avant de quitter ce foyer.",
+      "inviteeNotFound": "Aucun compte Purch avec cette adresse : la personne doit d’abord s’inscrire.",
+      "inviteSelf": "Vous faites déjà partie de ce foyer.",
+      "alreadyMember": "Cette personne fait déjà partie du foyer.",
+      "alreadyPending": "Une invitation est déjà en attente pour cette personne."
+    },
+    "period": {
+      "month": "Ce mois-ci",
+      "quarter": "3 derniers mois",
+      "year": "12 derniers mois",
+      "all": "Depuis toujours"
+    },
+    "allMembers": "Tous les membres",
+    "searchPlaceholder": "Rechercher un achat partagé…",
+    "spendTitle": "Dépenses par membre",
+    "purchaseCount": "{{ count }} achat(s)",
+    "cashback": "cashback",
+    "refunded": "remboursé",
+    "noSpend": "Aucun achat partagé sur la période.",
+    "noPurchases": "Aucun achat partagé pour l’instant : activez le partage de vos nouveaux achats ou cochez ce foyer dans un achat.",
+    "noMatch": "Aucun achat partagé ne correspond.",
+    "members": "Membres",
+    "you": "vous",
+    "role": {
+      "owner": "Propriétaire",
+      "admin": "Admin",
+      "member": "Membre"
+    },
+    "promote": "Nommer administrateur",
+    "demote": "Retirer le rôle administrateur",
+    "removeMember": "Retirer du foyer",
+    "removeHeader": "Retirer un membre",
+    "removeConfirm": "Retirer {{ name }} du foyer ? Ses achats ne seront plus partagés.",
+    "pending": "Invitations en attente",
+    "expires": "expire le {{ date }}",
+    "cancelInvitation": "Annuler l’invitation",
+    "invite": "Inviter quelqu’un",
+    "invitePlaceholder": "adresse e-mail",
+    "inviteHint": "La personne doit avoir un compte Purch ; elle reçoit une notification.",
+    "invited": "Invitation envoyée à {{ email }}.",
+    "sharedBy": "Partagé par {{ name }}",
+    "readOnly": "Lecture seule",
+    "documents": "Documents",
+    "noDocuments": "Aucun document joint.",
+    "notShared": "Cet achat n’est pas (ou plus) partagé avec ce foyer.",
+    "form": {
+      "title": "Partage avec le foyer",
+      "hint": "Les membres cochés voient cet achat et ses documents, sans pouvoir le modifier."
     }
   }
 }

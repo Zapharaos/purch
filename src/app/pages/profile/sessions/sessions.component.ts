@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -11,6 +10,7 @@ import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
 import { WorldMapComponent } from '@shared/components/world-map/world-map.component';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { countryName, flagUrl } from '@shared/utils/country';
 import { parseUserAgent } from '@shared/utils/user-agent';
 
@@ -25,7 +25,7 @@ interface SessionView {
 
 @Component({
   selector: 'app-profile-sessions',
-  imports: [DatePipe, TranslatePipe, ButtonModule, ProgressSpinner, WorldMapComponent],
+  imports: [LocalDatePipe, TranslatePipe, ButtonModule, ProgressSpinner, WorldMapComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sessions.component.html',
 })

@@ -1,0 +1,73 @@
+<div class="flex flex-col gap-5 max-w-md mx-auto w-full">
+  <header class="flex flex-col gap-1">
+    <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'capture.title' | translate }}</h1>
+    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'capture.subtitle' | translate }}</p>
+  </header>
+
+  @if (!online()) {
+    <p class="text-xs m-0 flex items-center gap-2 rounded-lg px-3 py-2 bg-amber-500/10 text-amber-700 dark:text-amber-400">
+      <i class="pi pi-wifi"></i>{{ 'capture.offline' | translate }}
+    </p>
+  }
+
+  <!-- Camera: the main action, thumb-sized -->
+  <label
+    class="flex flex-col items-center justify-center gap-3 rounded-2xl bg-primary-500 text-white dark:text-surface-950 py-10 cursor-pointer active:scale-[0.98] transition-transform select-none">
+    <i class="pi text-4xl" [class]="sending() ? 'pi-spin pi-spinner' : 'pi-camera'"></i>
+    <span class="text-base font-semibold">{{ 'capture.takePhoto' | translate }}</span>
+    <input type="file" accept="image/*" capture="environment" class="hidden" (change)="onFiles($event)" />
+  </label>
+
+  <label
+    class="flex items-center justify-center gap-2 rounded-xl border border-surface-300 dark:border-surface-700 py-3 text-sm cursor-pointer hover:border-primary-500/60">
+    <i class="pi pi-upload text-surface-500"></i>
+    {{ 'capture.pickFile' | translate }}
+    <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" class="hidden" (change)="onFiles($event)" />
+  </label>
+
+  @if (queue.pending() > 0) {
+    <div class="flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3">
+      <i class="pi pi-cloud-upload text-amber-600 dark:text-amber-400"></i>
+      <span class="text-sm flex-1">{{ 'capture.pending' | translate: { count: queue.pending() } }}</span>
+      <p-button size="small" severity="secondary" [text]="true" icon="pi pi-refresh" [label]="'capture.retry' | translate" [disabled]="!online()" (onClick)="retryQueue()" />
+    </div>
+  }
+
+  @if (!aiEnabled()) {
+    <p class="text-xs text-amber-600 dark:text-amber-400 m-0 flex items-center gap-2">
+      <i class="pi pi-info-circle"></i>{{ 'documents.aiDisabled' | translate }}
+    </p>
+  }
+
+  <section class="flex flex-col gap-2">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-semibold m-0">{{ 'capture.recent' | translate }}</h2>
+      <a routerLink="/app/documents" class="text-xs text-surface-500 hover:text-primary-500">{{ 'capture.allDocuments' | translate }}</a>
+    </div>
+    <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 rounded-xl border border-surface-200 dark:border-surface-800 m-0 p-0 list-none">
+      @for (d of drafts(); track d.id) {
+        <li class="flex items-center gap-3 p-3" [class.bg-primary-500/5]="d.id === lastId()">
+          <span class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center bg-surface-100 dark:bg-surface-800 text-surface-500">
+            <i class="pi" [class]="d.status === 'processing' ? 'pi-spin pi-spinner' : d.mimeType === 'application/pdf' ? 'pi-file-pdf' : 'pi-image'"></i>
+          </span>
+          <div class="flex flex-col min-w-0 flex-1 gap-0.5">
+            <span class="text-sm font-medium truncate">{{ d.suggestion?.label || d.fileName }}</span>
+            <span class="text-xs truncate" [class]="d.status === 'failed' ? 'text-red-600 dark:text-red-400' : 'text-surface-500'">
+              @if (d.suggestion; as s) {
+                @if (s.platform) { {{ s.platform }} · }
+                @if (s.priceCents != null) { {{ s.priceCents | money: s.currency }} · }
+                @if (s.purchasedAt) { {{ s.purchasedAt | localDate }} · }
+              }
+              {{ hint(d) | translate }}
+            </span>
+          </div>
+          <p-button size="small" icon="pi pi-plus" [attr.aria-label]="'documents.createPurchase' | translate" [disabled]="d.status === 'processing'" (onClick)="createPurchase(d)" />
+        </li>
+      } @empty {
+        <li class="py-8 text-center text-sm text-surface-500">{{ 'capture.empty' | translate }}</li>
+      }
+    </ul>
+  </section>
+
+  <p class="text-xs text-surface-400 m-0 text-center">{{ 'capture.installHint' | translate }}</p>
+</div>
