@@ -3,6 +3,7 @@ package app
 import (
 	"log"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -25,23 +26,54 @@ func isProductionEnv() bool {
 	return os.Getenv("APP_ENV") == "prod" || viper.GetString("app.env") == "production"
 }
 
+// credentialKeys are the credentials checked in production. They need not be
+// long random keys, but must be at least minCredentialLength long, which also
+// rules out their development values in config.yaml (all shorter): the
+// superuser is created at startup with its password, and the database is
+// reachable by every container of the stack.
+var credentialKeys = []string{"auth.superuser.password", "postgres.password"}
+
+// minCredentialLength is the minimum length of a production credential.
+const minCredentialLength = 12
+
+// insecureProductionSettings returns the config keys whose value is unsafe in
+// production: a placeholder or short signing secret, or a short credential.
+// The superuser password only matters when the superuser is created at startup.
+func insecureProductionSettings() []string {
+	var keys []string
+	for key, placeholder := range devDefaults {
+		secret := viper.GetString(key)
+		if secret == "" || secret == placeholder || len(secret) < 32 {
+			keys = append(keys, key)
+		}
+	}
+	for _, key := range credentialKeys {
+		if key == "auth.superuser.password" && !viper.GetBool("auth.superuser.create_on_startup") {
+			continue
+		}
+		if len(viper.GetString(key)) < minCredentialLength {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
 // validateSecrets checks that sensitive secrets have been replaced with real values.
 // In production the app fatals on any weak secret; in development it only warns.
 func validateSecrets() {
-	prod := isProductionEnv()
-
+	if isProductionEnv() {
+		if keys := insecureProductionSettings(); len(keys) > 0 {
+			zap.L().Fatal("Insecure secret detected in production mode — please set a strong value via the corresponding PURCH_ environment variable",
+				zap.Strings("config_keys", keys))
+		}
+		return
+	}
 	for key, placeholder := range devDefaults {
 		secret := viper.GetString(key)
-		if prod {
-			if secret == "" || secret == placeholder || len(secret) < 32 {
-				zap.L().Fatal("Insecure secret detected in production mode — please set a strong value via the corresponding PURCH_ environment variable",
-					zap.String("config_key", key))
-			}
-		} else {
-			if secret == "" || secret == placeholder {
-				zap.L().Warn("Using default development secret — INSECURE for production",
-					zap.String("config_key", key))
-			}
+		if secret == "" || secret == placeholder {
+			zap.L().Warn("Using default development secret — INSECURE for production",
+				zap.String("config_key", key))
 		}
 	}
 }

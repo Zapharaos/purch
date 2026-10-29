@@ -69,8 +69,10 @@ go build ./...
 make run        # or: go run .
 ```
 
-Requires Postgres and Redis (see `docker-compose.dev.yml`). Migrations and seeds
+Requires Postgres (see `docker-compose.dev.yml`; Redis is optional). Migrations and seeds
 run on startup when enabled in config.
+
+Production (VPS, Komodo stack, secrets, backups and restore): [deploy/README.md](deploy/README.md).
 
 ## HTTP surface
 

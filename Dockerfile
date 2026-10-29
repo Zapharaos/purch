@@ -32,8 +32,8 @@ WORKDIR /root/
 RUN apk --no-cache add tzdata ca-certificates poppler-utils \
     tesseract-ocr tesseract-ocr-data-fra tesseract-ocr-data-eng
 
-# Create logs directory
-RUN mkdir -p /root/logs
+# Create logs and data directories
+RUN mkdir -p /root/logs /root/data
 
 # Copy the binary from the build stage
 COPY --from=build /app/bin/purch-backend .
@@ -41,8 +41,10 @@ COPY --from=build /app/bin/purch-backend .
 # Copy config files from the build stage
 COPY --from=build /app/config ./config
 
-# Create volume for logs
+# Volumes for logs, and for the attachments (invoices, avatars, logos, drafts)
+# and the optional GeoIP database
 VOLUME /root/logs
+VOLUME /root/data
 
 # Expose the port the app runs on
 EXPOSE 3000
