@@ -6,18 +6,17 @@ import (
 	"strings"
 )
 
-// ClientIP extracts the real client IP from a request, checking common
-// reverse-proxy headers before falling back to RemoteAddr (port stripped).
-// X-Forwarded-For may be comma-separated; only the leftmost (client) IP is used.
+// ClientIP returns the client address of a request, for logs, sessions and the
+// sign-in audit (country, unusual-location alerts).
+//
+// It trusts X-Real-IP, which the reverse proxy in front of the API sets to the
+// address it received the connection from, replacing any value sent by the
+// client (see the frontend Caddyfile). X-Forwarded-For is deliberately ignored:
+// a proxy appends to it, so its leftmost entry is whatever the client chose to
+// send. Without X-Real-IP, the connection's own address (RemoteAddr) is used.
 func ClientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		if i := strings.Index(xff, ","); i >= 0 {
-			return strings.TrimSpace(xff[:i])
-		}
-		return strings.TrimSpace(xff)
-	}
-	if xri := r.Header.Get("X-Real-IP"); xri != "" {
-		return strings.TrimSpace(xri)
+	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
+		return xri
 	}
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		return host

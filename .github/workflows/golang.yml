@@ -1,0 +1,59 @@
+name: Golang
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+  # Also run by the build workflow before publishing an image.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+
+  test:
+    runs-on: ubuntu-latest
+
+    # The repository integration tests (households, MCP) run against this
+    # database through PURCH_TEST_DB_DSN; without it they are skipped.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: purch_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PURCH_TEST_DB_DSN: postgres://postgres:postgres@localhost:5432/purch_test?sslmode=disable
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install dependencies
+        run: go mod download
+
+      - name: Build
+        run: go build -v ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      # -p 1: the packages with integration tests migrate the same database, and
+      # two first-time migrations running at once would conflict.
+      - name: Test
+        run: go test ./... -p 1 -race -shuffle=on -coverprofile coverage.out
