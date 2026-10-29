@@ -1,0 +1,112 @@
+@if (loading()) {
+  <app-form-detail-skeleton [sections]="3" [fields]="4" />
+} @else if (detail(); as d) {
+  @let s = d.summary!;
+  @let p = d.purchase!;
+  <div class="flex flex-col gap-6">
+    <header class="flex flex-col gap-2 min-w-0">
+      <a [routerLink]="['/app/household']" [queryParams]="{ id: householdId() }" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit">
+        <i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
+      </a>
+      <div class="flex items-center gap-3 flex-wrap">
+        <h1 class="text-xl font-semibold tracking-tight m-0">{{ s.label || '—' }}</h1>
+        <p-tag [value]="vocab.label('vocab.status.', s.status)" [severity]="vocab.statusSeverity(s.status)" />
+      </div>
+      <span class="flex items-center gap-2 text-sm text-surface-500">
+        <app-user-avatar [userId]="s.ownerId" [name]="s.ownerName ?? ''" />
+        {{ 'household.sharedBy' | translate: { name: s.ownerName } }}
+        <span class="text-xs px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-800"><i class="pi pi-eye text-[10px] mr-1"></i>{{ 'household.readOnly' | translate }}</span>
+      </span>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3 lg:col-span-2">
+        <h2 class="text-sm font-semibold m-0">{{ 'purchases.detail.overview' | translate }}</h2>
+        <dl class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3 text-sm">
+          <div>
+            <dt class="text-xs text-surface-500">{{ 'purchases.detail.purchasedAt' | translate }}</dt>
+            <dd class="m-0">{{ s.purchasedAt ? (s.purchasedAt | localDate: 'mediumDate') : '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-surface-500">{{ 'purchases.detail.orderNumber' | translate }}</dt>
+            <dd class="m-0">{{ p.orderNumber || '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-surface-500">{{ 'purchases.detail.brand' | translate }}</dt>
+            <dd class="m-0">{{ s.brandName || '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-surface-500">{{ 'purchases.detail.platform' | translate }}</dt>
+            <dd class="m-0">{{ s.platformName || '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-surface-500">{{ 'purchases.detail.category' | translate }}</dt>
+            <dd class="m-0">{{ s.categoryName || '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-surface-500">{{ 'purchases.detail.returnDeadline' | translate }}</dt>
+            <dd class="m-0">{{ s.returnDeadline ? (s.returnDeadline | localDate: 'mediumDate') : '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-surface-500">{{ 'purchases.detail.warrantyUntil' | translate }}</dt>
+            <dd class="m-0">{{ s.warrantyUntil ? (s.warrantyUntil | localDate: 'mediumDate') : '—' }}</dd>
+          </div>
+          @if (p.paymentMethods?.length) {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.paymentMethods' | translate }}</dt>
+              <dd class="m-0">
+                @for (pm of p.paymentMethods; track pm.id; let last = $last) { {{ pm.name }}@if (!last) {, } }
+              </dd>
+            </div>
+          }
+        </dl>
+        @if (p.link) {
+          <a [href]="p.link" target="_blank" rel="noopener" class="text-sm text-primary-500 hover:underline inline-flex items-center gap-1 w-fit">
+            <i class="pi pi-external-link text-xs"></i>{{ 'purchases.detail.link' | translate }}
+          </a>
+        }
+        @if (p.note) {
+          <p class="text-sm text-surface-600 dark:text-surface-300 whitespace-pre-line m-0">{{ p.note }}</p>
+        }
+      </section>
+
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-2">
+        <h2 class="text-sm font-semibold m-0">{{ 'purchases.detail.financials' | translate }}</h2>
+        <div class="flex justify-between text-sm"><span class="text-surface-500">{{ 'purchases.detail.price' | translate }}</span><span class="tabular-nums">{{ p.priceCents ?? 0 | money: p.currency }}</span></div>
+        <div class="flex justify-between text-sm"><span class="text-surface-500">{{ 'purchases.detail.cashback' | translate }}</span><span class="tabular-nums">{{ p.cashbackCents ?? 0 | money: p.currency }}</span></div>
+        <div class="flex justify-between text-sm"><span class="text-surface-500">{{ 'purchases.detail.refunded' | translate }}</span><span class="tabular-nums">{{ p.refundedCents ?? 0 | money: p.currency }}</span></div>
+        <div class="flex justify-between text-sm"><span class="text-surface-500">{{ 'purchases.detail.resaleProceeds' | translate }}</span><span class="tabular-nums">{{ p.resaleProceedsCents ?? 0 | money: p.currency }}</span></div>
+        <div class="flex justify-between text-sm font-semibold border-t border-surface-200 dark:border-surface-800 pt-2"><span>{{ 'purchases.detail.finalCost' | translate }}</span><span class="tabular-nums">{{ p.finalCostCents ?? 0 | money: p.currency }}</span></div>
+      </section>
+    </div>
+
+    @if (p.items?.length) {
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-2">
+        <h2 class="text-sm font-semibold m-0">{{ 'purchases.items.title' | translate }}</h2>
+        @for (it of p.items; track it.id) {
+          <div class="flex justify-between gap-3 text-sm">
+            <span class="truncate">{{ it.quantity }} × {{ it.label }}</span>
+            <span class="tabular-nums shrink-0">{{ (it.unitPriceCents ?? 0) * (it.quantity ?? 1) | money: p.currency }}</span>
+          </div>
+        }
+      </section>
+    }
+
+    <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-2">
+      <h2 class="text-sm font-semibold m-0">{{ 'household.documents' | translate }}</h2>
+      @for (att of d.attachments ?? []; track att.id) {
+        <div class="flex items-center gap-3">
+          <i class="pi text-surface-400" [class]="att.mimeType === 'application/pdf' ? 'pi-file-pdf' : 'pi-image'"></i>
+          <span class="text-sm flex-1 min-w-0 truncate">{{ att.fileName }}</span>
+          <span class="text-xs text-surface-500">{{ 'documents.types.' + att.type | translate }}</span>
+          <p-button size="small" severity="secondary" [text]="true" icon="pi pi-eye" [attr.aria-label]="'documents.viewFile' | translate" (onClick)="view(att)" />
+          <p-button size="small" severity="secondary" [text]="true" icon="pi pi-download" [attr.aria-label]="'documents.download' | translate" (onClick)="download(att)" />
+        </div>
+      } @empty {
+        <p class="text-sm text-surface-500 m-0">{{ 'household.noDocuments' | translate }}</p>
+      }
+    </section>
+  </div>
+} @else {
+  <p class="text-sm text-surface-500">{{ 'household.notShared' | translate }}</p>
+}

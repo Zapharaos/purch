@@ -147,6 +147,14 @@
     "documents": {
       "label": "Documents",
       "keywords": "documents factures justificatifs pdf reçus importer"
+    },
+    "capture": {
+      "label": "Capturer un ticket",
+      "keywords": "photo ticket reçu appareil scanner capturer"
+    },
+    "household": {
+      "label": "Foyer",
+      "keywords": "foyer famille partage membres inviter"
     }
   },
   "nav": {
@@ -167,16 +175,20 @@
       "search": "Recherche",
       "subscriptions": "Abonnements",
       "references": "Références",
-      "dashboard": "Accueil"
+      "dashboard": "Accueil",
+      "capture": "Capturer"
     },
     "dashboard": "Accueil",
     "notifications": "Notifications",
-    "documents": "Documents"
+    "documents": "Documents",
+    "capture": "Capture",
+    "household": "Foyer"
   },
   "toast": {
     "success": "Succès",
     "error": "Erreur",
-    "info": "Information"
+    "info": "Information",
+    "warning": "Attention"
   },
   "validation": {
     "required": "Ce champ est obligatoire.",
@@ -987,6 +999,14 @@
       "draft_ready": {
         "title": "Document reçu",
         "body": "{{ label }} : prêt à être transformé en achat."
+      },
+      "household_invited": {
+        "title": "Invitation à un foyer",
+        "body": "{{ name }} vous invite à rejoindre « {{ household }} »."
+      },
+      "household_joined": {
+        "title": "Nouveau membre",
+        "body": "{{ name }} a rejoint « {{ household }} »."
       }
     }
   },
@@ -1173,6 +1193,95 @@
       "title": "Pré-rempli à partir de « {{ file }} »",
       "manualTitle": "Achat à créer depuis « {{ file }} »",
       "hint": "Informations lues automatiquement : vérifiez-les avant d’enregistrer. Le document sera joint à l’achat."
+    }
+  },
+  "capture": {
+    "title": "Capturer un ticket",
+    "subtitle": "Photographiez un ticket ou une facture : l’achat est pré-rempli, vous n’avez plus qu’à valider.",
+    "offline": "Hors ligne : vos photos sont gardées sur l’appareil et envoyées dès le retour du réseau.",
+    "takePhoto": "Prendre une photo",
+    "pickFile": "Choisir une image ou un PDF",
+    "pending": "{{ count }} capture(s) en attente d’envoi",
+    "retry": "Envoyer",
+    "recent": "À traiter",
+    "allDocuments": "Tous les documents",
+    "empty": "Aucun ticket en attente.",
+    "installHint": "Astuce : installez Purch sur l’écran d’accueil pour capturer en un geste.",
+    "sent": "Ticket envoyé : lecture en cours.",
+    "queued": "Pas de réseau : la photo sera envoyée automatiquement plus tard.",
+    "flushed": "{{ count }} capture(s) en attente envoyée(s)."
+  },
+  "household": {
+    "title": "Foyer",
+    "subtitle": "Suivez les achats de la maison à plusieurs : chacun choisit ce qu’il partage, les autres le voient en lecture seule.",
+    "invitedBy": "{{ name }} vous invite à rejoindre le foyer « {{ household }} ».",
+    "accept": "Rejoindre",
+    "decline": "Refuser",
+    "joined": "Vous avez rejoint « {{ name }} ».",
+    "emptyTitle": "Créez votre foyer",
+    "emptyHint": "Invitez votre conjoint ou votre famille pour voir ensemble les dépenses, factures et garanties de la maison.",
+    "namePlaceholder": "Nom du foyer (ex. Maison)",
+    "create": "Créer",
+    "new": "Nouveau foyer",
+    "shareNew": "Partager mes nouveaux achats",
+    "shareNewHint": "Chaque achat que vous créez est partagé avec ce foyer ; décochez-le au cas par cas dans le formulaire.",
+    "settings": "Foyer",
+    "rename": "Renommer",
+    "leave": "Quitter",
+    "delete": "Supprimer",
+    "leaveHeader": "Quitter le foyer",
+    "leaveConfirm": "Quitter « {{ name }} » ? Vos achats ne seront plus partagés avec ce foyer.",
+    "deleteHeader": "Supprimer le foyer",
+    "deleteConfirm": "Supprimer « {{ name }} » pour tous ses membres ? Les achats eux-mêmes sont conservés.",
+    "errors": {
+      "lastAdmin": "Nommez d’abord un autre administrateur avant de quitter ce foyer.",
+      "inviteeNotFound": "Aucun compte Purch avec cette adresse : la personne doit d’abord s’inscrire.",
+      "inviteSelf": "Vous faites déjà partie de ce foyer.",
+      "alreadyMember": "Cette personne fait déjà partie du foyer.",
+      "alreadyPending": "Une invitation est déjà en attente pour cette personne."
+    },
+    "period": {
+      "month": "Ce mois-ci",
+      "quarter": "3 derniers mois",
+      "year": "12 derniers mois",
+      "all": "Depuis toujours"
+    },
+    "allMembers": "Tous les membres",
+    "searchPlaceholder": "Rechercher un achat partagé…",
+    "spendTitle": "Dépenses par membre",
+    "purchaseCount": "{{ count }} achat(s)",
+    "cashback": "cashback",
+    "refunded": "remboursé",
+    "noSpend": "Aucun achat partagé sur la période.",
+    "noPurchases": "Aucun achat partagé pour l’instant : activez le partage de vos nouveaux achats ou cochez ce foyer dans un achat.",
+    "noMatch": "Aucun achat partagé ne correspond.",
+    "members": "Membres",
+    "you": "vous",
+    "role": {
+      "owner": "Propriétaire",
+      "admin": "Admin",
+      "member": "Membre"
+    },
+    "promote": "Nommer administrateur",
+    "demote": "Retirer le rôle administrateur",
+    "removeMember": "Retirer du foyer",
+    "removeHeader": "Retirer un membre",
+    "removeConfirm": "Retirer {{ name }} du foyer ? Ses achats ne seront plus partagés.",
+    "pending": "Invitations en attente",
+    "expires": "expire le {{ date }}",
+    "cancelInvitation": "Annuler l’invitation",
+    "invite": "Inviter quelqu’un",
+    "invitePlaceholder": "adresse e-mail",
+    "inviteHint": "La personne doit avoir un compte Purch ; elle reçoit une notification.",
+    "invited": "Invitation envoyée à {{ email }}.",
+    "sharedBy": "Partagé par {{ name }}",
+    "readOnly": "Lecture seule",
+    "documents": "Documents",
+    "noDocuments": "Aucun document joint.",
+    "notShared": "Cet achat n’est pas (ou plus) partagé avec ce foyer.",
+    "form": {
+      "title": "Partage avec le foyer",
+      "hint": "Les membres cochés voient cet achat et ses documents, sans pouvoir le modifier."
     }
   }
 }

@@ -1,0 +1,55 @@
+<section class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-3">
+  <h2 class="text-sm font-semibold m-0">{{ 'household.members' | translate }}</h2>
+
+  <ul class="flex flex-col gap-3 m-0 p-0 list-none">
+    @for (m of household().members ?? []; track m.id) {
+      <li class="flex items-center gap-3">
+        <app-user-avatar [userId]="m.userId" [name]="m.userName ?? ''" sizeClass="w-8 h-8 text-xs" />
+        <div class="flex flex-col min-w-0 flex-1">
+          <span class="text-sm truncate">
+            {{ m.userName }}
+            @if (m.userId === me()) { <span class="text-surface-400">({{ 'household.you' | translate }})</span> }
+          </span>
+          <span class="text-xs text-surface-500 truncate">{{ m.userEmail }}</span>
+        </div>
+        @if (m.role !== 'member') {
+          <p-tag [value]="'household.role.' + m.role | translate" [severity]="m.role === 'owner' ? 'success' : 'info'" />
+        }
+        @if (canManage() && m.role !== 'owner' && m.userId !== me()) {
+          <p-button
+            size="small"
+            severity="secondary"
+            [text]="true"
+            [icon]="m.role === 'admin' ? 'pi pi-angle-double-down' : 'pi pi-angle-double-up'"
+            [attr.aria-label]="(m.role === 'admin' ? 'household.demote' : 'household.promote') | translate"            (onClick)="toggleAdmin(m)" />
+          <p-button size="small" severity="danger" [text]="true" icon="pi pi-user-minus" [attr.aria-label]="'household.removeMember' | translate" (onClick)="removeMember(m)" />
+        }
+      </li>
+    }
+  </ul>
+
+  @if (canManage()) {
+    @if (household().pendingInvitations?.length) {
+      <div class="flex flex-col gap-2 border-t border-surface-200 dark:border-surface-800 pt-3">
+        <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'household.pending' | translate }}</span>
+        @for (inv of household().pendingInvitations ?? []; track inv.id) {
+          <div class="flex items-center gap-2 text-sm">
+            <i class="pi pi-clock text-surface-400 text-xs"></i>
+            <span class="flex-1 min-w-0 truncate">{{ inv.invitedUserEmail }}</span>
+            <span class="text-[11px] text-surface-400 whitespace-nowrap">{{ 'household.expires' | translate: { date: (inv.expiresAt | localDate) } }}</span>
+            <p-button size="small" severity="secondary" [text]="true" icon="pi pi-times" [attr.aria-label]="'household.cancelInvitation' | translate" (onClick)="cancelInvitation(inv)" />
+          </div>
+        }
+      </div>
+    }
+
+    <form class="flex flex-col gap-2 border-t border-surface-200 dark:border-surface-800 pt-3" (ngSubmit)="invite()">
+      <label for="invite-email" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'household.invite' | translate }}</label>
+      <div class="flex gap-2">
+        <input id="invite-email" pInputText pSize="small" type="email" name="email" [(ngModel)]="email" [placeholder]="'household.invitePlaceholder' | translate" class="flex-1 min-w-0" />
+        <p-button size="small" type="submit" icon="pi pi-send" [attr.aria-label]="'household.invite' | translate" [disabled]="!email.trim()" />
+      </div>
+      <span class="text-[11px] text-surface-400">{{ 'household.inviteHint' | translate }}</span>
+    </form>
+  }
+</section>

@@ -68,6 +68,8 @@ export class CommandRegistryService {
       nav('purchase-new', 'nav', 'pi pi-plus', '/app/purchases/new'),
       nav('subscriptions', 'nav', 'pi pi-sync', '/app/subscriptions'),
       nav('documents', 'nav', 'pi pi-folder-open', '/app/documents', 'invoice facture pdf receipt'),
+      nav('capture', 'nav', 'pi pi-camera', '/app/capture', 'photo ticket receipt camera scan'),
+      nav('household', 'nav', 'pi pi-users', '/app/household', 'family famille foyer partage share'),
       nav('subscription-new', 'nav', 'pi pi-plus', '/app/subscriptions/new'),
       nav('references', 'nav', 'pi pi-tags', '/app/references'),
       nav('analytics', 'nav', 'pi pi-chart-bar', '/app/analytics'),

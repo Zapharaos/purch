@@ -37,6 +37,13 @@ export const MAIN_GROUPS: readonly NavGroup[] = [
       },
       { path: '/app/documents', icon: 'pi pi-folder-open', labelKey: 'nav.documents' },
       {
+        path: '/app/capture',
+        icon: 'pi pi-camera',
+        labelKey: 'nav.capture',
+        shortLabelKey: 'nav.short.capture',
+      },
+      { path: '/app/household', icon: 'pi pi-users', labelKey: 'nav.household' },
+      {
         path: '/app/references',
         icon: 'pi pi-tags',
         labelKey: 'nav.references',
@@ -63,6 +70,6 @@ export const BOTTOM_NAV: readonly NavItem[] = [
 export const MOBILE_PRIMARY_PATHS: readonly string[] = [
   '/app/dashboard',
   '/app/purchases',
-  '/app/subscriptions',
+  '/app/capture',
   '/app/analytics',
 ];

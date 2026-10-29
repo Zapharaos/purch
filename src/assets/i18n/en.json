@@ -147,6 +147,14 @@
     "documents": {
       "label": "Documents",
       "keywords": "documents invoices receipts pdf proofs import"
+    },
+    "capture": {
+      "label": "Capture a receipt",
+      "keywords": "photo receipt camera scan capture ticket"
+    },
+    "household": {
+      "label": "Household",
+      "keywords": "household family share members invite"
     }
   },
   "nav": {
@@ -167,16 +175,20 @@
       "search": "Search",
       "subscriptions": "Subscriptions",
       "references": "References",
-      "dashboard": "Home"
+      "dashboard": "Home",
+      "capture": "Capture"
     },
     "dashboard": "Home",
     "notifications": "Notifications",
-    "documents": "Documents"
+    "documents": "Documents",
+    "capture": "Capture",
+    "household": "Household"
   },
   "toast": {
     "success": "Success",
     "error": "Error",
-    "info": "Information"
+    "info": "Information",
+    "warning": "Warning"
   },
   "validation": {
     "required": "This field is required.",
@@ -987,6 +999,14 @@
       "draft_ready": {
         "title": "Document received",
         "body": "{{ label }}: ready to become a purchase."
+      },
+      "household_invited": {
+        "title": "Household invitation",
+        "body": "{{ name }} invites you to join “{{ household }}”."
+      },
+      "household_joined": {
+        "title": "New member",
+        "body": "{{ name }} joined “{{ household }}”."
       }
     }
   },
@@ -1173,6 +1193,95 @@
       "title": "Pre-filled from “{{ file }}”",
       "manualTitle": "Purchase to create from “{{ file }}”",
       "hint": "Details read automatically: check them before saving. The document will be attached to the purchase."
+    }
+  },
+  "capture": {
+    "title": "Capture a receipt",
+    "subtitle": "Snap a receipt or an invoice: the purchase is pre-filled, you just confirm it.",
+    "offline": "Offline: your photos are kept on this device and sent as soon as the network is back.",
+    "takePhoto": "Take a photo",
+    "pickFile": "Choose an image or a PDF",
+    "pending": "{{ count }} capture(s) waiting to be sent",
+    "retry": "Send",
+    "recent": "To review",
+    "allDocuments": "All documents",
+    "empty": "No receipt waiting.",
+    "installHint": "Tip: install Purch on your home screen to capture in one tap.",
+    "sent": "Receipt sent: reading it now.",
+    "queued": "No network: the photo will be sent automatically later.",
+    "flushed": "{{ count }} waiting capture(s) sent."
+  },
+  "household": {
+    "title": "Household",
+    "subtitle": "Track the household’s purchases together: everyone chooses what they share, the others see it read-only.",
+    "invitedBy": "{{ name }} invites you to join the household “{{ household }}”.",
+    "accept": "Join",
+    "decline": "Decline",
+    "joined": "You joined “{{ name }}”.",
+    "emptyTitle": "Create your household",
+    "emptyHint": "Invite your partner or family to see the household’s spending, invoices and warranties together.",
+    "namePlaceholder": "Household name (e.g. Home)",
+    "create": "Create",
+    "new": "New household",
+    "shareNew": "Share my new purchases",
+    "shareNewHint": "Every purchase you create is shared with this household; untick it case by case in the form.",
+    "settings": "Household",
+    "rename": "Rename",
+    "leave": "Leave",
+    "delete": "Delete",
+    "leaveHeader": "Leave household",
+    "leaveConfirm": "Leave “{{ name }}”? Your purchases will no longer be shared with it.",
+    "deleteHeader": "Delete household",
+    "deleteConfirm": "Delete “{{ name }}” for all its members? The purchases themselves are kept.",
+    "errors": {
+      "lastAdmin": "Make someone else an admin before leaving this household.",
+      "inviteeNotFound": "No Purch account with this address: the person must sign up first.",
+      "inviteSelf": "You are already in this household.",
+      "alreadyMember": "This person is already in the household.",
+      "alreadyPending": "An invitation is already pending for this person."
+    },
+    "period": {
+      "month": "This month",
+      "quarter": "Last 3 months",
+      "year": "Last 12 months",
+      "all": "All time"
+    },
+    "allMembers": "All members",
+    "searchPlaceholder": "Search shared purchases…",
+    "spendTitle": "Spending per member",
+    "purchaseCount": "{{ count }} purchase(s)",
+    "cashback": "cashback",
+    "refunded": "refunded",
+    "noSpend": "No shared purchase over this period.",
+    "noPurchases": "No shared purchases yet: turn on sharing for your new purchases or tick this household on a purchase.",
+    "noMatch": "No shared purchase matches.",
+    "members": "Members",
+    "you": "you",
+    "role": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member"
+    },
+    "promote": "Make admin",
+    "demote": "Remove admin role",
+    "removeMember": "Remove from household",
+    "removeHeader": "Remove member",
+    "removeConfirm": "Remove {{ name }} from the household? Their purchases will no longer be shared.",
+    "pending": "Pending invitations",
+    "expires": "expires {{ date }}",
+    "cancelInvitation": "Cancel invitation",
+    "invite": "Invite someone",
+    "invitePlaceholder": "e-mail address",
+    "inviteHint": "They need a Purch account; they get a notification.",
+    "invited": "Invitation sent to {{ email }}.",
+    "sharedBy": "Shared by {{ name }}",
+    "readOnly": "Read-only",
+    "documents": "Documents",
+    "noDocuments": "No document attached.",
+    "notShared": "This purchase is not (or no longer) shared with this household.",
+    "form": {
+      "title": "Share with household",
+      "hint": "Ticked households see this purchase and its documents, without being able to edit it."
     }
   }
 }

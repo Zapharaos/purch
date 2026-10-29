@@ -105,6 +105,22 @@ export function notificationView(n: NotificationsNotification, lang: string): No
         params: { label: str('label') || str('subject') || str('fileName') },
         link: ['/app/documents'],
       };
+    case 'household_invited':
+      return {
+        ...base,
+        icon: 'pi pi-users',
+        tone: TONES.info,
+        params: { name: str('invitedBy') || '?', household: str('householdName') },
+        link: ['/app/household'],
+      };
+    case 'household_joined':
+      return {
+        ...base,
+        icon: 'pi pi-user-plus',
+        tone: TONES.info,
+        params: { name: str('memberName') || '?', household: str('householdName') },
+        link: str('householdId') ? ['/app/household'] : null,
+      };
     case 'login_suspicious': {
       const { browser, os } = parseUserAgent(str('userAgent'));
       return {

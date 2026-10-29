@@ -14,6 +14,7 @@ import {
 } from '@core/api';
 import { environment } from '@environments/environment';
 
+import { isApiError } from './api-error';
 import { TokenStorage } from './token-storage.service';
 
 /**
@@ -227,11 +228,19 @@ export class AuthService {
 /**
  * Shared guard helper: hydrate the user from an existing token.
  * Resolves to true on success, false if the token is invalid (and clears it).
+ *
+ * When the server cannot be reached (offline, or the API is down) the token is
+ * kept and the navigation allowed: the installed app must still open — e.g. to
+ * capture a receipt in a shop basement — and the user is hydrated on the next
+ * navigation once the network is back. Only an explicit rejection ends the session.
  */
 export function hydrateFromToken(auth: AuthService): Observable<boolean> {
   return auth.loadMe().pipe(
     map(() => true),
-    catchError(() => {
+    catchError((err: unknown) => {
+      if (isApiError(err) && (err.status === 0 || err.status >= 500)) {
+        return of(true);
+      }
       auth.invalidateSession();
       return of(false);
     }),

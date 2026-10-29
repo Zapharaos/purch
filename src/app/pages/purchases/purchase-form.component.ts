@@ -5,6 +5,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin, map, Observable, of } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { Checkbox } from 'primeng/checkbox';
 import { DatePicker } from 'primeng/datepicker';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
@@ -15,6 +16,7 @@ import {
   DocumentsDraft,
   DocumentsService,
   DocumentsSuggestion,
+  HouseholdsService,
   PurchasesAttachment,
   PurchasesPurchaseInput,
   PurchasesPurchaseItemInput,
@@ -25,7 +27,7 @@ import {
   PurchasesSharedReference,
   ReferencesService,
 } from '@core/api';
-import { ApiError } from '@core/auth';
+import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { unitToCents } from '@shared/money/money';
@@ -53,6 +55,7 @@ interface ResolvedRefs {
     RouterLink,
     TranslatePipe,
     ButtonModule,
+    Checkbox,
     DatePicker,
     InputNumber,
     InputText,
@@ -67,6 +70,8 @@ export class PurchaseFormComponent implements OnInit {
   private readonly api = inject(PurchasesService);
   private readonly refApi = inject(ReferencesService);
   private readonly documentsApi = inject(DocumentsService);
+  private readonly householdsApi = inject(HouseholdsService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -82,6 +87,9 @@ export class PurchaseFormComponent implements OnInit {
   protected readonly fromDraft = signal<DocumentsDraft | null>(null);
 
   protected readonly saving = signal(false);
+
+  /** The user's households and whether this purchase is shared with each (hidden when none). */
+  protected readonly households = signal<{ id: string; name: string; shared: boolean }[]>([]);
 
   // Attachments: existing ones in edit mode; staged (uploaded after save) in create mode.
   protected readonly attachments = signal<PurchasesAttachment[]>([]);
@@ -131,6 +139,7 @@ export class PurchaseFormComponent implements OnInit {
   ngOnInit(): void {
     this.refs.load();
     const id = this.id();
+    this.loadHouseholds(id);
     const draftId = this.draft();
     if (!id && draftId) {
       this.documentsApi.getDraft(draftId).subscribe({
@@ -405,21 +414,68 @@ export class PurchaseFormComponent implements OnInit {
             },
           });
         };
+        // Apply the household sharing choice (create: overrides the auto-share default).
+        const share = (): void => {
+          if (!this.households().length || !p.id) {
+            finish();
+            return;
+          }
+          const householdIds = this.households().filter((h) => h.shared).map((h) => h.id);
+          this.householdsApi.setPurchaseHouseholds(p.id, { householdIds }).subscribe({
+            next: finish,
+            error: (err: ApiError) => {
+              this.error(err);
+              finish();
+            },
+          });
+        };
         // On create, upload any staged documents to the freshly created purchase first.
         if (staged.length && p.id) {
           const purchaseId = p.id;
           forkJoin(staged.map((f) => this.api.uploadAttachment(purchaseId, f))).subscribe({
-            next: finish,
-            error: finish,
+            next: share,
+            error: share,
           });
         } else {
-          finish();
+          share();
         }
       },
       error: (err: ApiError) => {
         this.saving.set(false);
         this.error(err);
       },
+    });
+  }
+
+  protected toggleHousehold(id: string, shared: boolean): void {
+    this.households.update((list) => list.map((h) => (h.id === id ? { ...h, shared } : h)));
+  }
+
+  /**
+   * Edit: the households the purchase is currently shared with. Create: each
+   * household's "share my new purchases" preference, i.e. what saving will do.
+   */
+  private loadHouseholds(purchaseId: string | undefined): void {
+    this.householdsApi.listHouseholds().subscribe({
+      next: (list) => {
+        const me = this.auth.currentUser()?.id;
+        const rows = list.map((h) => ({
+          id: h.id ?? '',
+          name: h.name ?? '',
+          shared: !purchaseId && !!h.members?.find((m) => m.userId === me)?.shareNewPurchases,
+        }));
+        this.households.set(rows);
+        if (purchaseId && rows.length) {
+          this.householdsApi.getPurchaseHouseholds(purchaseId).subscribe({
+            next: (shared) => {
+              const ids = new Set(shared.map((s) => s.id));
+              this.households.update((l) => l.map((h) => ({ ...h, shared: ids.has(h.id) })));
+            },
+            error: () => undefined,
+          });
+        }
+      },
+      error: () => undefined,
     });
   }
 

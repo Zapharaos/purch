@@ -71,6 +71,23 @@ export const routes: Routes = [
           import('@pages/documents/documents-page.component').then((m) => m.DocumentsPageComponent),
       },
       {
+        path: 'app/capture',
+        loadComponent: () =>
+          import('@pages/capture/capture-page.component').then((m) => m.CapturePageComponent),
+      },
+      {
+        path: 'app/household',
+        loadComponent: () =>
+          import('@pages/household/household-page.component').then((m) => m.HouseholdPageComponent),
+      },
+      {
+        path: 'app/household/:householdId/purchases/:purchaseId',
+        loadComponent: () =>
+          import('@pages/household/household-purchase.component').then(
+            (m) => m.HouseholdPurchaseComponent,
+          ),
+      },
+      {
         path: 'app/notifications',
         loadComponent: () =>
           import('@pages/notifications/notifications-page.component').then(
