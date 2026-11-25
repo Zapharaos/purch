@@ -120,6 +120,7 @@ func GetPurchase(w http.ResponseWriter, r *http.Request) {
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -279,6 +280,7 @@ func DeletePurchase(w http.ResponseWriter, r *http.Request) {
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -350,6 +352,7 @@ func getPurchaseBreakdown(w http.ResponseWriter, r *http.Request, dim purchases.
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -379,6 +382,7 @@ func GetPurchaseStatsByMonth(w http.ResponseWriter, r *http.Request) {
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -408,6 +412,7 @@ func GetPurchaseStatsByBroker(w http.ResponseWriter, r *http.Request) {
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -437,6 +442,7 @@ func GetPurchaseStatsByBrand(w http.ResponseWriter, r *http.Request) {
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -466,6 +472,7 @@ func GetPurchaseStatsByPlatform(w http.ResponseWriter, r *http.Request) {
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -495,6 +502,7 @@ func GetPurchaseStatsByCategory(w http.ResponseWriter, r *http.Request) {
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -524,6 +532,7 @@ func GetPurchaseStatsByCashbackStatus(w http.ResponseWriter, r *http.Request) {
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -599,6 +608,7 @@ func getConcentration(w http.ResponseWriter, r *http.Request, dim purchases.Brea
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -630,6 +640,7 @@ func GetPurchaseConcentrationByBroker(w http.ResponseWriter, r *http.Request) {
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -661,6 +672,7 @@ func GetPurchaseConcentrationByBrand(w http.ResponseWriter, r *http.Request) {
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
@@ -716,6 +728,9 @@ func parseListFilter(r *http.Request) (purchases.ListFilter, error) {
 		return f, err
 	}
 	if f.TagIDs, err = parseUUIDList(q.Get("tagIds")); err != nil {
+		return f, err
+	}
+	if f.NotebookIDs, err = parseUUIDList(q.Get("notebookIds")); err != nil {
 		return f, err
 	}
 	if f.BrandID, err = parseOptionalUUID(q.Get("brandId")); err != nil {

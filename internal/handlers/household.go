@@ -729,6 +729,8 @@ func GetHouseholdPurchase(w http.ResponseWriter, r *http.Request) {
 		render.NotFound(w, r, nil)
 		return
 	}
+	// The owner's notebooks are private: never expose them to other members.
+	p.Notebooks = []purchases.NotebookRef{}
 	atts, err := purchases.R().ListAttachments(ownerID, purchaseID)
 	if err != nil {
 		render.Error(w, r, err, "GetHouseholdPurchase.Attachments")

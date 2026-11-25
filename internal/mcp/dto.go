@@ -29,7 +29,9 @@ type purchaseDTO struct {
 	Broker   string   `json:"broker,omitempty"`
 	Category string   `json:"category,omitempty"`
 	Tags     []string `json:"tags"`
-	Currency string   `json:"currency"`
+	// Notebooks names the notebooks the purchase (or one of its items) is filed in.
+	Notebooks []string `json:"notebooks"`
+	Currency  string   `json:"currency"`
 
 	PriceCents          int64 `json:"priceCents"`
 	RetailPriceCents    int64 `json:"retailPriceCents"`
@@ -84,6 +86,7 @@ type purchaseResaleDTO struct {
 	FeesCents        int64  `json:"feesCents"`
 	NetProceedsCents int64  `json:"netProceedsCents"`
 	SoldAt           string `json:"soldAt,omitempty"`
+	Buyer            string `json:"buyer,omitempty"`
 	Note             string `json:"note,omitempty"`
 }
 
@@ -162,6 +165,10 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 	for _, t := range p.Tags {
 		tags = append(tags, t.Name)
 	}
+	notebookNames := make([]string, 0, len(p.Notebooks))
+	for _, nb := range p.Notebooks {
+		notebookNames = append(notebookNames, nb.Name)
+	}
 	paymentMethods := make([]string, 0, len(p.PaymentMethods))
 	for _, pm := range p.PaymentMethods {
 		paymentMethods = append(paymentMethods, pm.Name)
@@ -200,7 +207,7 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 		d := purchaseResaleDTO{
 			ID: rs.ID.String(), AmountCents: rs.AmountCents,
 			CommissionCents: rs.CommissionCents, FeesCents: rs.FeesCents,
-			NetProceedsCents: rs.NetProceedsCents, SoldAt: fmtDate(rs.SoldAt), Note: rs.Note,
+			NetProceedsCents: rs.NetProceedsCents, SoldAt: fmtDate(rs.SoldAt), Buyer: rs.Buyer, Note: rs.Note,
 		}
 		if rs.ItemID != nil {
 			d.ItemID = rs.ItemID.String()
@@ -215,6 +222,7 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 		Broker:              refName(names, p.BrokerID),
 		Category:            refName(names, p.CategoryID),
 		Tags:                tags,
+		Notebooks:           notebookNames,
 		Currency:            p.Currency,
 		PriceCents:          p.PriceCents,
 		RetailPriceCents:    p.RetailPriceCents,

@@ -1,0 +1,421 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/Zapharaos/purch-backend/internal/notebooks"
+	"github.com/google/uuid"
+)
+
+// --- DTOs --------------------------------------------------------------------
+
+type amountsDTO struct {
+	Currency            string `json:"currency"`
+	PriceCents          int64  `json:"priceCents"`
+	CashbackCents       int64  `json:"cashbackCents"`
+	RefundedCents       int64  `json:"refundedCents"`
+	ResaleProceedsCents int64  `json:"resaleProceedsCents"`
+	FinalCostCents      int64  `json:"finalCostCents"`
+	NetCostCents        int64  `json:"netCostCents"`
+}
+
+type totalsDTO struct {
+	EntryCount int          `json:"entryCount"`
+	ByCurrency []amountsDTO `json:"byCurrency"`
+	Base       *amountsDTO  `json:"base,omitempty"`
+}
+
+type notebookSectionDTO struct {
+	ID     string    `json:"id"`
+	Name   string    `json:"name"`
+	Totals totalsDTO `json:"totals"`
+}
+
+type notebookEntryDTO struct {
+	ID          string     `json:"id"`
+	PurchaseID  string     `json:"purchaseId"`
+	ItemID      string     `json:"itemId,omitempty"`
+	Section     string     `json:"section,omitempty"`
+	Label       string     `json:"label"`
+	Purchase    string     `json:"purchase"`
+	PurchasedAt string     `json:"purchasedAt,omitempty"`
+	Quantity    int        `json:"quantity"`
+	Note        string     `json:"note,omitempty"`
+	Status      string     `json:"status"`
+	Amounts     amountsDTO `json:"amounts"`
+}
+
+type notebookDTO struct {
+	ID                   string               `json:"id"`
+	Name                 string               `json:"name"`
+	Description          string               `json:"description,omitempty"`
+	Currency             string               `json:"currency"`
+	BudgetCents          *int64               `json:"budgetCents,omitempty"`
+	BudgetSpentCents     *int64               `json:"budgetSpentCents,omitempty"`
+	BudgetRemainingCents *int64               `json:"budgetRemainingCents,omitempty"`
+	Archived             bool                 `json:"archived"`
+	PurchaseCount        int                  `json:"purchaseCount,omitempty"`
+	Sections             []notebookSectionDTO `json:"sections"`
+	Unsectioned          *totalsDTO           `json:"unsectioned,omitempty"`
+	Entries              []notebookEntryDTO   `json:"entries,omitempty"`
+	Totals               totalsDTO            `json:"totals"`
+	// Current totals the parts still in use (the current build).
+	Current totalsDTO `json:"current"`
+}
+
+func toAmountsDTO(a notebooks.Amounts) amountsDTO {
+	return amountsDTO(a)
+}
+
+func toTotalsDTO(t notebooks.Totals) totalsDTO {
+	out := totalsDTO{EntryCount: t.EntryCount, ByCurrency: make([]amountsDTO, 0, len(t.ByCurrency))}
+	for _, a := range t.ByCurrency {
+		out.ByCurrency = append(out.ByCurrency, toAmountsDTO(a))
+	}
+	if t.Base != nil {
+		b := toAmountsDTO(*t.Base)
+		out.Base = &b
+	}
+	return out
+}
+
+func toNotebookDetailDTO(d notebooks.Detail) notebookDTO {
+	sectionNames := make(map[uuid.UUID]string, len(d.Sections))
+	out := notebookDTO{
+		ID: d.ID.String(), Name: d.Name, Description: d.Description, Currency: d.Currency,
+		BudgetCents: d.BudgetCents, BudgetSpentCents: d.BudgetSpentCents, BudgetRemainingCents: d.BudgetRemainingCents,
+		Archived: d.ArchivedAt != nil, Sections: make([]notebookSectionDTO, 0, len(d.Sections)),
+		Entries: make([]notebookEntryDTO, 0, len(d.Entries)), Totals: toTotalsDTO(d.Totals), Current: toTotalsDTO(d.Current),
+	}
+	for _, s := range d.Sections {
+		sectionNames[s.ID] = s.Name
+		out.Sections = append(out.Sections, notebookSectionDTO{ID: s.ID.String(), Name: s.Name, Totals: toTotalsDTO(s.Totals)})
+	}
+	unsectioned := toTotalsDTO(d.Unsectioned)
+	out.Unsectioned = &unsectioned
+	for _, e := range d.Entries {
+		dto := notebookEntryDTO{
+			ID: e.ID.String(), PurchaseID: e.PurchaseID.String(), Label: e.Label, Purchase: e.PurchaseLabel,
+			PurchasedAt: fmtDate(e.PurchasedAt), Quantity: e.Quantity, Note: e.Note, Status: e.Status, Amounts: toAmountsDTO(e.Amounts),
+		}
+		if e.ItemID != nil {
+			dto.ItemID = e.ItemID.String()
+		}
+		if e.SectionID != nil {
+			dto.Section = sectionNames[*e.SectionID]
+		}
+		out.Entries = append(out.Entries, dto)
+	}
+	return out
+}
+
+func toNotebookSummaryDTO(s notebooks.Summary, sections []notebooks.Section) notebookDTO {
+	out := notebookDTO{
+		ID: s.ID.String(), Name: s.Name, Description: s.Description, Currency: s.Currency,
+		BudgetCents: s.BudgetCents, BudgetSpentCents: s.BudgetSpentCents, BudgetRemainingCents: s.BudgetRemainingCents,
+		Archived: s.ArchivedAt != nil, PurchaseCount: s.PurchaseCount,
+		Sections: make([]notebookSectionDTO, 0, len(sections)), Totals: toTotalsDTO(s.Totals), Current: toTotalsDTO(s.Current),
+	}
+	for _, sec := range sections {
+		out.Sections = append(out.Sections, notebookSectionDTO{ID: sec.ID.String(), Name: sec.Name})
+	}
+	return out
+}
+
+// --- inputs / outputs --------------------------------------------------------
+
+type notebookListOutput struct {
+	Notebooks []notebookDTO `json:"notebooks"`
+}
+
+type notebookRefInput struct {
+	Notebook string `json:"notebook" jsonschema:"The notebook name (case-insensitive) or id"`
+}
+
+type notebookOutput struct {
+	Notebook notebookDTO `json:"notebook"`
+}
+
+type notebookCreateInput struct {
+	Name        string   `json:"name" jsonschema:"Notebook name, e.g. 'My PC build'"`
+	Description string   `json:"description,omitempty" jsonschema:"Optional description"`
+	Currency    string   `json:"currency,omitempty" jsonschema:"ISO 4217 currency of the budget (default EUR)"`
+	BudgetCents *int64   `json:"budgetCents,omitempty" jsonschema:"Optional budget, in cents"`
+	Sections    []string `json:"sections,omitempty" jsonschema:"Section names to create, in order, e.g. CPU, GPU, RAM"`
+}
+
+type notebookAddInput struct {
+	Notebook   string   `json:"notebook" jsonschema:"The notebook name (case-insensitive) or id"`
+	PurchaseID string   `json:"purchaseId" jsonschema:"The purchase id (UUID)"`
+	ItemIDs    []string `json:"itemIds,omitempty" jsonschema:"Item ids of the purchase to file one by one; omit to file the whole purchase"`
+	Section    string   `json:"section,omitempty" jsonschema:"Section name (created in the notebook if new); omit for no section"`
+	Note       string   `json:"note,omitempty" jsonschema:"Optional note on the entry"`
+	Status     string   `json:"status,omitempty" jsonschema:"in_use (default, current build), replaced, sold or lost"`
+}
+
+type notebookEntryInput struct {
+	Notebook string `json:"notebook" jsonschema:"The notebook name (case-insensitive) or id"`
+	EntryID  string `json:"entryId" jsonschema:"The entry id (from notebook_get)"`
+}
+
+type notebookUpdateEntryInput struct {
+	Notebook string  `json:"notebook" jsonschema:"The notebook name (case-insensitive) or id"`
+	EntryID  string  `json:"entryId" jsonschema:"The entry id (from notebook_get)"`
+	Section  *string `json:"section,omitempty" jsonschema:"Target section name (created if new); empty string = no section; omit to keep"`
+	Status   string  `json:"status,omitempty" jsonschema:"in_use (current build), replaced, sold (sold or given away) or lost (broken/thrown away); omit to keep"`
+	Note     *string `json:"note,omitempty" jsonschema:"New note; omit to keep"`
+}
+
+// --- tools -------------------------------------------------------------------
+
+func toolNotebookList(ctx context.Context, _ *mcpsdk.CallToolRequest, _ struct{}) (*mcpsdk.CallToolResult, notebookListOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, notebookListOutput{}, errUnauthenticated
+	}
+	summaries, err := notebooks.LoadSummaries(user.ID)
+	if err != nil {
+		return nil, notebookListOutput{}, toolErr(err, "notebook_list")
+	}
+	out := notebookListOutput{Notebooks: make([]notebookDTO, 0, len(summaries))}
+	for _, s := range summaries {
+		sections, err := notebooks.R().ListSections(user.ID, s.ID)
+		if err != nil {
+			return nil, notebookListOutput{}, toolErr(err, "notebook_list")
+		}
+		out.Notebooks = append(out.Notebooks, toNotebookSummaryDTO(s, sections))
+	}
+	return nil, out, nil
+}
+
+func toolNotebookGet(ctx context.Context, _ *mcpsdk.CallToolRequest, in notebookRefInput) (*mcpsdk.CallToolResult, notebookOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, notebookOutput{}, errUnauthenticated
+	}
+	id, err := resolveNotebook(user.ID, in.Notebook)
+	if err != nil {
+		return nil, notebookOutput{}, err
+	}
+	return notebookDetailOutput(user.ID, id)
+}
+
+func toolNotebookCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in notebookCreateInput) (*mcpsdk.CallToolResult, notebookOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, notebookOutput{}, errUnauthenticated
+	}
+	input := notebooks.Input{Name: in.Name, Description: in.Description, Currency: in.Currency, BudgetCents: in.BudgetCents}
+	input.Normalize()
+	if ok, err := input.IsValid(); !ok {
+		return nil, notebookOutput{}, err
+	}
+	sections := make([]notebooks.SectionInput, 0, len(in.Sections))
+	for _, name := range in.Sections {
+		s := notebooks.SectionInput{Name: name}
+		s.Normalize()
+		if ok, err := s.IsValid(); !ok {
+			return nil, notebookOutput{}, err
+		}
+		sections = append(sections, s)
+	}
+	id, err := notebooks.R().Create(user.ID, input)
+	if err != nil {
+		return nil, notebookOutput{}, toolErr(err, "notebook_create")
+	}
+	for _, s := range sections {
+		if _, err := notebooks.R().CreateSection(user.ID, id, s); err != nil && !errors.Is(err, notebooks.ErrSectionNameTaken) {
+			return nil, notebookOutput{}, toolErr(err, "notebook_create.section")
+		}
+	}
+	return notebookDetailOutput(user.ID, id)
+}
+
+func toolNotebookAddPurchase(ctx context.Context, _ *mcpsdk.CallToolRequest, in notebookAddInput) (*mcpsdk.CallToolResult, notebookOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, notebookOutput{}, errUnauthenticated
+	}
+	id, err := resolveNotebook(user.ID, in.Notebook)
+	if err != nil {
+		return nil, notebookOutput{}, err
+	}
+	purchaseID, err := uuid.Parse(in.PurchaseID)
+	if err != nil {
+		return nil, notebookOutput{}, fmt.Errorf("invalid purchaseId %q", in.PurchaseID)
+	}
+	entry := notebooks.EntryInput{PurchaseID: purchaseID, Note: in.Note, Status: in.Status}
+	for _, raw := range in.ItemIDs {
+		itemID, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, notebookOutput{}, fmt.Errorf("invalid item id %q", raw)
+		}
+		entry.ItemIDs = append(entry.ItemIDs, itemID)
+	}
+	if ok, err := entry.IsValid(); !ok {
+		return nil, notebookOutput{}, err
+	}
+	if entry.SectionID, err = resolveCreateSection(user.ID, id, in.Section); err != nil {
+		return nil, notebookOutput{}, err
+	}
+	if _, err := notebooks.R().AddEntries(user.ID, id, entry); err != nil {
+		return nil, notebookOutput{}, notebookToolErr(err, "notebook_add_purchase")
+	}
+	return notebookDetailOutput(user.ID, id)
+}
+
+func toolNotebookUpdateEntry(ctx context.Context, _ *mcpsdk.CallToolRequest, in notebookUpdateEntryInput) (*mcpsdk.CallToolResult, notebookOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, notebookOutput{}, errUnauthenticated
+	}
+	id, err := resolveNotebook(user.ID, in.Notebook)
+	if err != nil {
+		return nil, notebookOutput{}, err
+	}
+	entryID, err := uuid.Parse(in.EntryID)
+	if err != nil {
+		return nil, notebookOutput{}, fmt.Errorf("invalid entryId %q", in.EntryID)
+	}
+	patch := notebooks.EntryPatch{}
+	if in.Section != nil {
+		sectionID, err := resolveCreateSection(user.ID, id, *in.Section)
+		if err != nil {
+			return nil, notebookOutput{}, err
+		}
+		patch.SectionID.Present, patch.SectionID.Value = true, sectionID
+	}
+	if in.Status != "" {
+		patch.Status.Present, patch.Status.Value = true, in.Status
+	}
+	if in.Note != nil {
+		patch.Note.Present, patch.Note.Value = true, *in.Note
+	}
+	if ok, err := patch.IsValid(); !ok {
+		return nil, notebookOutput{}, err
+	}
+	if err := notebooks.R().UpdateEntry(user.ID, id, entryID, patch); err != nil {
+		return nil, notebookOutput{}, notebookToolErr(err, "notebook_update_entry")
+	}
+	return notebookDetailOutput(user.ID, id)
+}
+
+func toolNotebookRemoveEntry(ctx context.Context, _ *mcpsdk.CallToolRequest, in notebookEntryInput) (*mcpsdk.CallToolResult, notebookOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, notebookOutput{}, errUnauthenticated
+	}
+	id, err := resolveNotebook(user.ID, in.Notebook)
+	if err != nil {
+		return nil, notebookOutput{}, err
+	}
+	entryID, err := uuid.Parse(in.EntryID)
+	if err != nil {
+		return nil, notebookOutput{}, fmt.Errorf("invalid entryId %q", in.EntryID)
+	}
+	if err := notebooks.R().DeleteEntry(user.ID, id, entryID); err != nil {
+		return nil, notebookOutput{}, notebookToolErr(err, "notebook_remove_entry")
+	}
+	return notebookDetailOutput(user.ID, id)
+}
+
+// --- helpers -----------------------------------------------------------------
+
+func notebookDetailOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, notebookOutput, error) {
+	d, found, err := notebooks.LoadDetail(userID, id)
+	if err != nil {
+		return nil, notebookOutput{}, toolErr(err, "notebook_get")
+	}
+	if !found {
+		return nil, notebookOutput{}, errors.New("notebook not found")
+	}
+	return nil, notebookOutput{Notebook: toNotebookDetailDTO(d)}, nil
+}
+
+// notebookToolErr surfaces domain errors as-is (so the agent can self-correct)
+// and masks unexpected ones.
+func notebookToolErr(err error, op string) error {
+	for _, domain := range []error{
+		notebooks.ErrNotFound, notebooks.ErrSectionNotFound, notebooks.ErrEntryNotFound,
+		notebooks.ErrPurchaseNotFound, notebooks.ErrItemInvalid, notebooks.ErrEntryConflict,
+		notebooks.ErrStatusInvalid,
+	} {
+		if errors.Is(err, domain) {
+			return err
+		}
+	}
+	return toolErr(err, op)
+}
+
+// resolveNotebook finds one of the user's notebooks by id or name (case-insensitive).
+func resolveNotebook(userID uuid.UUID, ref string) (uuid.UUID, error) {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return uuid.Nil, errors.New("notebook is required")
+	}
+	list, err := notebooks.R().List(userID)
+	if err != nil {
+		return uuid.Nil, toolErr(err, "resolve_notebook")
+	}
+	id, parseErr := uuid.Parse(ref)
+	for _, nb := range list {
+		if (parseErr == nil && nb.ID == id) || strings.EqualFold(nb.Name, ref) {
+			return nb.ID, nil
+		}
+	}
+	return uuid.Nil, fmt.Errorf("notebook %q not found", ref)
+}
+
+// resolveExistingNotebooks maps notebook names/ids to the ids of the user's
+// notebooks, dropping unknown ones.
+func resolveExistingNotebooks(userID uuid.UUID, refs []string) ([]uuid.UUID, error) {
+	list, err := notebooks.R().List(userID)
+	if err != nil {
+		return nil, toolErr(err, "list_notebooks")
+	}
+	var ids []uuid.UUID
+	for _, ref := range refs {
+		ref = strings.TrimSpace(ref)
+		id, parseErr := uuid.Parse(ref)
+		for _, nb := range list {
+			if (parseErr == nil && nb.ID == id) || strings.EqualFold(nb.Name, ref) {
+				ids = append(ids, nb.ID)
+				break
+			}
+		}
+	}
+	return ids, nil
+}
+
+// resolveCreateSection finds a section of the notebook by name, creating it when
+// new; nil for an empty name.
+func resolveCreateSection(userID, notebookID uuid.UUID, name string) (*uuid.UUID, error) {
+	in := notebooks.SectionInput{Name: name}
+	in.Normalize()
+	if in.Name == "" {
+		return nil, nil
+	}
+	sections, err := notebooks.R().ListSections(userID, notebookID)
+	if err != nil {
+		return nil, toolErr(err, "list_sections")
+	}
+	for _, s := range sections {
+		if strings.EqualFold(s.Name, in.Name) {
+			id := s.ID
+			return &id, nil
+		}
+	}
+	if ok, err := in.IsValid(); !ok {
+		return nil, err
+	}
+	id, err := notebooks.R().CreateSection(userID, notebookID, in)
+	if err != nil {
+		return nil, notebookToolErr(err, "create_section")
+	}
+	return &id, nil
+}

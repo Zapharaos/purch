@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
@@ -60,6 +61,7 @@ func AddResale(w http.ResponseWriter, r *http.Request) {
 		CommissionCents: input.CommissionCents,
 		FeesCents:       input.FeesCents,
 		SoldAt:          input.SoldAt,
+		Buyer:           strings.TrimSpace(input.Buyer),
 		Note:            input.Note,
 	}
 	if resale.SoldAt.IsZero() {

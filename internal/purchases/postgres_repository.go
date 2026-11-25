@@ -13,6 +13,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 	"go.uber.org/zap"
 )
 
@@ -27,6 +28,8 @@ const (
 	adjustmentTable        = "purchase_adjustments"
 	refundTable            = "purchase_refunds"
 	resaleTable            = "purchase_resales"
+	notebookTable          = "notebooks"
+	notebookEntryTable     = "notebook_entries"
 )
 
 var attachmentFields = []string{
@@ -51,7 +54,7 @@ var refundFields = []string{
 
 var resaleFields = []string{
 	"id", "purchase_id", "user_id", "item_id", "amount_cents", "commission_cents",
-	"fees_cents", "sold_at", "note", "position", "created_at",
+	"fees_cents", "sold_at", "buyer", "note", "position", "created_at",
 }
 
 // purchaseFields lists every persisted column, in the order used for both SELECT
@@ -467,20 +470,20 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 		return ErrNotFound
 	}
 
-	// Breakdown is replaced as a unit: when items are present, re-insert items then
-	// adjustments (validation guarantees adjustments are not sent without items),
-	// then recompute the cached price/retail totals.
+	// Items are replaced (kept items updated in place, see setItems). Adjustments
+	// are replaced only when sent (validation guarantees they come with items):
+	// omitted, the existing shipping/tax/discount lines are kept — except those
+	// of removed items, which cascade with them. Then the cached price/retail
+	// totals are recomputed.
 	if patch.Items.Present {
 		itemIDs, err := setItems(tx, id, userID, patch.Items.Value)
 		if err != nil {
 			return err
 		}
-		var adj []PurchaseAdjustmentInput
 		if patch.Adjustments.Present {
-			adj = patch.Adjustments.Value
-		}
-		if err := setAdjustments(tx, id, userID, adj, itemIDs); err != nil {
-			return err
+			if err := setAdjustments(tx, id, userID, patch.Adjustments.Value, itemIDs); err != nil {
+				return err
+			}
 		}
 		if err := recomputeCachedTotals(tx, id); err != nil {
 			return err
@@ -1654,10 +1657,10 @@ func (r *PostgresRepository) CreateResale(resale PurchaseResale) error {
 	}
 
 	if _, err := tx.Exec(
-		`INSERT INTO `+resaleTable+` (id, purchase_id, user_id, item_id, amount_cents, commission_cents, fees_cents, sold_at, note, net_proceeds_base_cents, fx_rate)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+		`INSERT INTO `+resaleTable+` (id, purchase_id, user_id, item_id, amount_cents, commission_cents, fees_cents, sold_at, buyer, note, net_proceeds_base_cents, fx_rate)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
 		resale.ID, resale.PurchaseID, resale.UserID, resale.ItemID,
-		resale.AmountCents, resale.CommissionCents, resale.FeesCents, resale.SoldAt, resale.Note,
+		resale.AmountCents, resale.CommissionCents, resale.FeesCents, resale.SoldAt, resale.Buyer, resale.Note,
 		conv.centsNullable(netProceeds), conv.rateNullable(),
 	); err != nil {
 		return err
@@ -1748,6 +1751,7 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 			Purchase:       list[i],
 			Tags:           []Reference{},
 			PaymentMethods: []SharedReference{},
+			Notebooks:      []NotebookRef{},
 		}
 		ids[i] = list[i].ID
 	}
@@ -1779,8 +1783,15 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 	if err != nil {
 		return nil, err
 	}
+	notebooks, err := r.getNotebookRefs(ids)
+	if err != nil {
+		return nil, err
+	}
 
 	for i := range result {
+		if nb, ok := notebooks[result[i].ID]; ok {
+			result[i].Notebooks = nb
+		}
 		result[i].Items = items[result[i].ID]
 		result[i].Adjustments = adjustments[result[i].ID]
 		result[i].Refunds = refunds[result[i].ID]
@@ -1805,6 +1816,39 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		}
 	}
 	return result, nil
+}
+
+// getNotebookRefs names, per purchase, the notebooks it belongs to (whole or
+// through one of its items). Only the purchase owner's notebooks can link it.
+func (r *PostgresRepository) getNotebookRefs(purchaseIDs []uuid.UUID) (map[uuid.UUID][]NotebookRef, error) {
+	out := make(map[uuid.UUID][]NotebookRef)
+	rows, err := r.conn.Query(
+		`SELECT DISTINCT e.purchase_id, n.id, n.name, n.color
+		 FROM `+notebookEntryTable+` e JOIN `+notebookTable+` n ON n.id = e.notebook_id
+		 WHERE e.purchase_id = ANY($1::uuid[])
+		 ORDER BY n.name`, pq.Array(uuidStrings(purchaseIDs)))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var pid uuid.UUID
+		var ref NotebookRef
+		if err := rows.Scan(&pid, &ref.ID, &ref.Name, &ref.Color); err != nil {
+			return nil, err
+		}
+		out[pid] = append(out[pid], ref)
+	}
+	return out, rows.Err()
+}
+
+// uuidStrings renders ids as strings for pq.Array (cast with ::uuid[] in SQL).
+func uuidStrings(ids []uuid.UUID) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out
 }
 
 // getItems returns the items of the given purchases, grouped by purchase id and
@@ -2078,14 +2122,47 @@ func setSharedLinks(tx *sql.Tx, linkTable, parentCol string, parentID uuid.UUID,
 	return nil
 }
 
-// setItems replaces all items of a purchase and returns the generated ids in the
-// same order as the input, so adjustments can resolve their ItemIndex to an id.
+// setItems replaces the items of a purchase (updating in place the ones whose id
+// is known) and returns their ids in the same order as the input, so adjustments
+// can resolve their ItemIndex to an id.
 func setItems(tx *sql.Tx, purchaseID, userID uuid.UUID, items []PurchaseItemInput) ([]uuid.UUID, error) {
-	if _, err := tx.Exec(`DELETE FROM `+itemTable+` WHERE purchase_id=$1`, purchaseID); err != nil {
+	// Existing items of the purchase: an input carrying one of these ids is updated
+	// in place so that rows referencing it (notebook entries, item-scoped refunds and
+	// resales) survive the edit. Unknown or repeated ids are treated as new items.
+	existing := map[uuid.UUID]bool{}
+	rows, err := tx.Query(`SELECT id FROM `+itemTable+` WHERE purchase_id=$1`, purchaseID)
+	if err != nil {
 		return nil, err
 	}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		existing[id] = false
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
 	ids := make([]uuid.UUID, len(items))
 	for i, it := range items {
+		if it.ID != nil {
+			if used, ok := existing[*it.ID]; ok && !used {
+				existing[*it.ID] = true
+				ids[i] = *it.ID
+				if _, err := tx.Exec(
+					`UPDATE `+itemTable+` SET label=$2, quantity=$3, unit_price_cents=$4, retail_unit_price_cents=$5, position=$6
+					 WHERE id=$1`,
+					*it.ID, it.Label, it.Quantity, it.UnitPriceCents, it.RetailUnitPriceCents, i,
+				); err != nil {
+					return nil, err
+				}
+				continue
+			}
+		}
 		id := uuid.New()
 		ids[i] = id
 		if _, err := tx.Exec(
@@ -2094,6 +2171,17 @@ func setItems(tx *sql.Tx, purchaseID, userID uuid.UUID, items []PurchaseItemInpu
 			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
 			id, purchaseID, userID, it.Label, it.Quantity, it.UnitPriceCents, it.RetailUnitPriceCents, i,
 		); err != nil {
+			return nil, err
+		}
+	}
+
+	// Drop the items no longer in the payload (cascades to their adjustments and
+	// notebook entries; refunds/resales fall back to the whole purchase).
+	for id, kept := range existing {
+		if kept {
+			continue
+		}
+		if _, err := tx.Exec(`DELETE FROM `+itemTable+` WHERE id=$1`, id); err != nil {
 			return nil, err
 		}
 	}

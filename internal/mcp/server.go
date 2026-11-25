@@ -50,7 +50,7 @@ func registerTools(s *mcpsdk.Server) {
 	}, toolPurchaseCreate)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_patch",
-		Description: "Partially update a purchase: only the provided fields change. Reference fields accept a name (created if new); an empty string clears a brand/platform/broker/category; tags replace the whole set (empty array clears). Prices are computed, not patchable directly: to change amounts, send items[] (and adjustments[] in the same call) to replace the whole breakdown.",
+		Description: "Partially update a purchase: only the provided fields change. Reference fields accept a name (created if new); an empty string clears a brand/platform/broker/category; tags replace the whole set (empty array clears). Prices are computed, not patchable directly: to change amounts, send items[] (with each kept item's id, to keep its links); adjustments[] replace all shipping/tax/discount lines when sent in the same call, and are kept when omitted (send [] to clear them).",
 	}, toolPurchasePatch)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "purchase_delete",
@@ -118,7 +118,7 @@ func registerTools(s *mcpsdk.Server) {
 	// Resales (sale events)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "resale_add",
-		Description: "Record a resale on a purchase (optionally scoped to a single item via itemId). amountCents is the gross sale price (> 0); commissionCents and feesCents (>= 0) are deducted to get net proceeds. Resales accumulate; the purchase's resaleProceedsCents is the sum of net proceeds, driving realizedMargin. soldAt defaults to today.",
+		Description: "Record a resale on a purchase (optionally scoped to a single item via itemId). amountCents is the gross sale price (>= 0; 0 for an item given away); commissionCents and feesCents (>= 0) are deducted to get net proceeds; buyer records who bought it or the platform it was sold on. Resales accumulate; the purchase's resaleProceedsCents is the sum of net proceeds, driving realizedMargin. soldAt defaults to today.",
 	}, toolResaleAdd)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "resale_list",
@@ -154,4 +154,30 @@ func registerTools(s *mcpsdk.Server) {
 		Name:        "subscription_generate",
 		Description: "Immediately generate purchases for the subscription's due occurrences (on or before today), advancing its schedule. Returns how many were created.",
 	}, toolSubscriptionGenerate)
+
+	// Notebooks
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "notebook_list",
+		Description: "List the user's notebooks: per-project mini ledgers (e.g. 'My PC build') grouping purchases, each with its sections (the notebook's own labels: CPU, GPU, RAM…), purchase count, totals per currency and budget status. A purchase filed in a notebook also stays in the global purchase list.",
+	}, toolNotebookList)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "notebook_get",
+		Description: "Get one notebook (by name or id) with its entries — whole purchases or single items of a purchase — what each one cost (price, cashback, refunds, resales, final and net cost, in cents), and totals per section and overall, plus current totals for the parts still in use (the current build). Item amounts include their share of order-level shipping/discounts, cashback and refunds.",
+	}, toolNotebookGet)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "notebook_create",
+		Description: "Create a notebook, optionally with a budget (cents) and an ordered list of section names.",
+	}, toolNotebookCreate)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "notebook_add_purchase",
+		Description: "File an existing purchase in a notebook: the whole purchase, or only some of its items (itemIds from purchase_get), optionally under a section (by name, created if new) and with a status (default in_use). A purchase is filed either whole or item by item in a given notebook, never both.",
+	}, toolNotebookAddPurchase)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "notebook_update_entry",
+		Description: "Update a notebook entry: move it to another section (by name, created if new; empty = no section), set its status (in_use = part of the current build, replaced, sold = sold or given away, lost = broken/thrown away) and/or its note. Omitted fields are kept.",
+	}, toolNotebookUpdateEntry)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "notebook_remove_entry",
+		Description: "Remove an entry from a notebook. The purchase itself is untouched.",
+	}, toolNotebookRemoveEntry)
 }

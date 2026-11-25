@@ -14,12 +14,13 @@ import (
 
 type resaleAddInput struct {
 	PurchaseID      string `json:"purchaseId" jsonschema:"The purchase id (UUID) to record the resale on"`
-	AmountCents     int64  `json:"amountCents" jsonschema:"Gross sale price in cents (must be > 0)"`
+	AmountCents     int64  `json:"amountCents" jsonschema:"Gross sale price in cents (>= 0; 0 for an item given away)"`
 	CommissionCents int64  `json:"commissionCents,omitempty" jsonschema:"Marketplace commission in cents (>= 0, default 0)"`
 	FeesCents       int64  `json:"feesCents,omitempty" jsonschema:"Other fees such as shipping, in cents (>= 0, default 0)"`
 	SoldAt          string `json:"soldAt,omitempty" jsonschema:"Sale date, YYYY-MM-DD (default today)"`
 	ItemID          string `json:"itemId,omitempty" jsonschema:"Optional item id (UUID) this resale applies to; omit for a whole-purchase resale"`
-	Note            string `json:"note,omitempty" jsonschema:"Optional note (buyer, platform, …)"`
+	Buyer           string `json:"buyer,omitempty" jsonschema:"Who bought or received the item, or the platform it was sold on"`
+	Note            string `json:"note,omitempty" jsonschema:"Optional note"`
 }
 
 type resaleListInput struct {
@@ -43,7 +44,7 @@ func toResaleDTO(rs purchases.PurchaseResale) purchaseResaleDTO {
 		ID: rs.ID.String(), AmountCents: rs.AmountCents,
 		CommissionCents: rs.CommissionCents, FeesCents: rs.FeesCents,
 		NetProceedsCents: rs.AmountCents - rs.CommissionCents - rs.FeesCents,
-		SoldAt:           fmtDate(rs.SoldAt), Note: rs.Note,
+		SoldAt:           fmtDate(rs.SoldAt), Buyer: rs.Buyer, Note: rs.Note,
 	}
 	if rs.ItemID != nil {
 		d.ItemID = rs.ItemID.String()
@@ -64,10 +65,10 @@ func toolResaleAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleAddI
 	resale := purchases.PurchaseResale{
 		ID: uuid.New(), PurchaseID: purchaseID, UserID: user.ID,
 		AmountCents: in.AmountCents, CommissionCents: in.CommissionCents,
-		FeesCents: in.FeesCents, Note: in.Note,
+		FeesCents: in.FeesCents, Buyer: in.Buyer, Note: in.Note,
 	}
 	if ok, err := (purchases.PurchaseResaleInput{
-		AmountCents: in.AmountCents, CommissionCents: in.CommissionCents, FeesCents: in.FeesCents,
+		AmountCents: in.AmountCents, CommissionCents: in.CommissionCents, FeesCents: in.FeesCents, Buyer: in.Buyer,
 	}).IsValid(); !ok {
 		return nil, resaleOutput{}, err
 	}

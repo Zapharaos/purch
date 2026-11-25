@@ -73,3 +73,21 @@ func TestValidateBreakdown(t *testing.T) {
 		})
 	}
 }
+
+func TestResaleInputValidation(t *testing.T) {
+	cases := []struct {
+		in   PurchaseResaleInput
+		want error
+	}{
+		{PurchaseResaleInput{AmountCents: 0}, nil}, // given away
+		{PurchaseResaleInput{AmountCents: -1}, ErrResaleAmountInvalid},
+		{PurchaseResaleInput{AmountCents: 100, FeesCents: -1}, ErrResaleFeesInvalid},
+		{PurchaseResaleInput{AmountCents: 100, Buyer: string(make([]rune, 121))}, ErrResaleBuyerTooLong},
+		{PurchaseResaleInput{AmountCents: 3249, Buyer: "Cécile"}, nil},
+	}
+	for _, c := range cases {
+		if _, err := c.in.IsValid(); err != c.want {
+			t.Errorf("%+v: got %v, want %v", c.in, err, c.want)
+		}
+	}
+}
