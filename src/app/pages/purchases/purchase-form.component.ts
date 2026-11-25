@@ -488,6 +488,9 @@ export class PurchaseFormComponent implements OnInit {
       .getRawValue()
       .filter((it) => (it['label'] as string)?.trim())
       .map((it) => ({
+        // Existing items keep their id so the links pointing at them (notebook
+        // entries, item refunds/resales) survive the edit.
+        id: (it['id'] as string | null) ?? undefined,
         label: (it['label'] as string).trim(),
         quantity: (it['quantity'] as number | null) ?? undefined,
         unitPriceCents: unitToCents(it['unitPrice'] as number | null),
@@ -595,6 +598,7 @@ export class PurchaseFormComponent implements OnInit {
     for (const it of p.items ?? []) {
       this.items.push(
         new FormGroup({
+          id: new FormControl<string | null>(it.id ?? null),
           label: new FormControl(it.label ?? '', { nonNullable: true }),
           quantity: new FormControl<number | null>(it.quantity ?? 1),
           unitPrice: new FormControl<number | null>(it.unitPriceCents != null ? it.unitPriceCents / 100 : null),

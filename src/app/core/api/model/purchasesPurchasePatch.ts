@@ -22,7 +22,7 @@ export interface PurchasesPurchasePatch {
     currency?: string;
     expectedRefundAt?: string;
     /**
-     * Items/Adjustments replace the whole breakdown as a unit. Adjustments\' ItemIndex references Items in the same payload, so when Adjustments is present Items must be present too (and non-empty).
+     * Items replace the purchase\'s items (an item sent with its id is updated in place). Adjustments, when present, replace all adjustments; their ItemIndex references Items in the same payload, so Items must be present too (and non-empty). Omitted while Items is sent, the existing adjustments are kept (those of removed items go with them); send [] to clear them.
      */
     items?: Array<object>;
     label?: string;

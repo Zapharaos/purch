@@ -155,6 +155,10 @@
     "household": {
       "label": "Foyer",
       "keywords": "foyer famille partage membres inviter"
+    },
+    "notebooks": {
+      "label": "Carnets",
+      "keywords": "carnets projets regroupement pc montage"
     }
   },
   "nav": {
@@ -182,7 +186,8 @@
     "notifications": "Notifications",
     "documents": "Documents",
     "capture": "Capture",
-    "household": "Foyer"
+    "household": "Foyer",
+    "notebooks": "Carnets"
   },
   "toast": {
     "success": "Succès",
@@ -252,7 +257,26 @@
     "subscription-interval-count-invalid": "Nombre d'intervalles invalide.",
     "subscription-interval-unit-invalid": "Unité d'intervalle invalide.",
     "purchase-deadline-before-purchase": "Les dates de retour et de garantie doivent être postérieures à la date d’achat.",
-    "import-failed": "La création a échoué."
+    "import-failed": "La création a échoué.",
+    "notebook-not-found": "Carnet introuvable.",
+    "notebook-name-required": "Le nom est obligatoire.",
+    "notebook-name-too-long": "Le nom est trop long (80 caractères max).",
+    "notebook-description-too-long": "La description est trop longue.",
+    "notebook-color-invalid": "Couleur invalide.",
+    "notebook-icon-invalid": "Icône invalide.",
+    "notebook-currency-invalid": "Devise invalide.",
+    "notebook-budget-negative": "Le budget ne peut pas être négatif.",
+    "notebook-section-not-found": "Section introuvable.",
+    "notebook-section-name-taken": "Une section de ce carnet porte déjà ce nom.",
+    "notebook-section-order-invalid": "Ordre des sections invalide.",
+    "notebook-entry-not-found": "Entrée introuvable.",
+    "notebook-purchase-not-found": "Achat introuvable.",
+    "notebook-purchase-required": "Choisissez un achat.",
+    "notebook-item-invalid": "Cet article n’appartient pas à l’achat.",
+    "notebook-entry-conflict": "Cet achat (ou cet article) est déjà rangé dans ce carnet.",
+    "notebook-note-too-long": "La note est trop longue (500 caractères max).",
+    "purchase-resale-buyer-too-long": "L’acheteur est trop long (120 caractères max).",
+    "notebook-entry-status-invalid": "État invalide."
   },
   "auth": {
     "login": {
@@ -741,7 +765,9 @@
       "added": "Revente enregistrée.",
       "deleted": "Revente supprimée.",
       "deleteConfirm": "Supprimer cette revente ?",
-      "deleteConfirmHeader": "Supprimer la revente"
+      "deleteConfirmHeader": "Supprimer la revente",
+      "buyer": "Vendu à / plateforme",
+      "gift": "Donné"
     },
     "attachments": {
       "title": "Pièces jointes",
@@ -1282,6 +1308,114 @@
     "form": {
       "title": "Partage avec le foyer",
       "hint": "Les membres cochés voient cet achat et ses documents, sans pouvoir le modifier."
+    }
+  },
+  "notebooks": {
+    "title": "Carnets",
+    "subtitle": "Regroupez les achats d’un même projet (un PC monté soi-même, un vélo, des travaux…) et suivez ce qu’il vous coûte.",
+    "create": "Nouveau carnet",
+    "created": "Carnet créé",
+    "updated": "Carnet mis à jour",
+    "deleted": "Carnet supprimé",
+    "empty": "Aucun carnet pour l’instant. Créez-en un pour un projet, puis rangez-y des achats entiers ou seulement certains articles, par section (CPU, GPU, RAM…). Les achats restent visibles dans la liste globale.",
+    "noEntries": "Aucun achat dans ce carnet.",
+    "archived": "Archivé",
+    "archivedCount": "Archivés ({{count}})",
+    "purchaseCount": "{{count}} achat(s)",
+    "sectionCount": "{{count}} section(s)",
+    "addPurchase": "Ajouter un achat",
+    "section": "Section",
+    "noSection": "Sans section",
+    "filter": "Carnets",
+    "deleteConfirmHeader": "Supprimer le carnet",
+    "deleteConfirm": "Supprimer ce carnet, ses sections et ses entrées ? Les achats eux-mêmes ne sont pas supprimés.",
+    "totals": {
+      "finalCost": "Coût réel",
+      "price": "Payé",
+      "savings": "Cashback et remboursements",
+      "netCost": "Coût net (après reventes)",
+      "resales": "Reventes",
+      "current": "Config actuelle · {{count}} pièce(s)",
+      "savingsShort": "dont {{amount}} de cashback et remboursements"
+    },
+    "budget": {
+      "label": "Budget",
+      "ofBudget": "{{percent}} % d’un budget de {{budget}}",
+      "remaining": "Reste sur un budget de {{budget}}"
+    },
+    "form": {
+      "createTitle": "Nouveau carnet",
+      "editTitle": "Modifier le carnet",
+      "namePlaceholder": "ex. Mon PC",
+      "description": "Description",
+      "budget": "Budget",
+      "archived": "Archiver ce carnet"
+    },
+    "sections": {
+      "add": "Ajouter une section",
+      "newPlaceholder": "Nouvelle section (ex. GPU)",
+      "empty": "Aucun achat dans cette section.",
+      "deleted": "Section supprimée",
+      "deleteConfirmHeader": "Supprimer la section",
+      "deleteConfirm": "Supprimer cette section ? Ses achats restent dans le carnet, sans section.",
+      "moveUp": "Monter",
+      "moveDown": "Descendre"
+    },
+    "entries": {
+      "removed": "Retiré du carnet",
+      "removeConfirmHeader": "Retirer du carnet",
+      "removeConfirm": "Retirer cette entrée du carnet ? L’achat lui-même n’est pas modifié.",
+      "sold": "vendu le {{date}} : {{amount}}"
+    },
+    "file": {
+      "title": "Ranger dans un carnet",
+      "notebook": "Carnet",
+      "chooseNotebook": "Choisir un carnet",
+      "noNotebook": "Aucun carnet actif : créez-en un depuis la page Carnets.",
+      "purchase": "Achat",
+      "searchPurchase": "Rechercher un achat…",
+      "changePurchase": "Changer",
+      "what": "Quoi ranger",
+      "whole": "L’achat entier",
+      "items": "Certains articles",
+      "alreadyFiled": "Déjà rangé",
+      "alreadyWhole": "Cet achat est déjà rangé en entier dans ce carnet.",
+      "alreadyItems": "Des articles de cet achat sont déjà rangés dans ce carnet : choisissez « Certains articles ».",
+      "submit": "Ranger",
+      "done": "Rangé dans « {{name}} »"
+    },
+    "purchase": {
+      "title": "Carnets",
+      "add": "Ranger dans un carnet",
+      "empty": "Cet achat n’est rangé dans aucun carnet.",
+      "item": "article"
+    },
+    "status": {
+      "in_use": "En service",
+      "replaced": "Remplacé",
+      "sold": "Vendu / donné",
+      "lost": "Perdu / HS"
+    },
+    "filters": {
+      "all": "Tout",
+      "current": "Config actuelle",
+      "history": "Historique"
+    },
+    "view": {
+      "sections": "Sections",
+      "table": "Tableau"
+    },
+    "table": {
+      "date": "Date",
+      "platform": "Plateforme",
+      "brand": "Marque",
+      "product": "Produit",
+      "status": "État",
+      "price": "Prix",
+      "sale": "Vente",
+      "salePrice": "Prix vente",
+      "net": "Net",
+      "link": "Ouvrir le lien"
     }
   }
 }

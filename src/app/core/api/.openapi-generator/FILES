@@ -12,6 +12,7 @@ api/dashboard.service.ts
 api/documents.service.ts
 api/households.service.ts
 api/mCP.service.ts
+api/notebooks.service.ts
 api/notifications.service.ts
 api/permission.service.ts
 api/purchases.service.ts
@@ -70,6 +71,19 @@ model/householdSharedPurchase.ts
 model/householdSummary.ts
 model/mcptokensMCPToken.ts
 model/models.ts
+model/notebooksAmounts.ts
+model/notebooksDetail.ts
+model/notebooksEntryDetail.ts
+model/notebooksEntryInput.ts
+model/notebooksEntryPatch.ts
+model/notebooksEntryResale.ts
+model/notebooksInput.ts
+model/notebooksPurchaseEntry.ts
+model/notebooksSectionDetail.ts
+model/notebooksSectionInput.ts
+model/notebooksSectionOrder.ts
+model/notebooksSummary.ts
+model/notebooksTotals.ts
 model/notificationsListResult.ts
 model/notificationsNotification.ts
 model/permissionsPermission.ts
@@ -88,6 +102,7 @@ model/purchasesConcentrationCurrency.ts
 model/purchasesConcentrationSlice.ts
 model/purchasesCurrencyStats.ts
 model/purchasesListResult.ts
+model/purchasesNotebookRef.ts
 model/purchasesPurchaseAdjustment.ts
 model/purchasesPurchaseAdjustmentInput.ts
 model/purchasesPurchaseInput.ts

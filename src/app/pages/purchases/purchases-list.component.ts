@@ -27,6 +27,8 @@ import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-ske
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceStore } from '@shared/references/reference-store.service';
+import { NotebookStore } from '@shared/notebooks/notebook-store.service';
+import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { downloadResponse } from '@shared/utils/download';
 import { toCalendarDate, today } from '@shared/utils/calendar-date';
@@ -70,6 +72,8 @@ export class PurchasesListComponent implements OnInit {
   private readonly language = inject(LanguageService);
   protected readonly vocab = inject(VocabService);
   protected readonly refs = inject(ReferenceStore);
+  protected readonly notebookStore = inject(NotebookStore);
+  protected readonly notebookDefaultColor = NOTEBOOK_DEFAULT_COLOR;
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly purchases = signal<PurchasesPurchaseWithRelations[]>([]);
@@ -85,6 +89,7 @@ export class PurchasesListComponent implements OnInit {
   protected cashbackStatusFilter: string[] = [];
   protected categoryFilter: string[] = [];
   protected tagFilter: string[] = [];
+  protected notebookFilter: string[] = [];
   protected brandFilter: string | null = null;
   protected platformFilter: string | null = null;
   protected brokerFilter: string | null = null;
@@ -126,14 +131,18 @@ export class PurchasesListComponent implements OnInit {
   readonly refundOverdueParam = input<string>(undefined, { alias: 'refundOverdue' });
   readonly warrantyActiveParam = input<string>(undefined, { alias: 'warrantyActive' });
   readonly returnOpenParam = input<string>(undefined, { alias: 'returnOpen' });
+  /** `?notebook=<id>`: purchases filed in that notebook. */
+  readonly notebookParam = input<string>(undefined, { alias: 'notebook' });
   /** `?sort=field:dir`, one of the sortOptions values. */
   readonly sortParam = input<string>(undefined, { alias: 'sort' });
 
   ngOnInit(): void {
     this.refs.load();
+    this.notebookStore.load();
     const split = (v?: string) => (v ? v.split(',').filter(Boolean) : []);
     this.statusFilter = split(this.status());
     this.cashbackStatusFilter = split(this.cashbackStatus());
+    this.notebookFilter = split(this.notebookParam());
     this.refundOverdue = this.refundOverdueParam() === 'true';
     this.warrantyActive = this.warrantyActiveParam() === 'true';
     this.returnOpen = this.returnOpenParam() === 'true';
@@ -157,6 +166,7 @@ export class PurchasesListComponent implements OnInit {
     this.cashbackStatusFilter = [];
     this.categoryFilter = [];
     this.tagFilter = [];
+    this.notebookFilter = [];
     this.brandFilter = null;
     this.platformFilter = null;
     this.brokerFilter = null;
@@ -215,6 +225,7 @@ export class PurchasesListComponent implements OnInit {
     return (
       this.categoryFilter.length +
       this.tagFilter.length +
+      this.notebookFilter.length +
       (this.brandFilter ? 1 : 0) +
       (this.platformFilter ? 1 : 0) +
       (this.brokerFilter ? 1 : 0) +
@@ -246,6 +257,7 @@ export class PurchasesListComponent implements OnInit {
       cashbackStatus: this.cashbackStatusFilter,
       categoryIds: this.categoryFilter,
       tagIds: this.tagFilter,
+      notebookIds: this.notebookFilter,
       brandId: this.brandFilter ?? undefined,
       platformId: this.platformFilter ?? undefined,
       brokerId: this.brokerFilter ?? undefined,

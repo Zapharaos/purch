@@ -11,6 +11,10 @@
 
 export interface PurchasesPurchaseResale { 
     amountCents?: number;
+    /**
+     * Buyer is who bought (or received) the item, or the platform it was sold on.
+     */
+    buyer?: string;
     commissionCents?: number;
     createdAt?: string;
     feesCents?: number;

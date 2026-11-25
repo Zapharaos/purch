@@ -10,6 +10,7 @@
 
 
 export interface PurchasesPurchaseItemInput { 
+    id?: string;
     label?: string;
     quantity?: number;
     retailUnitPriceCents?: number;

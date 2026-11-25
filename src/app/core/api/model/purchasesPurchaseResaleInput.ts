@@ -11,6 +11,7 @@
 
 export interface PurchasesPurchaseResaleInput { 
     amountCents?: number;
+    buyer?: string;
     commissionCents?: number;
     feesCents?: number;
     itemId?: string;
