@@ -13,6 +13,7 @@ import { PurchasesReference } from './purchasesReference';
 import { PurchasesPurchaseAdjustment } from './purchasesPurchaseAdjustment';
 import { PurchasesPurchaseItem } from './purchasesPurchaseItem';
 import { PurchasesPurchaseRefund } from './purchasesPurchaseRefund';
+import { PurchasesNotebookRef } from './purchasesNotebookRef';
 
 
 export interface PurchasesPurchaseWithRelations { 
@@ -39,6 +40,10 @@ export interface PurchasesPurchaseWithRelations {
     link?: string;
     marginCents?: number;
     note?: string;
+    /**
+     * Notebooks names the owner\'s notebooks this purchase belongs to (whole or through one of its items).
+     */
+    notebooks?: Array<PurchasesNotebookRef>;
     orderNumber?: string;
     paymentMethods?: Array<PurchasesSharedReference>;
     platformId?: string;

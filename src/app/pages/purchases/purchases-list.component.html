@@ -135,6 +135,10 @@
         <p-multiselect size="small" appendTo="body" [options]="refs.tags()" optionLabel="name" optionValue="id" [(ngModel)]="tagFilter" (ngModelChange)="applyFilters()" [placeholder]="'common.all' | translate" styleClass="w-full" />
       </div>
       <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.filter' | translate }}</label>
+        <p-multiselect size="small" appendTo="body" [options]="notebookStore.notebooks()" optionLabel="name" optionValue="id" [(ngModel)]="notebookFilter" (ngModelChange)="applyFilters()" [placeholder]="'common.all' | translate" styleClass="w-full" />
+      </div>
+      <div class="flex flex-col gap-1.5">
         <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.brand' | translate }}</label>
         <p-select size="small" appendTo="body" [options]="refs.brands()" optionLabel="name" optionValue="id" [(ngModel)]="brandFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full">
           <ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="brand" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
@@ -218,7 +222,18 @@
         </ng-template>
         <ng-template pTemplate="body" let-p>
           <tr class="cursor-pointer" (click)="open(p)">
-            <td class="font-medium">{{ p.label || '—' }}</td>
+            <td>
+              <div class="font-medium">{{ p.label || '—' }}</div>
+              @if (p.notebooks?.length) {
+                <div class="flex flex-wrap gap-1 mt-1">
+                  @for (nb of p.notebooks; track nb.id) {
+                    <span class="inline-flex items-center gap-1 px-1.5 py-px rounded-full text-[11px] border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-300">
+                      <i class="pi pi-book text-[9px]" [style.color]="nb.color || notebookDefaultColor"></i>{{ nb.name }}
+                    </span>
+                  }
+                </div>
+              }
+            </td>
             <td class="text-surface-500">{{ p.purchasedAt | localDate: 'mediumDate' }}</td>
             <td>
               <p-tag [value]="vocab.label('vocab.status.', p.status)" [severity]="vocab.statusSeverity(p.status)" />

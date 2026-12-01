@@ -23,6 +23,8 @@ import { HandlersSharedReferenceNameInput } from '../model/handlersSharedReferen
 // @ts-ignore
 import { HouseholdRef } from '../model/householdRef';
 // @ts-ignore
+import { NotebooksPurchaseEntry } from '../model/notebooksPurchaseEntry';
+// @ts-ignore
 import { PurchaseimportResult } from '../model/purchaseimportResult';
 // @ts-ignore
 import { PurchasesAttachment } from '../model/purchasesAttachment';
@@ -744,6 +746,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -759,10 +762,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public exportPurchases(format?: string, mode?: string, lang?: string, sep?: string, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
-    public exportPurchases(format?: string, mode?: string, lang?: string, sep?: string, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
-    public exportPurchases(format?: string, mode?: string, lang?: string, sep?: string, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
-    public exportPurchases(format?: string, mode?: string, lang?: string, sep?: string, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public exportPurchases(format?: string, mode?: string, lang?: string, sep?: string, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
+    public exportPurchases(format?: string, mode?: string, lang?: string, sep?: string, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
+    public exportPurchases(format?: string, mode?: string, lang?: string, sep?: string, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
+    public exportPurchases(format?: string, mode?: string, lang?: string, sep?: string, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, sortBy?: string, sortDir?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'text/csv' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -833,6 +836,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -1040,6 +1052,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -1053,10 +1066,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
-    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
-    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
-    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
+    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
+    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
+    public getPurchaseConcentrationByBrand(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -1100,6 +1113,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -1239,6 +1261,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -1252,10 +1275,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
-    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
-    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
-    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
+    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
+    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
+    public getPurchaseConcentrationByBroker(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -1299,6 +1322,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -1438,6 +1470,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -1451,10 +1484,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
-    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
-    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
-    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesConcentration>;
+    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesConcentration>>;
+    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesConcentration>>;
+    public getPurchaseConcentrationByCategory(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -1498,6 +1531,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -1757,6 +1799,66 @@ export class PurchasesService extends BaseService {
     }
 
     /**
+     * List where one of your purchases is filed
+     * The notebook entries of the purchase (whole or per item), with notebook and section names.
+     * @endpoint get /api/v1/user/purchases/{id}/notebooks
+     * @param id purchase id
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getPurchaseNotebooks(id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<NotebooksPurchaseEntry>>;
+    public getPurchaseNotebooks(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<NotebooksPurchaseEntry>>>;
+    public getPurchaseNotebooks(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<NotebooksPurchaseEntry>>>;
+    public getPurchaseNotebooks(id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling getPurchaseNotebooks.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/purchases/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/notebooks`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<NotebooksPurchaseEntry>>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * Aggregated purchase statistics
      * Returns financial totals (spent, cashback, refunded, margin…) over the filtered set. Accepts the same filters as the list endpoint (pagination/sort ignored).
      * @endpoint get /api/v1/user/purchases/stats
@@ -1764,6 +1866,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -1777,10 +1880,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStats(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesStats>;
-    public getPurchaseStats(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesStats>>;
-    public getPurchaseStats(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesStats>>;
-    public getPurchaseStats(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStats(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesStats>;
+    public getPurchaseStats(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesStats>>;
+    public getPurchaseStats(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesStats>>;
+    public getPurchaseStats(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -1815,6 +1918,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -1953,6 +2065,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -1966,10 +2079,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByBrand(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -2004,6 +2117,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -2142,6 +2264,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -2155,10 +2278,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByBroker(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -2193,6 +2316,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -2331,6 +2463,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -2344,10 +2477,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByCashbackStatus(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -2382,6 +2515,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -2520,6 +2662,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -2533,10 +2676,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByCategory(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -2571,6 +2714,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -2709,6 +2861,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -2722,10 +2875,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByMonth(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -2760,6 +2913,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -2898,6 +3060,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -2911,10 +3074,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsByPlatform(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -2949,6 +3112,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -3087,6 +3259,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -3100,10 +3273,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
-    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
-    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
-    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesBreakdown>;
+    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesBreakdown>>;
+    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesBreakdown>>;
+    public getPurchaseStatsHistogram(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -3138,6 +3311,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );
@@ -3325,7 +3507,7 @@ export class PurchasesService extends BaseService {
      * Import purchases from a spreadsheet
      * Imports purchases from a CSV or XLSX file (multipart field \&quot;file\&quot;, max 5 MB / 2000 rows). Columns are matched by field key or by the export\&#39;s localized labels (an export can be re-imported as is); purchasedAt, label and price are required. Brand / platform / broker / payment-method names are found or created in the shared catalog, category / tag names in your references. With dryRun&#x3D;true nothing is created: the response previews every row (parsed values, errors, duplicates) and the references that would be created. Rows matching an existing purchase (same order number, or same label + date + price) are skipped unless skipDuplicates&#x3D;false.
      * @endpoint post /api/v1/user/purchases/import
-     * @param file logo file (svg/png/jpeg/gif)
+     * @param file CSV or XLSX file
      * @param dryRun preview only, create nothing (default false)
      * @param skipDuplicates skip rows that look like existing purchases (default true)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -3495,6 +3677,7 @@ export class PurchasesService extends BaseService {
      * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
      * @param categoryIds comma-separated category reference ids
      * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
      * @param brandId brand reference id
      * @param platformId platform reference id
      * @param brokerId broker reference id
@@ -3517,10 +3700,10 @@ export class PurchasesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesListResult>;
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesListResult>>;
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesListResult>>;
-    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesListResult>;
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesListResult>>;
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesListResult>>;
+    public listPurchases(status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, refundOverdue?: boolean, returnDeadlineFrom?: string, returnDeadlineTo?: string, warrantyUntilFrom?: string, warrantyUntilTo?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -3555,6 +3738,15 @@ export class PurchasesService extends BaseService {
             localVarQueryParameters,
             'tagIds',
             <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
             QueryParamStyle.Form,
             false,
         );

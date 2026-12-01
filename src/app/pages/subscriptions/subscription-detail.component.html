@@ -122,6 +122,34 @@
       </ol>
     </section>
 
+    <!-- Notebooks -->
+    <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold m-0">{{ 'notebooks.subscriptionPage.title' | translate }}</h2>
+        <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-book" [label]="'notebooks.subscriptionPage.add' | translate" (onClick)="showFileDialog.set(true)" />
+      </div>
+      @if (notebookEntries().length) {
+        <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+          @for (e of notebookEntries(); track e.id) {
+            <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
+              <a [routerLink]="['/app/notebooks', e.notebookId]" class="inline-flex items-center gap-2 min-w-0 hover:text-primary-500">
+                <span class="w-2 h-2 rounded-full shrink-0" [style.background]="e.notebookColor || notebookDefaultColor"></span>
+                <span class="font-medium truncate">{{ e.notebookName }}</span>
+                @if (e.sectionName) {
+                  <span class="text-surface-400 truncate">› {{ e.sectionName }}</span>
+                }
+              </a>
+              <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="removeFromNotebook(e)" [attr.aria-label]="'common.remove' | translate">
+                <i class="pi pi-times"></i>
+              </button>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="text-sm text-surface-500 m-0">{{ 'notebooks.subscriptionPage.none' | translate }}</p>
+      }
+    </section>
+
     <!-- Linked purchases -->
     <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
       <h2 class="text-sm font-semibold m-0">{{ 'subscriptions.detail.purchases' | translate }}</h2>
@@ -303,3 +331,5 @@
     <p-button size="small" severity="danger" icon="pi pi-trash" [label]="'common.delete' | translate" [disabled]="previewing()" (onClick)="confirmDeleteVersion()" />
   </ng-template>
 </p-dialog>
+
+<app-notebook-file-dialog [(visible)]="showFileDialog" [subscriptionId]="id()" (filed)="loadNotebookEntries()" />

@@ -10,6 +10,8 @@ export interface PurchaseQuery {
   cashbackStatus?: string[];
   categoryIds?: string[];
   tagIds?: string[];
+  /** Purchases filed (whole or by item) in any of these notebooks. */
+  notebookIds?: string[];
   brandId?: string;
   platformId?: string;
   brokerId?: string;
@@ -33,13 +35,14 @@ export interface PurchaseQuery {
 
 const csv = (a?: string[]): string | undefined => (a && a.length ? a.join(',') : undefined);
 
-/** The 13 filter arguments shared by the list, stats and export endpoints. */
+/** The 14 filter arguments shared by the list, stats and export endpoints. */
 function filterArgs(q: PurchaseQuery) {
   return [
     csv(q.status),
     csv(q.cashbackStatus),
     csv(q.categoryIds),
     csv(q.tagIds),
+    csv(q.notebookIds),
     q.brandId,
     q.platformId,
     q.brokerId,
@@ -58,13 +61,14 @@ function filterArgs(q: PurchaseQuery) {
  * after `refunded`.
  */
 export function listArgs(q: PurchaseQuery) {
-  const [status, cashbackStatus, categoryIds, tagIds, brandId, platformId, brokerId, dateFrom, dateTo, minPrice, maxPrice, refunded, search] =
+  const [status, cashbackStatus, categoryIds, tagIds, notebookIds, brandId, platformId, brokerId, dateFrom, dateTo, minPrice, maxPrice, refunded, search] =
     filterArgs(q);
   return [
     status,
     cashbackStatus,
     categoryIds,
     tagIds,
+    notebookIds,
     brandId,
     platformId,
     brokerId,

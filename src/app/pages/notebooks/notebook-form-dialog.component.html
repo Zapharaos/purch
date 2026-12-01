@@ -1,0 +1,48 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [modal]="true"
+  [style]="{ width: '30rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+  [header]="(notebook() ? 'notebooks.form.editTitle' : 'notebooks.form.createTitle') | translate">
+  <form (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+    <div class="flex items-end gap-3">
+      <div class="flex flex-col gap-1.5 flex-1">
+        <label for="nbName" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'common.name' | translate }}</label>
+        <input pInputText pSize="small" id="nbName" name="name" [(ngModel)]="name" [placeholder]="'notebooks.form.namePlaceholder' | translate" class="w-full" maxlength="80" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'common.color' | translate }}</label>
+        <p-colorpicker name="color" [(ngModel)]="pickerColor" format="hex" appendTo="body" />
+      </div>
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label for="nbDescription" class="text-xs font-medium uppercase tracking-wide text-surface-500">
+        {{ 'notebooks.form.description' | translate }} <span class="normal-case tracking-normal text-surface-400">({{ 'common.optional' | translate }})</span>
+      </label>
+      <textarea pTextarea pSize="small" id="nbDescription" name="description" [(ngModel)]="description" rows="2" class="w-full"></textarea>
+    </div>
+    <div class="grid grid-cols-[1fr_8rem] gap-3">
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">
+          {{ 'notebooks.form.budget' | translate }} <span class="normal-case tracking-normal text-surface-400">({{ 'common.optional' | translate }})</span>
+        </label>
+        <p-inputnumber name="budget" [(ngModel)]="budget" [min]="0" [minFractionDigits]="0" [maxFractionDigits]="2" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'common.currency' | translate }}</label>
+        <p-select size="small" name="currency" appendTo="body" [options]="currencies" [(ngModel)]="currency" [filter]="true" styleClass="w-full" />
+      </div>
+    </div>
+    @if (notebook()) {
+      <label class="flex items-center gap-2 text-sm">
+        <p-checkbox name="archived" [(ngModel)]="archived" [binary]="true" />
+        {{ 'notebooks.form.archived' | translate }}
+      </label>
+    }
+    <div class="flex justify-end gap-2 pt-2">
+      <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="visible.set(false)" />
+      <p-button size="small" type="submit" [label]="'common.save' | translate" [loading]="saving()" [disabled]="!name.trim()" />
+    </div>
+  </form>
+</p-dialog>

@@ -1,0 +1,81 @@
+import { NotebooksAmounts, NotebooksEntryDetail, NotebooksTotals } from '@core/api';
+
+/** Default accent of a notebook without color. */
+export const NOTEBOOK_DEFAULT_COLOR = '#10b981';
+
+/** Status of a notebook entry: in the current build, or in the project history. */
+export type EntryStatus = 'in_use' | 'replaced' | 'sold' | 'lost';
+export const ENTRY_STATUSES: readonly EntryStatus[] = ['in_use', 'replaced', 'sold', 'lost'];
+
+/** Badge classes per status. */
+export const ENTRY_STATUS_TONE: Record<EntryStatus, string> = {
+  in_use: 'bg-green-500/10 text-green-600 dark:text-green-400',
+  replaced: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+  sold: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+  lost: 'bg-red-500/10 text-red-600 dark:text-red-400',
+};
+
+/**
+ * The amounts to headline for a set of entries: the base-currency total when
+ * every entry has one (several currencies converted), the single currency
+ * otherwise. Null when several currencies cannot be summed (see `byCurrency`).
+ */
+export function headlineAmounts(t: NotebooksTotals | undefined | null): NotebooksAmounts | null {
+  if (!t) {
+    return null;
+  }
+  const byCurrency = t.byCurrency ?? [];
+  if (byCurrency.length === 1) {
+    return byCurrency[0];
+  }
+  if (byCurrency.length > 1 && t.base && !t.baseMissing) {
+    return t.base;
+  }
+  return null;
+}
+
+/**
+ * Sums entry amounts client-side (filtered views). Uses the base projection when
+ * entries mix currencies and all have one; null when they cannot be summed.
+ */
+export function sumAmounts(entries: NotebooksEntryDetail[]): NotebooksAmounts | null {
+  if (!entries.length) {
+    return null;
+  }
+  const currencies = new Set(entries.map((e) => e.amounts?.currency));
+  let source: (NotebooksAmounts | undefined)[];
+  if (currencies.size === 1) {
+    source = entries.map((e) => e.amounts);
+  } else {
+    source = entries.map((e) => e.baseAmounts);
+    if (source.some((a) => !a) || new Set(source.map((a) => a!.currency)).size !== 1) {
+      return null;
+    }
+  }
+  const out: NotebooksAmounts = {
+    currency: source[0]?.currency,
+    priceCents: 0,
+    cashbackCents: 0,
+    refundedCents: 0,
+    resaleProceedsCents: 0,
+    finalCostCents: 0,
+    netCostCents: 0,
+  };
+  for (const a of source) {
+    out.priceCents! += a?.priceCents ?? 0;
+    out.cashbackCents! += a?.cashbackCents ?? 0;
+    out.refundedCents! += a?.refundedCents ?? 0;
+    out.resaleProceedsCents! += a?.resaleProceedsCents ?? 0;
+    out.finalCostCents! += a?.finalCostCents ?? 0;
+    out.netCostCents! += a?.netCostCents ?? 0;
+  }
+  return out;
+}
+
+/** Share of the budget already spent, 0–100+ (null without budget or spend). */
+export function budgetPercent(budgetCents?: number, spentCents?: number): number | null {
+  if (!budgetCents || spentCents == null) {
+    return null;
+  }
+  return Math.round((spentCents / budgetCents) * 100);
+}

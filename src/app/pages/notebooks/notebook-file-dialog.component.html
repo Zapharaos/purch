@@ -1,0 +1,201 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [modal]="true"
+  [style]="{ width: '34rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+  [header]="'notebooks.file.title' | translate">
+  <div class="flex flex-col gap-4 pt-2">
+    <!-- Notebook -->
+    @if (!notebookId()) {
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.file.notebook' | translate }}</label>
+        @if (store.loaded() && store.active().length === 0) {
+          <p class="text-sm text-surface-500 m-0">{{ 'notebooks.file.noNotebook' | translate }}</p>
+        } @else {
+          <p-select
+            size="small"
+            appendTo="body"
+            [options]="store.active()"
+            optionLabel="name"
+            optionValue="id"
+            [ngModel]="selectedNotebookId()"
+            (ngModelChange)="chooseNotebook($event)"
+            [placeholder]="'notebooks.file.chooseNotebook' | translate"
+            styleClass="w-full" />
+        }
+      </div>
+    }
+
+    <!-- Purchase or subscription -->
+    @if (!purchaseId() && !subscriptionId()) {
+      <div class="inline-flex rounded-lg border border-surface-200 dark:border-surface-700 p-0.5 w-fit text-sm">
+        <button
+          type="button"
+          class="px-3 py-1 rounded-md transition-colors"
+          [class]="kind() === 'purchase' ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
+          (click)="kind.set('purchase')">
+          <i class="pi pi-shopping-bag text-xs mr-1"></i>{{ 'notebooks.file.kindPurchase' | translate }}
+        </button>
+        <button
+          type="button"
+          class="px-3 py-1 rounded-md transition-colors"
+          [class]="kind() === 'subscription' ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
+          (click)="kind.set('subscription')">
+          <i class="pi pi-sync text-xs mr-1"></i>{{ 'notebooks.file.kindSubscription' | translate }}
+        </button>
+      </div>
+    }
+
+    @if (kind() === 'subscription') {
+      @if (!subscriptionId()) {
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.file.subscription' | translate }}</label>
+          @if (subscriptions().length === 0) {
+            <p class="text-sm text-surface-500 m-0">{{ 'notebooks.file.noSubscription' | translate }}</p>
+          } @else {
+            <p-select
+              size="small"
+              appendTo="body"
+              [filter]="true"
+              filterBy="label"
+              [options]="subscriptionOptions()"
+              optionLabel="label"
+              optionValue="id"
+              [ngModel]="subscription()?.id ?? null"
+              (ngModelChange)="chooseSubscription($event)"
+              [placeholder]="'notebooks.file.chooseSubscription' | translate"
+              styleClass="w-full">
+              <ng-template #item let-s>
+                <span class="flex w-full items-center justify-between gap-3">
+                  <span class="truncate" [class.text-surface-400]="s.status === 'cancelled'">{{ s.label || '—' }}</span>
+                  <span class="shrink-0 text-xs text-surface-500">
+                    {{ s.amountCents | money: s.currency }} / {{ ((s.intervalCount ?? 1) > 1 ? 'notebooks.everyN.' : 'notebooks.every.') + s.intervalUnit | translate: { count: s.intervalCount } }}
+                  </span>
+                </span>
+              </ng-template>
+            </p-select>
+          }
+        </div>
+      }
+      @if (subscription()) {
+        <p class="text-xs text-surface-500 m-0">{{ 'notebooks.file.subscriptionHint' | translate }}</p>
+        @if (subscriptionFiled()) {
+          <p class="text-sm text-amber-600 dark:text-amber-400 m-0">{{ 'notebooks.file.alreadySubscription' | translate }}</p>
+        }
+      }
+    }
+
+    <!-- Purchase -->
+    @if (kind() === 'purchase' && !purchaseId()) {
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.file.purchase' | translate }}</label>
+        @if (purchase(); as p) {
+          <div class="flex items-center justify-between gap-2 rounded-lg border border-surface-200 dark:border-surface-700 px-3 py-2 text-sm">
+            <span class="min-w-0 truncate">
+              <span class="font-medium">{{ p.label || '—' }}</span>
+              <span class="text-surface-400"> · {{ p.purchasedAt | localDate: 'mediumDate' }} · {{ p.priceCents | money: p.currency }}</span>
+            </span>
+            <button type="button" class="text-surface-400 hover:text-primary-500 text-xs shrink-0" (click)="setPurchase(null)">
+              {{ 'notebooks.file.changePurchase' | translate }}
+            </button>
+          </div>
+        } @else {
+          <span class="relative">
+            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
+            <input pInputText pSize="small" [formControl]="search" [placeholder]="'notebooks.file.searchPurchase' | translate" class="w-full !pl-9" />
+          </span>
+          @if (results().length) {
+            <div class="flex flex-col rounded-lg border border-surface-200 dark:border-surface-700 divide-y divide-surface-200 dark:divide-surface-800 max-h-60 overflow-y-auto">
+              @for (r of results(); track r.id) {
+                <button type="button" class="flex items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-surface-100 dark:hover:bg-surface-800/60" (click)="setPurchase(r)">
+                  <span class="min-w-0 truncate">
+                    <span class="font-medium">{{ r.label || '—' }}</span>
+                    <span class="text-surface-400"> · {{ r.purchasedAt | localDate: 'mediumDate' }}</span>
+                  </span>
+                  <span class="shrink-0">{{ r.priceCents | money: r.currency }}</span>
+                </button>
+              }
+            </div>
+          } @else if (search.value.trim() && !searching()) {
+            <p class="text-xs text-surface-500 m-0">{{ 'common.noResults' | translate }}</p>
+          }
+        }
+      </div>
+    }
+
+    @if (kind() === 'purchase' && purchase(); as p) {
+      @if (selectedNotebookId()) {
+        <!-- Whole purchase or some items -->
+        @if ((p.items?.length ?? 0) > 1) {
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.file.what' | translate }}</label>
+            <div class="inline-flex rounded-lg border border-surface-200 dark:border-surface-700 p-0.5 w-fit text-sm">
+              <button
+                type="button"
+                class="px-3 py-1 rounded-md transition-colors"
+                [class]="mode() === 'whole' ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
+                (click)="mode.set('whole')">
+                {{ 'notebooks.file.whole' | translate }}
+              </button>
+              <button
+                type="button"
+                class="px-3 py-1 rounded-md transition-colors"
+                [class]="mode() === 'items' ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
+                (click)="mode.set('items')">
+                {{ 'notebooks.file.items' | translate }}
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (mode() === 'items') {
+          <div class="flex flex-col rounded-lg border border-surface-200 dark:border-surface-700 divide-y divide-surface-200 dark:divide-surface-800">
+            @for (it of p.items; track it.id) {
+              <label class="flex items-center gap-3 px-3 py-2 text-sm" [class.opacity-50]="isItemFiled(it.id)">
+                <p-checkbox
+                  [binary]="true"
+                  [disabled]="isItemFiled(it.id)"
+                  [ngModel]="selectedItems().includes(it.id!)"
+                  (ngModelChange)="toggleItem(it.id, $event)" />
+                <span class="flex-1 min-w-0 truncate">{{ it.label || '—' }} <span class="text-surface-400">×{{ it.quantity ?? 1 }}</span></span>
+                @if (isItemFiled(it.id)) {
+                  <span class="text-xs text-surface-500">{{ 'notebooks.file.alreadyFiled' | translate }}</span>
+                } @else {
+                  <span class="text-surface-500">{{ it.unitPriceCents | money: p.currency }}</span>
+                }
+              </label>
+            }
+          </div>
+        } @else if (wholeBlocked()) {
+          <p class="text-sm text-amber-600 dark:text-amber-400 m-0">
+            {{ (alreadyWhole() ? 'notebooks.file.alreadyWhole' : 'notebooks.file.alreadyItems') | translate }}
+          </p>
+        }
+
+      }
+    }
+
+    @if (hasTarget() && selectedNotebookId()) {
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.section' | translate }}</label>
+            <app-combobox [options]="sectionOptions()" [(value)]="sectionName" [placeholder]="'common.none' | translate" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.table.status' | translate }}</label>
+            <p-select size="small" appendTo="body" [options]="statusOptions()" optionLabel="label" optionValue="value" [(ngModel)]="status" styleClass="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'common.note' | translate }}</label>
+            <input pInputText pSize="small" [(ngModel)]="note" maxlength="500" class="w-full" />
+          </div>
+        </div>
+    }
+
+    <div class="flex justify-end gap-2 pt-2">
+      <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="visible.set(false)" />
+      <p-button size="small" icon="pi pi-check" [label]="'notebooks.file.submit' | translate" [loading]="saving()" [disabled]="!canSubmit()" (onClick)="submit()" />
+    </div>
+  </div>
+</p-dialog>

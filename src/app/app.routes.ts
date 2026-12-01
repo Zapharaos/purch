@@ -115,6 +115,16 @@ export const routes: Routes = [
           import('@pages/purchases/purchase-form.component').then((m) => m.PurchaseFormComponent),
       },
       {
+        path: 'app/notebooks',
+        loadComponent: () =>
+          import('@pages/notebooks/notebooks-list.component').then((m) => m.NotebooksListComponent),
+      },
+      {
+        path: 'app/notebooks/:id',
+        loadComponent: () =>
+          import('@pages/notebooks/notebook-detail.component').then((m) => m.NotebookDetailComponent),
+      },
+      {
         path: 'app/subscriptions',
         loadComponent: () =>
           import('@pages/subscriptions/subscriptions-list.component').then(

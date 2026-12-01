@@ -66,6 +66,7 @@ export class CommandRegistryService {
       nav('notifications', 'nav', 'pi pi-bell', '/app/notifications'),
       nav('purchases', 'nav', 'pi pi-shopping-bag', '/app/purchases'),
       nav('purchase-new', 'nav', 'pi pi-plus', '/app/purchases/new'),
+      nav('notebooks', 'nav', 'pi pi-book', '/app/notebooks', 'notebook carnet projet project pc build'),
       nav('subscriptions', 'nav', 'pi pi-sync', '/app/subscriptions'),
       nav('documents', 'nav', 'pi pi-folder-open', '/app/documents', 'invoice facture pdf receipt'),
       nav('capture', 'nav', 'pi pi-camera', '/app/capture', 'photo ticket receipt camera scan'),

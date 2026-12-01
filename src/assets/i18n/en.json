@@ -155,6 +155,10 @@
     "household": {
       "label": "Household",
       "keywords": "household family share members invite"
+    },
+    "notebooks": {
+      "label": "Notebooks",
+      "keywords": "notebooks projects group pc build"
     }
   },
   "nav": {
@@ -182,7 +186,8 @@
     "notifications": "Notifications",
     "documents": "Documents",
     "capture": "Capture",
-    "household": "Household"
+    "household": "Household",
+    "notebooks": "Notebooks"
   },
   "toast": {
     "success": "Success",
@@ -253,13 +258,34 @@
     "subscription-interval-unit-invalid": "Invalid interval unit.",
     "purchase-deadline-before-purchase": "Return and warranty dates must be after the purchase date.",
     "import-failed": "Creation failed.",
+    "notebook-not-found": "Notebook not found.",
+    "notebook-name-required": "The name is required.",
+    "notebook-name-too-long": "The name is too long (80 characters max).",
+    "notebook-description-too-long": "The description is too long.",
+    "notebook-color-invalid": "Invalid color.",
+    "notebook-icon-invalid": "Invalid icon.",
+    "notebook-currency-invalid": "Invalid currency.",
+    "notebook-budget-negative": "The budget cannot be negative.",
+    "notebook-section-not-found": "Section not found.",
+    "notebook-section-name-taken": "A section of this notebook already has this name.",
+    "notebook-section-order-invalid": "Invalid section order.",
+    "notebook-entry-not-found": "Entry not found.",
+    "notebook-purchase-not-found": "Purchase not found.",
+    "notebook-purchase-required": "Choose a purchase.",
+    "notebook-item-invalid": "This item does not belong to the purchase.",
+    "notebook-entry-conflict": "This purchase (or item) is already filed in this notebook.",
+    "notebook-note-too-long": "The note is too long (500 characters max).",
+    "purchase-resale-buyer-too-long": "The buyer is too long (120 characters max).",
+    "notebook-entry-status-invalid": "Invalid status.",
     "payment-not-found": "Payment not found",
     "payment-account-invalid": "Invalid bank or card",
     "payment-account-name-required": "Name required",
     "payment-amount-invalid": "Amount must be positive",
     "payment-installments-invalid": "Invalid number of instalments (1 to 48)",
     "reimbursement-debtor-required": "Say who owes you this money",
-    "reimbursement-not-found": "Not found"
+    "reimbursement-not-found": "Not found",
+    "notebook-subscription-not-found": "Subscription not found.",
+    "notebook-entry-target-invalid": "Choose a purchase or a subscription, not both."
   },
   "auth": {
     "login": {
@@ -306,16 +332,16 @@
     "themeSystem": "System",
     "language": "Language",
     "languageDesc": "Interface language.",
+    "baseCurrency": "Analytics currency",
+    "baseCurrencyDesc": "All your amounts are converted into this currency for analytics, at each purchase’s own-day rate.",
+    "baseCurrencySaved": "Analytics currency: {{ currency }}. Amounts are being re-converted in the background.",
     "dateFormat": "Date format",
     "dateFormatDesc": "How dates are displayed and entered.",
     "dateFormatAuto": "Automatic (language)",
     "dateFormatDmy": "DD/MM/YYYY",
     "dateFormatMdy": "MM/DD/YYYY",
     "dateFormatIso": "YYYY-MM-DD",
-    "dateFormatDMonY": "D MMM YYYY",
-    "baseCurrency": "Analytics currency",
-    "baseCurrencyDesc": "All your amounts are converted into this currency for analytics, at each purchase’s own-day rate.",
-    "baseCurrencySaved": "Analytics currency: {{ currency }}. Amounts are being re-converted in the background."
+    "dateFormatDMonY": "D MMM YYYY"
   },
   "shell": {
     "loggedOut": "You have been signed out."
@@ -775,7 +801,9 @@
       "added": "Resale recorded.",
       "deleted": "Resale deleted.",
       "deleteConfirm": "Delete this resale?",
-      "deleteConfirmHeader": "Delete resale"
+      "deleteConfirmHeader": "Delete resale",
+      "buyer": "Sold to / platform",
+      "gift": "Given away"
     },
     "attachments": {
       "title": "Attachments",
@@ -1475,6 +1503,150 @@
     "form": {
       "title": "Share with household",
       "hint": "Ticked households see this purchase and its documents, without being able to edit it."
+    }
+  },
+  "notebooks": {
+    "title": "Notebooks",
+    "subtitle": "Group the purchases of one project (a self-built PC, a bike, a renovation…) and track what it costs you.",
+    "create": "New notebook",
+    "created": "Notebook created",
+    "updated": "Notebook updated",
+    "deleted": "Notebook deleted",
+    "empty": "No notebook yet. Create one for a project, then file whole purchases or just some items in it, by section (CPU, GPU, RAM…). Purchases stay visible in the global list.",
+    "noEntries": "No purchase in this notebook.",
+    "archived": "Archived",
+    "archivedCount": "Archived ({{count}})",
+    "purchaseCount": "{{count}} purchase(s)",
+    "sectionCount": "{{count}} section(s)",
+    "addPurchase": "Add",
+    "section": "Section",
+    "noSection": "No section",
+    "filter": "Notebooks",
+    "deleteConfirmHeader": "Delete notebook",
+    "deleteConfirm": "Delete this notebook, its sections and entries? The purchases themselves are not deleted.",
+    "totals": {
+      "finalCost": "Real cost",
+      "price": "Paid",
+      "savings": "Cashback and refunds",
+      "netCost": "Net cost (after resales)",
+      "resales": "Resales",
+      "current": "Current build · {{count}} part(s)",
+      "savingsShort": "incl. {{amount}} of cashback and refunds",
+      "recurring": "Recurring · {{count}} active subscription(s)",
+      "perMonth": "/ month",
+      "perYear": "/ year"
+    },
+    "budget": {
+      "label": "Budget",
+      "ofBudget": "{{percent}}% of a {{budget}} budget",
+      "remaining": "Left on a {{budget}} budget"
+    },
+    "form": {
+      "createTitle": "New notebook",
+      "editTitle": "Edit notebook",
+      "namePlaceholder": "e.g. My PC",
+      "description": "Description",
+      "budget": "Budget",
+      "archived": "Archive this notebook"
+    },
+    "sections": {
+      "add": "Add section",
+      "newPlaceholder": "New section (e.g. GPU)",
+      "empty": "No purchase in this section.",
+      "deleted": "Section deleted",
+      "deleteConfirmHeader": "Delete section",
+      "deleteConfirm": "Delete this section? Its purchases stay in the notebook, without section.",
+      "moveUp": "Move up",
+      "moveDown": "Move down"
+    },
+    "entries": {
+      "removed": "Removed from notebook",
+      "removeConfirmHeader": "Remove from notebook",
+      "removeConfirm": "Remove this entry from the notebook? The purchase itself is not changed.",
+      "sold": "sold on {{date}}: {{amount}}",
+      "charges": "{{count}} charge(s)",
+      "subscription": "Subscription",
+      "subscriptionStatus": {
+        "active": "Active",
+        "paused": "Paused",
+        "cancelled": "Cancelled"
+      }
+    },
+    "file": {
+      "title": "File in a notebook",
+      "notebook": "Notebook",
+      "chooseNotebook": "Choose a notebook",
+      "noNotebook": "No active notebook: create one from the Notebooks page.",
+      "purchase": "Purchase",
+      "searchPurchase": "Search a purchase…",
+      "changePurchase": "Change",
+      "what": "What to file",
+      "whole": "The whole purchase",
+      "items": "Some items",
+      "alreadyFiled": "Already filed",
+      "alreadyWhole": "This purchase is already filed whole in this notebook.",
+      "alreadyItems": "Items of this purchase are already filed in this notebook: choose “Some items”.",
+      "submit": "File",
+      "done": "Filed in “{{name}}”",
+      "kindPurchase": "A purchase",
+      "kindSubscription": "A subscription",
+      "subscription": "Subscription",
+      "chooseSubscription": "Choose a subscription",
+      "noSubscription": "No subscription yet.",
+      "subscriptionHint": "All its charges, past and future, count in the notebook. Its monthly cost is shown apart while it is active.",
+      "alreadySubscription": "This subscription is already filed in this notebook."
+    },
+    "purchase": {
+      "title": "Notebooks",
+      "add": "File in a notebook",
+      "empty": "This purchase is not filed in any notebook.",
+      "item": "item"
+    },
+    "status": {
+      "in_use": "In use",
+      "replaced": "Replaced",
+      "sold": "Sold / given",
+      "lost": "Lost / broken"
+    },
+    "filters": {
+      "all": "All",
+      "current": "Current build",
+      "history": "History"
+    },
+    "view": {
+      "sections": "Sections",
+      "table": "Table"
+    },
+    "table": {
+      "date": "Date",
+      "platform": "Platform",
+      "brand": "Brand",
+      "product": "Product",
+      "status": "Status",
+      "price": "Price",
+      "sale": "Sale",
+      "salePrice": "Sale price",
+      "net": "Net",
+      "link": "Open link"
+    },
+    "subscriptionCount": "{{count}} subscription(s)",
+    "every": {
+      "day": "day",
+      "week": "week",
+      "month": "month",
+      "year": "year"
+    },
+    "subscriptionPage": {
+      "title": "Notebooks",
+      "add": "File in a notebook",
+      "none": "Not filed in a notebook yet.",
+      "removeConfirm": "Remove this subscription from the notebook? The subscription itself is not changed."
+    },
+    "everyN": {
+      "day": "{{count}} days",
+      "week": "{{count}} weeks",
+      "month": "{{count}} months",
+      "year": "{{count}} years"
     }
   },
   "paymentAccounts": {

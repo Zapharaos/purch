@@ -14,6 +14,8 @@ import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 
 import {
+  NotebooksPurchaseEntry,
+  NotebooksService,
   PurchasesAttachment,
   PurchasesPurchaseRefund,
   PurchasesPurchaseResale,
@@ -35,6 +37,8 @@ import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-acco
 import { triggerBlobDownload } from '@shared/utils/download';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
+import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
+import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 
 @Component({
   selector: 'app-purchase-detail',
@@ -51,6 +55,7 @@ import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
     DatePicker,
     InputNumber,
     InputText,
+    NotebookFileDialogComponent,
     Select,
     Tag,
     AccountLogoComponent,
@@ -61,6 +66,7 @@ import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
 export class PurchaseDetailComponent implements OnInit {
   protected readonly dateFormat = inject(DateFormatService);
   private readonly api = inject(PurchasesService);
+  private readonly notebooksApi = inject(NotebooksService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -119,6 +125,10 @@ export class PurchaseDetailComponent implements OnInit {
     ];
   });
   protected readonly attachments = signal<PurchasesAttachment[]>([]);
+  /** Where this purchase (or one of its items) is filed. */
+  protected readonly notebookEntries = signal<NotebooksPurchaseEntry[]>([]);
+  protected readonly showFileDialog = signal(false);
+  protected readonly notebookDefaultColor = NOTEBOOK_DEFAULT_COLOR;
   protected readonly loading = signal(true);
   protected statusModel = '';
 
@@ -141,6 +151,8 @@ export class PurchaseDetailComponent implements OnInit {
   protected resaleFees: number | null = null;
   protected resaleDate: Date | null = null;
   protected resaleNote = '';
+  /** Who bought (or received) the item, or the platform it was sold on. */
+  protected resaleBuyer = '';
 
   // ── Payment details ──────────────────────────────────────────────────────
   private readonly payApi = inject(PaymentsService);
@@ -215,6 +227,30 @@ export class PurchaseDetailComponent implements OnInit {
       next: (a) => this.attachments.set(a),
       error: () => {},
     });
+    this.loadNotebookEntries();
+  }
+
+  // ── Notebooks ─────────────────────────────────────────────────────────────
+  protected loadNotebookEntries(): void {
+    this.notebooksApi.getPurchaseNotebooks(this.id()).subscribe({
+      next: (list) => this.notebookEntries.set(list ?? []),
+      error: () => {},
+    });
+  }
+
+  protected removeFromNotebook(e: NotebooksPurchaseEntry): void {
+    if (!e.id || !e.notebookId) {
+      return;
+    }
+    this.confirm('notebooks.entries.removeConfirm', 'notebooks.entries.removeConfirmHeader', () =>
+      this.notebooksApi.deleteNotebookEntry(e.notebookId!, e.id!).subscribe({
+        next: () => {
+          this.toast('notebooks.entries.removed');
+          this.loadNotebookEntries();
+        },
+        error: (err: ApiError) => this.error(err),
+      }),
+    );
   }
 
   protected currency(): string | undefined {
@@ -327,6 +363,7 @@ export class PurchaseDetailComponent implements OnInit {
         commissionCents: this.resaleCommission != null ? Math.round(this.resaleCommission * 100) : undefined,
         feesCents: this.resaleFees != null ? Math.round(this.resaleFees * 100) : undefined,
         soldAt: toCalendarDate(this.resaleDate),
+        buyer: this.resaleBuyer.trim() || undefined,
         note: this.resaleNote.trim() || undefined,
       })
       .subscribe({
@@ -336,6 +373,7 @@ export class PurchaseDetailComponent implements OnInit {
           this.resaleFees = null;
           this.resaleDate = null;
           this.resaleNote = '';
+          this.resaleBuyer = '';
           this.toast('purchases.resales.added');
           this.reload();
         },
