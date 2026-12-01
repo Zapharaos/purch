@@ -95,15 +95,29 @@ type SubscriptionVersionPreviewInput struct {
 	DeleteID *uuid.UUID `json:"deleteId"`
 }
 
-// AffectedPurchase is a generated purchase whose amount a version change alters.
+// Reconcile actions of an AffectedPurchase.
+const (
+	AffectedActionCreate = "create" // missing past occurrence: a purchase is generated
+	AffectedActionUpdate = "update" // purchase re-dated and/or amount changed
+	AffectedActionDelete = "delete" // occurrence no longer exists: purchase deleted
+)
+
+// AffectedPurchase is a generated purchase (or a missing occurrence) that a version
+// change alters: amount and/or date. Locked purchases are reported but never touched.
 type AffectedPurchase struct {
-	PurchaseID     uuid.UUID  `json:"purchaseId"`
+	// PurchaseID is the zero uuid for a "create" row.
+	PurchaseID uuid.UUID `json:"purchaseId"`
+	// Date is the old occurrence (newDate for a "create" row).
 	Date           utils.Date `json:"date" swaggertype:"string" format:"date"`
+	OldDate        utils.Date `json:"oldDate" swaggertype:"string" format:"date" extensions:"x-nullable"`
+	NewDate        utils.Date `json:"newDate" swaggertype:"string" format:"date" extensions:"x-nullable"`
 	OldAmountCents int64      `json:"oldAmountCents"`
 	NewAmountCents int64      `json:"newAmountCents"`
 	Locked         bool       `json:"locked"`
-	// new retail price (internal, used when applying)
-	newRetailCents int64
+	Action         string     `json:"action" enums:"create,update,delete"`
+	// new retail price / cashback (internal, used when applying)
+	newRetailCents   int64
+	newCashbackCents int64
 }
 
 // SubscriptionVersionPreview is the impact of a proposed version change.
@@ -181,14 +195,25 @@ func occurrenceAt(versions []SubscriptionVersion, trialEnd utils.Date, d utils.D
 	return o
 }
 
-// nextAfter returns the occurrence following d (interval of the version in force at d).
+// nextAfter returns the occurrence following d: d advanced by the interval of the
+// version in force at d, unless a later version takes effect in (d, next]. Each
+// version (except the first, which follows start_at) is an anchor: its effective
+// date is itself an occurrence and the walk restarts from it with its interval, so
+// occurrences of the previous version on/after that date are dropped.
 func nextAfter(versions []SubscriptionVersion, d utils.Date) utils.Date {
 	v := VersionAt(versions, d)
 	count := v.IntervalCount
 	if count <= 0 {
 		count = 1
 	}
-	return advanceDate(d, v.IntervalUnit, count)
+	next := advanceDate(d, v.IntervalUnit, count)
+	for i := 1; i < len(versions); i++ {
+		ef := dayOf(versions[i].EffectiveFrom)
+		if !dateNotAfter(ef, d) && dateNotAfter(ef, next) { // d < ef <= next
+			return ef
+		}
+	}
+	return next
 }
 
 // ScheduleOccurrences walks the schedule from start and returns every occurrence in
@@ -293,29 +318,129 @@ type generatedPurchase struct {
 	Locked      bool       `db:"subscription_locked"`
 }
 
-// computeAffected lists the generated purchases with occurrence >= from whose
-// amount differs under the new versions. Locked ones are reported but flagged.
-func computeAffected(gens []generatedPurchase, versions []SubscriptionVersion, trialEnd, from utils.Date) SubscriptionVersionPreview {
+// scheduleCtx is the schedule context of a subscription needed to reconcile.
+type scheduleCtx struct {
+	Start    utils.Date
+	TrialEnd utils.Date
+	EndAt    utils.Date
+	Today    utils.Date
+}
+
+// computeAffected reconciles the generated purchases with occurrence >= from with
+// the schedule produced by versions. Unlocked purchases sitting on a valid new
+// occurrence keep their date (amount updated if needed); the others are mapped in
+// order onto the free new occurrences (re-dated), extras are deleted, and free past
+// occurrences (<= today) left over are created. Locked purchases are reported when
+// their amount or date no longer matches, but are never changed (and occupy their
+// date if it is still an occurrence).
+func computeAffected(gens []generatedPurchase, versions []SubscriptionVersion, sc scheduleCtx, from utils.Date) SubscriptionVersionPreview {
 	p := SubscriptionVersionPreview{Affected: []AffectedPurchase{}}
-	if len(versions) == 0 {
+	if len(versions) == 0 || sc.Start.IsZero() {
 		return p
 	}
+	inRange := func(x utils.Date) bool { return from.IsZero() || dateNotAfter(from, x) }
+
+	var unlocked, locked []generatedPurchase
+	until := sc.Today
 	for _, g := range gens {
-		if g.Occurrence.IsZero() || !dateNotAfter(from, g.Occurrence) {
+		if g.Occurrence.IsZero() || !inRange(g.Occurrence) {
 			continue
 		}
-		o := occurrenceAt(versions, trialEnd, g.Occurrence)
-		if o.AmountCents == g.AmountCents {
-			continue
+		if g.Locked {
+			locked = append(locked, g)
+		} else {
+			unlocked = append(unlocked, g)
 		}
-		p.Affected = append(p.Affected, AffectedPurchase{
-			PurchaseID: g.ID, Date: g.Occurrence, OldAmountCents: g.AmountCents,
-			NewAmountCents: o.AmountCents, Locked: g.Locked, newRetailCents: o.RetailPriceCents,
-		})
-		if !g.Locked {
-			p.DeltaCents += o.AmountCents - g.AmountCents
+		if !dateNotAfter(g.Occurrence, until) {
+			until = g.Occurrence
 		}
 	}
+	occs := ScheduleOccurrences(sc.Start, versions, sc.TrialEnd, sc.EndAt, from, until, maxScheduleSteps)
+	key := func(x utils.Date) string { return dayOf(x).Time.Format(utils.DateLayout) }
+	occByDay := map[string]Occurrence{}
+	for _, o := range occs {
+		occByDay[key(o.Date)] = o
+	}
+
+	taken := map[string]bool{}
+	for _, g := range locked {
+		o, ok := occByDay[key(g.Occurrence)]
+		if ok {
+			taken[key(g.Occurrence)] = true
+			if o.AmountCents == g.AmountCents {
+				continue
+			}
+			p.Affected = append(p.Affected, AffectedPurchase{
+				PurchaseID: g.ID, Date: g.Occurrence, OldDate: g.Occurrence, NewDate: g.Occurrence,
+				OldAmountCents: g.AmountCents, NewAmountCents: o.AmountCents, Locked: true, Action: AffectedActionUpdate,
+			})
+			continue
+		}
+		// Off-schedule locked purchase: reported, kept as is.
+		p.Affected = append(p.Affected, AffectedPurchase{
+			PurchaseID: g.ID, Date: g.Occurrence, OldDate: g.Occurrence, NewDate: g.Occurrence,
+			OldAmountCents: g.AmountCents, NewAmountCents: g.AmountCents, Locked: true, Action: AffectedActionUpdate,
+		})
+	}
+
+	// Unlocked purchases already on a valid (free) occurrence stay there.
+	var pending []generatedPurchase
+	rows := []AffectedPurchase{}
+	for _, g := range unlocked {
+		k := key(g.Occurrence)
+		if o, ok := occByDay[k]; ok && !taken[k] {
+			taken[k] = true
+			if o.AmountCents != g.AmountCents {
+				rows = append(rows, AffectedPurchase{
+					PurchaseID: g.ID, Date: g.Occurrence, OldDate: g.Occurrence, NewDate: g.Occurrence,
+					OldAmountCents: g.AmountCents, NewAmountCents: o.AmountCents, Action: AffectedActionUpdate,
+					newRetailCents: o.RetailPriceCents, newCashbackCents: o.CashbackCents,
+				})
+			}
+			continue
+		}
+		pending = append(pending, g)
+	}
+	var free []Occurrence
+	for _, o := range occs {
+		if !taken[key(o.Date)] {
+			free = append(free, o)
+		}
+	}
+	i := 0
+	for _, g := range pending {
+		if i < len(free) {
+			o := free[i]
+			i++
+			rows = append(rows, AffectedPurchase{
+				PurchaseID: g.ID, Date: g.Occurrence, OldDate: g.Occurrence, NewDate: o.Date,
+				OldAmountCents: g.AmountCents, NewAmountCents: o.AmountCents, Action: AffectedActionUpdate,
+				newRetailCents: o.RetailPriceCents, newCashbackCents: o.CashbackCents,
+			})
+			continue
+		}
+		rows = append(rows, AffectedPurchase{
+			PurchaseID: g.ID, Date: g.Occurrence, OldDate: g.Occurrence,
+			OldAmountCents: g.AmountCents, Action: AffectedActionDelete,
+		})
+	}
+	for ; i < len(free); i++ {
+		o := free[i]
+		if !dateNotAfter(o.Date, sc.Today) {
+			break
+		}
+		rows = append(rows, AffectedPurchase{
+			Date: o.Date, NewDate: o.Date, NewAmountCents: o.AmountCents, Action: AffectedActionCreate,
+			newRetailCents: o.RetailPriceCents, newCashbackCents: o.CashbackCents,
+		})
+	}
+	for _, r := range rows {
+		p.DeltaCents += r.NewAmountCents - r.OldAmountCents
+	}
+	p.Affected = append(p.Affected, rows...)
+	sort.SliceStable(p.Affected, func(a, b int) bool {
+		return !dateNotAfter(p.Affected[b].Date, p.Affected[a].Date)
+	})
 	p.Count = len(p.Affected)
 	return p
 }

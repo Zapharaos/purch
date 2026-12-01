@@ -166,11 +166,22 @@ func refreshSubscriptionMirror(tx *sql.Tx, subID uuid.UUID) error {
 	return err
 }
 
-// lockSubscription verifies ownership (row-locked) and returns label / trial end.
-func lockSubscription(tx *sql.Tx, userID, subID uuid.UUID) (label string, trialEnd utils.Date, err error) {
+// lockedSub is the row-locked subscription state a version change needs.
+type lockedSub struct {
+	Label    string
+	Status   string
+	StartAt  utils.Date
+	TrialEnd utils.Date
+	EndAt    utils.Date
+	LastGen  utils.Date
+}
+
+// lockSubscription verifies ownership (row-locked) and returns its schedule state.
+func lockSubscription(tx *sql.Tx, userID, subID uuid.UUID) (ls lockedSub, err error) {
 	err = tx.QueryRow(
-		`SELECT label, trial_end_at FROM `+subscriptionTable+` WHERE id=$1 AND user_id=$2 FOR UPDATE`,
-		subID, userID).Scan(&label, &trialEnd)
+		`SELECT label, status, start_at, trial_end_at, end_at, last_generated_at FROM `+subscriptionTable+`
+		 WHERE id=$1 AND user_id=$2 FOR UPDATE`,
+		subID, userID).Scan(&ls.Label, &ls.Status, &ls.StartAt, &ls.TrialEnd, &ls.EndAt, &ls.LastGen)
 	if err == sql.ErrNoRows {
 		err = ErrSubscriptionNotFound
 	}
@@ -223,7 +234,8 @@ func (r *PostgresRepository) PreviewSubscriptionVersion(userID, subID uuid.UUID,
 	if err != nil {
 		return SubscriptionVersionPreview{}, err
 	}
-	return computeAffected(gens, versions, sub.TrialEndAt, from), nil
+	sc := scheduleCtx{Start: sub.StartAt, TrialEnd: sub.TrialEndAt, EndAt: sub.EndAt, Today: Today()}
+	return computeAffected(gens, versions, sc, from), nil
 }
 
 // CreateSubscriptionVersion adds a version (optionally recomputing purchases).
@@ -254,7 +266,7 @@ func (r *PostgresRepository) changeVersion(userID, subID uuid.UUID, in Subscript
 	}
 	defer tx.Rollback() //nolint:errcheck
 
-	label, trialEnd, err := lockSubscription(tx, userID, subID)
+	ls, err := lockSubscription(tx, userID, subID)
 	if err != nil {
 		return SubscriptionVersion{}, err
 	}
@@ -296,35 +308,92 @@ func (r *PostgresRepository) changeVersion(userID, subID uuid.UUID, in Subscript
 	}
 
 	var touched []uuid.UUID
+	var toCreate []Occurrence
+	today := Today()
+	lastGen := ls.LastGen
 	if in.Apply {
 		gens, err := loadGeneratedPurchases(tx, subID)
 		if err != nil {
 			return SubscriptionVersion{}, err
 		}
-		preview := computeAffected(gens, versions, trialEnd, from)
+		sc := scheduleCtx{Start: ls.StartAt, TrialEnd: ls.TrialEnd, EndAt: ls.EndAt, Today: today}
+		preview := computeAffected(gens, versions, sc, from)
 		for _, a := range preview.Affected {
 			if a.Locked {
 				continue
 			}
-			if _, err := setItems(tx, a.PurchaseID, userID, []PurchaseItemInput{{
-				Label: label, Quantity: 1, UnitPriceCents: a.NewAmountCents, RetailUnitPriceCents: a.newRetailCents,
-			}}); err != nil {
-				return SubscriptionVersion{}, err
+			switch a.Action {
+			case AffectedActionCreate:
+				toCreate = append(toCreate, Occurrence{Date: a.NewDate, AmountCents: a.NewAmountCents,
+					RetailPriceCents: a.newRetailCents, CashbackCents: a.newCashbackCents})
+				continue
+			case AffectedActionDelete:
+				if _, err := tx.Exec(`UPDATE `+table+` SET deleted_at=$1, updated_at=$1 WHERE id=$2 AND user_id=$3`,
+					now, a.PurchaseID, userID); err != nil {
+					return SubscriptionVersion{}, err
+				}
+				continue
 			}
-			if _, err := tx.Exec(`DELETE FROM `+adjustmentTable+` WHERE purchase_id=$1`, a.PurchaseID); err != nil {
-				return SubscriptionVersion{}, err
+			if !sameDay(a.OldDate, a.NewDate) {
+				if _, err := tx.Exec(`UPDATE `+table+` SET purchased_at=$1, subscription_occurrence=$1, updated_at=$2 WHERE id=$3 AND user_id=$4`,
+					a.NewDate, now, a.PurchaseID, userID); err != nil {
+					return SubscriptionVersion{}, err
+				}
+				if lastGen.IsZero() || dateNotAfter(lastGen, a.NewDate) {
+					lastGen = a.NewDate
+				}
+			}
+			if a.OldAmountCents != a.NewAmountCents {
+				if _, err := setItems(tx, a.PurchaseID, userID, []PurchaseItemInput{{
+					Label: ls.Label, Quantity: 1, UnitPriceCents: a.NewAmountCents, RetailUnitPriceCents: a.newRetailCents,
+				}}); err != nil {
+					return SubscriptionVersion{}, err
+				}
+				if _, err := tx.Exec(`DELETE FROM `+adjustmentTable+` WHERE purchase_id=$1`, a.PurchaseID); err != nil {
+					return SubscriptionVersion{}, err
+				}
 			}
 			if err := recomputeCachedTotals(tx, a.PurchaseID); err != nil {
 				return SubscriptionVersion{}, err
 			}
 			touched = append(touched, a.PurchaseID)
 		}
+		for _, o := range toCreate {
+			if lastGen.IsZero() || dateNotAfter(lastGen, o.Date) {
+				lastGen = o.Date
+			}
+		}
+	}
+	// Re-anchor the generator: next occurrence of the new schedule after the last
+	// generated one (start_at when nothing was generated yet).
+	next := ls.StartAt
+	if !lastGen.IsZero() {
+		next = NextScheduleOnOrAfter(ls.StartAt, versions, utils.Date{Time: dayOf(lastGen).Time.AddDate(0, 0, 1)})
+	}
+	if _, err := tx.Exec(`UPDATE `+subscriptionTable+` SET next_occurrence_at=$1, last_generated_at=$2 WHERE id=$3`,
+		next, lastGen, subID); err != nil {
+		return SubscriptionVersion{}, err
 	}
 	if err := refreshSubscriptionMirror(tx, subID); err != nil {
 		return SubscriptionVersion{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return SubscriptionVersion{}, err
+	}
+	if len(toCreate) > 0 {
+		sub, found, err := r.GetSubscription(userID, subID)
+		if err != nil {
+			return result, err
+		}
+		if found {
+			for _, o := range toCreate {
+				id, err := r.Create(userID, sub.toPurchaseInput(o))
+				if err != nil {
+					return result, err
+				}
+				_ = id
+			}
+		}
 	}
 	if fxEnabled() {
 		for _, id := range touched {
