@@ -846,7 +846,16 @@
       "broker": "Cashbacker",
       "paymentMethods": "Moyens de paiement",
       "link": "Lien",
-      "note": "Note"
+      "note": "Note",
+      "startAt": "Date de début",
+      "trialEndAt": "Fin de l'essai",
+      "remindDaysBefore": "Rappel (jours avant, 0 = désactivé)",
+      "sharePercent": "Ma part (%)",
+      "planLabel": "Formule",
+      "previewTitle": "Occurrences passées",
+      "preview": "{{ count }} achat(s) seront créés, total {{ total }}",
+      "previewNone": "Aucune occurrence passée à générer.",
+      "generatePast": "Générer les achats passés"
     },
     "created": "Abonnement créé.",
     "updated": "Abonnement mis à jour.",
@@ -870,6 +879,88 @@
         "one": "Tous les ans",
         "many": "Tous les {{ count }} ans"
       }
+    },
+    "status": {
+      "active": "Actif",
+      "paused": "En pause",
+      "cancelled": "Résilié"
+    },
+    "priceChange": "{{ percent }} depuis le début",
+    "catchUp": "Rattraper",
+    "caughtUp": "{{ count }} achat(s) en retard généré(s).",
+    "nothingToGenerate": "Rien à générer : déjà à jour.",
+    "generateInactive": "Cet abonnement n'est pas actif (en pause ou résilié) : reprenez-le d'abord.",
+    "generatedNext": "Prochaine occurrence générée ({{ count }} achat(s)).",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "cancel": "Résilier",
+    "paused": "Abonnement mis en pause.",
+    "resumed": "Abonnement repris.",
+    "cancelled": "Abonnement résilié.",
+    "cancelDialog": {
+      "title": "Résilier l'abonnement",
+      "reason": "Motif",
+      "reasonPlaceholder": "Trop cher, plus utilisé…",
+      "date": "Date de résiliation",
+      "confirm": "Résilier"
+    },
+    "detail": {
+      "totalSpent": "Total dépensé",
+      "totalCashback": "Cashback",
+      "monthlyCost": "Coût mensuel",
+      "yearlyCost": "Coût annuel",
+      "since": "Depuis",
+      "sinceDays": "{{ days }} jours",
+      "occurrences": "Occurrences",
+      "nextOccurrence": "Prochaine occurrence",
+      "cumulative": "Dépenses cumulées",
+      "priceHistory": "Historique des prix",
+      "versions": "Versions",
+      "addVersion": "Ajouter une version",
+      "purchases": "Achats liés",
+      "noPurchases": "Aucun achat lié pour l'instant.",
+      "locked": "Verrouillé",
+      "lockedHint": "Modifié manuellement : jamais écrasé",
+      "cancelReason": "Motif de résiliation"
+    },
+    "version": {
+      "createTitle": "Nouvelle version",
+      "editTitle": "Modifier la version",
+      "effectiveFrom": "En vigueur à partir du",
+      "planLabel": "Formule",
+      "note": "Note",
+      "deleteConfirm": "Supprimer cette version ?",
+      "affectedTitle": "Achats concernés",
+      "affectedNone": "Aucun achat existant n'est concerné.",
+      "affectedCount": "{{ count }} achat(s) concerné(s), écart {{ delta }}",
+      "apply": "Appliquer aux achats existants",
+      "preview": "Aperçu",
+      "saved": "Version enregistrée.",
+      "deleted": "Version supprimée.",
+      "old": "Ancien",
+      "new": "Nouveau"
+    },
+    "overview": {
+      "title": "Vue d'ensemble",
+      "upcoming": "Prochains paiements (60 jours)",
+      "noUpcoming": "Aucun paiement dans les 60 prochains jours.",
+      "byCategory": "Total mensuel par catégorie",
+      "uncategorized": "Sans catégorie",
+      "monthlyTotals": "Totaux mensuels (24 mois)"
+    },
+    "suggestions": {
+      "title": "Abonnements détectés",
+      "subtitle": "Achats récurrents qui ne sont pas encore liés à un abonnement.",
+      "count": "{{ count }} achats",
+      "range": "{{ from }} → {{ to }}",
+      "convert": "Convertir",
+      "convertTitle": "Convertir en abonnement",
+      "converted": "Abonnement créé à partir des achats détectés."
+    },
+    "tabs": {
+      "list": "Abonnements",
+      "overview": "Vue d'ensemble",
+      "suggestions": "Détectés"
     }
   },
   "references": {

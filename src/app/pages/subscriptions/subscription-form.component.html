@@ -47,14 +47,54 @@
     </div>
 
     <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.startAt' | translate }}</label>
+      <p-datepicker formControlName="startAt" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+    </div>
+    @if (isEdit) {
+    <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.nextOccurrence' | translate }}</label>
       <p-datepicker formControlName="nextOccurrenceAt" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+    </div>
+    }
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.trialEndAt' | translate }}</label>
+      <p-datepicker formControlName="trialEndAt" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.endAt' | translate }}</label>
       <p-datepicker formControlName="endAt" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
     </div>
-    <div></div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.planLabel' | translate }}</label>
+      <input pInputText pSize="small" formControlName="planLabel" class="w-full" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.remindDaysBefore' | translate }}</label>
+      <p-inputnumber formControlName="remindDaysBefore" [min]="0" [max]="60" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.sharePercent' | translate }}</label>
+      <p-inputnumber formControlName="sharePercent" [min]="1" [max]="100" suffix=" %" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+    </div>
+
+    @if (!isEdit && startInPast()) {
+      <div class="sm:col-span-2 lg:col-span-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 p-4 flex flex-col gap-2">
+        <div class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.previewTitle' | translate }}</div>
+        @if (previewLoading()) {
+          <i class="pi pi-spin pi-spinner text-surface-400"></i>
+        } @else if (preview(); as p) {
+          @if (p.count) {
+            <div class="text-sm">{{ 'subscriptions.form.preview' | translate: { count: p.count, total: (p.totalCents | money: (p.currency || form.controls.currency.value)) } }}</div>
+            <label class="flex items-center gap-2 text-sm">
+              <p-checkbox formControlName="generatePast" [binary]="true" />
+              {{ 'subscriptions.form.generatePast' | translate }}
+            </label>
+          } @else {
+            <div class="text-sm text-surface-500">{{ 'subscriptions.form.previewNone' | translate }}</div>
+          }
+        }
+      </div>
+    }
 
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.category' | translate }}</label>

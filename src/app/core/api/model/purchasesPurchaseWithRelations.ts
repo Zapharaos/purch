@@ -68,6 +68,14 @@ export interface PurchasesPurchaseWithRelations {
      * SubscriptionID is set on purchases auto-generated from a subscription.
      */
     subscriptionId?: string;
+    /**
+     * SubscriptionLocked is set once the user edits a generated purchase\'s amounts: version changes never overwrite it afterwards.
+     */
+    subscriptionLocked?: boolean;
+    /**
+     * SubscriptionOccurrence is the schedule date that generated this purchase.
+     */
+    subscriptionOccurrence?: string;
     tags?: Array<PurchasesReference>;
     updatedAt?: string;
     userId?: string;

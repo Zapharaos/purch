@@ -9,7 +9,8 @@
  */
 
 
-export interface HandlersGenerateSubscriptionResponse { 
-    generated?: number;
+export interface HandlersSubscriptionCancelInput { 
+    date?: string;
+    reason?: string;
 }
 
