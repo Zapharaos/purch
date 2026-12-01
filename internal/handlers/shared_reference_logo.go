@@ -57,7 +57,7 @@ func serveLogoInline(w http.ResponseWriter, ref purchases.SharedReference, rc io
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
-	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.Header().Set("Cache-Control", "private, max-age=300")
 	if _, err := io.Copy(w, rc); err != nil {
 		zap.L().Warn("serveLogoInline copy failed", zap.Error(err))
 	}

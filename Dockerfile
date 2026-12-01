@@ -19,10 +19,10 @@ ARG TAG=v1.0.0
 ARG BUILD=0
 RUN make build TAG=${TAG} BUILD=${BUILD}
 
-FROM alpine:latest
+FROM alpine:3.22
 # Use alpine for a lightweight base with shell utilities
 
-WORKDIR /root/
+WORKDIR /app
 
 # Install runtime dependencies:
 # - tzdata: time.LoadLocation for IANA timezones (e.g. "Europe/Paris")
@@ -32,8 +32,8 @@ WORKDIR /root/
 RUN apk --no-cache add tzdata ca-certificates poppler-utils \
     tesseract-ocr tesseract-ocr-data-fra tesseract-ocr-data-eng
 
-# Create logs and data directories
-RUN mkdir -p /root/logs /root/data
+# Non-root runtime user; logs and data are its only writable directories
+RUN adduser -D -u 10001 app && mkdir -p /app/logs /app/data && chown -R app:app /app/logs /app/data
 
 # Copy the binary from the build stage
 COPY --from=build /app/bin/purch-backend .
@@ -43,11 +43,13 @@ COPY --from=build /app/config ./config
 
 # Volumes for logs, and for the attachments (invoices, avatars, logos, drafts)
 # and the optional GeoIP database
-VOLUME /root/logs
-VOLUME /root/data
+VOLUME /app/logs
+VOLUME /app/data
 
 # Expose the port the app runs on
 EXPOSE 3000
 
 # Command to run
+USER app
+
 CMD ["./purch-backend"]

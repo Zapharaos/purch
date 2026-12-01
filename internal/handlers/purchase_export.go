@@ -233,7 +233,7 @@ func ExportPurchases(w http.ResponseWriter, r *http.Request) {
 	defer file.Close()
 
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Content-Disposition", "attachment; filename=\""+result.Filename+"\"")
+	w.Header().Set("Content-Disposition", "attachment; filename="+strconv.Quote(result.Filename))
 	if _, err := io.Copy(w, file); err != nil {
 		// Headers are already committed; we can only log a truncated response.
 		zap.L().Warn("cannot stream export file", zap.String("path", result.Filepath), zap.Error(err))

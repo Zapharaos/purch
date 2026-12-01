@@ -211,7 +211,7 @@ func GetPurchaseImportTemplate(w http.ResponseWriter, r *http.Request) {
 	defer f.Close()
 
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Content-Disposition", "attachment; filename=\""+result.Filename+"\"")
+	w.Header().Set("Content-Disposition", "attachment; filename="+strconv.Quote(result.Filename))
 	w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition")
 	if _, err := io.Copy(w, f); err != nil {
 		zap.L().Warn("cannot stream template file", zap.String("path", result.Filepath), zap.Error(err))

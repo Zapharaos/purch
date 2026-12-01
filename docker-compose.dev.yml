@@ -8,8 +8,8 @@ services:
     ports:
       - "${BACKEND_PORT:-3000}:3000"
     volumes:
-      - ./logs:/root/logs
-      - ./config:/root/config
+      - ./logs:/app/logs
+      - ./config:/app/config
     env_file:
       - .env
     environment:

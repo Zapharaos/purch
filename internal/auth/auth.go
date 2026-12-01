@@ -65,7 +65,7 @@ func NewAuth(checks int8) *Auth {
 		}
 		zap.L().Info("JWT signing key loaded from configuration (production mode)")
 	} else {
-		if signingKey == "dev-signing-key-CHANGE-THIS-IN-PRODUCTION" {
+		if signingKey == "dev-auth-key-CHANGE-THIS-IN-PRODUCTION" {
 			zap.L().Warn("Using default development JWT signing key. This is INSECURE for production!")
 		}
 		zap.L().Info("JWT signing key loaded from configuration (development mode)")

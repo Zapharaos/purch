@@ -45,6 +45,18 @@ services:
       this.author: "matthieu"
       this.project: "purch"
 
+  # One-shot: hands the data and logs folders to the backend's non-root user
+  # (uid 10001) before it starts, so deployments need no manual chown.
+  backend-perms:
+    image: alpine:3.22
+    container_name: purch-backend-perms
+    restart: "no"
+    command: ["chown", "-R", "10001:10001", "/data", "/logs"]
+    volumes:
+      - /home/dev/matthieu/purch/data:/data
+      - /home/dev/matthieu/purch/logs:/logs
+    network_mode: none
+
   backend:
     image: registry.schawnndev.fr/purch-backend:${BACK_TAG:-latest}
     container_name: purch-backend
@@ -52,6 +64,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      backend-perms:
+        condition: service_completed_successfully
     # Secrets (database password, signing keys, administrator, API keys) and the
     # optional features (sign-up, AI reading, forwarded e-mails): PURCH_* lines
     # of the secrets file.
@@ -70,8 +84,14 @@ services:
     volumes:
       # Attachments (invoices, avatars, logos, drafts) and the optional GeoIP
       # database: kept across deployments, backed up nightly with the database.
-      - /home/dev/matthieu/purch/data:/root/data
-      - /home/dev/matthieu/purch/logs:/root/logs
+      # Owned by uid 10001 (the image's non-root user), set by backend-perms.
+      - /home/dev/matthieu/purch/data:/app/data
+      - /home/dev/matthieu/purch/logs:/app/logs
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
     networks:
       - default
     security_opt:
