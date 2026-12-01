@@ -10,40 +10,12 @@
 
 
 export const EventsEventType = {
-
-    /**
-     * 
-     */
     EventLoginSuccess: 'login_success',
-
-    /**
-     * 
-     */
     EventLoginFailure: 'login_failure',
-
-    /**
-     * country change detected at login
-     */
     EventLoginSuspicious: 'login_suspicious',
-
-    /**
-     * 
-     */
     EventPasswordReset: 'password_reset',
-
-    /**
-     * 
-     */
     EventPasswordChange: 'password_change',
-
-    /**
-     * 
-     */
     EventLogout: 'logout',
-
-    /**
-     * 
-     */
     EventTokenInvalidated: 'token_invalidated'
 } as const;
 export type EventsEventType = typeof EventsEventType[keyof typeof EventsEventType];

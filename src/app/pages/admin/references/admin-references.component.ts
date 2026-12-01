@@ -21,6 +21,7 @@ import { PurchasesSharedReferenceWithUsage, ReferencesService } from '@core/api'
 import { PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { SHARED_REFERENCE_KINDS, SharedReferenceKind } from '@shared/vocab/vocab';
 
@@ -34,7 +35,7 @@ const SHARED = new Set<string>(SHARED_REFERENCE_KINDS);
  */
 @Component({
   selector: 'app-admin-references',
-  imports: [FormsModule, RouterLink, TranslatePipe, ButtonModule, Dialog, InputText, Select, Tag],
+  imports: [FormsModule, RouterLink, TranslatePipe, ButtonModule, Dialog, InputText, Select, Tag, ReferenceLogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-references.component.html',
 })

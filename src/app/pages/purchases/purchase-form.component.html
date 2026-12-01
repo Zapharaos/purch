@@ -68,17 +68,17 @@
 
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.purchasedAt' | translate }}</label>
-      <p-datepicker formControlName="purchasedAt" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+      <p-datepicker formControlName="purchasedAt" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.expectedRefundAt' | translate }}</label>
-      <p-datepicker formControlName="expectedRefundAt" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+      <p-datepicker formControlName="expectedRefundAt" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
     </div>
 
     <!-- After-sales deadlines (quick fill counted from the purchase date) -->
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.returnDeadline' | translate }}</label>
-      <p-datepicker formControlName="returnDeadline" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+      <p-datepicker formControlName="returnDeadline" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
       <div class="flex flex-wrap gap-1.5">
         @for (o of returnPresets; track o.labelKey) {
           <button type="button" (click)="setDeadline('returnDeadline', o.offset)"
@@ -90,7 +90,7 @@
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.warrantyUntil' | translate }}</label>
-      <p-datepicker formControlName="warrantyUntil" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+      <p-datepicker formControlName="warrantyUntil" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
       <div class="flex flex-wrap gap-1.5">
         @for (o of warrantyPresets; track o.labelKey) {
           <button type="button" (click)="setDeadline('warrantyUntil', o.offset)"
@@ -111,19 +111,19 @@
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.brand' | translate }}</label>
-      <app-combobox [options]="brandOptions()" [(value)]="brandName" [placeholder]="'common.none' | translate" />
+      <app-combobox logoKind="brand" [logoRefs]="refs.brands()" [options]="brandOptions()" [(value)]="brandName" [placeholder]="'common.none' | translate" />
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.platform' | translate }}</label>
-      <app-combobox [options]="platformOptions()" [(value)]="platformName" [placeholder]="'common.none' | translate" />
+      <app-combobox logoKind="platform" [logoRefs]="refs.platforms()" [options]="platformOptions()" [(value)]="platformName" [placeholder]="'common.none' | translate" />
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.broker' | translate }}</label>
-      <app-combobox [options]="brokerOptions()" [(value)]="brokerName" [placeholder]="'common.none' | translate" />
+      <app-combobox logoKind="broker" [logoRefs]="refs.brokers()" [options]="brokerOptions()" [(value)]="brokerName" [placeholder]="'common.none' | translate" />
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.paymentMethods' | translate }}</label>
-      <app-combobox [multiple]="true" [options]="paymentMethodOptions()" [(values)]="paymentMethodNames" [placeholder]="'common.none' | translate" />
+      <app-combobox [multiple]="true" logoKind="payment_method" [logoRefs]="refs.paymentMethods()" [options]="paymentMethodOptions()" [(values)]="paymentMethodNames" [placeholder]="'common.none' | translate" />
     </div>
 
     <div class="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-3">
@@ -143,14 +143,105 @@
       <p-button type="button" [text]="true" size="small" icon="pi pi-plus" [label]="'purchases.items.add' | translate" (onClick)="addItem()" />
     </div>
     @if (items.length) {
-      <div formArrayName="items" class="flex flex-col gap-2">
-        @for (item of items.controls; track $index) {
-          <div [formGroupName]="$index" class="flex flex-wrap items-center gap-2">
-            <input pInputText pSize="small" formControlName="label" [placeholder]="'purchases.items.label' | translate" class="flex-1 min-w-[10rem]" />
-            <p-inputnumber formControlName="quantity" [min]="1" [placeholder]="'purchases.items.quantity' | translate" styleClass="w-24" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
-            <p-inputnumber formControlName="unitPrice" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.items.unitPrice' | translate" styleClass="w-32" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
-            <p-inputnumber formControlName="retailUnitPrice" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.items.retailUnitPrice' | translate" styleClass="w-36" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
-            <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="removeItem($index)"><i class="pi pi-trash"></i></button>
+      <div formArrayName="items" class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
+        @for (item of items.controls; track item; let i = $index) {
+          <div [formGroupName]="i" class="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+            <div class="flex flex-wrap items-center gap-2">
+              @if (itemImages(item)[0]; as img) {
+                <app-attachment-image size="w-9 h-9" [purchaseId]="id()" [attachmentId]="img.id" [alt]="img.fileName ?? ''" />
+              } @else if (itemStaged(item)[0]; as f) {
+                <app-attachment-image size="w-9 h-9" [file]="f" [alt]="f.name" />
+              }
+              <input pInputText pSize="small" formControlName="label" [placeholder]="'purchases.items.label' | translate" class="flex-1 min-w-[10rem]" />
+              <p-inputnumber formControlName="quantity" [min]="1" [placeholder]="'purchases.items.quantity' | translate" styleClass="w-24" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+              <p-inputnumber formControlName="unitPrice" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.items.unitPrice' | translate" styleClass="w-32" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+              <p-inputnumber formControlName="retailUnitPrice" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.items.retailUnitPrice' | translate" styleClass="w-36" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+              <button type="button" (click)="toggleItem(item)"
+                class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs border transition-colors"
+                [class]="openItems().has(item) ? 'border-primary-500 text-primary-500' : 'border-surface-200 dark:border-surface-700 text-surface-500 hover:border-primary-500 hover:text-primary-500'">
+                <i class="pi text-[10px]" [class]="openItems().has(item) ? 'pi-chevron-up' : 'pi-sliders-h'"></i>
+                {{ (openItems().has(item) ? 'purchases.items.hideDetails' : 'purchases.items.details') | translate }}
+                @if (overrideCount(item) + itemImages(item).length + itemStaged(item).length; as n) {
+                  <span class="min-w-4 h-4 px-1 rounded-full bg-primary-500 text-white text-[10px] leading-4 text-center">{{ n }}</span>
+                }
+              </button>
+              <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="removeItem(i)"><i class="pi pi-trash"></i></button>
+            </div>
+
+            @if (openItems().has(item)) {
+              <div class="rounded-lg bg-surface-50 dark:bg-surface-900/50 border border-surface-200 dark:border-surface-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.brand' | translate }}</label>
+                  <app-combobox logoKind="brand" [logoRefs]="refs.brands()" [options]="brandOptions()" [value]="item.controls['brandName'].value" (valueChange)="item.controls['brandName'].setValue($event)" [placeholder]="'purchases.items.inherit' | translate" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.status' | translate }}</label>
+                  <p-select size="small" appendTo="body" [options]="inheritStatusOptions()" optionLabel="label" optionValue="value" formControlName="status" styleClass="w-full" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.cashback' | translate }}</label>
+                  <p-inputnumber formControlName="cashback" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.items.inherit' | translate" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.cashbackStatus' | translate }}</label>
+                  <p-select size="small" appendTo="body" [options]="inheritCashbackStatusOptions()" optionLabel="label" optionValue="value" formControlName="cashbackStatus" styleClass="w-full" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.deliveryDate' | translate }}</label>
+                  <p-datepicker formControlName="deliveryDate" appendTo="body" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.returnDeadline' | translate }}</label>
+                  <p-datepicker formControlName="returnDeadline" appendTo="body" [placeholder]="'purchases.items.inherit' | translate" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.warrantyUntil' | translate }}</label>
+                  <p-datepicker formControlName="warrantyUntil" appendTo="body" [placeholder]="'purchases.items.inherit' | translate" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.expectedRefundAt' | translate }}</label>
+                  <p-datepicker formControlName="expectedRefundAt" appendTo="body" [placeholder]="'purchases.items.inherit' | translate" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+                </div>
+                <div class="flex flex-col gap-1.5 sm:col-span-2">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.link' | translate }}</label>
+                  <input pInputText pSize="small" formControlName="link" [placeholder]="'purchases.items.inherit' | translate" class="w-full" />
+                </div>
+                <div class="flex flex-col gap-1.5 sm:col-span-2">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.note' | translate }}</label>
+                  <input pInputText pSize="small" formControlName="note" class="w-full" />
+                </div>
+                <div class="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-4">
+                  <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.items.images' | translate }}</label>
+                  <div class="flex flex-wrap items-center gap-2">
+                    @for (img of itemImages(item); track img.id) {
+                      <span class="relative group">
+                        <app-attachment-image size="w-16 h-16" [purchaseId]="id()" [attachmentId]="img.id" [alt]="img.fileName ?? ''" />
+                        <button type="button" (click)="deleteAttachment(img)"
+                          class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 text-surface-500 hover:text-red-500 hidden group-hover:flex items-center justify-center">
+                          <i class="pi pi-times text-[9px]"></i>
+                        </button>
+                      </span>
+                    }
+                    @for (f of itemStaged(item); track $index; let j = $index) {
+                      <span class="relative group">
+                        <app-attachment-image size="w-16 h-16" [file]="f" [alt]="f.name" />
+                        <button type="button" (click)="removeStagedImage(item, j)"
+                          class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 text-surface-500 hover:text-red-500 hidden group-hover:flex items-center justify-center">
+                          <i class="pi pi-times text-[9px]"></i>
+                        </button>
+                      </span>
+                    }
+                    <label class="w-16 h-16 rounded-md border border-dashed border-surface-300 dark:border-surface-700 flex flex-col items-center justify-center gap-1 text-surface-400 hover:border-primary-500 hover:text-primary-500 cursor-pointer transition-colors" [title]="'purchases.items.addImage' | translate">
+                      <i class="pi pi-camera"></i>
+                      <input type="file" accept="image/*" multiple class="hidden" (change)="onItemImagesSelected(item, $event)" />
+                    </label>
+                  </div>
+                  @if (itemStaged(item).length) {
+                    <span class="text-[11px] text-surface-400">{{ 'purchases.items.imagesStagedHint' | translate }}</span>
+                  }
+                </div>
+              </div>
+            }
           </div>
         }
       </div>
@@ -158,6 +249,100 @@
       <p class="text-sm text-surface-500 m-0">{{ 'purchases.items.empty' | translate }}</p>
     }
   </section>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Payment: card + instalments -->
+    <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-6 flex flex-col gap-3">
+      <div class="flex flex-col gap-1">
+        <h2 class="text-sm font-semibold m-0">{{ 'purchases.form.payment.title' | translate }}</h2>
+        <p class="text-xs text-surface-500 m-0">{{ 'purchases.form.payment.hint' | translate }}</p>
+      </div>
+      @if (existingPayments().length) {
+        <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+          @for (pm of existingPayments(); track pm.id) {
+            <div class="flex items-center gap-2 py-1.5 first:pt-0">
+              <i class="pi" [class]="pm.paid ? 'pi-check-circle text-green-500' : 'pi-clock text-amber-500'"></i>
+              <span class="font-medium">{{ pm.amountCents | money: form.controls.currency.value }}</span>
+              @if ((pm.installmentCount ?? 1) > 1) { <span class="text-xs text-surface-500">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span> }
+              <span class="text-xs text-surface-400">{{ pm.dueDate | localDate: 'mediumDate' }}</span>
+              <span class="text-xs text-surface-500 truncate">{{ accountName(pm.accountId) }}</span>
+            </div>
+          }
+        </div>
+        <a [routerLink]="['/app/purchases', id()]" class="text-xs text-primary-500 hover:underline w-fit">{{ 'purchases.form.payment.manageOnDetail' | translate }}</a>
+      }
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5 sm:col-span-2">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.account' | translate }}</label>
+          <p-select size="small" [options]="accountOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payAccount" [ngModelOptions]="{ standalone: true }" [showClear]="true" [placeholder]="'common.none' | translate" [emptyMessage]="'purchases.payments.noAccounts' | translate" styleClass="w-full">
+            <ng-template #item let-o><span class="flex items-center gap-2"><app-account-logo size="w-5 h-5" [account]="o.account" />{{ o.label }}</span></ng-template>
+            <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-account-logo size="w-4 h-4" [account]="o.account" />{{ o.label }}</span></ng-template>
+          </p-select>
+          @if (!accountStore.accounts().length) {
+            <a routerLink="/app/references" class="text-xs text-primary-500 hover:underline w-fit">{{ 'purchases.payments.manageAccounts' | translate }}</a>
+          }
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.installments' | translate }}</label>
+          <p-inputnumber [(ngModel)]="payInstallments" [ngModelOptions]="{ standalone: true }" [min]="1" [max]="48" [showButtons]="true" [prefix]="'×'" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        </div>
+        @if (payInstallments > 1) {
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.payment.frequency' | translate }}</label>
+            <p-select size="small" [options]="intervalOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payInterval" [ngModelOptions]="{ standalone: true }" styleClass="w-full" />
+          </div>
+        }
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.amount' | translate }}</label>
+          <p-inputnumber [(ngModel)]="payAmount" [ngModelOptions]="{ standalone: true }" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.form.payment.amountDefault' | translate" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ (payInstallments > 1 ? 'purchases.payments.firstDue' : 'purchases.payments.paidAt') | translate }}</label>
+          <p-datepicker [(ngModel)]="payFirstDue" [ngModelOptions]="{ standalone: true }" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="'purchases.form.payment.dateDefault' | translate" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+        </div>
+      </div>
+      @if (installmentPreview(); as each) {
+        <p class="text-xs text-surface-500 m-0">{{ 'purchases.payments.preview' | translate: { count: payInstallments } }} {{ each | money: form.controls.currency.value }}</p>
+      }
+    </section>
+
+    <!-- Owed to me -->
+    <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-6 flex flex-col gap-3">
+      <div class="flex flex-col gap-1">
+        <h2 class="text-sm font-semibold m-0">{{ 'purchases.reimbursements.title' | translate }}</h2>
+        <p class="text-xs text-surface-500 m-0">{{ 'purchases.reimbursements.hint' | translate }}</p>
+      </div>
+      @if (existingReimbursements().length || stagedReimbursements().length) {
+        <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+          @for (rb of existingReimbursements(); track rb.id) {
+            <div class="flex items-center gap-2 py-1.5 first:pt-0">
+              <i class="pi" [class]="rb.receivedAt ? 'pi-check-circle text-green-500' : 'pi-hourglass text-amber-500'"></i>
+              <span class="font-medium">{{ rb.debtor }}</span>
+              <span>{{ rb.amountCents | money: form.controls.currency.value }}</span>
+            </div>
+          }
+          @for (rb of stagedReimbursements(); track $index; let i = $index) {
+            <div class="flex items-center gap-2 py-1.5 first:pt-0">
+              <i class="pi pi-hourglass text-amber-500"></i>
+              <span class="font-medium">{{ rb.debtor }}</span>
+              <span>{{ rb.amount * 100 | money: form.controls.currency.value }}</span>
+              <span class="flex-1"></span>
+              <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="unstageReimbursement(i)"><i class="pi pi-times"></i></button>
+            </div>
+          }
+        </div>
+      }
+      <div class="flex flex-wrap items-end gap-2">
+        <input pInputText pSize="small" [(ngModel)]="reimbDebtor" [ngModelOptions]="{ standalone: true }" [placeholder]="'purchases.reimbursements.debtor' | translate" class="flex-1 min-w-[8rem]" (keydown.enter)="$event.preventDefault(); stageReimbursement()" />
+        <p-inputnumber [(ngModel)]="reimbAmount" [ngModelOptions]="{ standalone: true }" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.reimbursements.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        <p-datepicker [(ngModel)]="reimbExpected" [ngModelOptions]="{ standalone: true }" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="'purchases.reimbursements.expectedAt' | translate" styleClass="w-36" [inputStyleClass]="'!py-1.5 !text-sm'" />
+        <p-button type="button" size="small" icon="pi pi-plus" [outlined]="true" [label]="'purchases.reimbursements.add' | translate" (onClick)="stageReimbursement()" [disabled]="reimbAmount == null || !reimbDebtor.trim()" />
+      </div>
+      @if (stagedReimbursements().length) {
+        <p class="text-xs text-surface-500 m-0">{{ 'purchases.form.payment.stagedHint' | translate }}</p>
+      }
+    </section>
+  </div>
 
   <!-- Household sharing (only for members of at least one household) -->
   @if (households().length) {
@@ -187,9 +372,9 @@
       </label>
     </div>
     @if (isEdit) {
-      @if (attachments().length) {
+      @if (documents().length) {
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
-          @for (a of attachments(); track a.id) {
+          @for (a of documents(); track a.id) {
             <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
               <span class="inline-flex items-center gap-2 min-w-0"><i class="pi pi-file text-surface-400"></i><span class="truncate">{{ a.fileName }}</span></span>
               <span class="flex items-center gap-1">

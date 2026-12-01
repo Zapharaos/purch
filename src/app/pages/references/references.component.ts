@@ -10,6 +10,8 @@ import { Tag } from 'primeng/tag';
 import { PurchasesReference, PurchasesSharedReference, ReferencesService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
+import { PaymentAccountsComponent } from './payment-accounts.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import {
   PRIVATE_REFERENCE_KINDS,
@@ -34,7 +36,7 @@ const DEFAULT_COLOR = '#6366f1';
  */
 @Component({
   selector: 'app-references',
-  imports: [FormsModule, TranslatePipe, ButtonModule, ColorPicker, InputText, Tag],
+  imports: [FormsModule, TranslatePipe, ButtonModule, ColorPicker, InputText, Tag, ReferenceLogoComponent, PaymentAccountsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './references.component.html',
   styles: [
@@ -60,6 +62,7 @@ export class ReferencesComponent implements OnInit {
   protected readonly kinds = ALL_KINDS;
 
   protected readonly kind = signal<ReferenceKind>('category');
+  protected readonly showAccounts = signal(false);
   protected readonly isPrivate = computed(() => PRIVATE.has(this.kind()));
 
   protected readonly privateItems = signal<PurchasesReference[]>([]);
@@ -82,7 +85,9 @@ export class ReferencesComponent implements OnInit {
   }
 
   protected selectKind(kind: ReferenceKind): void {
-    if (this.kind() === kind) {
+    const wasAccounts = this.showAccounts();
+    this.showAccounts.set(false);
+    if (this.kind() === kind && !wasAccounts) {
       return;
     }
     this.kind.set(kind);

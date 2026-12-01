@@ -2,6 +2,7 @@ import { formatDate } from '@angular/common';
 import { inject, Pipe, PipeTransform } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { localeForLang } from '@shared/money/money';
 
 /**
@@ -15,6 +16,7 @@ import { localeForLang } from '@shared/money/money';
 @Pipe({ name: 'localDate', pure: false })
 export class LocalDatePipe implements PipeTransform {
   private readonly translate = inject(TranslateService);
+  private readonly dateFormat = inject(DateFormatService);
 
   transform(value: string | number | Date | null | undefined, format = 'mediumDate'): string | null {
     if (value === null || value === undefined || value === '') {
@@ -22,7 +24,7 @@ export class LocalDatePipe implements PipeTransform {
     }
     const lang = this.translate.currentLang ?? this.translate.getDefaultLang();
     try {
-      return formatDate(value, format, localeForLang(lang));
+      return formatDate(value, this.dateFormat.resolve(format), localeForLang(lang));
     } catch {
       return null;
     }

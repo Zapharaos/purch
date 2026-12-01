@@ -276,7 +276,14 @@
     "notebook-entry-conflict": "Cet achat (ou cet article) est déjà rangé dans ce carnet.",
     "notebook-note-too-long": "La note est trop longue (500 caractères max).",
     "purchase-resale-buyer-too-long": "L’acheteur est trop long (120 caractères max).",
-    "notebook-entry-status-invalid": "État invalide."
+    "notebook-entry-status-invalid": "État invalide.",
+    "payment-not-found": "Paiement introuvable",
+    "payment-account-invalid": "Banque ou carte invalide",
+    "payment-account-name-required": "Nom requis",
+    "payment-amount-invalid": "Le montant doit être positif",
+    "payment-installments-invalid": "Nombre d'échéances invalide (1 à 48)",
+    "reimbursement-debtor-required": "Indiquez qui vous doit cet argent",
+    "reimbursement-not-found": "Introuvable"
   },
   "auth": {
     "login": {
@@ -325,7 +332,14 @@
     "languageDesc": "Langue de l'interface.",
     "baseCurrency": "Devise d’analyse",
     "baseCurrencyDesc": "Tous vos montants sont convertis dans cette devise pour les statistiques, au taux du jour de chaque achat.",
-    "baseCurrencySaved": "Devise d’analyse : {{ currency }}. Les montants sont reconvertis en arrière-plan."
+    "baseCurrencySaved": "Devise d’analyse : {{ currency }}. Les montants sont reconvertis en arrière-plan.",
+    "dateFormat": "Format de date",
+    "dateFormatDesc": "Comment les dates sont affichées et saisies.",
+    "dateFormatAuto": "Automatique (langue)",
+    "dateFormatDmy": "DD/MM/YYYY",
+    "dateFormatMdy": "MM/DD/YYYY",
+    "dateFormatIso": "YYYY-MM-DD",
+    "dateFormatDMonY": "D MMM YYYY"
   },
   "shell": {
     "loggedOut": "Vous avez été déconnecté."
@@ -728,7 +742,26 @@
       "unitPrice": "Prix unitaire",
       "retailUnitPrice": "Prix unitaire retail",
       "add": "Ajouter un article",
-      "empty": "Aucun article."
+      "empty": "Aucun article.",
+      "details": "Détails",
+      "hideDetails": "Masquer",
+      "inherit": "Idem commande",
+      "brand": "Marque",
+      "status": "Statut",
+      "cashback": "Cashback",
+      "cashbackStatus": "Statut cashback",
+      "deliveryDate": "Livraison",
+      "returnDeadline": "Retour avant le",
+      "warrantyUntil": "Garantie jusqu'au",
+      "expectedRefundAt": "Remboursement attendu",
+      "link": "Lien",
+      "note": "Note",
+      "images": "Photos",
+      "addImage": "Ajouter une photo",
+      "imagesStagedHint": "Les photos seront envoyées à l'enregistrement.",
+      "overrides": "{{count}} détail(s) propre(s)",
+      "refunds": "Remboursements",
+      "refunded": "Remboursé"
     },
     "adjustments": {
       "title": "Ajustements",
@@ -750,7 +783,8 @@
       "added": "Remboursement enregistré.",
       "deleted": "Remboursement supprimé.",
       "deleteConfirm": "Supprimer ce remboursement ?",
-      "deleteConfirmHeader": "Supprimer le remboursement"
+      "deleteConfirmHeader": "Supprimer le remboursement",
+      "wholeOrder": "Toute la commande"
     },
     "resales": {
       "title": "Reventes",
@@ -816,6 +850,15 @@
         "year1": "+1 an",
         "year2": "+2 ans",
         "year3": "+3 ans"
+      },
+      "payment": {
+        "title": "Paiement",
+        "hint": "Carte débitée et paiement en plusieurs fois. Pour PayPal 4×, Klarna…, choisissez aussi le moyen de paiement plus haut (repris automatiquement s'il est unique).",
+        "frequency": "Fréquence",
+        "amountDefault": "Prix de l'achat",
+        "dateDefault": "Date d'achat",
+        "manageOnDetail": "Gérer les paiements existants sur la fiche →",
+        "stagedHint": "Enregistré avec l'achat."
       }
     },
     "created": "Achat créé.",
@@ -831,6 +874,57 @@
       "warrantyActive": "Sous garantie",
       "warrantyEndsIn": "Expire dans {{ count }} j",
       "warrantyExpired": "Expirée"
+    },
+    "payments": {
+      "title": "Paiements",
+      "empty": "Aucun paiement détaillé. Ajoutez comment l'achat a été réglé (carte, PayPal, paiement en plusieurs fois…).",
+      "paidTotal": "Payé",
+      "scheduledTotal": "À venir",
+      "uncovered": "Reste non couvert :",
+      "overCovered": "Payé au-delà du prix :",
+      "amount": "Montant",
+      "method": "Moyen",
+      "account": "Carte / banque",
+      "noAccounts": "Aucune carte enregistrée",
+      "paidAt": "Date",
+      "firstDue": "1re échéance",
+      "installments": "Nombre d'échéances",
+      "interval": {
+        "0": "Mensuel",
+        "14": "Toutes les 2 sem.",
+        "30": "Tous les 30 j"
+      },
+      "preview": "{{count}} échéances d'environ",
+      "add": "Ajouter",
+      "markPaid": "Marquer comme payé",
+      "markUnpaid": "Marquer comme à venir",
+      "manageAccounts": "Enregistrer mes banques et cartes →",
+      "added": "Paiement ajouté",
+      "deleted": "Paiement supprimé",
+      "deleteConfirmHeader": "Supprimer le paiement",
+      "deleteConfirm": "Supprimer ce paiement ?",
+      "deletePlanConfirm": "Ce paiement fait partie d'un échéancier : toutes ses échéances seront supprimées. Continuer ?"
+    },
+    "reimbursements": {
+      "title": "On me doit",
+      "hint": "Argent avancé pour quelqu'un (ami, famille, collègue) — distinct des remboursements du marchand.",
+      "empty": "Personne ne vous doit rien sur cet achat.",
+      "pendingTotal": "En attente",
+      "pending": "En attente",
+      "debtor": "Qui ?",
+      "amount": "Montant",
+      "expectedAt": "Attendu le",
+      "add": "Ajouter",
+      "expectedOn": "Attendu le",
+      "receivedOn": "Reçu le",
+      "markReceived": "Marquer comme reçu",
+      "markPending": "Marquer en attente",
+      "added": "Ajouté",
+      "deleted": "Supprimé",
+      "markedReceived": "Marqué comme reçu",
+      "markedPending": "Remis en attente",
+      "deleteConfirmHeader": "Supprimer",
+      "deleteConfirm": "Supprimer cette dette ?"
     }
   },
   "subscriptions": {
@@ -872,7 +966,16 @@
       "broker": "Cashbacker",
       "paymentMethods": "Moyens de paiement",
       "link": "Lien",
-      "note": "Note"
+      "note": "Note",
+      "startAt": "Date de début",
+      "trialEndAt": "Fin de l'essai",
+      "remindDaysBefore": "Rappel (jours avant, 0 = désactivé)",
+      "sharePercent": "Ma part (%)",
+      "planLabel": "Formule",
+      "previewTitle": "Occurrences passées",
+      "preview": "{{ count }} achat(s) seront créés, total {{ total }}",
+      "previewNone": "Aucune occurrence passée à générer.",
+      "generatePast": "Générer les achats passés"
     },
     "created": "Abonnement créé.",
     "updated": "Abonnement mis à jour.",
@@ -896,6 +999,94 @@
         "one": "Tous les ans",
         "many": "Tous les {{ count }} ans"
       }
+    },
+    "status": {
+      "active": "Actif",
+      "paused": "En pause",
+      "cancelled": "Résilié"
+    },
+    "priceChange": "{{ percent }} depuis le début",
+    "catchUp": "Rattraper",
+    "caughtUp": "{{ count }} achat(s) en retard généré(s).",
+    "nothingToGenerate": "Rien à générer : déjà à jour.",
+    "generateInactive": "Cet abonnement n'est pas actif (en pause ou résilié) : reprenez-le d'abord.",
+    "generatedNext": "Prochaine occurrence générée ({{ count }} achat(s)).",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "cancel": "Résilier",
+    "paused": "Abonnement mis en pause.",
+    "resumed": "Abonnement repris.",
+    "cancelled": "Abonnement résilié.",
+    "cancelDialog": {
+      "title": "Résilier l'abonnement",
+      "reason": "Motif",
+      "reasonPlaceholder": "Trop cher, plus utilisé…",
+      "date": "Date de résiliation",
+      "confirm": "Résilier"
+    },
+    "detail": {
+      "totalSpent": "Total dépensé",
+      "totalCashback": "Cashback",
+      "monthlyCost": "Coût mensuel",
+      "yearlyCost": "Coût annuel",
+      "since": "Depuis",
+      "sinceDays": "{{ days }} jours",
+      "occurrences": "Occurrences",
+      "nextOccurrence": "Prochaine occurrence",
+      "cumulative": "Dépenses cumulées",
+      "priceHistory": "Historique des prix",
+      "versions": "Versions",
+      "addVersion": "Ajouter une version",
+      "purchases": "Achats liés",
+      "noPurchases": "Aucun achat lié pour l'instant.",
+      "locked": "Verrouillé",
+      "lockedHint": "Modifié manuellement : jamais écrasé",
+      "cancelReason": "Motif de résiliation"
+    },
+    "version": {
+      "createTitle": "Nouvelle version",
+      "editTitle": "Modifier la version",
+      "effectiveFrom": "En vigueur à partir du",
+      "planLabel": "Formule",
+      "note": "Note",
+      "deleteConfirm": "Supprimer cette version ?",
+      "affectedTitle": "Achats concernés",
+      "affectedNone": "Aucun achat existant n'est concerné.",
+      "affectedCount": "{{ count }} achat(s) concerné(s), écart {{ delta }}",
+      "apply": "Appliquer aux achats existants",
+      "applyHint": "À partir de la date d'effet, l'échéancier repart de cette date. Si coché, les achats générés existants sont re-datés et re-chiffrés en conséquence (les surplus sont supprimés, les échéances passées manquantes créées) ; les achats verrouillés ne sont jamais modifiés. Sinon, ils sont conservés tels quels et seuls les prochains achats suivent les nouvelles dates.",
+      "action": "Action",
+      "action_create": "Créé",
+      "action_update": "Modifié",
+      "action_delete": "Supprimé",
+      "actionKept": "Verrouillé, conservé",
+      "preview": "Aperçu",
+      "saved": "Version enregistrée.",
+      "deleted": "Version supprimée.",
+      "old": "Ancien",
+      "new": "Nouveau"
+    },
+    "overview": {
+      "title": "Vue d'ensemble",
+      "upcoming": "Prochains paiements (60 jours)",
+      "noUpcoming": "Aucun paiement dans les 60 prochains jours.",
+      "byCategory": "Total mensuel par catégorie",
+      "uncategorized": "Sans catégorie",
+      "monthlyTotals": "Totaux mensuels (24 mois)"
+    },
+    "suggestions": {
+      "title": "Abonnements détectés",
+      "subtitle": "Achats récurrents qui ne sont pas encore liés à un abonnement.",
+      "count": "{{ count }} achats",
+      "range": "{{ from }} → {{ to }}",
+      "convert": "Convertir",
+      "convertTitle": "Convertir en abonnement",
+      "converted": "Abonnement créé à partir des achats détectés."
+    },
+    "tabs": {
+      "list": "Abonnements",
+      "overview": "Vue d'ensemble",
+      "suggestions": "Détectés"
     }
   },
   "references": {
@@ -911,7 +1102,8 @@
       "brand": "Marques",
       "platform": "Plateformes",
       "broker": "Cashbackers",
-      "payment_method": "Moyens de paiement"
+      "payment_method": "Moyens de paiement",
+      "accounts": "Banques & cartes"
     },
     "desc": {
       "category": "Une seule catégorie par achat, privée à votre compte.",
@@ -919,7 +1111,8 @@
       "brand": "Catalogue partagé de marques avec logos.",
       "platform": "Catalogue partagé de plateformes avec logos.",
       "broker": "Catalogue partagé de cashbackers avec logos.",
-      "payment_method": "Catalogue partagé de moyens de paiement avec logos."
+      "payment_method": "Catalogue partagé de moyens de paiement avec logos.",
+      "accounts": "Vos banques et cartes bancaires (privées). Rattachez chaque carte à sa banque, puis choisissez-la lors de l'ajout d'un paiement sur un achat."
     },
     "name": "Nom",
     "color": "Couleur",
@@ -1417,5 +1610,46 @@
       "net": "Net",
       "link": "Ouvrir le lien"
     }
+  },
+  "paymentAccounts": {
+    "kind": {
+      "bank": "Banque",
+      "card": "Carte"
+    },
+    "name": "Nom",
+    "namePlaceholderBank": "ex. Boursorama",
+    "namePlaceholderCard": "ex. Visa Premier",
+    "bank": "Banque",
+    "noBank": "Sans banque",
+    "networkLabel": "Réseau",
+    "cardTypeLabel": "Type",
+    "last4": "4 derniers",
+    "network": {
+      "visa": "Visa",
+      "mastercard": "Mastercard",
+      "amex": "American Express",
+      "cb": "CB",
+      "other": "Autre"
+    },
+    "cardType": {
+      "debit": "Débit",
+      "credit": "Crédit",
+      "prepaid": "Prépayée",
+      "virtual": "Virtuelle"
+    },
+    "addCard": "Ajouter une carte à cette banque",
+    "editing": "Modification en cours",
+    "archived": "Archivée",
+    "noCards": "Aucune carte",
+    "empty": "Aucune banque ni carte pour le moment.",
+    "created": "Ajouté",
+    "updated": "Mis à jour",
+    "deleted": "Supprimé",
+    "deleteConfirmHeader": "Supprimer",
+    "deleteConfirm": "Supprimer « {{name}} » ? Les paiements associés perdront ce lien.",
+    "uploadLogo": "Ajouter un logo",
+    "replaceLogo": "Remplacer le logo",
+    "removeLogo": "Retirer le logo",
+    "logoUploaded": "Logo enregistré"
   }
 }

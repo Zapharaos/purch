@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -80,6 +81,7 @@ interface UserOption {
   templateUrl: './audit.component.html',
 })
 export class AuditComponent implements OnInit {
+  protected readonly dateFormat = inject(DateFormatService);
   private readonly api = inject(AdminApiService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);

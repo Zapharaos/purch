@@ -84,24 +84,33 @@
       </div>
       <div class="flex flex-col gap-1.5">
         <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.brand' | translate }}</label>
-        <p-select size="small" appendTo="body" [options]="refs.brands()" optionLabel="name" optionValue="id" [(ngModel)]="brandFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full" />
+        <p-select size="small" appendTo="body" [options]="refs.brands()" optionLabel="name" optionValue="id" [(ngModel)]="brandFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full">
+          <ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="brand" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
+          <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-reference-logo size="xs" kind="brand" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
+        </p-select>
       </div>
       <div class="flex flex-col gap-1.5">
         <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.platform' | translate }}</label>
-        <p-select size="small" appendTo="body" [options]="refs.platforms()" optionLabel="name" optionValue="id" [(ngModel)]="platformFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full" />
+        <p-select size="small" appendTo="body" [options]="refs.platforms()" optionLabel="name" optionValue="id" [(ngModel)]="platformFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full">
+          <ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="platform" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
+          <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-reference-logo size="xs" kind="platform" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
+        </p-select>
       </div>
       <div class="flex flex-col gap-1.5">
         <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.broker' | translate }}</label>
-        <p-select size="small" appendTo="body" [options]="refs.brokers()" optionLabel="name" optionValue="id" [(ngModel)]="brokerFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full" />
+        <p-select size="small" appendTo="body" [options]="refs.brokers()" optionLabel="name" optionValue="id" [(ngModel)]="brokerFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full">
+          <ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="broker" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
+          <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-reference-logo size="xs" kind="broker" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
+        </p-select>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.dateFrom' | translate }}</label>
-          <p-datepicker appendTo="body" [(ngModel)]="dateFrom" (ngModelChange)="applyFilters()" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+          <p-datepicker appendTo="body" [(ngModel)]="dateFrom" (ngModelChange)="applyFilters()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
         </div>
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.dateTo' | translate }}</label>
-          <p-datepicker appendTo="body" [(ngModel)]="dateTo" (ngModelChange)="applyFilters()" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+          <p-datepicker appendTo="body" [(ngModel)]="dateTo" (ngModelChange)="applyFilters()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
         </div>
       </div>
       <div class="grid grid-cols-2 gap-3">

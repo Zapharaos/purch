@@ -12,6 +12,10 @@ import {
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 
+import { PurchasesSharedReference } from '@core/api';
+import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
+import { SharedReferenceKind } from '@shared/vocab/vocab';
+
 /**
  * Click-and-type combobox (Notion/Linear style): type to filter existing options,
  * pick one, or create a new value by name — the backend resolves/creates by name
@@ -21,7 +25,7 @@ import { TranslateService } from '@ngx-translate/core';
  */
 @Component({
   selector: 'app-combobox',
-  imports: [],
+  imports: [ReferenceLogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './combobox.component.html',
 })
@@ -31,6 +35,24 @@ export class ComboboxComponent {
   readonly multiple = input(false);
   readonly options = input<string[]>([]);
   readonly placeholder = input('');
+  /** Shared-reference kind + catalogue: when set, each option shows its logo. */
+  readonly logoKind = input<SharedReferenceKind | undefined>();
+  readonly logoRefs = input<PurchasesSharedReference[]>([]);
+
+  private readonly refByName = computed(() => {
+    const m = new Map<string, PurchasesSharedReference>();
+    for (const r of this.logoRefs()) {
+      if (r.name) {
+        m.set(r.name.toLowerCase(), r);
+      }
+    }
+    return m;
+  });
+
+  /** Catalogue entry matching a name (case-insensitive), for its logo. */
+  protected refFor(name: string): PurchasesSharedReference | undefined {
+    return this.refByName().get(name.trim().toLowerCase());
+  }
 
   /** Single-mode value (free text). */
   readonly value = model<string>('');

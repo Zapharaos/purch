@@ -1,4 +1,6 @@
+import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
@@ -55,6 +57,7 @@ type ConcentrationDim = 'broker' | 'brand' | 'category';
 @Component({
   selector: 'app-analytics',
   imports: [
+    ReferenceLogoComponent,
     ListSkeletonComponent,
     StatCardsSkeletonComponent,
     FormsModule,
@@ -90,6 +93,7 @@ type ConcentrationDim = 'broker' | 'brand' | 'category';
   ],
 })
 export class AnalyticsComponent implements OnInit {
+  protected readonly dateFormat = inject(DateFormatService);
   private readonly facade = inject(PurchaseFacade);
   private readonly theme = inject(ThemeService);
   private readonly translate = inject(TranslateService);

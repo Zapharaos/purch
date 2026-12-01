@@ -1,4 +1,6 @@
+import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -17,8 +19,12 @@ import {
   DocumentsService,
   DocumentsSuggestion,
   HouseholdsService,
+  PaymentsPayment,
+  PaymentsReimbursement,
+  PaymentsService,
   PurchasesAttachment,
   PurchasesPurchaseInput,
+  PurchasesPurchaseItem,
   PurchasesPurchaseItemInput,
   PurchasesPurchasePatch,
   PurchasesPurchaseWithRelations,
@@ -29,16 +35,43 @@ import {
 } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { unitToCents } from '@shared/money/money';
+import { MoneyPipe } from '@shared/money/money.pipe';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { triggerBlobDownload } from '@shared/utils/download';
+import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { addToDate, fromCalendarDate, toCalendarDate, today } from '@shared/utils/calendar-date';
 
+/** A reimbursement typed in the form, created after the purchase is saved. */
+interface StagedReimbursement {
+  debtor: string;
+  amount: number;
+  expectedAt: Date | null;
+}
+
+/** Per-item fields that override the order's value when set. */
+const ITEM_DETAIL_KEYS = [
+  'brandName',
+  'status',
+  'cashback',
+  'cashbackStatus',
+  'deliveryDate',
+  'returnDeadline',
+  'warrantyUntil',
+  'expectedRefundAt',
+  'link',
+  'note',
+] as const;
+
 /** Resolved reference ids for a purchase payload. */
 interface ResolvedRefs {
+  /** Item brand name (lower-cased) -> id. */
+  itemBrandIds: Map<string, string | undefined>;
   categoryId?: string;
   tagIds: string[];
   brandId?: string;
@@ -50,6 +83,7 @@ interface ResolvedRefs {
 @Component({
   selector: 'app-purchase-form',
   imports: [
+    AccountLogoComponent,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
@@ -62,11 +96,15 @@ interface ResolvedRefs {
     Select,
     Textarea,
     ComboboxComponent,
+    AttachmentImageComponent,
+    MoneyPipe,
+    LocalDatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-form.component.html',
 })
 export class PurchaseFormComponent implements OnInit {
+  protected readonly dateFormat = inject(DateFormatService);
   private readonly api = inject(PurchasesService);
   private readonly refApi = inject(ReferencesService);
   private readonly documentsApi = inject(DocumentsService);
@@ -75,6 +113,99 @@ export class PurchaseFormComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
+  private readonly payApi = inject(PaymentsService);
+  protected readonly accountStore = inject(PaymentAccountStore);
+
+  // ── Payment details (saved after the purchase itself) ──────────────────
+  /** Existing rows (edit mode), shown read-only; managed on the detail page. */
+  protected readonly existingPayments = signal<PaymentsPayment[]>([]);
+  protected readonly existingReimbursements = signal<PaymentsReimbursement[]>([]);
+
+  protected readonly accountOptions = computed(() => {
+    const all = this.accountStore.accounts();
+    return all
+      .filter((a) => !a.archived)
+      .map((a) => ({ label: accountLabel(a, all), value: a.id, account: a }))
+      .sort((x, y) => x.label.localeCompare(y.label));
+  });
+  protected readonly intervalOptions = computed(() =>
+    [0, 14, 30].map((d) => ({ label: this.translate.instant('purchases.payments.interval.' + d), value: d })),
+  );
+
+  /** New payment: card + instalments; amount defaults to the price, date to the purchase date. */
+  protected payAccount: string | null = null;
+  protected payAmount: number | null = null;
+  protected payInstallments = 1;
+  protected payInterval = 0;
+  protected payFirstDue: Date | null = null;
+
+  protected readonly stagedReimbursements = signal<StagedReimbursement[]>([]);
+  protected reimbDebtor = '';
+  protected reimbAmount: number | null = null;
+  protected reimbExpected: Date | null = null;
+
+  protected accountName(id?: string): string {
+    const all = this.accountStore.accounts();
+    return accountLabel(all.find((a) => a.id === id), all);
+  }
+
+  /** Per-instalment amount preview, based on the typed amount or the price. */
+  protected installmentPreview(): number | null {
+    const total = this.payAmount ?? this.form.controls.priceCents.value;
+    if (total == null || this.payInstallments < 2) {
+      return null;
+    }
+    return Math.floor(Math.round(total * 100) / this.payInstallments);
+  }
+
+  protected stageReimbursement(): void {
+    const debtor = this.reimbDebtor.trim();
+    if (!debtor || this.reimbAmount == null || this.reimbAmount <= 0) {
+      return;
+    }
+    this.stagedReimbursements.update((l) => [...l, { debtor, amount: this.reimbAmount!, expectedAt: this.reimbExpected }]);
+    this.reimbDebtor = '';
+    this.reimbAmount = null;
+    this.reimbExpected = null;
+  }
+
+  protected unstageReimbursement(i: number): void {
+    this.stagedReimbursements.update((l) => l.filter((_, j) => j !== i));
+  }
+
+  /** True when the payment block will create something on save. */
+  protected hasPendingPayment(): boolean {
+    return !!this.payAccount || this.payInstallments > 1 || this.payAmount != null;
+  }
+
+  /** Creates the staged payment + reimbursements on the saved purchase. */
+  private savePaymentDetails(purchaseId: string, ids: ResolvedRefs): Observable<unknown> {
+    const calls: Observable<unknown>[] = [];
+    const amount = this.payAmount ?? this.form.controls.priceCents.value;
+    if (this.hasPendingPayment() && amount != null && amount > 0) {
+      const plan = this.payInstallments > 1;
+      calls.push(
+        this.payApi.addPurchasePayment(purchaseId, {
+          amountCents: Math.round(amount * 100),
+          accountId: this.payAccount ?? undefined,
+          methodId: ids.paymentMethodIds.length === 1 ? ids.paymentMethodIds[0] : undefined,
+          dueDate: toCalendarDate(this.payFirstDue ?? this.form.controls.purchasedAt.value),
+          installments: plan ? this.payInstallments : undefined,
+          intervalDays: plan ? this.payInterval : undefined,
+        }),
+      );
+    }
+    for (const r of this.stagedReimbursements()) {
+      calls.push(
+        this.payApi.addPurchaseReimbursement(purchaseId, {
+          debtor: r.debtor,
+          amountCents: Math.round(r.amount * 100),
+          expectedAt: toCalendarDate(r.expectedAt),
+        }),
+      );
+    }
+    return calls.length ? forkJoin(calls) : of(null);
+  }
   protected readonly vocab = inject(VocabService);
   protected readonly refs = inject(ReferenceStore);
 
@@ -138,6 +269,7 @@ export class PurchaseFormComponent implements OnInit {
 
   ngOnInit(): void {
     this.refs.load();
+    this.accountStore.load();
     const id = this.id();
     this.loadHouseholds(id);
     const draftId = this.draft();
@@ -161,6 +293,7 @@ export class PurchaseFormComponent implements OnInit {
         brokers: this.refApi.listSharedReferences('broker'),
         attachments: this.api.listAttachments(id),
       }).subscribe(({ p, categories, brands, platforms, brokers, attachments }) => {
+        this.refs.brands.set(brands);
         this.patchFrom(p);
         this.categoryName = this.privById(categories, p.categoryId);
         this.tagNames = (p.tags ?? []).map((t) => t.name ?? '').filter(Boolean);
@@ -170,6 +303,8 @@ export class PurchaseFormComponent implements OnInit {
         this.paymentMethodNames = (p.paymentMethods ?? []).map((m) => m.name ?? '').filter(Boolean);
         this.attachments.set(attachments);
       });
+      this.payApi.listPurchasePayments(id).subscribe({ next: (l) => this.existingPayments.set(l ?? []), error: () => {} });
+      this.payApi.listPurchaseReimbursements(id).subscribe({ next: (l) => this.existingReimbursements.set(l ?? []), error: () => {} });
     }
   }
 
@@ -208,14 +343,7 @@ export class PurchaseFormComponent implements OnInit {
     if (s.items?.length) {
       this.items.clear();
       for (const it of s.items) {
-        this.items.push(
-          new FormGroup({
-            label: new FormControl(it.label ?? '', { nonNullable: true }),
-            quantity: new FormControl<number | null>(it.quantity ?? 1),
-            unitPrice: new FormControl<number | null>(it.unitPriceCents != null ? it.unitPriceCents / 100 : null),
-            retailUnitPrice: new FormControl<number | null>(null),
-          }),
-        );
+        this.items.push(this.newItem({ label: it.label, quantity: it.quantity, unitPriceCents: it.unitPriceCents }));
       }
     }
     this.platformName = s.platform ?? '';
@@ -240,19 +368,129 @@ export class PurchaseFormComponent implements OnInit {
     });
   }
 
+  /** One article row; per-item details are empty (= same as the order) unless set. */
+  private newItem(it: Partial<PurchasesPurchaseItem> = {}): FormGroup {
+    const cents = (v?: number) => (v != null ? v / 100 : null);
+    return new FormGroup({
+      id: new FormControl<string | null>(it.id ?? null),
+      label: new FormControl(it.label ?? '', { nonNullable: true }),
+      quantity: new FormControl<number | null>(it.quantity ?? 1),
+      unitPrice: new FormControl<number | null>(cents(it.unitPriceCents)),
+      retailUnitPrice: new FormControl<number | null>(cents(it.retailUnitPriceCents)),
+      brandName: new FormControl(this.sharedById(this.refs.brands(), it.brandId), { nonNullable: true }),
+      status: new FormControl(it.status ?? '', { nonNullable: true }),
+      cashback: new FormControl<number | null>(cents(it.cashbackCents)),
+      cashbackStatus: new FormControl(it.cashbackStatus ?? '', { nonNullable: true }),
+      deliveryDate: new FormControl<Date | null>(fromCalendarDate(it.deliveryDate)),
+      returnDeadline: new FormControl<Date | null>(fromCalendarDate(it.returnDeadline)),
+      warrantyUntil: new FormControl<Date | null>(fromCalendarDate(it.warrantyUntil)),
+      expectedRefundAt: new FormControl<Date | null>(fromCalendarDate(it.expectedRefundAt)),
+      link: new FormControl(it.link ?? '', { nonNullable: true }),
+      note: new FormControl(it.note ?? '', { nonNullable: true }),
+    });
+  }
+
   protected addItem(): void {
-    this.items.push(
-      new FormGroup({
-        label: new FormControl('', { nonNullable: true }),
-        quantity: new FormControl<number | null>(1),
-        unitPrice: new FormControl<number | null>(null),
-        retailUnitPrice: new FormControl<number | null>(null),
-      }),
-    );
+    this.items.push(this.newItem());
   }
 
   protected removeItem(i: number): void {
+    const g = this.items.at(i);
+    this.openItems.update((set) => {
+      const n = new Set(set);
+      n.delete(g);
+      return n;
+    });
+    this.stagedImages.update((m) => {
+      const n = new Map(m);
+      n.delete(g);
+      return n;
+    });
     this.items.removeAt(i);
+  }
+
+  // ── Per-item details & pictures ─────────────────────────────────────────────
+  /** Item rows whose details panel is expanded. */
+  protected readonly openItems = signal<Set<FormGroup>>(new Set());
+  /** Pictures picked for an item, uploaded once the purchase (and item) exist. */
+  protected readonly stagedImages = signal<Map<FormGroup, File[]>>(new Map());
+
+  protected readonly inheritStatusOptions = computed(() => [
+    { label: this.translate.instant('purchases.items.inherit'), value: '' },
+    ...this.vocab.statusOptions(),
+  ]);
+  protected readonly inheritCashbackStatusOptions = computed(() => [
+    { label: this.translate.instant('purchases.items.inherit'), value: '' },
+    ...this.vocab.cashbackStatusOptions(),
+  ]);
+
+  protected toggleItem(g: FormGroup): void {
+    this.openItems.update((set) => {
+      const n = new Set(set);
+      if (n.has(g)) {
+        n.delete(g);
+      } else {
+        n.add(g);
+      }
+      return n;
+    });
+  }
+
+  /** How many per-item details differ from the order (shown on the collapsed row). */
+  protected overrideCount(g: FormGroup): number {
+    const v = g.getRawValue();
+    return ITEM_DETAIL_KEYS.filter((k) => v[k] != null && v[k] !== '').length;
+  }
+
+  protected itemImages(g: FormGroup): PurchasesAttachment[] {
+    const id = g.controls['id'].value as string | null;
+    return id ? this.attachments().filter((a) => a.itemId === id) : [];
+  }
+
+  protected itemStaged(g: FormGroup): File[] {
+    return this.stagedImages().get(g) ?? [];
+  }
+
+  /** Purchase-level documents (item pictures are shown on their item). */
+  protected readonly documents = computed(() => this.attachments().filter((a) => !a.itemId));
+
+  protected onItemImagesSelected(g: FormGroup, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = input.files ? Array.from(input.files) : [];
+    input.value = '';
+    if (!files.length) {
+      return;
+    }
+    const purchaseId = this.id();
+    const itemId = g.controls['id'].value as string | null;
+    if (purchaseId && itemId) {
+      forkJoin(files.map((f) => this.api.uploadAttachment(purchaseId, f, 'image', itemId))).subscribe({
+        next: (added) => this.attachments.update((l) => [...l, ...added]),
+        error: (err: ApiError) => this.error(err),
+      });
+      return;
+    }
+    this.stagedImages.update((m) => new Map(m).set(g, [...(m.get(g) ?? []), ...files]));
+  }
+
+  protected removeStagedImage(g: FormGroup, i: number): void {
+    this.stagedImages.update((m) => new Map(m).set(g, (m.get(g) ?? []).filter((_, j) => j !== i)));
+  }
+
+  /** Uploads staged item pictures, matching rows to the saved items by position. */
+  private uploadItemImages(p: PurchasesPurchaseWithRelations): Observable<unknown> {
+    const saved = p.items ?? [];
+    const rows = this.items.controls.filter((g) => (g.controls['label'].value as string)?.trim());
+    const calls: Observable<unknown>[] = [];
+    rows.forEach((g, i) => {
+      const itemId = saved[i]?.id;
+      if (p.id && itemId) {
+        for (const f of this.itemStaged(g)) {
+          calls.push(this.api.uploadAttachment(p.id, f, 'image', itemId));
+        }
+      }
+    });
+    return calls.length ? forkJoin(calls) : of(null);
   }
 
   // ── Documents / attachments ─────────────────────────────────────────────────
@@ -314,6 +552,9 @@ export class PurchaseFormComponent implements OnInit {
       return;
     }
     this.saving.set(true);
+    const itemBrandNames = [
+      ...new Set(this.items.controls.map((g) => (g.controls['brandName'].value as string).trim()).filter(Boolean)),
+    ];
     // Resolve reference names to ids (find-or-create) before persisting.
     forkJoin({
       categoryId: this.resolvePrivate('category', this.refs.categories(), this.categoryName),
@@ -326,6 +567,7 @@ export class PurchaseFormComponent implements OnInit {
       paymentMethodIds: this.resolveMany(this.paymentMethodNames, (n) =>
         this.resolveShared('payment_method', this.refs.paymentMethods(), n),
       ),
+      itemBrandIds: this.resolveMany(itemBrandNames, (n) => this.resolveShared('brand', this.refs.brands(), n)),
     }).subscribe({
       next: (r) => {
         this.persist({
@@ -335,6 +577,7 @@ export class PurchaseFormComponent implements OnInit {
           platformId: r.platformId,
           brokerId: r.brokerId,
           paymentMethodIds: r.paymentMethodIds.filter((x): x is string => !!x),
+          itemBrandIds: new Map(itemBrandNames.map((n, i) => [n.toLowerCase(), r.itemBrandIds[i]])),
         });
       },
       error: (err: ApiError) => {
@@ -429,15 +672,39 @@ export class PurchaseFormComponent implements OnInit {
             },
           });
         };
+        // Payment details (card, instalments, people who owe money) need the purchase id.
+        const payDetails = (): void => {
+          if (!p.id) {
+            share();
+            return;
+          }
+          this.savePaymentDetails(p.id, ids).subscribe({
+            next: share,
+            error: (err: ApiError) => {
+              this.error(err);
+              share();
+            },
+          });
+        };
         // On create, upload any staged documents to the freshly created purchase first.
+        // Pictures picked for new items need the saved item ids.
+        const images = (): void => {
+          this.uploadItemImages(p).subscribe({
+            next: payDetails,
+            error: (err: ApiError) => {
+              this.error(err);
+              payDetails();
+            },
+          });
+        };
         if (staged.length && p.id) {
           const purchaseId = p.id;
           forkJoin(staged.map((f) => this.api.uploadAttachment(purchaseId, f))).subscribe({
-            next: share,
-            error: share,
+            next: images,
+            error: images,
           });
         } else {
-          share();
+          images();
         }
       },
       error: (err: ApiError) => {
@@ -483,19 +750,30 @@ export class PurchaseFormComponent implements OnInit {
     return s.trim() ? s.trim() : undefined;
   }
 
-  private itemInputs(): PurchasesPurchaseItemInput[] {
+  private itemInputs(brandIds: Map<string, string | undefined>): PurchasesPurchaseItemInput[] {
     return this.items
       .getRawValue()
       .filter((it) => (it['label'] as string)?.trim())
-      .map((it) => ({
-        // Existing items keep their id so the links pointing at them (notebook
-        // entries, item refunds/resales) survive the edit.
-        id: (it['id'] as string | null) ?? undefined,
-        label: (it['label'] as string).trim(),
-        quantity: (it['quantity'] as number | null) ?? undefined,
-        unitPriceCents: unitToCents(it['unitPrice'] as number | null),
-        retailUnitPriceCents: unitToCents(it['retailUnitPrice'] as number | null),
-      }));
+      .map((it) => {
+        const brand = (it['brandName'] as string).trim();
+        return {
+          id: (it['id'] as string | null) ?? undefined,
+          label: (it['label'] as string).trim(),
+          quantity: (it['quantity'] as number | null) ?? undefined,
+          unitPriceCents: unitToCents(it['unitPrice'] as number | null),
+          retailUnitPriceCents: unitToCents(it['retailUnitPrice'] as number | null),
+          brandId: brand ? brandIds.get(brand.toLowerCase()) : undefined,
+          status: (it['status'] as string) || undefined,
+          cashbackCents: unitToCents(it['cashback'] as number | null),
+          cashbackStatus: (it['cashbackStatus'] as string) || undefined,
+          deliveryDate: toCalendarDate(it['deliveryDate'] as Date | null),
+          returnDeadline: toCalendarDate(it['returnDeadline'] as Date | null),
+          warrantyUntil: toCalendarDate(it['warrantyUntil'] as Date | null),
+          expectedRefundAt: toCalendarDate(it['expectedRefundAt'] as Date | null),
+          link: this.clean(it['link'] as string),
+          note: this.clean(it['note'] as string),
+        };
+      });
   }
 
   /** Fields shared by create (input) and edit (patch) payloads. */
@@ -525,7 +803,7 @@ export class PurchaseFormComponent implements OnInit {
 
   private buildInput(ids: ResolvedRefs): PurchasesPurchaseInput {
     const v = this.form.getRawValue();
-    const items = this.itemInputs();
+    const items = this.itemInputs(ids.itemBrandIds);
     return {
       ...this.commonFields(ids),
       priceCents: unitToCents(v.priceCents),
@@ -539,7 +817,7 @@ export class PurchaseFormComponent implements OnInit {
    * those amounts are only editable at creation time (see handoff notes).
    */
   private buildPatch(ids: ResolvedRefs): PurchasesPurchasePatch {
-    const items = this.itemInputs();
+    const items = this.itemInputs(ids.itemBrandIds);
     const v = this.form.getRawValue();
     // An omitted field is left untouched by PATCH: send an explicit null for an
     // emptied optional date so clearing it in the form clears it server-side.
@@ -596,17 +874,7 @@ export class PurchaseFormComponent implements OnInit {
     });
     this.items.clear();
     for (const it of p.items ?? []) {
-      this.items.push(
-        new FormGroup({
-          id: new FormControl<string | null>(it.id ?? null),
-          label: new FormControl(it.label ?? '', { nonNullable: true }),
-          quantity: new FormControl<number | null>(it.quantity ?? 1),
-          unitPrice: new FormControl<number | null>(it.unitPriceCents != null ? it.unitPriceCents / 100 : null),
-          retailUnitPrice: new FormControl<number | null>(
-            it.retailUnitPriceCents != null ? it.retailUnitPriceCents / 100 : null,
-          ),
-        }),
-      );
+      this.items.push(this.newItem(it));
     }
   }
 

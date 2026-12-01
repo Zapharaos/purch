@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { DateFormatService } from '@core/i18n/date-format.service';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin, map, Observable, of } from 'rxjs';
+import { debounceTime, forkJoin, map, Observable, of } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
@@ -16,6 +18,7 @@ import {
   PurchasesReference,
   PurchasesSubscription,
   PurchasesSubscriptionInput,
+  PurchasesSubscriptionPreview,
   PurchasesSharedReference,
   ReferencesService,
   SubscriptionsService,
@@ -23,6 +26,7 @@ import {
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
+import { MoneyPipe } from '@shared/money/money.pipe';
 import { unitToCents } from '@shared/money/money';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
@@ -53,22 +57,29 @@ interface ResolvedRefs {
     Select,
     Textarea,
     ComboboxComponent,
+    MoneyPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './subscription-form.component.html',
 })
 export class SubscriptionFormComponent implements OnInit {
   private readonly api = inject(SubscriptionsService);
+  protected readonly dateFormat = inject(DateFormatService);
   private readonly refApi = inject(ReferencesService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly vocab = inject(VocabService);
   protected readonly refs = inject(ReferenceStore);
 
   readonly id = input<string>();
 
   protected readonly saving = signal(false);
+  /** Preview of the past occurrences a create with a past startAt would generate. */
+  protected readonly preview = signal<PurchasesSubscriptionPreview | null>(null);
+  protected readonly previewLoading = signal(false);
+  protected readonly startInPast = signal(false);
 
   protected categoryName = '';
   protected tagNames: string[] = [];
@@ -92,7 +103,16 @@ export class SubscriptionFormComponent implements OnInit {
     currency: new FormControl('EUR', { nonNullable: true }),
     intervalCount: new FormControl<number>(1, { nonNullable: true, validators: [Validators.required] }),
     intervalUnit: new FormControl('month', { nonNullable: true }),
-    nextOccurrenceAt: new FormControl<Date | null>(new Date()),
+    nextOccurrenceAt: new FormControl<Date | null>(null),
+    startAt: new FormControl<Date | null>(new Date()),
+    trialEndAt: new FormControl<Date | null>(null),
+    remindDaysBefore: new FormControl<number>(3, { nonNullable: true }),
+    sharePercent: new FormControl<number>(100, {
+      nonNullable: true,
+      validators: [Validators.min(1), Validators.max(100)],
+    }),
+    planLabel: new FormControl('', { nonNullable: true }),
+    generatePast: new FormControl(true, { nonNullable: true }),
     endAt: new FormControl<Date | null>(null),
     active: new FormControl(true, { nonNullable: true }),
     link: new FormControl('', { nonNullable: true }),
@@ -122,7 +142,36 @@ export class SubscriptionFormComponent implements OnInit {
         this.brokerName = this.sharedById(brokers, s.brokerId);
         this.paymentMethodNames = (s.paymentMethods ?? []).map((m) => m.name ?? '').filter(Boolean);
       });
+    } else {
+      this.form.valueChanges
+        .pipe(debounceTime(400), takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.refreshPreview());
+      this.refreshPreview();
     }
+  }
+
+  /** Create only: when startAt is in the past, ask the API what generatePast would create. */
+  private refreshPreview(): void {
+    const start = this.form.controls.startAt.value;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const past = !!start && start.getTime() < today.getTime();
+    this.startInPast.set(past);
+    if (!past || this.form.controls.amountCents.value == null) {
+      this.preview.set(null);
+      return;
+    }
+    this.previewLoading.set(true);
+    this.api.previewSubscription(this.buildPayload({ tagIds: [], paymentMethodIds: [] })).subscribe({
+      next: (p) => {
+        this.preview.set(p);
+        this.previewLoading.set(false);
+      },
+      error: () => {
+        this.preview.set(null);
+        this.previewLoading.set(false);
+      },
+    });
   }
 
   private privNames(list: PurchasesReference[]): string[] {
@@ -215,11 +264,11 @@ export class SubscriptionFormComponent implements OnInit {
     const id = this.id();
     const req = id ? this.api.updateSubscription(id, payload) : this.api.createSubscription(payload);
     req.subscribe({
-      next: () => {
+      next: (s) => {
         this.saving.set(false);
         this.refs.load(true);
         this.toast(id ? 'subscriptions.updated' : 'subscriptions.created');
-        void this.router.navigate(['/app/subscriptions']);
+        void this.router.navigate(s.id ? ['/app/subscriptions', s.id] : ['/app/subscriptions']);
       },
       error: (err: ApiError) => {
         this.saving.set(false);
@@ -239,7 +288,13 @@ export class SubscriptionFormComponent implements OnInit {
       currency: v.currency || undefined,
       intervalCount: v.intervalCount ?? 1,
       intervalUnit: v.intervalUnit || undefined,
-      nextOccurrenceAt: toCalendarDate(v.nextOccurrenceAt),
+      nextOccurrenceAt: this.isEdit ? toCalendarDate(v.nextOccurrenceAt) : undefined,
+      startAt: toCalendarDate(v.startAt),
+      trialEndAt: toCalendarDate(v.trialEndAt),
+      remindDaysBefore: v.remindDaysBefore ?? 3,
+      sharePercent: v.sharePercent ?? 100,
+      planLabel: clean(v.planLabel),
+      generatePast: !this.isEdit && this.startInPast() ? v.generatePast : undefined,
       endAt: toCalendarDate(v.endAt),
       active: v.active,
       categoryId: ids.categoryId,
@@ -263,6 +318,11 @@ export class SubscriptionFormComponent implements OnInit {
       intervalCount: s.intervalCount ?? 1,
       intervalUnit: s.intervalUnit ?? 'month',
       nextOccurrenceAt: fromCalendarDate(s.nextOccurrenceAt),
+      startAt: fromCalendarDate(s.startAt),
+      trialEndAt: fromCalendarDate(s.trialEndAt),
+      remindDaysBefore: s.remindDaysBefore ?? 3,
+      sharePercent: s.sharePercent ?? 100,
+      planLabel: s.currentPlanLabel ?? '',
       endAt: fromCalendarDate(s.endAt),
       active: s.active ?? true,
       link: s.link ?? '',

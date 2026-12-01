@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -41,6 +42,7 @@ function readUnreadOnly(): boolean {
   templateUrl: './notifications-page.component.html',
 })
 export class NotificationsPageComponent implements OnInit {
+  private readonly dateFormatSvc = inject(DateFormatService);
   private readonly api = inject(NotificationsService);
   private readonly badge = inject(NotificationBadgeService);
   private readonly router = inject(Router);
@@ -60,7 +62,7 @@ export class NotificationsPageComponent implements OnInit {
   /** Rows with their resolved presentation (re-resolved on language change). */
   protected readonly rows = computed(() => {
     const lang = this.lang();
-    return this.items().map((n) => ({ n, view: notificationView(n, lang) as NotificationView }));
+    return this.items().map((n) => ({ n, view: notificationView(n, lang, this.dateFormatSvc.resolve('mediumDate')) as NotificationView }));
   });
 
   ngOnInit(): void {

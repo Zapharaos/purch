@@ -9,6 +9,7 @@
  */
 import { PurchasesSharedReference } from './purchasesSharedReference';
 import { PurchasesReference } from './purchasesReference';
+import { PurchasesSubscriptionVersion } from './purchasesSubscriptionVersion';
 
 
 export interface PurchasesSubscription { 
@@ -16,10 +17,13 @@ export interface PurchasesSubscription {
     amountCents?: number;
     brandId?: string;
     brokerId?: string;
+    cancelReason?: string;
+    cancelledAt?: string;
     cashbackCents?: number;
     categoryId?: string;
     createdAt?: string;
     currency?: string;
+    currentPlanLabel?: string;
     endAt?: string;
     id?: string;
     intervalCount?: number;
@@ -29,11 +33,31 @@ export interface PurchasesSubscription {
     link?: string;
     nextOccurrenceAt?: string;
     note?: string;
+    pausedAt?: string;
     paymentMethods?: Array<PurchasesSharedReference>;
     platformId?: string;
+    priceChangePercent?: number;
+    remindDaysBefore?: number;
     retailPriceCents?: number;
+    sharePercent?: number;
+    startAt?: string;
+    status?: PurchasesSubscription.StatusEnum;
     tags?: Array<PurchasesReference>;
+    trialEndAt?: string;
     updatedAt?: string;
     userId?: string;
+    /**
+     * Versions are the price/plan versions, sorted by effectiveFrom ascending.
+     */
+    versions?: Array<PurchasesSubscriptionVersion>;
 }
+export namespace PurchasesSubscription {
+    export const StatusEnum = {
+        Active: 'active',
+        Paused: 'paused',
+        Cancelled: 'cancelled'
+    } as const;
+    export type StatusEnum = typeof StatusEnum[keyof typeof StatusEnum];
+}
+
 

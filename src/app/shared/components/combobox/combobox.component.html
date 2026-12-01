@@ -6,12 +6,18 @@
     @if (multiple()) {
       @for (v of values(); track v; let i = $index) {
         <span class="inline-flex items-center gap-1 pl-1.5 pr-1.5 py-0.5 rounded-full text-xs bg-surface-100 dark:bg-surface-800">
+          @if (logoKind(); as k) {
+            <app-reference-logo size="xs" [kind]="k" [refId]="refFor(v)?.id" [name]="v" [hasLogo]="refFor(v)?.hasLogo" [version]="refFor(v)?.updatedAt" />
+          }
           {{ v }}
           <button type="button" class="text-surface-400 hover:text-red-500" (mousedown)="$event.preventDefault()" (click)="removeAt(i)">
             <i class="pi pi-times text-[10px]"></i>
           </button>
         </span>
       }
+    }
+    @if (!multiple() && logoKind() && value().trim()) {
+      <app-reference-logo size="xs" [kind]="logoKind()!" [refId]="refFor(value())?.id" [name]="value()" [hasLogo]="refFor(value())?.hasLogo" [version]="refFor(value())?.updatedAt" />
     }
     <input
       #input
@@ -44,6 +50,9 @@
           class="flex w-full items-center gap-2 px-3 py-2 text-sm text-left hover:bg-surface-100 dark:hover:bg-surface-800"
           (mousedown)="$event.preventDefault()"
           (click)="select(opt)">
+          @if (logoKind(); as k) {
+            <app-reference-logo size="sm" [kind]="k" [refId]="refFor(opt)?.id" [name]="opt" [hasLogo]="refFor(opt)?.hasLogo" [version]="refFor(opt)?.updatedAt" />
+          }
           <span class="truncate">{{ opt }}</span>
         </button>
       } @empty {

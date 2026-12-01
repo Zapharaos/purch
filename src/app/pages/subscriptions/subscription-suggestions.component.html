@@ -1,0 +1,72 @@
+<section class="flex flex-col gap-3">
+  <div>
+    <h2 class="text-sm font-semibold m-0">{{ 'subscriptions.suggestions.title' | translate }}</h2>
+    <p class="text-xs text-surface-500 m-0">{{ 'subscriptions.suggestions.subtitle' | translate }}</p>
+  </div>
+  @if (loading()) {
+    <div class="py-10 text-center text-surface-400"><i class="pi pi-spin pi-spinner"></i></div>
+  } @else if (suggestions().length === 0) {
+    <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-10 text-center text-surface-500">
+      {{ 'common.empty' | translate }}
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      @for (s of suggestions(); track s.key) {
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-2">
+          <h3 class="font-medium m-0 truncate">{{ s.label || '—' }}</h3>
+          <div class="text-xl font-semibold">{{ s.avgAmountCents | money: s.currency }}</div>
+          <div class="text-sm text-surface-500">{{ intervalKey(s.intervalUnit, s.intervalCount) | translate: { count: s.intervalCount ?? 1 } }}</div>
+          <div class="text-xs text-surface-500">
+            {{ 'subscriptions.suggestions.count' | translate: { count: s.purchaseIds?.length ?? 0 } }} ·
+            {{ 'subscriptions.suggestions.range' | translate: { from: (s.firstDate | localDate: 'mediumDate'), to: (s.lastDate | localDate: 'mediumDate') } }}
+          </div>
+          <div class="flex justify-end pt-2 border-t border-surface-200 dark:border-surface-800">
+            <p-button size="small" icon="pi pi-sync" [label]="'subscriptions.suggestions.convert' | translate" (onClick)="openConvert(s)" />
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>
+
+<p-dialog
+  [visible]="!!target()"
+  (visibleChange)="!$event && target.set(null)"
+  [modal]="true"
+  [header]="'subscriptions.suggestions.convertTitle' | translate"
+  [style]="{ width: '32rem' }">
+  <form [formGroup]="form" class="grid grid-cols-2 gap-3">
+    <div class="flex flex-col gap-1.5 col-span-2">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.label' | translate }}</label>
+      <input pInputText pSize="small" formControlName="label" class="w-full" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.amount' | translate }}</label>
+      <p-inputnumber formControlName="amountCents" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.currency' | translate }}</label>
+      <input pInputText pSize="small" formControlName="currency" maxlength="3" class="w-full uppercase" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.intervalCount' | translate }}</label>
+      <p-inputnumber formControlName="intervalCount" [min]="1" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.intervalUnit' | translate }}</label>
+      <p-select size="small" appendTo="body" [options]="vocab.intervalUnitOptions()" optionLabel="label" optionValue="value" formControlName="intervalUnit" styleClass="w-full" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.planLabel' | translate }}</label>
+      <input pInputText pSize="small" formControlName="planLabel" class="w-full" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.sharePercent' | translate }}</label>
+      <p-inputnumber formControlName="sharePercent" [min]="1" [max]="100" suffix=" %" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+    </div>
+  </form>
+  <ng-template #footer>
+    <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="target.set(null)" />
+    <p-button size="small" icon="pi pi-check" [label]="'subscriptions.suggestions.convert' | translate" [loading]="saving()" [disabled]="form.invalid" (onClick)="convert()" />
+  </ng-template>
+</p-dialog>
