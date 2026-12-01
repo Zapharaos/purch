@@ -1,3 +1,4 @@
+import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -39,6 +40,7 @@ import { PurchaseImportDialogComponent } from './purchase-import-dialog.componen
 @Component({
   selector: 'app-purchases-list',
   imports: [
+    ReferenceLogoComponent,
     ListSkeletonComponent,
     PurchaseImportDialogComponent,
     LocalDatePipe,

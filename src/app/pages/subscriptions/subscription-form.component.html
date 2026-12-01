@@ -106,19 +106,19 @@
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.brand' | translate }}</label>
-      <app-combobox [options]="brandOptions()" [(value)]="brandName" [placeholder]="'common.none' | translate" />
+      <app-combobox logoKind="brand" [logoRefs]="refs.brands()" [options]="brandOptions()" [(value)]="brandName" [placeholder]="'common.none' | translate" />
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.platform' | translate }}</label>
-      <app-combobox [options]="platformOptions()" [(value)]="platformName" [placeholder]="'common.none' | translate" />
+      <app-combobox logoKind="platform" [logoRefs]="refs.platforms()" [options]="platformOptions()" [(value)]="platformName" [placeholder]="'common.none' | translate" />
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.broker' | translate }}</label>
-      <app-combobox [options]="brokerOptions()" [(value)]="brokerName" [placeholder]="'common.none' | translate" />
+      <app-combobox logoKind="broker" [logoRefs]="refs.brokers()" [options]="brokerOptions()" [(value)]="brokerName" [placeholder]="'common.none' | translate" />
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.paymentMethods' | translate }}</label>
-      <app-combobox [multiple]="true" [options]="paymentMethodOptions()" [(values)]="paymentMethodNames" [placeholder]="'common.none' | translate" />
+      <app-combobox [multiple]="true" logoKind="payment_method" [logoRefs]="refs.paymentMethods()" [options]="paymentMethodOptions()" [(values)]="paymentMethodNames" [placeholder]="'common.none' | translate" />
     </div>
 
     <div class="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-3">

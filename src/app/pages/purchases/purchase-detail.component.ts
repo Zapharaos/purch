@@ -1,3 +1,5 @@
+import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
+import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormsModule } from '@angular/forms';
@@ -37,6 +39,8 @@ import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
 @Component({
   selector: 'app-purchase-detail',
   imports: [
+    AttachmentImageComponent,
+    ReferenceLogoComponent,
     FormDetailSkeletonComponent,
     LocalDatePipe,
     FormsModule,
@@ -122,6 +126,14 @@ export class PurchaseDetailComponent implements OnInit {
   protected refundAmount: number | null = null;
   protected refundDate: Date | null = null;
   protected refundNote = '';
+  /** Article the refund is for (null = the whole order). */
+  protected refundItem: string | null = null;
+  protected readonly refundItemOptions = computed(() =>
+    (this.purchase()?.items ?? []).map((it) => ({ label: it.label || '—', value: it.id })),
+  );
+  protected itemLabel(id?: string): string {
+    return (this.purchase()?.items ?? []).find((it) => it.id === id)?.label ?? '';
+  }
 
   // New resale form
   protected resaleAmount: number | null = null;
@@ -140,11 +152,11 @@ export class PurchaseDetailComponent implements OnInit {
     const all = this.accountStore.accounts();
     return all
       .filter((a) => !a.archived)
-      .map((a) => ({ label: accountLabel(a, all), value: a.id }))
+      .map((a) => ({ label: accountLabel(a, all), value: a.id, account: a }))
       .sort((x, y) => x.label.localeCompare(y.label));
   });
   protected readonly methodOptions = computed(() =>
-    this.refs.paymentMethods().map((m) => ({ label: m.name ?? '', value: m.id })),
+    this.refs.paymentMethods().map((m) => ({ label: m.name ?? '', value: m.id, ref: m })),
   );
   protected readonly intervalOptions = computed(() =>
     [0, 14, 30].map((d) => ({ label: this.translate.instant('purchases.payments.interval.' + d), value: d })),
@@ -218,6 +230,20 @@ export class PurchaseDetailComponent implements OnInit {
     return (p.paymentMethods ?? []).map((m) => m.name).filter(Boolean).join(', ');
   }
 
+  /** Pictures of one item. */
+  protected itemImages(itemId?: string): PurchasesAttachment[] {
+    return itemId ? this.attachments().filter((a) => a.itemId === itemId) : [];
+  }
+  /** Purchase-level documents (item pictures are shown on their item). */
+  protected readonly documents = computed(() => this.attachments().filter((a) => !a.itemId));
+  /** Total refunded on one item. */
+  protected itemRefunded(itemId?: string): number {
+    return (this.purchase()?.refunds ?? []).filter((r) => r.itemId === itemId).reduce((n, r) => n + (r.amountCents ?? 0), 0);
+  }
+  protected brandRef(id?: string) {
+    return this.refs.brands().find((b) => b.id === id);
+  }
+
   protected refName(kind: 'brand' | 'platform' | 'broker' | 'category', id?: string): string {
     if (!id) {
       return '';
@@ -260,12 +286,14 @@ export class PurchaseDetailComponent implements OnInit {
         amountCents: Math.round(this.refundAmount * 100),
         refundedAt: toCalendarDate(this.refundDate),
         note: this.refundNote.trim() || undefined,
+        itemId: this.refundItem ?? undefined,
       })
       .subscribe({
         next: () => {
           this.refundAmount = null;
           this.refundDate = null;
           this.refundNote = '';
+          this.refundItem = null;
           this.toast('purchases.refunds.added');
           this.reload();
         },

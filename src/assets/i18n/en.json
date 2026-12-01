@@ -718,7 +718,26 @@
       "unitPrice": "Unit price",
       "retailUnitPrice": "Retail unit price",
       "add": "Add item",
-      "empty": "No items."
+      "empty": "No items.",
+      "details": "Details",
+      "hideDetails": "Hide",
+      "inherit": "As order",
+      "brand": "Brand",
+      "status": "Status",
+      "cashback": "Cashback",
+      "cashbackStatus": "Cashback status",
+      "deliveryDate": "Delivery",
+      "returnDeadline": "Return by",
+      "warrantyUntil": "Warranty until",
+      "expectedRefundAt": "Expected refund",
+      "link": "Link",
+      "note": "Note",
+      "images": "Photos",
+      "addImage": "Add a photo",
+      "imagesStagedHint": "Photos will be uploaded on save.",
+      "overrides": "{{count}} own detail(s)",
+      "refunds": "Refunds",
+      "refunded": "Refunded"
     },
     "adjustments": {
       "title": "Adjustments",
@@ -740,7 +759,8 @@
       "added": "Refund recorded.",
       "deleted": "Refund deleted.",
       "deleteConfirm": "Delete this refund?",
-      "deleteConfirmHeader": "Delete refund"
+      "deleteConfirmHeader": "Delete refund",
+      "wholeOrder": "Whole order"
     },
     "resales": {
       "title": "Resales",
