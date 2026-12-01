@@ -1,3 +1,4 @@
+import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
 import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
@@ -43,6 +44,7 @@ import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 @Component({
   selector: 'app-purchase-detail',
   imports: [
+    PurchaseLogoComponent,
     AttachmentImageComponent,
     ReferenceLogoComponent,
     FormDetailSkeletonComponent,

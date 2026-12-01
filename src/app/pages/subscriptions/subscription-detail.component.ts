@@ -1,3 +1,4 @@
+import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -48,6 +49,7 @@ import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
 @Component({
   selector: 'app-subscription-detail',
   imports: [
+    PurchaseLogoComponent,
     RouterLink,
     NgTemplateOutlet,
     FormsModule,

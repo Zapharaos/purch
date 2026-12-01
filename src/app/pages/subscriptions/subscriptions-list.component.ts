@@ -1,3 +1,4 @@
+import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -27,6 +28,7 @@ type SubscriptionTab = 'list' | 'overview' | 'suggestions';
 @Component({
   selector: 'app-subscriptions-list',
   imports: [
+    PurchaseLogoComponent,
     StatCardsSkeletonComponent,
     LocalDatePipe,
     RouterLink,
