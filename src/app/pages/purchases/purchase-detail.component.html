@@ -143,7 +143,7 @@
                 @if (imgs.length) {
                   <div class="flex gap-1.5 shrink-0">
                     @for (img of imgs; track img.id) {
-                      <button type="button" class="rounded-md overflow-hidden" (click)="download(img)">
+                      <button type="button" class="rounded-md overflow-hidden" (click)="view(img)">
                         <app-attachment-image size="w-12 h-12" [purchaseId]="p.id" [attachmentId]="img.id" [alt]="img.fileName ?? ''" />
                       </button>
                     }
@@ -436,8 +436,9 @@
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
           @for (a of documents(); track a.id) {
             <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
-              <span class="inline-flex items-center gap-2 min-w-0"><i class="pi pi-file text-surface-400"></i><span class="truncate">{{ a.fileName }}</span></span>
+              <span class="inline-flex items-center gap-2 min-w-0"><i class="pi pi-file text-surface-400"></i><button type="button" class="truncate hover:text-primary-500 text-left" (click)="view(a)">{{ a.fileName }}</button></span>
               <span class="flex items-center gap-1">
+                <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [attr.aria-label]="'documents.viewFile' | translate" (click)="view(a)"><i class="pi pi-eye"></i></button>
                 <button type="button" class="text-surface-400 hover:text-primary-500 px-1" (click)="download(a)"><i class="pi pi-download"></i></button>
                 <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteAttachment(a)"><i class="pi pi-trash"></i></button>
               </span>
@@ -453,3 +454,5 @@
 } @else {
   <div class="py-16 text-center text-surface-500">{{ 'errors.purchase-not-found' | translate }}</div>
 }
+
+<app-document-viewer [(source)]="viewer" />

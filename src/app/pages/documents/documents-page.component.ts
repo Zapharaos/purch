@@ -17,6 +17,7 @@ import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-ske
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { triggerBlobDownload } from '@shared/utils/download';
+import { DocumentViewerComponent, ViewerSource } from '@shared/components/document-viewer/document-viewer.component';
 
 type Tab = 'inbox' | 'library';
 
@@ -36,6 +37,7 @@ const ATTACHMENT_TYPES = ['invoice', 'payment_proof', 'cashback_proof', 'other']
 @Component({
   selector: 'app-documents-page',
   imports: [
+    DocumentViewerComponent,
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
@@ -67,6 +69,7 @@ export class DocumentsPageComponent implements OnInit {
   protected readonly tab = signal<Tab>('inbox');
 
   // ── Inbox ───────────────────────────────────────────────────────────────────
+  protected readonly viewer = signal<ViewerSource | null>(null);
   protected readonly drafts = signal<DocumentsDraft[]>([]);
   protected readonly draftsLoading = signal(true);
   protected readonly aiEnabled = signal(true);
@@ -154,14 +157,16 @@ export class DocumentsPageComponent implements OnInit {
     if (!d.id) {
       return;
     }
-    this.api.downloadDraftFile(d.id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      },
-      error: (err: ApiError) => this.error(err),
-    });
+    const id = d.id;
+    this.viewer.set({ fileName: d.fileName || 'document', mimeType: d.mimeType, load: () => this.api.downloadDraftFile(id) });
+  }
+
+  protected view(doc: DocumentsDocument): void {
+    if (!doc.purchaseId || !doc.id) {
+      return;
+    }
+    const { purchaseId, id } = doc;
+    this.viewer.set({ fileName: doc.fileName || 'document', mimeType: doc.mimeType, load: () => this.purchasesApi.downloadAttachment(purchaseId, id) });
   }
 
   protected retry(d: DocumentsDraft): void {

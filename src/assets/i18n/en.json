@@ -1689,5 +1689,10 @@
     "replaceLogo": "Replace logo",
     "removeLogo": "Remove logo",
     "logoUploaded": "Logo saved"
+  },
+  "viewer": {
+    "loadError": "Could not load the document.",
+    "noPreview": "No preview available for this file type.",
+    "openInNewTab": "Open in a new tab"
   }
 }
