@@ -168,7 +168,7 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 		conds = append(conds, linkSubquery("purchase_payment_method_links", f.PaymentMethodIDs))
 	}
 	if len(f.NotebookIDs) > 0 {
-		conds = append(conds, idInSubquery(notebookEntryTable, "notebook_id", f.NotebookIDs))
+		conds = append(conds, notebookSubquery(f.NotebookIDs))
 	}
 
 	return conds
@@ -239,6 +239,21 @@ func idInSubquery(table, column string, ids []uuid.UUID) sq.Sqlizer {
 		args[i] = id
 	}
 	return sq.Expr("id IN (SELECT purchase_id FROM "+table+" WHERE "+column+" IN ("+placeholders+"))", args...)
+}
+
+// notebookSubquery matches purchases filed in one of the notebooks: directly
+// (whole or through an item) or as an occurrence of a filed subscription.
+func notebookSubquery(ids []uuid.UUID) sq.Sqlizer {
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]interface{}, 0, 2*len(ids))
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	return sq.Expr("(id IN (SELECT purchase_id FROM "+notebookEntryTable+" WHERE notebook_id IN ("+placeholders+"))"+
+		" OR subscription_id IN (SELECT subscription_id FROM "+notebookEntryTable+" WHERE notebook_id IN ("+placeholders+")))", args...)
 }
 
 // appendDateRange adds inclusive bounds on a nullable date column; any bound also

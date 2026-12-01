@@ -14,7 +14,8 @@ import (
 func notebookError(w http.ResponseWriter, r *http.Request, err error, op string) {
 	switch {
 	case errors.Is(err, notebooks.ErrNotFound), errors.Is(err, notebooks.ErrSectionNotFound),
-		errors.Is(err, notebooks.ErrEntryNotFound), errors.Is(err, notebooks.ErrPurchaseNotFound):
+		errors.Is(err, notebooks.ErrEntryNotFound), errors.Is(err, notebooks.ErrPurchaseNotFound),
+		errors.Is(err, notebooks.ErrSubscriptionNotFound):
 		render.NotFound(w, r, err)
 	case errors.Is(err, notebooks.ErrEntryConflict), errors.Is(err, notebooks.ErrSectionNameTaken):
 		render.Conflict(w, r, err)
@@ -472,6 +473,35 @@ func GetPurchaseNotebooks(w http.ResponseWriter, r *http.Request) {
 	out, err := notebooks.R().PurchaseEntries(userID, purchaseID)
 	if err != nil {
 		render.Error(w, r, err, "GetPurchaseNotebooks")
+		return
+	}
+	render.JSON(w, r, out)
+}
+
+// GetSubscriptionNotebooks godoc
+//
+//	@ID				GetSubscriptionNotebooks
+//	@Summary		List the notebooks a subscription is filed in
+//	@Tags			Notebooks, Subscriptions
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"subscription id"	format(uuid)
+//	@Success		200	{array}		notebooks.PurchaseEntry
+//	@Failure		401	{string}	string	"Unauthorized"
+//	@Router			/api/v1/user/subscriptions/{id}/notebooks [get]
+func GetSubscriptionNotebooks(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	subscriptionID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	out, err := notebooks.R().SubscriptionEntries(userID, subscriptionID)
+	if err != nil {
+		render.Error(w, r, err, "GetSubscriptionNotebooks")
 		return
 	}
 	render.JSON(w, r, out)

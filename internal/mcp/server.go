@@ -173,6 +173,10 @@ func registerTools(s *mcpsdk.Server) {
 		Description: "File an existing purchase in a notebook: the whole purchase, or only some of its items (itemIds from purchase_get), optionally under a section (by name, created if new) and with a status (default in_use). A purchase is filed either whole or item by item in a given notebook, never both.",
 	}, toolNotebookAddPurchase)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "notebook_add_subscription",
+		Description: "File a subscription in a notebook (e.g. the cloud backup of a NAS). The entry then counts every purchase the subscription generated, past and future (charges also filed on their own are not counted twice), and its running monthly/yearly cost appears under the notebook's recurring totals while it is active and in use.",
+	}, toolNotebookAddSubscription)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "notebook_update_entry",
 		Description: "Update a notebook entry: move it to another section (by name, created if new; empty = no section), set its status (in_use = part of the current build, replaced, sold = sold or given away, lost = broken/thrown away) and/or its note. Omitted fields are kept.",
 	}, toolNotebookUpdateEntry)

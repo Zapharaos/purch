@@ -37,33 +37,50 @@ type notebookSectionDTO struct {
 }
 
 type notebookEntryDTO struct {
-	ID          string     `json:"id"`
-	PurchaseID  string     `json:"purchaseId"`
-	ItemID      string     `json:"itemId,omitempty"`
-	Section     string     `json:"section,omitempty"`
-	Label       string     `json:"label"`
-	Purchase    string     `json:"purchase"`
-	PurchasedAt string     `json:"purchasedAt,omitempty"`
-	Quantity    int        `json:"quantity"`
-	Note        string     `json:"note,omitempty"`
-	Status      string     `json:"status"`
-	Amounts     amountsDTO `json:"amounts"`
+	ID             string `json:"id"`
+	PurchaseID     string `json:"purchaseId,omitempty"`
+	SubscriptionID string `json:"subscriptionId,omitempty"`
+	// Subscription is set on a subscription entry (its amounts sum the charges
+	// it generated).
+	Subscription *notebookSubscriptionDTO `json:"subscription,omitempty"`
+	ItemID       string                   `json:"itemId,omitempty"`
+	Section      string                   `json:"section,omitempty"`
+	Label        string                   `json:"label"`
+	Purchase     string                   `json:"purchase"`
+	PurchasedAt  string                   `json:"purchasedAt,omitempty"`
+	Quantity     int                      `json:"quantity"`
+	Note         string                   `json:"note,omitempty"`
+	Status       string                   `json:"status"`
+	Amounts      amountsDTO               `json:"amounts"`
+}
+
+type notebookSubscriptionDTO struct {
+	Status           string `json:"status"`
+	AmountCents      int64  `json:"amountCents"`
+	Currency         string `json:"currency"`
+	Every            string `json:"every"`
+	NextOccurrenceAt string `json:"nextOccurrenceAt,omitempty"`
+	OccurrenceCount  int    `json:"occurrenceCount"`
+	MonthlyCents     int64  `json:"monthlyCents"`
 }
 
 type notebookDTO struct {
-	ID                   string               `json:"id"`
-	Name                 string               `json:"name"`
-	Description          string               `json:"description,omitempty"`
-	Currency             string               `json:"currency"`
-	BudgetCents          *int64               `json:"budgetCents,omitempty"`
-	BudgetSpentCents     *int64               `json:"budgetSpentCents,omitempty"`
-	BudgetRemainingCents *int64               `json:"budgetRemainingCents,omitempty"`
-	Archived             bool                 `json:"archived"`
-	PurchaseCount        int                  `json:"purchaseCount,omitempty"`
-	Sections             []notebookSectionDTO `json:"sections"`
-	Unsectioned          *totalsDTO           `json:"unsectioned,omitempty"`
-	Entries              []notebookEntryDTO   `json:"entries,omitempty"`
-	Totals               totalsDTO            `json:"totals"`
+	ID                   string `json:"id"`
+	Name                 string `json:"name"`
+	Description          string `json:"description,omitempty"`
+	Currency             string `json:"currency"`
+	BudgetCents          *int64 `json:"budgetCents,omitempty"`
+	BudgetSpentCents     *int64 `json:"budgetSpentCents,omitempty"`
+	BudgetRemainingCents *int64 `json:"budgetRemainingCents,omitempty"`
+	Archived             bool   `json:"archived"`
+	PurchaseCount        int    `json:"purchaseCount,omitempty"`
+	SubscriptionCount    int    `json:"subscriptionCount,omitempty"`
+	// Recurring is the running cost of the active subscriptions in use.
+	Recurring   []notebooks.Recurring `json:"recurring,omitempty"`
+	Sections    []notebookSectionDTO  `json:"sections"`
+	Unsectioned *totalsDTO            `json:"unsectioned,omitempty"`
+	Entries     []notebookEntryDTO    `json:"entries,omitempty"`
+	Totals      totalsDTO             `json:"totals"`
 	// Current totals the parts still in use (the current build).
 	Current totalsDTO `json:"current"`
 }
@@ -91,6 +108,7 @@ func toNotebookDetailDTO(d notebooks.Detail) notebookDTO {
 		BudgetCents: d.BudgetCents, BudgetSpentCents: d.BudgetSpentCents, BudgetRemainingCents: d.BudgetRemainingCents,
 		Archived: d.ArchivedAt != nil, Sections: make([]notebookSectionDTO, 0, len(d.Sections)),
 		Entries: make([]notebookEntryDTO, 0, len(d.Entries)), Totals: toTotalsDTO(d.Totals), Current: toTotalsDTO(d.Current),
+		Recurring: d.Recurring,
 	}
 	for _, s := range d.Sections {
 		sectionNames[s.ID] = s.Name
@@ -100,8 +118,21 @@ func toNotebookDetailDTO(d notebooks.Detail) notebookDTO {
 	out.Unsectioned = &unsectioned
 	for _, e := range d.Entries {
 		dto := notebookEntryDTO{
-			ID: e.ID.String(), PurchaseID: e.PurchaseID.String(), Label: e.Label, Purchase: e.PurchaseLabel,
+			ID: e.ID.String(), Label: e.Label, Purchase: e.PurchaseLabel,
 			PurchasedAt: fmtDate(e.PurchasedAt), Quantity: e.Quantity, Note: e.Note, Status: e.Status, Amounts: toAmountsDTO(e.Amounts),
+		}
+		if e.PurchaseID != nil {
+			dto.PurchaseID = e.PurchaseID.String()
+		}
+		if e.SubscriptionID != nil {
+			dto.SubscriptionID = e.SubscriptionID.String()
+		}
+		if s := e.Subscription; s != nil {
+			dto.Subscription = &notebookSubscriptionDTO{
+				Status: s.Status, AmountCents: s.AmountCents, Currency: s.Currency,
+				Every:            fmt.Sprintf("%d %s", s.IntervalCount, s.IntervalUnit),
+				NextOccurrenceAt: fmtDate(s.NextOccurrenceAt), OccurrenceCount: s.OccurrenceCount, MonthlyCents: s.MonthlyCents,
+			}
 		}
 		if e.ItemID != nil {
 			dto.ItemID = e.ItemID.String()
@@ -118,8 +149,9 @@ func toNotebookSummaryDTO(s notebooks.Summary, sections []notebooks.Section) not
 	out := notebookDTO{
 		ID: s.ID.String(), Name: s.Name, Description: s.Description, Currency: s.Currency,
 		BudgetCents: s.BudgetCents, BudgetSpentCents: s.BudgetSpentCents, BudgetRemainingCents: s.BudgetRemainingCents,
-		Archived: s.ArchivedAt != nil, PurchaseCount: s.PurchaseCount,
-		Sections: make([]notebookSectionDTO, 0, len(sections)), Totals: toTotalsDTO(s.Totals), Current: toTotalsDTO(s.Current),
+		Archived: s.ArchivedAt != nil, PurchaseCount: s.PurchaseCount, SubscriptionCount: s.SubscriptionCount,
+		Recurring: s.Recurring,
+		Sections:  make([]notebookSectionDTO, 0, len(sections)), Totals: toTotalsDTO(s.Totals), Current: toTotalsDTO(s.Current),
 	}
 	for _, sec := range sections {
 		out.Sections = append(out.Sections, notebookSectionDTO{ID: sec.ID.String(), Name: sec.Name})
@@ -156,6 +188,14 @@ type notebookAddInput struct {
 	Section    string   `json:"section,omitempty" jsonschema:"Section name (created in the notebook if new); omit for no section"`
 	Note       string   `json:"note,omitempty" jsonschema:"Optional note on the entry"`
 	Status     string   `json:"status,omitempty" jsonschema:"in_use (default, current build), replaced, sold or lost"`
+}
+
+type notebookAddSubscriptionInput struct {
+	Notebook       string `json:"notebook" jsonschema:"The notebook name (case-insensitive) or id"`
+	SubscriptionID string `json:"subscriptionId" jsonschema:"The subscription id (UUID, from subscription_list)"`
+	Section        string `json:"section,omitempty" jsonschema:"Section name (created in the notebook if new); omit for no section"`
+	Note           string `json:"note,omitempty" jsonschema:"Optional note on the entry"`
+	Status         string `json:"status,omitempty" jsonschema:"in_use (default, current setup), replaced, sold or lost"`
 }
 
 type notebookEntryInput struct {
@@ -269,6 +309,32 @@ func toolNotebookAddPurchase(ctx context.Context, _ *mcpsdk.CallToolRequest, in 
 	return notebookDetailOutput(user.ID, id)
 }
 
+func toolNotebookAddSubscription(ctx context.Context, _ *mcpsdk.CallToolRequest, in notebookAddSubscriptionInput) (*mcpsdk.CallToolResult, notebookOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, notebookOutput{}, errUnauthenticated
+	}
+	id, err := resolveNotebook(user.ID, in.Notebook)
+	if err != nil {
+		return nil, notebookOutput{}, err
+	}
+	subID, err := uuid.Parse(in.SubscriptionID)
+	if err != nil {
+		return nil, notebookOutput{}, fmt.Errorf("invalid subscriptionId %q", in.SubscriptionID)
+	}
+	entry := notebooks.EntryInput{SubscriptionID: &subID, Note: in.Note, Status: in.Status}
+	if ok, err := entry.IsValid(); !ok {
+		return nil, notebookOutput{}, err
+	}
+	if entry.SectionID, err = resolveCreateSection(user.ID, id, in.Section); err != nil {
+		return nil, notebookOutput{}, err
+	}
+	if _, err := notebooks.R().AddEntries(user.ID, id, entry); err != nil {
+		return nil, notebookOutput{}, notebookToolErr(err, "notebook_add_subscription")
+	}
+	return notebookDetailOutput(user.ID, id)
+}
+
 func toolNotebookUpdateEntry(ctx context.Context, _ *mcpsdk.CallToolRequest, in notebookUpdateEntryInput) (*mcpsdk.CallToolResult, notebookOutput, error) {
 	user, ok := userFromCtx(ctx)
 	if !ok {
@@ -343,7 +409,7 @@ func notebookToolErr(err error, op string) error {
 	for _, domain := range []error{
 		notebooks.ErrNotFound, notebooks.ErrSectionNotFound, notebooks.ErrEntryNotFound,
 		notebooks.ErrPurchaseNotFound, notebooks.ErrItemInvalid, notebooks.ErrEntryConflict,
-		notebooks.ErrStatusInvalid,
+		notebooks.ErrStatusInvalid, notebooks.ErrSubscriptionNotFound, notebooks.ErrTargetInvalid,
 	} {
 		if errors.Is(err, domain) {
 			return err

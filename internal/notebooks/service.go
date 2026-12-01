@@ -28,6 +28,27 @@ func loadPurchases(userID uuid.UUID, notebookIDs []uuid.UUID) (map[uuid.UUID]pur
 	return byPurchase, base, nil
 }
 
+// loadSubscriptions fetches the subscriptions filed in the given entries.
+func loadSubscriptions(userID uuid.UUID, entries []Entry) (map[uuid.UUID]purchases.Subscription, error) {
+	out := map[uuid.UUID]purchases.Subscription{}
+	for _, e := range entries {
+		if e.SubscriptionID == nil {
+			continue
+		}
+		if _, done := out[*e.SubscriptionID]; done {
+			continue
+		}
+		sub, found, err := purchases.R().GetSubscription(userID, *e.SubscriptionID)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			out[sub.ID] = sub
+		}
+	}
+	return out, nil
+}
+
 // LoadDetail reads one notebook of the user with its sections, entries and totals.
 func LoadDetail(userID, id uuid.UUID) (Detail, bool, error) {
 	nb, found, err := R().Get(userID, id)
@@ -46,7 +67,11 @@ func LoadDetail(userID, id uuid.UUID) (Detail, bool, error) {
 	if err != nil {
 		return Detail{}, false, err
 	}
-	return BuildDetail(nb, sections, entries, byPurchase, base), true, nil
+	subs, err := loadSubscriptions(userID, entries)
+	if err != nil {
+		return Detail{}, false, err
+	}
+	return BuildDetail(nb, sections, entries, byPurchase, base, subs), true, nil
 }
 
 // LoadSummaries reads every notebook of the user as a card with its totals.
@@ -67,6 +92,10 @@ func LoadSummaries(userID uuid.UUID) ([]Summary, error) {
 	if err != nil {
 		return nil, err
 	}
+	subs, err := loadSubscriptions(userID, entries)
+	if err != nil {
+		return nil, err
+	}
 	entriesBy := map[uuid.UUID][]Entry{}
 	for _, e := range entries {
 		entriesBy[e.NotebookID] = append(entriesBy[e.NotebookID], e)
@@ -77,7 +106,7 @@ func LoadSummaries(userID uuid.UUID) ([]Summary, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, BuildSummary(BuildDetail(nb, sections, entriesBy[nb.ID], byPurchase, base)))
+		out = append(out, BuildSummary(BuildDetail(nb, sections, entriesBy[nb.ID], byPurchase, base, subs)))
 	}
 	return out, nil
 }

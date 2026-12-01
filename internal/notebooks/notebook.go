@@ -69,6 +69,9 @@ var (
 	ErrNoteTooLong      = errors.New("notebook-note-too-long")
 	ErrPurchaseRequired = errors.New("notebook-purchase-required")
 	ErrStatusInvalid    = errors.New("notebook-entry-status-invalid")
+
+	ErrSubscriptionNotFound = errors.New("notebook-subscription-not-found")
+	ErrTargetInvalid        = errors.New("notebook-entry-target-invalid")
 )
 
 // Notebook is a named project grouping purchases.
@@ -98,12 +101,15 @@ type Section struct {
 
 // Entry links a notebook to a whole purchase (ItemID nil) or one of its items.
 type Entry struct {
-	ID         uuid.UUID  `json:"id" db:"id"`
-	NotebookID uuid.UUID  `json:"notebookId" db:"notebook_id"`
-	PurchaseID uuid.UUID  `json:"purchaseId" db:"purchase_id"`
-	ItemID     *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
-	SectionID  *uuid.UUID `json:"sectionId,omitempty" db:"section_id"`
-	Note       string     `json:"note" db:"note"`
+	ID         uuid.UUID `json:"id" db:"id"`
+	NotebookID uuid.UUID `json:"notebookId" db:"notebook_id"`
+	// PurchaseID is set for a purchase entry (whole or one item), SubscriptionID
+	// for a subscription entry (it stands for every purchase it generates).
+	PurchaseID     *uuid.UUID `json:"purchaseId,omitempty" db:"purchase_id"`
+	SubscriptionID *uuid.UUID `json:"subscriptionId,omitempty" db:"subscription_id"`
+	ItemID         *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
+	SectionID      *uuid.UUID `json:"sectionId,omitempty" db:"section_id"`
+	Note           string     `json:"note" db:"note"`
 	// Status is one of in_use, replaced, sold, lost.
 	Status    string    `json:"status" db:"status" enums:"in_use,replaced,sold,lost"`
 	Position  int       `json:"position" db:"position"`
@@ -193,18 +199,26 @@ func (in SectionInput) IsValid() (bool, error) {
 // EntryInput adds a purchase to a notebook: the whole purchase when ItemIDs is
 // empty, otherwise one entry per listed item. All new entries go to SectionID.
 type EntryInput struct {
-	PurchaseID uuid.UUID   `json:"purchaseId"`
-	ItemIDs    []uuid.UUID `json:"itemIds"`
-	SectionID  *uuid.UUID  `json:"sectionId"`
-	Note       string      `json:"note"`
+	// Either PurchaseID (optionally with ItemIDs) or SubscriptionID.
+	PurchaseID     uuid.UUID   `json:"purchaseId"`
+	SubscriptionID *uuid.UUID  `json:"subscriptionId"`
+	ItemIDs        []uuid.UUID `json:"itemIds"`
+	SectionID      *uuid.UUID  `json:"sectionId"`
+	Note           string      `json:"note"`
 	// Status of the new entries (default in_use).
 	Status string `json:"status" enums:"in_use,replaced,sold,lost"`
 }
 
 // IsValid checks an entry payload.
 func (in EntryInput) IsValid() (bool, error) {
-	if in.PurchaseID == uuid.Nil {
+	hasSubscription := in.SubscriptionID != nil && *in.SubscriptionID != uuid.Nil
+	switch {
+	case in.PurchaseID == uuid.Nil && !hasSubscription:
 		return false, ErrPurchaseRequired
+	case in.PurchaseID != uuid.Nil && hasSubscription:
+		return false, ErrTargetInvalid
+	case hasSubscription && len(in.ItemIDs) > 0:
+		return false, ErrItemInvalid
 	}
 	if len([]rune(in.Note)) > MaxNoteLength {
 		return false, ErrNoteTooLong
@@ -277,6 +291,8 @@ type Repository interface {
 	DeleteEntry(userID, notebookID, entryID uuid.UUID) error
 	// PurchaseEntries lists where a purchase of the user is filed.
 	PurchaseEntries(userID, purchaseID uuid.UUID) ([]PurchaseEntry, error)
+	// SubscriptionEntries lists where a subscription of the user is filed.
+	SubscriptionEntries(userID, subscriptionID uuid.UUID) ([]PurchaseEntry, error)
 
 	// BaseAmounts returns the base-currency projection of the user's purchases.
 	BaseAmounts(userID uuid.UUID, purchaseIDs []uuid.UUID) (map[uuid.UUID]BaseAmounts, error)

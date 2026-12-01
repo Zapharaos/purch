@@ -45,7 +45,9 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
   them, with totals per section (items get their share of order-level shipping,
   discounts, cashback and refunds), an optional budget and archiving. Each entry has a status (in use, replaced, sold or
   given away, lost) so the current build is totalled apart from the project history. Filed
-  purchases stay in the global list (`notebookIds` filter, notebook badges).
+  purchases stay in the global list (`notebookIds` filter, notebook badges). A notebook can also
+  file a subscription: every charge it generates counts, and its running monthly/yearly cost
+  is shown apart while it is active.
 - **MCP** — a Model Context Protocol server exposing the purchases domain to LLM
   agents, authenticated with dedicated MCP tokens. See [docs/MCP.md](docs/MCP.md).
 
@@ -167,9 +169,10 @@ POST   /api/v1/user/notebooks
 GET    /api/v1/user/notebooks/{id}            # sections, entries, totals
 POST   /api/v1/user/notebooks/{id}/sections   # {name, color}
 PUT    /api/v1/user/notebooks/{id}/sections/order
-POST   /api/v1/user/notebooks/{id}/entries    # {purchaseId, itemIds?, sectionId?}
+POST   /api/v1/user/notebooks/{id}/entries    # {purchaseId, itemIds?, sectionId?} or {subscriptionId, sectionId?}
 PATCH  /api/v1/user/notebooks/{id}/entries/{entryId}  # move / note
 GET    /api/v1/user/purchases/{id}/notebooks  # where a purchase is filed
+GET    /api/v1/user/subscriptions/{id}/notebooks  # where a subscription is filed
 
 # MCP tokens (Bearer) + MCP endpoint (MCP token)
 GET    /api/v1/user/mcp/tokens

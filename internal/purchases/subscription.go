@@ -1,6 +1,7 @@
 package purchases
 
 import (
+	"math"
 	"errors"
 
 	"github.com/Zapharaos/purch-backend/internal/utils"
@@ -217,6 +218,12 @@ type SubscriptionCommitment struct {
 // daysPerMonth is the average calendar month length (365.2425 / 12), used to
 // normalize day/week recurrences to a monthly figure.
 const daysPerMonth = 30.436875
+
+// MonthlyCostCents normalizes one charge of a (unit, count) recurrence to an
+// average monthly cost, e.g. 120 € yearly → 10 €.
+func MonthlyCostCents(amountCents int64, unit string, count int) int64 {
+	return int64(math.Round(float64(amountCents) * monthlyFactor(unit, count)))
+}
 
 // monthlyFactor returns how many occurrences of the (unit, count) recurrence fall
 // within an average month, e.g. weekly → ~4.35, quarterly (month×3) → 0.333.

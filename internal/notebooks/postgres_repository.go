@@ -18,10 +18,11 @@ const (
 	entryTable    = "notebook_entries"
 	purchaseTable = "purchases"
 	itemTable     = "purchase_items"
+	subTable      = "purchase_subscriptions"
 
 	notebookColumns = `id, user_id, name, description, color, icon, budget_cents, currency, archived_at, updated_at, created_at`
 	sectionColumns  = `id, notebook_id, name, color, position, created_at`
-	entryColumns    = `e.id, e.notebook_id, e.purchase_id, e.item_id, e.section_id, e.note, e.status, e.position, e.created_at`
+	entryColumns    = `e.id, e.notebook_id, e.purchase_id, e.subscription_id, e.item_id, e.section_id, e.note, e.status, e.position, e.created_at`
 
 	pgUniqueViolation = "23505"
 )
@@ -275,6 +276,13 @@ func (r *PostgresRepository) AddEntries(userID, notebookID uuid.UUID, in EntryIn
 	if err := requireNotebook(tx, userID, notebookID); err != nil {
 		return nil, err
 	}
+	if in.SubscriptionID != nil && *in.SubscriptionID != uuid.Nil {
+		id, err := r.addSubscriptionEntry(tx, userID, notebookID, in)
+		if err != nil {
+			return nil, err
+		}
+		return []uuid.UUID{id}, tx.Commit()
+	}
 	var one int
 	err = tx.QueryRow(`SELECT 1 FROM `+purchaseTable+` WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
 		in.PurchaseID, userID).Scan(&one)
@@ -372,6 +380,38 @@ func (r *PostgresRepository) AddEntries(userID, notebookID uuid.UUID, in EntryIn
 	return ids, tx.Commit()
 }
 
+// addSubscriptionEntry files a subscription of the user in the notebook (inside tx).
+func (r *PostgresRepository) addSubscriptionEntry(tx *sql.Tx, userID, notebookID uuid.UUID, in EntryInput) (uuid.UUID, error) {
+	var one int
+	err := tx.QueryRow(`SELECT 1 FROM `+subTable+` WHERE id = $1 AND user_id = $2`, *in.SubscriptionID, userID).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, ErrSubscriptionNotFound
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := requireSection(tx, notebookID, in.SectionID); err != nil {
+		return uuid.Nil, err
+	}
+	status := in.Status
+	if status == "" {
+		status = StatusInUse
+	}
+	id := uuid.New()
+	_, err = tx.Exec(`INSERT INTO `+entryTable+`
+		(id, notebook_id, subscription_id, section_id, note, status, position, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6,
+			(SELECT COALESCE(MAX(position) + 1, 0) FROM `+entryTable+` WHERE notebook_id = $2), $7)`,
+		id, notebookID, *in.SubscriptionID, in.SectionID, in.Note, status, utils.GetNowTZ())
+	if isUniqueViolation(err) {
+		return uuid.Nil, ErrEntryConflict
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return id, r.touch(tx, notebookID)
+}
+
 func (r *PostgresRepository) UpdateEntry(userID, notebookID, entryID uuid.UUID, patch EntryPatch) error {
 	if err := requireNotebook(r.conn, userID, notebookID); err != nil {
 		return err
@@ -413,6 +453,21 @@ func (r *PostgresRepository) PurchaseEntries(userID, purchaseID uuid.UUID) ([]Pu
 		LEFT JOIN `+sectionTable+` s ON s.id = e.section_id
 		WHERE n.user_id = $1 AND e.purchase_id = $2
 		ORDER BY LOWER(n.name), e.position`, userID, purchaseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[PurchaseEntry](rows)
+}
+
+func (r *PostgresRepository) SubscriptionEntries(userID, subscriptionID uuid.UUID) ([]PurchaseEntry, error) {
+	rows, err := r.conn.Query(`SELECT `+entryColumns+`,
+			n.name AS notebook_name, n.color AS notebook_color, COALESCE(s.name, '') AS section_name
+		FROM `+entryTable+` e
+		JOIN `+notebookTable+` n ON n.id = e.notebook_id
+		LEFT JOIN `+sectionTable+` s ON s.id = e.section_id
+		WHERE n.user_id = $1 AND e.subscription_id = $2
+		ORDER BY LOWER(n.name), e.position`, userID, subscriptionID)
 	if err != nil {
 		return nil, err
 	}

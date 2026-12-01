@@ -126,6 +126,7 @@ func (router *Router) buildSubscriptions() func(r chi.Router) {
 		r.Post("/{id}/resume", handlers.ResumeSubscription)
 		r.Post("/{id}/cancel", handlers.CancelSubscription)
 		r.Get("/{id}/stats", handlers.GetSubscriptionStats)
+		r.Get("/{id}/notebooks", handlers.GetSubscriptionNotebooks)
 		r.Get("/{id}/versions", handlers.ListSubscriptionVersions)
 		r.Post("/{id}/versions", handlers.CreateSubscriptionVersion)
 		r.Post("/{id}/versions/preview", handlers.PreviewSubscriptionVersion)

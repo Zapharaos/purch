@@ -10,6 +10,8 @@ import (
 
 func i64(v int64) *int64 { return &v }
 
+func ptr(id uuid.UUID) *uuid.UUID { return &id }
+
 // pcOrder is one order with a CPU (300) and RAM (100), 10 shipping on the order,
 // a 20 discount on the CPU only, 40 cashback on the order, a 50 refund of the RAM
 // and a 30 refund on the whole order. Price = 300 + 100 + 10 − 20 = 390.
@@ -177,15 +179,15 @@ func TestBuildDetail(t *testing.T) {
 	nb := Notebook{ID: uuid.New(), Name: "Mon PC", Currency: "EUR", BudgetCents: &budget}
 
 	entries := []Entry{
-		{ID: uuid.New(), PurchaseID: p.ID, ItemID: &cpu, SectionID: &secCPU.ID},
-		{ID: uuid.New(), PurchaseID: p.ID, ItemID: &ram},
-		{ID: uuid.New(), PurchaseID: gpu.ID, SectionID: &secGPU.ID},
+		{ID: uuid.New(), PurchaseID: &p.ID, ItemID: &cpu, SectionID: &secCPU.ID},
+		{ID: uuid.New(), PurchaseID: &p.ID, ItemID: &ram},
+		{ID: uuid.New(), PurchaseID: &gpu.ID, SectionID: &secGPU.ID},
 		// Purchase deleted since: skipped.
-		{ID: uuid.New(), PurchaseID: uuid.New()},
+		{ID: uuid.New(), PurchaseID: ptr(uuid.New())},
 	}
 	byPurchase := map[uuid.UUID]purchases.PurchaseWithRelations{p.ID: p, gpu.ID: gpu}
 
-	d := BuildDetail(nb, []Section{secCPU, secGPU}, entries, byPurchase, nil)
+	d := BuildDetail(nb, []Section{secCPU, secGPU}, entries, byPurchase, nil, nil)
 	if len(d.Entries) != 3 {
 		t.Fatalf("entries = %d, want 3", len(d.Entries))
 	}
@@ -212,9 +214,9 @@ func TestBuildDetail(t *testing.T) {
 	}
 
 	// Mixing currencies without a base projection: no budget figure.
-	entries = append(entries, Entry{ID: uuid.New(), PurchaseID: usd.ID})
+	entries = append(entries, Entry{ID: uuid.New(), PurchaseID: &usd.ID})
 	byPurchase[usd.ID] = usd
-	d = BuildDetail(nb, []Section{secCPU, secGPU}, entries, byPurchase, nil)
+	d = BuildDetail(nb, []Section{secCPU, secGPU}, entries, byPurchase, nil, nil)
 	if len(d.Totals.ByCurrency) != 2 || d.BudgetSpentCents != nil {
 		t.Fatalf("mixed currencies: %+v spent=%v", d.Totals.ByCurrency, d.BudgetSpentCents)
 	}
@@ -225,7 +227,7 @@ func TestBuildDetail(t *testing.T) {
 		gpu.ID: {BaseCurrency: "EUR", PriceBaseCents: i64(500)},
 		usd.ID: {BaseCurrency: "EUR", PriceBaseCents: i64(70)},
 	}
-	d = BuildDetail(nb, []Section{secCPU, secGPU}, entries, byPurchase, base)
+	d = BuildDetail(nb, []Section{secCPU, secGPU}, entries, byPurchase, base, nil)
 	if d.Totals.Base == nil || d.Totals.BaseMissing != 0 {
 		t.Fatalf("base totals: %+v", d.Totals)
 	}
@@ -290,12 +292,12 @@ func TestCurrentTotalsAndResales(t *testing.T) {
 		ID: uuid.New(), Label: "RTX 3070", Currency: "EUR", PriceCents: 108325, PurchasedAt: utils.NewDate(2022, 1, 19)}}
 
 	entries := []Entry{
-		{ID: uuid.New(), PurchaseID: old.ID, ItemID: &cpu, Status: StatusSold},
-		{ID: uuid.New(), PurchaseID: old.ID, ItemID: &ram, Status: StatusSold},
-		{ID: uuid.New(), PurchaseID: gpu.ID, Status: StatusInUse},
+		{ID: uuid.New(), PurchaseID: &old.ID, ItemID: &cpu, Status: StatusSold},
+		{ID: uuid.New(), PurchaseID: &old.ID, ItemID: &ram, Status: StatusSold},
+		{ID: uuid.New(), PurchaseID: &gpu.ID, Status: StatusInUse},
 	}
 	d := BuildDetail(Notebook{Currency: "EUR"}, nil, entries,
-		map[uuid.UUID]purchases.PurchaseWithRelations{old.ID: old, gpu.ID: gpu}, nil)
+		map[uuid.UUID]purchases.PurchaseWithRelations{old.ID: old, gpu.ID: gpu}, nil, nil)
 
 	if d.Totals.EntryCount != 3 || d.Current.EntryCount != 1 || d.Current.ByCurrency[0].PriceCents != 108325 {
 		t.Fatalf("totals=%+v current=%+v", d.Totals, d.Current)
@@ -342,5 +344,89 @@ func TestEntryStatusValidation(t *testing.T) {
 	p.Status.Present, p.Status.Value = true, ""
 	if _, err := p.IsValid(); err != ErrStatusInvalid {
 		t.Fatalf("empty status patch: %v", err)
+	}
+}
+
+func TestBuildDetailSubscription(t *testing.T) {
+	sub := purchases.Subscription{
+		ID: uuid.New(), Label: "Cloud backup", Currency: "EUR", Status: purchases.SubStatusActive,
+		AmountCents: 1200, IntervalUnit: purchases.IntervalYear, IntervalCount: 1,
+		StartAt: utils.NewDate(2025, 1, 10),
+	}
+	occ := func(y int, price int64) purchases.PurchaseWithRelations {
+		return purchases.PurchaseWithRelations{Purchase: purchases.Purchase{
+			ID: uuid.New(), Label: "Cloud backup", Currency: "EUR", PriceCents: price,
+			PurchasedAt: utils.NewDate(y, 1, 10), SubscriptionID: &sub.ID}}
+	}
+	o1, o2, o3 := occ(2025, 1000), occ(2026, 1200), occ(2027, 1200)
+	nas := purchases.PurchaseWithRelations{Purchase: purchases.Purchase{
+		ID: uuid.New(), Label: "NAS", Currency: "EUR", PriceCents: 50000, PurchasedAt: utils.NewDate(2024, 12, 1)}}
+	byPurchase := map[uuid.UUID]purchases.PurchaseWithRelations{o1.ID: o1, o2.ID: o2, o3.ID: o3, nas.ID: nas}
+	subs := map[uuid.UUID]purchases.Subscription{sub.ID: sub}
+
+	entries := []Entry{
+		{ID: uuid.New(), PurchaseID: &nas.ID, Status: StatusInUse},
+		{ID: uuid.New(), SubscriptionID: &sub.ID, Status: StatusInUse},
+		// The 2027 charge is also filed on its own: it must not count twice.
+		{ID: uuid.New(), PurchaseID: &o3.ID, Status: StatusInUse},
+	}
+	d := BuildDetail(Notebook{Currency: "EUR"}, nil, entries, byPurchase, nil, subs)
+	if len(d.Entries) != 3 {
+		t.Fatalf("entries = %d, want 3", len(d.Entries))
+	}
+	var se *EntryDetail
+	for i := range d.Entries {
+		if d.Entries[i].Subscription != nil {
+			se = &d.Entries[i]
+		}
+	}
+	if se == nil || se.Subscription.OccurrenceCount != 2 || se.Amounts.PriceCents != 2200 {
+		t.Fatalf("subscription entry = %+v", se)
+	}
+	if !se.PurchasedAt.Time.Equal(o2.PurchasedAt.Time) {
+		t.Fatalf("subscription entry date = %v, want last counted charge", se.PurchasedAt)
+	}
+	if got := d.Totals.ByCurrency[0].PriceCents; got != 50000+2200+1200 {
+		t.Fatalf("total price = %d", got)
+	}
+	if len(d.Recurring) != 1 || d.Recurring[0].MonthlyCents != 100 || d.Recurring[0].YearlyCents != 1200 {
+		t.Fatalf("recurring = %+v", d.Recurring)
+	}
+	if s := BuildSummary(d); s.PurchaseCount != 2 || s.SubscriptionCount != 1 {
+		t.Fatalf("summary counts = %d purchases, %d subscriptions", s.PurchaseCount, s.SubscriptionCount)
+	}
+
+	// Cancelled: still counts what was paid, but no running cost.
+	sub.Status = purchases.SubStatusCancelled
+	subs[sub.ID] = sub
+	d = BuildDetail(Notebook{Currency: "EUR"}, nil, entries, byPurchase, nil, subs)
+	if len(d.Recurring) != 0 {
+		t.Fatalf("recurring after cancel = %+v", d.Recurring)
+	}
+
+	// Nothing charged yet: listed, no amounts, totals untouched.
+	fresh := purchases.Subscription{ID: uuid.New(), Label: "Domain", Currency: "EUR",
+		Status: purchases.SubStatusActive, AmountCents: 1500, IntervalUnit: purchases.IntervalYear, IntervalCount: 1}
+	subs[fresh.ID] = fresh
+	d = BuildDetail(Notebook{Currency: "EUR"}, nil,
+		[]Entry{{ID: uuid.New(), SubscriptionID: &fresh.ID}}, byPurchase, nil, subs)
+	if len(d.Entries) != 1 || d.Totals.EntryCount != 0 || d.Entries[0].Amounts.Currency != "EUR" {
+		t.Fatalf("fresh subscription detail = %+v", d)
+	}
+}
+
+func TestEntryInputTarget(t *testing.T) {
+	sub := uuid.New()
+	if _, err := (EntryInput{}).IsValid(); err != ErrPurchaseRequired {
+		t.Fatalf("empty: %v", err)
+	}
+	if _, err := (EntryInput{PurchaseID: uuid.New(), SubscriptionID: &sub}).IsValid(); err != ErrTargetInvalid {
+		t.Fatalf("both: %v", err)
+	}
+	if _, err := (EntryInput{SubscriptionID: &sub, ItemIDs: []uuid.UUID{uuid.New()}}).IsValid(); err != ErrItemInvalid {
+		t.Fatalf("items on subscription: %v", err)
+	}
+	if _, err := (EntryInput{SubscriptionID: &sub}).IsValid(); err != nil {
+		t.Fatalf("subscription: %v", err)
 	}
 }

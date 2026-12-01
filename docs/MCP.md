@@ -225,6 +225,7 @@ Set `active: false` to pause. `subscription_generate` triggers due occurrences i
 | `notebook_get` | One notebook with its entries and totals | `notebook` (name or id) |
 | `notebook_create` | Create a notebook | `name`, `description?`, `currency?`, `budgetCents?`, `sections?` |
 | `notebook_add_purchase` | File a purchase (whole or some items) | `notebook`, `purchaseId`, `itemIds?`, `section?`, `status?`, `note?` |
+| `notebook_add_subscription` | File a subscription: all its charges count, plus its monthly/yearly running cost | `notebook`, `subscriptionId`, `section?`, `status?`, `note?` |
 | `notebook_update_entry` | Move an entry / set its status or note | `notebook`, `entryId`, `section?` (`""` = none), `status?`, `note?` |
 | `notebook_remove_entry` | Remove an entry (purchase untouched) | `notebook`, `entryId` |
 
