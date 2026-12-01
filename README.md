@@ -40,6 +40,14 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
   notifications, per-purchase sharing (new purchases auto-shared through a DB
   trigger unless the member opts out), a read-only shared feed with per-member
   totals, and access to the shared purchases' documents.
+- **Notebooks** — per-project mini ledgers (a self-built PC, a bike…): a notebook has
+  its own sections (CPU, GPU, RAM…) and files whole purchases or single items of
+  them, with totals per section (items get their share of order-level shipping,
+  discounts, cashback and refunds), an optional budget and archiving. Each entry has a status (in use, replaced, sold or
+  given away, lost) so the current build is totalled apart from the project history. Filed
+  purchases stay in the global list (`notebookIds` filter, notebook badges). A notebook can also
+  file a subscription: every charge it generates counts, and its running monthly/yearly cost
+  is shown apart while it is active.
 - **MCP** — a Model Context Protocol server exposing the purchases domain to LLM
   agents, authenticated with dedicated MCP tokens. See [docs/MCP.md](docs/MCP.md).
 
@@ -154,6 +162,17 @@ GET    /api/v1/user/households/{id}/summary               # totals per member
 GET    /api/v1/user/household-invitations                 # addressed to me
 POST   /api/v1/user/household-invitations/{id}/accept
 PUT    /api/v1/user/purchases/{id}/households             # choose who sees it
+
+# notebooks (per-project mini ledgers over purchases)
+GET    /api/v1/user/notebooks                 # cards with totals
+POST   /api/v1/user/notebooks
+GET    /api/v1/user/notebooks/{id}            # sections, entries, totals
+POST   /api/v1/user/notebooks/{id}/sections   # {name, color}
+PUT    /api/v1/user/notebooks/{id}/sections/order
+POST   /api/v1/user/notebooks/{id}/entries    # {purchaseId, itemIds?, sectionId?} or {subscriptionId, sectionId?}
+PATCH  /api/v1/user/notebooks/{id}/entries/{entryId}  # move / note
+GET    /api/v1/user/purchases/{id}/notebooks  # where a purchase is filed
+GET    /api/v1/user/subscriptions/{id}/notebooks  # where a subscription is filed
 
 # MCP tokens (Bearer) + MCP endpoint (MCP token)
 GET    /api/v1/user/mcp/tokens

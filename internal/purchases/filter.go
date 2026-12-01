@@ -39,6 +39,9 @@ type ListFilter struct {
 	CashbackStatuses []string
 	CategoryIDs      []uuid.UUID
 	TagIDs           []uuid.UUID
+	// NotebookIDs keeps purchases linked (whole or through one of their items) to
+	// any of these notebooks.
+	NotebookIDs      []uuid.UUID
 	BrandID          *uuid.UUID
 	PlatformID       *uuid.UUID
 	BrokerID         *uuid.UUID
@@ -164,6 +167,9 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	if len(f.PaymentMethodIDs) > 0 {
 		conds = append(conds, linkSubquery("purchase_payment_method_links", f.PaymentMethodIDs))
 	}
+	if len(f.NotebookIDs) > 0 {
+		conds = append(conds, notebookSubquery(f.NotebookIDs))
+	}
 
 	return conds
 }
@@ -221,12 +227,33 @@ func docTextSubquery(userID uuid.UUID, q string) sq.Sqlizer {
 // IN (…))" condition matching purchases linked to any of the given reference ids.
 // table is an internal constant, never user input.
 func linkSubquery(table string, ids []uuid.UUID) sq.Sqlizer {
+	return idInSubquery(table, "reference_id", ids)
+}
+
+// idInSubquery builds "id IN (SELECT purchase_id FROM <table> WHERE <column> IN
+// (…))". table and column are internal constants, never user input.
+func idInSubquery(table, column string, ids []uuid.UUID) sq.Sqlizer {
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
 	args := make([]interface{}, len(ids))
 	for i, id := range ids {
 		args[i] = id
 	}
-	return sq.Expr("id IN (SELECT purchase_id FROM "+table+" WHERE reference_id IN ("+placeholders+"))", args...)
+	return sq.Expr("id IN (SELECT purchase_id FROM "+table+" WHERE "+column+" IN ("+placeholders+"))", args...)
+}
+
+// notebookSubquery matches purchases filed in one of the notebooks: directly
+// (whole or through an item) or as an occurrence of a filed subscription.
+func notebookSubquery(ids []uuid.UUID) sq.Sqlizer {
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]interface{}, 0, 2*len(ids))
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	return sq.Expr("(id IN (SELECT purchase_id FROM "+notebookEntryTable+" WHERE notebook_id IN ("+placeholders+"))"+
+		" OR subscription_id IN (SELECT subscription_id FROM "+notebookEntryTable+" WHERE notebook_id IN ("+placeholders+")))", args...)
 }
 
 // appendDateRange adds inclusive bounds on a nullable date column; any bound also

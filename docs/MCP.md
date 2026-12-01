@@ -126,7 +126,7 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 | `purchase_list` | Search/list with filters, sort, pagination. `query` is a broad free-text search (see below) | `statuses[]`, `cashbackStatuses[]`, `brand`, `platform`, `broker`, `categories[]`, `tags[]`, `dateFrom`, `dateTo`, `minPriceCents`, `maxPriceCents`, `refunded`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
 | `purchase_get` | Fetch one purchase with relations | `id` |
 | `purchase_create` | Create a purchase | `purchasedAt` (required), `label`, `brand`, `platform`, `broker`, `category`, `tags[]`, `currency`, `items[]`, `adjustments[]`, `priceCents`, `retailPriceCents`, `cashbackCents`, `refundedCents`, `status`, `cashbackStatus`, `expectedRefundAt`, `orderNumber`, `link`, `paymentMethods[]`, `note` |
-| `purchase_patch` | Partial update (only sent fields change) | `id` + any create field **except prices** (computed). Empty string clears a brand/platform/broker/category; `tags`, `paymentMethods` and `items`/`adjustments` replace the whole set (empty array clears) |
+| `purchase_patch` | Partial update (only sent fields change) | `id` + any create field **except prices** (computed). Empty string clears a brand/platform/broker/category; `tags`, `paymentMethods`, `items` and `adjustments` replace the whole set (empty array clears); `items` without `adjustments` keeps the existing adjustments, and an item sent with its `id` keeps its links |
 | `purchase_delete` | Soft-delete | `id` |
 | `purchase_stats` | Aggregate totals over the same filters as list, **broken down by currency** | same filter args as `purchase_list` (pagination/sort ignored) |
 | `purchase_vocabulary` | List valid statuses / cashback statuses / reference kinds / attachment & adjustment types / sort fields | — |
@@ -187,12 +187,13 @@ directly — add/remove refunds instead.
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `resale_add` | Record a resale on a purchase | `purchaseId`, `amountCents`, `commissionCents?`, `feesCents?`, `soldAt?`, `itemId?`, `note?` |
+| `resale_add` | Record a resale on a purchase | `purchaseId`, `amountCents`, `commissionCents?`, `feesCents?`, `soldAt?`, `itemId?`, `buyer?`, `note?` |
 | `resale_list` | List a purchase's resales | `purchaseId` |
 | `resale_delete` | Delete a resale | `resaleId` |
 
 Resales track selling a purchase on (fully, or per item via `itemId`). `amountCents` is the
-gross sale price (> 0); `commissionCents` (marketplace) and `feesCents` (shipping/other) are
+gross sale price (>= 0, `0` for an item given away); `buyer` records who bought it or the
+platform it was sold on; `commissionCents` (marketplace) and `feesCents` (shipping/other) are
 deducted to get **net proceeds**. Resales **accumulate**: a purchase's `resaleProceedsCents` is
 the sum of net proceeds and is not patchable directly — add/remove resales instead. Net proceeds
 drive the **realized** indicators (`realizedMarginCents`, `realizedRoi`) — the actual gain/loss,
@@ -215,6 +216,28 @@ A subscription is a recurring purchase template. `intervalUnit` ∈ `day`, `week
 occurrences are backfilled), advancing `nextOccurrenceAt`; each generated purchase carries
 `subscriptionId` and inherits the label, references, category, tags and amount (a single item).
 Set `active: false` to pause. `subscription_generate` triggers due occurrences immediately.
+
+### Notebooks (per-project mini ledgers)
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `notebook_list` | Notebooks with sections, totals and budget | — |
+| `notebook_get` | One notebook with its entries and totals | `notebook` (name or id) |
+| `notebook_create` | Create a notebook | `name`, `description?`, `currency?`, `budgetCents?`, `sections?` |
+| `notebook_add_purchase` | File a purchase (whole or some items) | `notebook`, `purchaseId`, `itemIds?`, `section?`, `status?`, `note?` |
+| `notebook_add_subscription` | File a subscription: all its charges count, plus its monthly/yearly running cost | `notebook`, `subscriptionId`, `section?`, `status?`, `note?` |
+| `notebook_update_entry` | Move an entry / set its status or note | `notebook`, `entryId`, `section?` (`""` = none), `status?`, `note?` |
+| `notebook_remove_entry` | Remove an entry (purchase untouched) | `notebook`, `entryId` |
+
+A notebook groups the purchases of one project (e.g. a self-built PC) under its own
+sections (CPU, GPU, RAM…; created by name when new). A purchase is filed either whole
+or item by item in a given notebook, never both, and always stays in the global list;
+`purchase_list` accepts `notebooks` (names or ids) and each purchase lists its
+`notebooks`. Each entry has a `status`: `in_use` (current build, default), `replaced`,
+`sold` (sold or given away) or `lost` (broken, thrown away); `notebook_get` returns
+`current` totals for the parts still in use next to the overall totals. Item amounts include their share of order-level shipping/discounts,
+cashback and refunds. To keep item links when editing a purchase's breakdown with
+`purchase_patch`, pass each existing item's `id` in `items[]`.
 
 ### Documents (attachments)
 

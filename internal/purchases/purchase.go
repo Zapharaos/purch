@@ -130,7 +130,8 @@ var (
 	ErrRefundItemInvalid   = errors.New("purchase-refund-item-invalid")   // item does not belong to the purchase
 
 	ErrResaleNotFound      = errors.New("purchase-resale-not-found")
-	ErrResaleAmountInvalid = errors.New("purchase-resale-amount-invalid") // gross amount must be > 0
+	ErrResaleAmountInvalid = errors.New("purchase-resale-amount-invalid") // gross amount must be >= 0 (0 = given away)
+	ErrResaleBuyerTooLong  = errors.New("purchase-resale-buyer-too-long") // buyer is 120 characters max
 	ErrResaleFeesInvalid   = errors.New("purchase-resale-fees-invalid")   // commission/fees must be >= 0
 	ErrResaleItemInvalid   = errors.New("purchase-resale-item-invalid")   // item does not belong to the purchase
 )
@@ -363,6 +364,8 @@ type PurchaseResale struct {
 	AmountCents     int64      `json:"amountCents" db:"amount_cents"`
 	CommissionCents int64      `json:"commissionCents" db:"commission_cents"`
 	FeesCents       int64      `json:"feesCents" db:"fees_cents"`
+	// Buyer is who bought (or received) the item, or the platform it was sold on.
+	Buyer string `json:"buyer" db:"buyer"`
 	SoldAt          utils.Date `json:"soldAt" db:"sold_at" swaggertype:"string" format:"date"`
 	Note            string     `json:"note" db:"note"`
 	Position        int        `json:"position" db:"position"`
@@ -382,6 +385,7 @@ type PurchaseResaleInput struct {
 	AmountCents     int64      `json:"amountCents"`
 	CommissionCents int64      `json:"commissionCents"`
 	FeesCents       int64      `json:"feesCents"`
+	Buyer           string     `json:"buyer"`
 	SoldAt          utils.Date `json:"soldAt" swaggertype:"string" format:"date"`
 	ItemID          *uuid.UUID `json:"itemId"`
 	Note            string     `json:"note"`
@@ -391,8 +395,12 @@ type PurchaseResaleInput struct {
 // commission and fees may be zero but never negative. Net proceeds are allowed to
 // be negative (sold below the fees), which is a legitimate loss.
 func (in PurchaseResaleInput) IsValid() (bool, error) {
-	if in.AmountCents <= 0 {
+	// 0 is allowed: an item given away still leaves the user's possession.
+	if in.AmountCents < 0 {
 		return false, ErrResaleAmountInvalid
+	}
+	if len([]rune(in.Buyer)) > 120 {
+		return false, ErrResaleBuyerTooLong
 	}
 	if in.CommissionCents < 0 || in.FeesCents < 0 {
 		return false, ErrResaleFeesInvalid
@@ -411,9 +419,22 @@ type PurchaseWithRelations struct {
 	Resales        []PurchaseResale     `json:"resales"`
 	Tags           []Reference          `json:"tags"`
 	PaymentMethods []SharedReference    `json:"paymentMethods"`
+	// Notebooks names the owner's notebooks this purchase belongs to (whole or
+	// through one of its items).
+	Notebooks []NotebookRef `json:"notebooks"`
 }
 
-// PurchaseItemInput is one article in a create/patch payload.
+// NotebookRef names a notebook a purchase belongs to (badge in the purchase list).
+type NotebookRef struct {
+	ID    uuid.UUID `json:"id"`
+	Name  string    `json:"name"`
+	Color string    `json:"color"`
+}
+
+// PurchaseItemInput is one article in a create/patch payload. On patch, ID
+// identifies an existing item of the purchase to update in place (keeping the
+// links that point at it: notebook entries, item refunds/resales); items without
+// a known ID are inserted and existing items missing from the payload are removed.
 type PurchaseItemInput struct {
 	Label                string `json:"label"`
 	Quantity             int    `json:"quantity"`
@@ -615,9 +636,11 @@ type PurchasePatch struct {
 	Link        utils.Optional[string] `json:"link" swaggertype:"string"`
 	Note        utils.Optional[string] `json:"note" swaggertype:"string"`
 
-	// Items/Adjustments replace the whole breakdown as a unit. Adjustments'
-	// ItemIndex references Items in the same payload, so when Adjustments is
-	// present Items must be present too (and non-empty).
+	// Items replace the purchase's items (an item sent with its id is updated in
+	// place). Adjustments, when present, replace all adjustments; their ItemIndex
+	// references Items in the same payload, so Items must be present too (and
+	// non-empty). Omitted while Items is sent, the existing adjustments are kept
+	// (those of removed items go with them); send [] to clear them.
 	Items       utils.Optional[[]PurchaseItemInput]       `json:"items" swaggertype:"array,object"`
 	Adjustments utils.Optional[[]PurchaseAdjustmentInput] `json:"adjustments" swaggertype:"array,object"`
 

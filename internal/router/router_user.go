@@ -83,6 +83,10 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/subscriptions", func(r chi.Router) {
 			r.Group(router.buildSubscriptions())
 		})
+		// Notebooks: per-project mini ledgers (sections + entries) over purchases.
+		r.Route("/notebooks", func(r chi.Router) {
+			r.Group(router.buildNotebooks())
+		})
 		r.Route("/payment-accounts", func(r chi.Router) {
 			r.Get("/", handlers.ListPaymentAccounts)
 			r.Post("/", handlers.CreatePaymentAccount)
@@ -122,11 +126,33 @@ func (router *Router) buildSubscriptions() func(r chi.Router) {
 		r.Post("/{id}/resume", handlers.ResumeSubscription)
 		r.Post("/{id}/cancel", handlers.CancelSubscription)
 		r.Get("/{id}/stats", handlers.GetSubscriptionStats)
+		r.Get("/{id}/notebooks", handlers.GetSubscriptionNotebooks)
 		r.Get("/{id}/versions", handlers.ListSubscriptionVersions)
 		r.Post("/{id}/versions", handlers.CreateSubscriptionVersion)
 		r.Post("/{id}/versions/preview", handlers.PreviewSubscriptionVersion)
 		r.Put("/{id}/versions/{vid}", handlers.UpdateSubscriptionVersion)
 		r.Delete("/{id}/versions/{vid}", handlers.DeleteSubscriptionVersion)
+	}
+}
+
+// buildNotebooks contains the notebook CRUD plus its sections and entries.
+func (router *Router) buildNotebooks() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListNotebooks)
+		r.Post("/", handlers.CreateNotebook)
+		r.Route("/{id}", func(r chi.Router) {
+			r.Get("/", handlers.GetNotebook)
+			r.Put("/", handlers.UpdateNotebook)
+			r.Delete("/", handlers.DeleteNotebook)
+			r.Post("/sections", handlers.CreateNotebookSection)
+			// Static route registered before the "/{sectionId}" param route.
+			r.Put("/sections/order", handlers.ReorderNotebookSections)
+			r.Put("/sections/{sectionId}", handlers.UpdateNotebookSection)
+			r.Delete("/sections/{sectionId}", handlers.DeleteNotebookSection)
+			r.Post("/entries", handlers.AddNotebookEntries)
+			r.Patch("/entries/{entryId}", handlers.UpdateNotebookEntry)
+			r.Delete("/entries/{entryId}", handlers.DeleteNotebookEntry)
+		})
 	}
 }
 
@@ -161,6 +187,8 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 
 		// Households this purchase is shared with (owner only).
 		r.Get("/{id}/households", handlers.GetPurchaseHouseholds)
+		// Notebooks this purchase (or one of its items) is filed in.
+		r.Get("/{id}/notebooks", handlers.GetPurchaseNotebooks)
 		r.Put("/{id}/households", handlers.SetPurchaseHouseholds)
 		r.Route("/{id}/attachments", func(r chi.Router) {
 			r.Get("/", handlers.ListAttachments)

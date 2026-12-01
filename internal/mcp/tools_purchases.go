@@ -31,6 +31,7 @@ type purchaseListInput struct {
 	Broker           string   `json:"broker,omitempty" jsonschema:"Filter by broker name"`
 	Categories       []string `json:"categories,omitempty" jsonschema:"Match purchases having ANY of these category names"`
 	Tags             []string `json:"tags,omitempty" jsonschema:"Match purchases having ANY of these tag names"`
+	Notebooks        []string `json:"notebooks,omitempty" jsonschema:"Match purchases filed (whole or by item) in ANY of these notebooks, by name or id"`
 	DateFrom         string   `json:"dateFrom,omitempty" jsonschema:"Earliest purchase date, YYYY-MM-DD"`
 	DateTo           string   `json:"dateTo,omitempty" jsonschema:"Latest purchase date, YYYY-MM-DD"`
 	MinPriceCents    *int64   `json:"minPriceCents,omitempty" jsonschema:"Minimum price paid, in cents"`
@@ -106,6 +107,7 @@ type purchasePatchInput struct {
 
 // itemInput / adjustmentInput are the MCP payloads for a purchase's breakdown.
 type itemInput struct {
+	ID                   string `json:"id,omitempty" jsonschema:"purchase_patch only: id of an existing item to update in place, which keeps its notebook links, refunds and resales. Omit for a new item; existing items left out are removed"`
 	Label                string `json:"label,omitempty" jsonschema:"Article label"`
 	Quantity             int    `json:"quantity,omitempty" jsonschema:"Quantity (default 1, must be > 0)"`
 	UnitPriceCents       int64  `json:"unitPriceCents,omitempty" jsonschema:"Unit price paid, in cents"`
@@ -131,6 +133,10 @@ func toItemInputs(items []itemInput) []purchases.PurchaseItemInput {
 		out[i] = purchases.PurchaseItemInput{
 			Label: it.Label, Quantity: q,
 			UnitPriceCents: it.UnitPriceCents, RetailUnitPriceCents: it.RetailUnitPriceCents,
+		}
+		// An unknown or malformed id simply creates a new item.
+		if id, err := uuid.Parse(it.ID); err == nil {
+			out[i].ID = &id
 		}
 	}
 	return out
@@ -546,6 +552,16 @@ func (in purchaseListInput) toFilter(userID uuid.UUID) (purchases.ListFilter, bo
 			return f, false, nil
 		}
 		f.TagIDs = ids
+	}
+	if len(in.Notebooks) > 0 {
+		ids, err := resolveExistingNotebooks(userID, in.Notebooks)
+		if err != nil {
+			return f, false, err
+		}
+		if len(ids) == 0 {
+			return f, false, nil
+		}
+		f.NotebookIDs = ids
 	}
 
 	return f, true, nil

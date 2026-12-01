@@ -123,6 +123,7 @@ var itemColumns = []exportColumn{
 //	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
 //	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
 //	@Param			brandId		query		string	false	"brand reference id"
 //	@Param			platformId	query		string	false	"platform reference id"
 //	@Param			brokerId	query		string	false	"broker reference id"
