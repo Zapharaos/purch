@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -67,6 +68,7 @@ interface ResolvedRefs {
   templateUrl: './purchase-form.component.html',
 })
 export class PurchaseFormComponent implements OnInit {
+  protected readonly dateFormat = inject(DateFormatService);
   private readonly api = inject(PurchasesService);
   private readonly refApi = inject(ReferencesService);
   private readonly documentsApi = inject(DocumentsService);

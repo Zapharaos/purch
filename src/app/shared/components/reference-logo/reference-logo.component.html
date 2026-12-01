@@ -1,0 +1,9 @@
+<span
+  class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-lg overflow-hidden text-xs font-semibold uppercase"
+  [class]="src() ? '' : 'bg-surface-100 dark:bg-surface-800'">
+  @if (src(); as url) {
+    <img [src]="url" [alt]="name() ?? ''" class="max-w-full max-h-full object-contain" />
+  } @else {
+    {{ initial() }}
+  }
+</span>

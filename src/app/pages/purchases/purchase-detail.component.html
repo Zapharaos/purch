@@ -184,7 +184,7 @@
         }
         <div class="flex flex-wrap items-end gap-2 border-t border-surface-200 dark:border-surface-800 pt-3">
           <p-inputnumber [(ngModel)]="refundAmount" [min]="0" [placeholder]="'purchases.refunds.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
-          <p-datepicker [(ngModel)]="refundDate" dateFormat="yy-mm-dd" [placeholder]="'purchases.refunds.refundedAt' | translate" styleClass="w-40" [inputStyleClass]="'!py-1.5 !text-sm'" />
+          <p-datepicker [(ngModel)]="refundDate" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="'purchases.refunds.refundedAt' | translate" styleClass="w-40" [inputStyleClass]="'!py-1.5 !text-sm'" />
           <input pInputText pSize="small" [(ngModel)]="refundNote" [placeholder]="'common.note' | translate" class="flex-1 min-w-[8rem]" />
           <p-button size="small" icon="pi pi-plus" [label]="'purchases.refunds.add' | translate" (onClick)="addRefund()" [disabled]="refundAmount == null" />
         </div>
@@ -213,7 +213,7 @@
           <p-inputnumber [(ngModel)]="resaleAmount" [min]="0" [placeholder]="'purchases.resales.amount' | translate" styleClass="w-24" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
           <p-inputnumber [(ngModel)]="resaleCommission" [min]="0" [placeholder]="'purchases.resales.commission' | translate" styleClass="w-24" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
           <p-inputnumber [(ngModel)]="resaleFees" [min]="0" [placeholder]="'purchases.resales.fees' | translate" styleClass="w-20" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
-          <p-datepicker [(ngModel)]="resaleDate" dateFormat="yy-mm-dd" [placeholder]="'purchases.resales.soldAt' | translate" styleClass="w-36" [inputStyleClass]="'!py-1.5 !text-sm'" />
+          <p-datepicker [(ngModel)]="resaleDate" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="'purchases.resales.soldAt' | translate" styleClass="w-36" [inputStyleClass]="'!py-1.5 !text-sm'" />
           <p-button size="small" icon="pi pi-plus" [label]="'purchases.resales.add' | translate" (onClick)="addResale()" [disabled]="resaleAmount == null" />
         </div>
       </section>

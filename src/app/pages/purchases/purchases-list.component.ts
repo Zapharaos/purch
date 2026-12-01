@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -63,6 +64,7 @@ import { PurchaseImportDialogComponent } from './purchase-import-dialog.componen
   templateUrl: './purchases-list.component.html',
 })
 export class PurchasesListComponent implements OnInit {
+  protected readonly dateFormat = inject(DateFormatService);
   private readonly facade = inject(PurchaseFacade);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
