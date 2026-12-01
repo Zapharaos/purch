@@ -252,7 +252,14 @@
     "subscription-interval-count-invalid": "Nombre d'intervalles invalide.",
     "subscription-interval-unit-invalid": "Unité d'intervalle invalide.",
     "purchase-deadline-before-purchase": "Les dates de retour et de garantie doivent être postérieures à la date d’achat.",
-    "import-failed": "La création a échoué."
+    "import-failed": "La création a échoué.",
+    "payment-not-found": "Paiement introuvable",
+    "payment-account-invalid": "Banque ou carte invalide",
+    "payment-account-name-required": "Nom requis",
+    "payment-amount-invalid": "Le montant doit être positif",
+    "payment-installments-invalid": "Nombre d'échéances invalide (1 à 48)",
+    "reimbursement-debtor-required": "Indiquez qui vous doit cet argent",
+    "reimbursement-not-found": "Introuvable"
   },
   "auth": {
     "login": {
@@ -797,6 +804,15 @@
         "year1": "+1 an",
         "year2": "+2 ans",
         "year3": "+3 ans"
+      },
+      "payment": {
+        "title": "Paiement",
+        "hint": "Carte débitée et paiement en plusieurs fois. Pour PayPal 4×, Klarna…, choisissez aussi le moyen de paiement plus haut (repris automatiquement s'il est unique).",
+        "frequency": "Fréquence",
+        "amountDefault": "Prix de l'achat",
+        "dateDefault": "Date d'achat",
+        "manageOnDetail": "Gérer les paiements existants sur la fiche →",
+        "stagedHint": "Enregistré avec l'achat."
       }
     },
     "created": "Achat créé.",
@@ -812,6 +828,57 @@
       "warrantyActive": "Sous garantie",
       "warrantyEndsIn": "Expire dans {{ count }} j",
       "warrantyExpired": "Expirée"
+    },
+    "payments": {
+      "title": "Paiements",
+      "empty": "Aucun paiement détaillé. Ajoutez comment l'achat a été réglé (carte, PayPal, paiement en plusieurs fois…).",
+      "paidTotal": "Payé",
+      "scheduledTotal": "À venir",
+      "uncovered": "Reste non couvert :",
+      "overCovered": "Payé au-delà du prix :",
+      "amount": "Montant",
+      "method": "Moyen",
+      "account": "Carte / banque",
+      "noAccounts": "Aucune carte enregistrée",
+      "paidAt": "Date",
+      "firstDue": "1re échéance",
+      "installments": "Nombre d'échéances",
+      "interval": {
+        "0": "Mensuel",
+        "14": "Toutes les 2 sem.",
+        "30": "Tous les 30 j"
+      },
+      "preview": "{{count}} échéances d'environ",
+      "add": "Ajouter",
+      "markPaid": "Marquer comme payé",
+      "markUnpaid": "Marquer comme à venir",
+      "manageAccounts": "Enregistrer mes banques et cartes →",
+      "added": "Paiement ajouté",
+      "deleted": "Paiement supprimé",
+      "deleteConfirmHeader": "Supprimer le paiement",
+      "deleteConfirm": "Supprimer ce paiement ?",
+      "deletePlanConfirm": "Ce paiement fait partie d'un échéancier : toutes ses échéances seront supprimées. Continuer ?"
+    },
+    "reimbursements": {
+      "title": "On me doit",
+      "hint": "Argent avancé pour quelqu'un (ami, famille, collègue) — distinct des remboursements du marchand.",
+      "empty": "Personne ne vous doit rien sur cet achat.",
+      "pendingTotal": "En attente",
+      "pending": "En attente",
+      "debtor": "Qui ?",
+      "amount": "Montant",
+      "expectedAt": "Attendu le",
+      "add": "Ajouter",
+      "expectedOn": "Attendu le",
+      "receivedOn": "Reçu le",
+      "markReceived": "Marquer comme reçu",
+      "markPending": "Marquer en attente",
+      "added": "Ajouté",
+      "deleted": "Supprimé",
+      "markedReceived": "Marqué comme reçu",
+      "markedPending": "Remis en attente",
+      "deleteConfirmHeader": "Supprimer",
+      "deleteConfirm": "Supprimer cette dette ?"
     }
   },
   "subscriptions": {
@@ -989,7 +1056,8 @@
       "brand": "Marques",
       "platform": "Plateformes",
       "broker": "Cashbackers",
-      "payment_method": "Moyens de paiement"
+      "payment_method": "Moyens de paiement",
+      "accounts": "Banques & cartes"
     },
     "desc": {
       "category": "Une seule catégorie par achat, privée à votre compte.",
@@ -997,7 +1065,8 @@
       "brand": "Catalogue partagé de marques avec logos.",
       "platform": "Catalogue partagé de plateformes avec logos.",
       "broker": "Catalogue partagé de cashbackers avec logos.",
-      "payment_method": "Catalogue partagé de moyens de paiement avec logos."
+      "payment_method": "Catalogue partagé de moyens de paiement avec logos.",
+      "accounts": "Vos banques et cartes bancaires (privées). Rattachez chaque carte à sa banque, puis choisissez-la lors de l'ajout d'un paiement sur un achat."
     },
     "name": "Nom",
     "color": "Couleur",
@@ -1387,5 +1456,46 @@
       "title": "Partage avec le foyer",
       "hint": "Les membres cochés voient cet achat et ses documents, sans pouvoir le modifier."
     }
+  },
+  "paymentAccounts": {
+    "kind": {
+      "bank": "Banque",
+      "card": "Carte"
+    },
+    "name": "Nom",
+    "namePlaceholderBank": "ex. Boursorama",
+    "namePlaceholderCard": "ex. Visa Premier",
+    "bank": "Banque",
+    "noBank": "Sans banque",
+    "networkLabel": "Réseau",
+    "cardTypeLabel": "Type",
+    "last4": "4 derniers",
+    "network": {
+      "visa": "Visa",
+      "mastercard": "Mastercard",
+      "amex": "American Express",
+      "cb": "CB",
+      "other": "Autre"
+    },
+    "cardType": {
+      "debit": "Débit",
+      "credit": "Crédit",
+      "prepaid": "Prépayée",
+      "virtual": "Virtuelle"
+    },
+    "addCard": "Ajouter une carte à cette banque",
+    "editing": "Modification en cours",
+    "archived": "Archivée",
+    "noCards": "Aucune carte",
+    "empty": "Aucune banque ni carte pour le moment.",
+    "created": "Ajouté",
+    "updated": "Mis à jour",
+    "deleted": "Supprimé",
+    "deleteConfirmHeader": "Supprimer",
+    "deleteConfirm": "Supprimer « {{name}} » ? Les paiements associés perdront ce lien.",
+    "uploadLogo": "Ajouter un logo",
+    "replaceLogo": "Remplacer le logo",
+    "removeLogo": "Retirer le logo",
+    "logoUploaded": "Logo enregistré"
   }
 }

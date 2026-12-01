@@ -13,6 +13,7 @@ api/documents.service.ts
 api/households.service.ts
 api/mCP.service.ts
 api/notifications.service.ts
+api/payments.service.ts
 api/permission.service.ts
 api/purchases.service.ts
 api/references.service.ts
@@ -75,6 +76,14 @@ model/mcptokensMCPToken.ts
 model/models.ts
 model/notificationsListResult.ts
 model/notificationsNotification.ts
+model/paymentsAccount.ts
+model/paymentsAccountInput.ts
+model/paymentsPayment.ts
+model/paymentsPaymentInput.ts
+model/paymentsPaymentPatch.ts
+model/paymentsReimbursement.ts
+model/paymentsReimbursementInput.ts
+model/paymentsReimbursementPatch.ts
 model/permissionsPermission.ts
 model/purchaseimportColumnMapping.ts
 model/purchaseimportField.ts
