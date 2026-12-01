@@ -36,6 +36,7 @@ import { ReferenceStore } from '@shared/references/reference-store.service';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
 import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 import { triggerBlobDownload } from '@shared/utils/download';
+import { DocumentViewerComponent, ViewerSource } from '@shared/components/document-viewer/document-viewer.component';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { daysUntil, fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
 import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
@@ -45,6 +46,7 @@ import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
   selector: 'app-purchase-detail',
   imports: [
     PurchaseLogoComponent,
+    DocumentViewerComponent,
     AttachmentImageComponent,
     ReferenceLogoComponent,
     FormDetailSkeletonComponent,
@@ -133,6 +135,7 @@ export class PurchaseDetailComponent implements OnInit {
       { key: 'warrantyUntil', date: p.warrantyUntil, days: war ?? 0, ...warState },
     ];
   });
+  protected readonly viewer = signal<ViewerSource | null>(null);
   protected readonly attachments = signal<PurchasesAttachment[]>([]);
   /** Where this purchase (or one of its items) is filed. */
   protected readonly notebookEntries = signal<NotebooksPurchaseEntry[]>([]);
@@ -602,6 +605,14 @@ export class PurchaseDetailComponent implements OnInit {
       next: (blob) => triggerBlobDownload(blob, a.fileName || 'attachment'),
       error: (err: ApiError) => this.error(err),
     });
+  }
+
+  protected view(a: PurchasesAttachment): void {
+    if (!a.id) {
+      return;
+    }
+    const [pid, id] = [this.id(), a.id];
+    this.viewer.set({ fileName: a.fileName || 'attachment', mimeType: a.mimeType, load: () => this.api.downloadAttachment(pid, id) });
   }
 
   protected deleteAttachment(a: PurchasesAttachment): void {

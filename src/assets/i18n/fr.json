@@ -1703,5 +1703,10 @@
     "replaceLogo": "Remplacer le logo",
     "removeLogo": "Retirer le logo",
     "logoUploaded": "Logo enregistré"
+  },
+  "viewer": {
+    "loadError": "Impossible de charger le document.",
+    "noPreview": "Aperçu indisponible pour ce type de fichier.",
+    "openInNewTab": "Ouvrir dans un nouvel onglet"
   }
 }
