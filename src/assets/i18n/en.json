@@ -846,7 +846,16 @@
       "broker": "Cashbacker",
       "paymentMethods": "Payment methods",
       "link": "Link",
-      "note": "Note"
+      "note": "Note",
+      "startAt": "Start date",
+      "trialEndAt": "Trial end",
+      "remindDaysBefore": "Reminder (days before, 0 = off)",
+      "sharePercent": "My share (%)",
+      "planLabel": "Plan",
+      "previewTitle": "Past occurrences",
+      "preview": "{{ count }} purchase(s) will be created, total {{ total }}",
+      "previewNone": "No past occurrence to generate.",
+      "generatePast": "Generate past purchases"
     },
     "created": "Subscription created.",
     "updated": "Subscription updated.",
@@ -870,6 +879,88 @@
         "one": "Every year",
         "many": "Every {{ count }} years"
       }
+    },
+    "status": {
+      "active": "Active",
+      "paused": "Paused",
+      "cancelled": "Cancelled"
+    },
+    "priceChange": "{{ percent }} since the start",
+    "catchUp": "Catch up",
+    "caughtUp": "{{ count }} overdue purchase(s) generated.",
+    "nothingToGenerate": "Nothing to generate: already up to date.",
+    "generateInactive": "This subscription is not active (paused or cancelled): resume it first.",
+    "generatedNext": "Next occurrence generated ({{ count }} purchase(s)).",
+    "pause": "Pause",
+    "resume": "Resume",
+    "cancel": "Cancel subscription",
+    "paused": "Subscription paused.",
+    "resumed": "Subscription resumed.",
+    "cancelled": "Subscription cancelled.",
+    "cancelDialog": {
+      "title": "Cancel subscription",
+      "reason": "Reason",
+      "reasonPlaceholder": "Too expensive, no longer used…",
+      "date": "Cancellation date",
+      "confirm": "Cancel subscription"
+    },
+    "detail": {
+      "totalSpent": "Total spent",
+      "totalCashback": "Cashback",
+      "monthlyCost": "Monthly cost",
+      "yearlyCost": "Yearly cost",
+      "since": "Since",
+      "sinceDays": "{{ days }} days",
+      "occurrences": "Occurrences",
+      "nextOccurrence": "Next occurrence",
+      "cumulative": "Cumulative spending",
+      "priceHistory": "Price history",
+      "versions": "Versions",
+      "addVersion": "Add version",
+      "purchases": "Linked purchases",
+      "noPurchases": "No linked purchase yet.",
+      "locked": "Locked",
+      "lockedHint": "Manually edited: never overwritten",
+      "cancelReason": "Cancellation reason"
+    },
+    "version": {
+      "createTitle": "New version",
+      "editTitle": "Edit version",
+      "effectiveFrom": "Effective from",
+      "planLabel": "Plan",
+      "note": "Note",
+      "deleteConfirm": "Delete this version?",
+      "affectedTitle": "Affected purchases",
+      "affectedNone": "No existing purchase is affected.",
+      "affectedCount": "{{ count }} purchase(s) affected, delta {{ delta }}",
+      "apply": "Apply to existing purchases",
+      "preview": "Preview",
+      "saved": "Version saved.",
+      "deleted": "Version deleted.",
+      "old": "Old",
+      "new": "New"
+    },
+    "overview": {
+      "title": "Overview",
+      "upcoming": "Upcoming payments (60 days)",
+      "noUpcoming": "No payment in the next 60 days.",
+      "byCategory": "Monthly total by category",
+      "uncategorized": "Uncategorized",
+      "monthlyTotals": "Monthly totals (24 months)"
+    },
+    "suggestions": {
+      "title": "Detected subscriptions",
+      "subtitle": "Recurring purchases that are not linked to a subscription yet.",
+      "count": "{{ count }} purchases",
+      "range": "{{ from }} → {{ to }}",
+      "convert": "Convert",
+      "convertTitle": "Convert to subscription",
+      "converted": "Subscription created from detected purchases."
+    },
+    "tabs": {
+      "list": "Subscriptions",
+      "overview": "Overview",
+      "suggestions": "Detected"
     }
   },
   "references": {

@@ -129,6 +129,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'app/subscriptions/:id',
+        loadComponent: () =>
+          import('@pages/subscriptions/subscription-detail.component').then(
+            (m) => m.SubscriptionDetailComponent,
+          ),
+      },
+      {
         path: 'app/subscriptions/:id/edit',
         loadComponent: () =>
           import('@pages/subscriptions/subscription-form.component').then(

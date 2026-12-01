@@ -18,6 +18,10 @@ export interface PurchasesSubscriptionInput {
     categoryId?: string;
     currency?: string;
     endAt?: string;
+    /**
+     * GeneratePast (create only): generate every occurrence from startAt to today.
+     */
+    generatePast?: boolean;
     intervalCount?: number;
     intervalUnit?: string;
     label?: string;
@@ -25,8 +29,19 @@ export interface PurchasesSubscriptionInput {
     nextOccurrenceAt?: string;
     note?: string;
     paymentMethodIds?: Array<string>;
+    planLabel?: string;
     platformId?: string;
+    /**
+     * RemindDaysBefore: days before each occurrence to remind (0 = off, default 3).
+     */
+    remindDaysBefore?: number;
     retailPriceCents?: number;
+    /**
+     * SharePercent: the user\'s share of the cost, 1..100 (default 100).
+     */
+    sharePercent?: number;
+    startAt?: string;
     tagIds?: Array<string>;
+    trialEndAt?: string;
 }
 
