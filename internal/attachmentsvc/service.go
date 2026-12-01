@@ -24,6 +24,12 @@ var ErrStorageUnavailable = errors.New("storage backend not configured")
 // (e.g. the purchase is not owned by userID → purchases.ErrNotFound) the stored
 // blob is removed so no orphan is left behind.
 func Upload(userID, purchaseID uuid.UUID, attType, fileName, mimeType string, src io.Reader) (purchases.Attachment, error) {
+	return UploadForItem(userID, purchaseID, nil, attType, fileName, mimeType, src)
+}
+
+// UploadForItem is Upload with the file tied to one item of the purchase (nil = the
+// whole purchase). The item must belong to the purchase.
+func UploadForItem(userID, purchaseID uuid.UUID, itemID *uuid.UUID, attType, fileName, mimeType string, src io.Reader) (purchases.Attachment, error) {
 	if storage.R() == nil {
 		return purchases.Attachment{}, ErrStorageUnavailable
 	}
@@ -46,6 +52,7 @@ func Upload(userID, purchaseID uuid.UUID, attType, fileName, mimeType string, sr
 		StorageKey: key,
 		MimeType:   mimeType,
 		SizeBytes:  size,
+		ItemID:     itemID,
 	}
 
 	if err := purchases.R().CreateAttachment(att); err != nil {
