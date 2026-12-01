@@ -1,0 +1,36 @@
+package payments
+
+import (
+	"testing"
+	"time"
+
+	"github.com/Zapharaos/purch-backend/internal/utils"
+	"github.com/google/uuid"
+)
+
+func TestBuildPaymentsInstallments(t *testing.T) {
+	today := utils.NewDate(2026, time.February, 10)
+	in := PaymentInput{AmountCents: 10001, Installments: 4, DueDate: utils.NewDate(2026, time.January, 31)}
+	rows, err := in.BuildPayments(uuid.New(), uuid.New(), today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 4 || rows[0].AmountCents != 2501 || rows[1].AmountCents != 2500 {
+		t.Fatalf("bad split: %+v", rows)
+	}
+	if got := rows[1].DueDate.Format("2006-01-02"); got != "2026-02-28" {
+		t.Fatalf("clamp: %s", got)
+	}
+	if !rows[0].Paid || rows[1].Paid || rows[0].PlanID == nil || *rows[0].PlanID != *rows[3].PlanID {
+		t.Fatalf("paid/plan: %+v", rows)
+	}
+}
+
+func TestBuildPaymentsInvalid(t *testing.T) {
+	today := utils.NewDate(2026, 1, 1)
+	for _, in := range []PaymentInput{{AmountCents: 0}, {AmountCents: 100, Installments: 49}, {AmountCents: 2, Installments: 3}} {
+		if _, err := in.BuildPayments(uuid.New(), uuid.New(), today); err == nil {
+			t.Fatalf("expected error for %+v", in)
+		}
+	}
+}

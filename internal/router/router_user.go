@@ -83,6 +83,16 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/subscriptions", func(r chi.Router) {
 			r.Group(router.buildSubscriptions())
 		})
+		r.Route("/payment-accounts", func(r chi.Router) {
+			r.Get("/", handlers.ListPaymentAccounts)
+			r.Post("/", handlers.CreatePaymentAccount)
+			r.Put("/{id}", handlers.UpdatePaymentAccount)
+			r.Delete("/{id}", handlers.DeletePaymentAccount)
+			r.Get("/{id}/logo", handlers.GetPaymentAccountLogo)
+			r.Post("/{id}/logo", handlers.UploadPaymentAccountLogo)
+			r.Delete("/{id}/logo", handlers.DeletePaymentAccountLogo)
+		})
+		r.Get("/reimbursements/pending", handlers.ListPendingReimbursements)
 		r.Route("/mcp/tokens", func(r chi.Router) {
 			r.Get("/", handlers.ListMCPTokens)
 			r.Post("/", handlers.CreateMCPToken)
@@ -169,6 +179,20 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 			r.Get("/", handlers.ListResales)
 			r.Post("/", handlers.AddResale)
 			r.Delete("/{resaleId}", handlers.DeleteResale)
+		})
+
+		r.Route("/{id}/payments", func(r chi.Router) {
+			r.Get("/", handlers.ListPurchasePayments)
+			r.Post("/", handlers.AddPurchasePayment)
+			r.Patch("/{paymentId}", handlers.PatchPurchasePayment)
+			r.Delete("/{paymentId}", handlers.DeletePurchasePayment)
+		})
+
+		r.Route("/{id}/reimbursements", func(r chi.Router) {
+			r.Get("/", handlers.ListPurchaseReimbursements)
+			r.Post("/", handlers.AddPurchaseReimbursement)
+			r.Patch("/{reimbursementId}", handlers.PatchPurchaseReimbursement)
+			r.Delete("/{reimbursementId}", handlers.DeletePurchaseReimbursement)
 		})
 	}
 }
