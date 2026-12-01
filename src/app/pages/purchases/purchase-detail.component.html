@@ -9,6 +9,7 @@
           <i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
         </a>
         <div class="flex items-center gap-3 flex-wrap">
+          <app-purchase-logo size="md" [brandId]="p.brandId" [platformId]="p.platformId" [label]="p.label" />
           <h1 class="text-xl font-semibold tracking-tight m-0">{{ p.label || '—' }}</h1>
           <p-tag [value]="vocab.label('vocab.status.', p.status)" [severity]="vocab.statusSeverity(p.status)" />
         </div>

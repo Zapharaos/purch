@@ -6,6 +6,7 @@
       </a>
       @if (sub(); as s) {
         <div class="flex items-center gap-3 flex-wrap">
+          <app-purchase-logo size="md" [brandId]="s.brandId" [platformId]="s.platformId" [label]="s.label" />
           <h1 class="text-xl font-semibold tracking-tight m-0 truncate">{{ s.label || '—' }}</h1>
           <p-tag [value]="'subscriptions.status.' + status() | translate" [severity]="severity(status())" />
           @if (s.priceChangePercent) {
