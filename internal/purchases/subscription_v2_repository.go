@@ -234,7 +234,7 @@ func (r *PostgresRepository) PreviewSubscriptionVersion(userID, subID uuid.UUID,
 	if err != nil {
 		return SubscriptionVersionPreview{}, err
 	}
-	sc := scheduleCtx{Start: sub.StartAt, TrialEnd: sub.TrialEndAt, EndAt: sub.EndAt, Today: Today()}
+	sc := scheduleCtx{Start: scheduleStart(sub.StartAt, versions), TrialEnd: sub.TrialEndAt, EndAt: sub.EndAt, Today: Today()}
 	return computeAffected(gens, versions, sc, from), nil
 }
 
@@ -281,6 +281,15 @@ func (r *PostgresRepository) changeVersion(userID, subID uuid.UUID, in Subscript
 
 	var result SubscriptionVersion
 	now := utils.GetNowTZ()
+
+	// A version dated before the subscription start extends the schedule back to it,
+	// so its occurrences exist (otherwise the walk would still begin at start_at).
+	start := scheduleStart(ls.StartAt, versions)
+	if !sameDay(start, ls.StartAt) {
+		if _, err := tx.Exec(`UPDATE `+subscriptionTable+` SET start_at=$1 WHERE id=$2`, start, subID); err != nil {
+			return SubscriptionVersion{}, err
+		}
+	}
 	switch {
 	case in.DeleteID != nil:
 		if _, err := tx.Exec(`DELETE FROM `+subVersionTable+` WHERE id=$1 AND subscription_id=$2`, *in.DeleteID, subID); err != nil {
@@ -316,7 +325,7 @@ func (r *PostgresRepository) changeVersion(userID, subID uuid.UUID, in Subscript
 		if err != nil {
 			return SubscriptionVersion{}, err
 		}
-		sc := scheduleCtx{Start: ls.StartAt, TrialEnd: ls.TrialEnd, EndAt: ls.EndAt, Today: today}
+		sc := scheduleCtx{Start: start, TrialEnd: ls.TrialEnd, EndAt: ls.EndAt, Today: today}
 		preview := computeAffected(gens, versions, sc, from)
 		for _, a := range preview.Affected {
 			if a.Locked {
@@ -366,9 +375,9 @@ func (r *PostgresRepository) changeVersion(userID, subID uuid.UUID, in Subscript
 	}
 	// Re-anchor the generator: next occurrence of the new schedule after the last
 	// generated one (start_at when nothing was generated yet).
-	next := ls.StartAt
+	next := start
 	if !lastGen.IsZero() {
-		next = NextScheduleOnOrAfter(ls.StartAt, versions, utils.Date{Time: dayOf(lastGen).Time.AddDate(0, 0, 1)})
+		next = NextScheduleOnOrAfter(start, versions, utils.Date{Time: dayOf(lastGen).Time.AddDate(0, 0, 1)})
 	}
 	if _, err := tx.Exec(`UPDATE `+subscriptionTable+` SET next_occurrence_at=$1, last_generated_at=$2 WHERE id=$3`,
 		next, lastGen, subID); err != nil {

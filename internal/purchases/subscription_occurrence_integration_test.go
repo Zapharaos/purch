@@ -95,3 +95,52 @@ func TestSubscriptionOccurrencesPaidAndEditable(t *testing.T) {
 		}
 	}
 }
+
+// A version dated before the subscription start extends the schedule back: with
+// apply, the missing past occurrence is created at that version's price; without
+// apply, existing purchases are left exactly as they were.
+func TestVersionBeforeStartCreatesPastOccurrence(t *testing.T) {
+	db, repo := setupDB(t)
+	user := newTestUser(t, db)
+	newSub := func() uuid.UUID {
+		id, err := repo.CreateSubscription(user, SubscriptionInput{
+			Label: "Cloud", Currency: "EUR", AmountCents: 1179,
+			IntervalUnit: IntervalYear, IntervalCount: 1, StartAt: utils.NewDate(2022, 12, 2), GeneratePast: true, SharePercent: 100,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	early := SubscriptionVersionInput{EffectiveFrom: utils.NewDate(2021, 12, 26), AmountCents: 749, IntervalUnit: IntervalYear, IntervalCount: 1}
+
+	// Not applied: nothing changes.
+	keep := newSub()
+	before := len(listSubPurchases(t, repo, user, keep))
+	in := early
+	if _, err := repo.CreateSubscriptionVersion(user, keep, in); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(listSubPurchases(t, repo, user, keep)); got != before {
+		t.Fatalf("apply=false changed purchases: %d -> %d", before, got)
+	}
+
+	// Applied: the 2021 occurrence is created at 7,49.
+	sub := newSub()
+	in.Apply = true
+	if _, err := repo.CreateSubscriptionVersion(user, sub, in); err != nil {
+		t.Fatal(err)
+	}
+	ps := listSubPurchases(t, repo, user, sub)
+	if len(ps) == 0 || ymd(ps[0].PurchasedAt) != "2021-12-26" || ps[0].PriceCents != 749 {
+		t.Fatalf("first occurrence = %+v", func() any {
+			if len(ps) == 0 {
+				return nil
+			}
+			return []any{ymd(ps[0].PurchasedAt), ps[0].PriceCents}
+		}())
+	}
+	if ymd(ps[1].PurchasedAt) != "2022-12-02" || ps[1].PriceCents != 1179 {
+		t.Fatalf("second occurrence = %s %d", ymd(ps[1].PurchasedAt), ps[1].PriceCents)
+	}
+}

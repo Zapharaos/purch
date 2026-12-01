@@ -171,6 +171,15 @@ func sortVersions(vs []SubscriptionVersion) {
 	})
 }
 
+// scheduleStart is where the occurrence walk begins: the subscription start, or the
+// first version's effective date when that is earlier. versions must be sorted.
+func scheduleStart(start utils.Date, versions []SubscriptionVersion) utils.Date {
+	if len(versions) > 0 && !versions[0].EffectiveFrom.IsZero() && (start.IsZero() || !dateNotAfter(start, versions[0].EffectiveFrom)) {
+		return dayOf(versions[0].EffectiveFrom)
+	}
+	return start
+}
+
 // VersionAt returns the version in force at d: the latest with effectiveFrom <= d,
 // else the earliest one. versions must be sorted ascending and non-empty.
 func VersionAt(versions []SubscriptionVersion, d utils.Date) SubscriptionVersion {
