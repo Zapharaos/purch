@@ -878,6 +878,12 @@
       "warrantyExpired": "Expired"
     },
     "payments": {
+      "updated": "Payment updated",
+      "edit": "Edit amount and date",
+      "save": "Save",
+      "cancelEdit": "Cancel",
+      "dueDate": "Due date",
+      "total": "Total",
       "title": "Payments",
       "empty": "No detailed payments. Record how the purchase was paid (card, PayPal, pay in instalments…).",
       "paidTotal": "Paid",

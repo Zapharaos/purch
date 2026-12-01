@@ -36,7 +36,7 @@ import { AccountLogoComponent } from '@shared/components/account-logo/account-lo
 import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 import { triggerBlobDownload } from '@shared/utils/download';
 import { VocabService } from '@shared/vocab/vocab.service';
-import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
+import { daysUntil, fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
 import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 
@@ -180,7 +180,7 @@ export class PurchaseDetailComponent implements OnInit {
     const paid = list.filter((x) => x.paid).reduce((s, x) => s + (x.amountCents ?? 0), 0);
     const scheduled = list.filter((x) => !x.paid).reduce((s, x) => s + (x.amountCents ?? 0), 0);
     const price = this.purchase()?.priceCents ?? 0;
-    return { paid, scheduled, uncovered: list.length ? price - paid - scheduled : 0 };
+    return { paid, scheduled, total: paid + scheduled, uncovered: list.length ? price - paid - scheduled : 0 };
   });
 
   protected readonly reimbursementSummary = computed(() => {
@@ -456,6 +456,42 @@ export class PurchaseDetailComponent implements OnInit {
           this.payInterval = 0;
           this.payNote = '';
           this.toast('purchases.payments.added');
+          this.reloadPayments();
+        },
+        error: (err: ApiError) => this.error(err),
+      });
+  }
+
+  // Inline edit of one payment / instalment (amount + due date). Each instalment
+  // is independent: the plan total becomes the sum of its rows (fees allowed),
+  // the purchase price is unchanged and the difference shows as uncovered.
+  protected readonly editingPaymentId = signal<string | null>(null);
+  protected editAmount: number | null = null;
+  protected editDate: Date | null = null;
+
+  protected startEditPayment(p: PaymentsPayment): void {
+    this.editAmount = (p.amountCents ?? 0) / 100;
+    this.editDate = fromCalendarDate(p.dueDate);
+    this.editingPaymentId.set(p.id ?? null);
+  }
+
+  protected cancelEditPayment(): void {
+    this.editingPaymentId.set(null);
+  }
+
+  protected saveEditPayment(p: PaymentsPayment): void {
+    if (this.editAmount == null || this.editAmount <= 0 || !this.editDate) {
+      return;
+    }
+    this.payApi
+      .patchPurchasePayment(this.id(), p.id!, {
+        amountCents: Math.round(this.editAmount * 100),
+        dueDate: toCalendarDate(this.editDate),
+      })
+      .subscribe({
+        next: () => {
+          this.editingPaymentId.set(null);
+          this.toast('purchases.payments.updated');
           this.reloadPayments();
         },
         error: (err: ApiError) => this.error(err),

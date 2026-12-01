@@ -238,6 +238,7 @@
             <span class="text-xs text-surface-500">
               {{ 'purchases.payments.paidTotal' | translate }} {{ paymentSummary().paid | money: currency() }}
               @if (paymentSummary().scheduled) { · {{ 'purchases.payments.scheduledTotal' | translate }} {{ paymentSummary().scheduled | money: currency() }} }
+              · {{ 'purchases.payments.total' | translate }} {{ paymentSummary().total | money: currency() }}
             </span>
           }
         </div>
@@ -248,19 +249,32 @@
                 <button type="button" class="px-1" [title]="(pm.paid ? 'purchases.payments.markUnpaid' : 'purchases.payments.markPaid') | translate" (click)="togglePaid(pm)">
                   <i class="pi" [class]="pm.paid ? 'pi-check-circle text-green-500' : 'pi-clock text-amber-500'"></i>
                 </button>
-                <div class="min-w-0 flex-1">
-                  <span class="font-medium">{{ pm.amountCents | money: currency() }}</span>
-                  @if ((pm.installmentCount ?? 1) > 1) {
-                    <span class="text-[11px] ml-1 px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span>
-                  }
-                  <span class="text-surface-400"> · {{ pm.dueDate | localDate: 'mediumDate' }}</span>
-                  <span class="text-surface-500 block truncate text-xs">
-                    @if (methodName(pm.methodId); as m) { {{ m }} }
-                    @if (methodName(pm.methodId) && accountName(pm.accountId)) { · }
-                    @if (accountName(pm.accountId); as a) { <app-account-logo class="inline-block align-middle" [account]="accountStore.logoOwner(accountOf(pm.accountId))" size="w-4 h-4" /> {{ a }} }
-                    @if (pm.note) { — {{ pm.note }} }
-                  </span>
-                </div>
+                @if (editingPaymentId() === pm.id) {
+                  <div class="min-w-0 flex-1 flex flex-wrap items-center gap-2">
+                    @if ((pm.installmentCount ?? 1) > 1) {
+                      <span class="text-[11px] px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span>
+                    }
+                    <p-inputnumber [(ngModel)]="editAmount" [min]="0.01" [minFractionDigits]="0" [maxFractionDigits]="2" [placeholder]="'purchases.payments.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+                    <p-datepicker [(ngModel)]="editDate" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="'purchases.payments.dueDate' | translate" styleClass="w-36" [inputStyleClass]="'!py-1.5 !text-sm'" appendTo="body" />
+                    <p-button size="small" icon="pi pi-check" [text]="true" [title]="'purchases.payments.save' | translate" (onClick)="saveEditPayment(pm)" [disabled]="editAmount == null || editAmount <= 0 || !editDate" />
+                    <p-button size="small" icon="pi pi-times" [text]="true" severity="secondary" [title]="'purchases.payments.cancelEdit' | translate" (onClick)="cancelEditPayment()" />
+                  </div>
+                } @else {
+                  <div class="min-w-0 flex-1">
+                    <span class="font-medium">{{ pm.amountCents | money: currency() }}</span>
+                    @if ((pm.installmentCount ?? 1) > 1) {
+                      <span class="text-[11px] ml-1 px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span>
+                    }
+                    <span class="text-surface-400"> · {{ pm.dueDate | localDate: 'mediumDate' }}</span>
+                    <span class="text-surface-500 block truncate text-xs">
+                      @if (methodName(pm.methodId); as m) { {{ m }} }
+                      @if (methodName(pm.methodId) && accountName(pm.accountId)) { · }
+                      @if (accountName(pm.accountId); as a) { <app-account-logo class="inline-block align-middle" [account]="accountStore.logoOwner(accountOf(pm.accountId))" size="w-4 h-4" /> {{ a }} }
+                      @if (pm.note) { — {{ pm.note }} }
+                    </span>
+                  </div>
+                  <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'purchases.payments.edit' | translate" (click)="startEditPayment(pm)"><i class="pi pi-pencil"></i></button>
+                }
                 <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deletePayment(pm)"><i class="pi pi-trash"></i></button>
               </div>
             }
