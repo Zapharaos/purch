@@ -252,7 +252,14 @@
     "subscription-interval-count-invalid": "Invalid interval count.",
     "subscription-interval-unit-invalid": "Invalid interval unit.",
     "purchase-deadline-before-purchase": "Return and warranty dates must be after the purchase date.",
-    "import-failed": "Creation failed."
+    "import-failed": "Creation failed.",
+    "payment-not-found": "Payment not found",
+    "payment-account-invalid": "Invalid bank or card",
+    "payment-account-name-required": "Name required",
+    "payment-amount-invalid": "Amount must be positive",
+    "payment-installments-invalid": "Invalid number of instalments (1 to 48)",
+    "reimbursement-debtor-required": "Say who owes you this money",
+    "reimbursement-not-found": "Not found"
   },
   "auth": {
     "login": {
@@ -797,6 +804,15 @@
         "year1": "+1 year",
         "year2": "+2 years",
         "year3": "+3 years"
+      },
+      "payment": {
+        "title": "Payment",
+        "hint": "Card charged and pay-in-instalments. For PayPal 4×, Klarna…, also pick the payment method above (reused automatically when there is only one).",
+        "frequency": "Frequency",
+        "amountDefault": "Purchase price",
+        "dateDefault": "Purchase date",
+        "manageOnDetail": "Manage existing payments on the detail page →",
+        "stagedHint": "Saved with the purchase."
       }
     },
     "created": "Purchase created.",
@@ -812,6 +828,57 @@
       "warrantyActive": "Under warranty",
       "warrantyEndsIn": "Ends in {{ count }} days",
       "warrantyExpired": "Expired"
+    },
+    "payments": {
+      "title": "Payments",
+      "empty": "No detailed payments. Record how the purchase was paid (card, PayPal, pay in instalments…).",
+      "paidTotal": "Paid",
+      "scheduledTotal": "Upcoming",
+      "uncovered": "Not covered yet:",
+      "overCovered": "Paid above price:",
+      "amount": "Amount",
+      "method": "Method",
+      "account": "Card / bank",
+      "noAccounts": "No saved cards",
+      "paidAt": "Date",
+      "firstDue": "First due",
+      "installments": "Number of instalments",
+      "interval": {
+        "0": "Monthly",
+        "14": "Every 2 weeks",
+        "30": "Every 30 days"
+      },
+      "preview": "{{count}} instalments of about",
+      "add": "Add",
+      "markPaid": "Mark as paid",
+      "markUnpaid": "Mark as upcoming",
+      "manageAccounts": "Save my banks and cards →",
+      "added": "Payment added",
+      "deleted": "Payment deleted",
+      "deleteConfirmHeader": "Delete payment",
+      "deleteConfirm": "Delete this payment?",
+      "deletePlanConfirm": "This payment belongs to an instalment plan: all its instalments will be deleted. Continue?"
+    },
+    "reimbursements": {
+      "title": "Owed to me",
+      "hint": "Money you advanced for someone (friend, family, colleague) — not merchant refunds.",
+      "empty": "Nobody owes you anything on this purchase.",
+      "pendingTotal": "Pending",
+      "pending": "Pending",
+      "debtor": "Who?",
+      "amount": "Amount",
+      "expectedAt": "Expected on",
+      "add": "Add",
+      "expectedOn": "Expected on",
+      "receivedOn": "Received on",
+      "markReceived": "Mark as received",
+      "markPending": "Mark as pending",
+      "added": "Added",
+      "deleted": "Deleted",
+      "markedReceived": "Marked as received",
+      "markedPending": "Back to pending",
+      "deleteConfirmHeader": "Delete",
+      "deleteConfirm": "Delete this debt?"
     }
   },
   "subscriptions": {
@@ -989,7 +1056,8 @@
       "brand": "Brands",
       "platform": "Platforms",
       "broker": "Cashbackers",
-      "payment_method": "Payment methods"
+      "payment_method": "Payment methods",
+      "accounts": "Banks & cards"
     },
     "desc": {
       "category": "A single category per purchase, private to your account.",
@@ -997,7 +1065,8 @@
       "brand": "Shared catalogue of brands with logos.",
       "platform": "Shared catalogue of platforms with logos.",
       "broker": "Shared catalogue of cashbackers with logos.",
-      "payment_method": "Shared catalogue of payment methods with logos."
+      "payment_method": "Shared catalogue of payment methods with logos.",
+      "accounts": "Your banks and cards (private). Attach each card to its bank, then pick it when adding a payment to a purchase."
     },
     "name": "Name",
     "color": "Color",
@@ -1387,5 +1456,46 @@
       "title": "Share with household",
       "hint": "Ticked households see this purchase and its documents, without being able to edit it."
     }
+  },
+  "paymentAccounts": {
+    "kind": {
+      "bank": "Bank",
+      "card": "Card"
+    },
+    "name": "Name",
+    "namePlaceholderBank": "e.g. Revolut",
+    "namePlaceholderCard": "e.g. Visa Premier",
+    "bank": "Bank",
+    "noBank": "No bank",
+    "networkLabel": "Network",
+    "cardTypeLabel": "Type",
+    "last4": "Last 4",
+    "network": {
+      "visa": "Visa",
+      "mastercard": "Mastercard",
+      "amex": "American Express",
+      "cb": "CB",
+      "other": "Other"
+    },
+    "cardType": {
+      "debit": "Debit",
+      "credit": "Credit",
+      "prepaid": "Prepaid",
+      "virtual": "Virtual"
+    },
+    "addCard": "Add a card to this bank",
+    "editing": "Editing",
+    "archived": "Archived",
+    "noCards": "No cards",
+    "empty": "No banks or cards yet.",
+    "created": "Added",
+    "updated": "Updated",
+    "deleted": "Deleted",
+    "deleteConfirmHeader": "Delete",
+    "deleteConfirm": "Delete \"{{name}}\"? Linked payments will lose this link.",
+    "uploadLogo": "Add a logo",
+    "replaceLogo": "Replace logo",
+    "removeLogo": "Remove logo",
+    "logoUploaded": "Logo saved"
   }
 }

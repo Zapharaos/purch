@@ -16,6 +16,9 @@ import {
   PurchasesPurchaseRefund,
   PurchasesPurchaseResale,
   PurchasesPurchaseWithRelations,
+  PaymentsPayment,
+  PaymentsReimbursement,
+  PaymentsService,
   PurchasesService,
 } from '@core/api';
 import { ApiError } from '@core/auth';
@@ -25,6 +28,8 @@ import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { formatPercent, localeForLang } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceStore } from '@shared/references/reference-store.service';
+import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
+import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 import { triggerBlobDownload } from '@shared/utils/download';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
@@ -44,6 +49,7 @@ import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
     InputText,
     Select,
     Tag,
+    AccountLogoComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-detail.component.html',
@@ -124,8 +130,61 @@ export class PurchaseDetailComponent implements OnInit {
   protected resaleDate: Date | null = null;
   protected resaleNote = '';
 
+  // ── Payment details ──────────────────────────────────────────────────────
+  private readonly payApi = inject(PaymentsService);
+  protected readonly accountStore = inject(PaymentAccountStore);
+  protected readonly payments = signal<PaymentsPayment[]>([]);
+  protected readonly reimbursements = signal<PaymentsReimbursement[]>([]);
+
+  protected readonly accountOptions = computed(() => {
+    const all = this.accountStore.accounts();
+    return all
+      .filter((a) => !a.archived)
+      .map((a) => ({ label: accountLabel(a, all), value: a.id }))
+      .sort((x, y) => x.label.localeCompare(y.label));
+  });
+  protected readonly methodOptions = computed(() =>
+    this.refs.paymentMethods().map((m) => ({ label: m.name ?? '', value: m.id })),
+  );
+  protected readonly intervalOptions = computed(() =>
+    [0, 14, 30].map((d) => ({ label: this.translate.instant('purchases.payments.interval.' + d), value: d })),
+  );
+
+  /** Paid / scheduled totals and what remains uncovered by recorded payments. */
+  protected readonly paymentSummary = computed(() => {
+    const list = this.payments();
+    const paid = list.filter((x) => x.paid).reduce((s, x) => s + (x.amountCents ?? 0), 0);
+    const scheduled = list.filter((x) => !x.paid).reduce((s, x) => s + (x.amountCents ?? 0), 0);
+    const price = this.purchase()?.priceCents ?? 0;
+    return { paid, scheduled, uncovered: list.length ? price - paid - scheduled : 0 };
+  });
+
+  protected readonly reimbursementSummary = computed(() => {
+    const list = this.reimbursements();
+    return {
+      pending: list.filter((r) => !r.receivedAt).reduce((s, r) => s + (r.amountCents ?? 0), 0),
+      received: list.filter((r) => r.receivedAt).reduce((s, r) => s + (r.amountCents ?? 0), 0),
+    };
+  });
+
+  // New payment form
+  protected payAmount: number | null = null;
+  protected payDate: Date | null = null;
+  protected payAccount: string | null = null;
+  protected payMethod: string | null = null;
+  protected payInstallments = 1;
+  protected payInterval = 0;
+  protected payNote = '';
+
+  // New reimbursement form
+  protected reimbDebtor = '';
+  protected reimbAmount: number | null = null;
+  protected reimbExpected: Date | null = null;
+  protected reimbNote = '';
+
   ngOnInit(): void {
     this.refs.load();
+    this.accountStore.load();
     this.reload();
   }
 
@@ -139,6 +198,7 @@ export class PurchaseDetailComponent implements OnInit {
       },
       error: () => this.loading.set(false),
     });
+    this.reloadPayments();
     this.api.listAttachments(this.id()).subscribe({
       next: (a) => this.attachments.set(a),
       error: () => {},
@@ -264,6 +324,142 @@ export class PurchaseDetailComponent implements OnInit {
         next: () => {
           this.toast('purchases.resales.deleted');
           this.reload();
+        },
+        error: (err: ApiError) => this.error(err),
+      }),
+    );
+  }
+
+  // ── Payments ────────────────────────────────────────────────────────────
+  private reloadPayments(): void {
+    this.payApi.listPurchasePayments(this.id()).subscribe({ next: (l) => this.payments.set(l ?? []), error: () => {} });
+    this.payApi.listPurchaseReimbursements(this.id()).subscribe({ next: (l) => this.reimbursements.set(l ?? []), error: () => {} });
+  }
+
+  protected accountOf(id?: string) {
+    return this.accountStore.accounts().find((a) => a.id === id);
+  }
+
+  protected accountName(id?: string): string {
+    const all = this.accountStore.accounts();
+    return accountLabel(all.find((a) => a.id === id), all);
+  }
+
+  protected methodName(id?: string): string {
+    return id ? (this.refs.paymentMethods().find((m) => m.id === id)?.name ?? '') : '';
+  }
+
+  /** Pre-fills the amount with what is not yet covered (or the full price). */
+  protected prefillPayment(): void {
+    if (this.payAmount != null) {
+      return;
+    }
+    const left = this.payments().length ? this.paymentSummary().uncovered : (this.purchase()?.priceCents ?? 0);
+    if (left > 0) {
+      this.payAmount = left / 100;
+    }
+  }
+
+  protected installmentPreview(): number | null {
+    if (this.payAmount == null || this.payInstallments < 2) {
+      return null;
+    }
+    return Math.floor(Math.round(this.payAmount * 100) / this.payInstallments);
+  }
+
+  protected addPayment(): void {
+    if (this.payAmount == null) {
+      return;
+    }
+    const plan = this.payInstallments > 1;
+    this.payApi
+      .addPurchasePayment(this.id(), {
+        amountCents: Math.round(this.payAmount * 100),
+        dueDate: toCalendarDate(this.payDate),
+        accountId: this.payAccount ?? undefined,
+        methodId: this.payMethod ?? undefined,
+        installments: plan ? this.payInstallments : undefined,
+        intervalDays: plan ? this.payInterval : undefined,
+        note: this.payNote.trim() || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.payAmount = null;
+          this.payDate = null;
+          this.payInstallments = 1;
+          this.payInterval = 0;
+          this.payNote = '';
+          this.toast('purchases.payments.added');
+          this.reloadPayments();
+        },
+        error: (err: ApiError) => this.error(err),
+      });
+  }
+
+  protected togglePaid(p: PaymentsPayment): void {
+    this.payApi.patchPurchasePayment(this.id(), p.id!, { paid: !p.paid }).subscribe({
+      next: () => this.reloadPayments(),
+      error: (err: ApiError) => this.error(err),
+    });
+  }
+
+  protected deletePayment(p: PaymentsPayment): void {
+    const plan = !!p.planId && (p.installmentCount ?? 1) > 1;
+    this.confirm(
+      plan ? 'purchases.payments.deletePlanConfirm' : 'purchases.payments.deleteConfirm',
+      'purchases.payments.deleteConfirmHeader',
+      () =>
+        this.payApi.deletePurchasePayment(this.id(), p.id!, plan).subscribe({
+          next: () => {
+            this.toast('purchases.payments.deleted');
+            this.reloadPayments();
+          },
+          error: (err: ApiError) => this.error(err),
+        }),
+    );
+  }
+
+  // ── Reimbursements (owed by a person) ───────────────────────────────────
+  protected addReimbursement(): void {
+    if (this.reimbAmount == null || !this.reimbDebtor.trim()) {
+      return;
+    }
+    this.payApi
+      .addPurchaseReimbursement(this.id(), {
+        debtor: this.reimbDebtor.trim(),
+        amountCents: Math.round(this.reimbAmount * 100),
+        expectedAt: toCalendarDate(this.reimbExpected),
+        note: this.reimbNote.trim() || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.reimbDebtor = '';
+          this.reimbAmount = null;
+          this.reimbExpected = null;
+          this.reimbNote = '';
+          this.toast('purchases.reimbursements.added');
+          this.reloadPayments();
+        },
+        error: (err: ApiError) => this.error(err),
+      });
+  }
+
+  protected toggleReceived(r: PaymentsReimbursement): void {
+    this.payApi.patchPurchaseReimbursement(this.id(), r.id!, { received: !r.receivedAt }).subscribe({
+      next: () => {
+        this.toast(r.receivedAt ? 'purchases.reimbursements.markedPending' : 'purchases.reimbursements.markedReceived');
+        this.reloadPayments();
+      },
+      error: (err: ApiError) => this.error(err),
+    });
+  }
+
+  protected deleteReimbursement(r: PaymentsReimbursement): void {
+    this.confirm('purchases.reimbursements.deleteConfirm', 'purchases.reimbursements.deleteConfirmHeader', () =>
+      this.payApi.deletePurchaseReimbursement(this.id(), r.id!).subscribe({
+        next: () => {
+          this.toast('purchases.reimbursements.deleted');
+          this.reloadPayments();
         },
         error: (err: ApiError) => this.error(err),
       }),

@@ -12,14 +12,33 @@
         (click)="selectKind(k)"
         class="px-4 py-2.5 text-sm border-b-2 transition-colors whitespace-nowrap"
         [class]="
-          kind() === k
+          !showAccounts() && kind() === k
             ? '!border-primary-500 !text-primary-500 font-medium'
             : 'border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200'
         ">
         {{ 'references.kind.' + k | translate }}
       </button>
     }
+    <button
+      type="button"
+      (click)="showAccounts.set(true)"
+      class="px-4 py-2.5 text-sm border-b-2 transition-colors whitespace-nowrap"
+      [class]="
+        showAccounts()
+          ? '!border-primary-500 !text-primary-500 font-medium'
+          : 'border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200'
+      ">
+      {{ 'references.kind.accounts' | translate }}
+    </button>
   </nav>
+
+  @if (showAccounts()) {
+  <p class="text-sm text-surface-500 dark:text-surface-400 flex items-start gap-2 -mt-2">
+    <i class="pi pi-info-circle text-primary-500 mt-0.5 !text-xs"></i>
+    <span>{{ 'references.desc.accounts' | translate }}</span>
+  </p>
+  <app-payment-accounts />
+  } @else {
 
   <p class="text-sm text-surface-500 dark:text-surface-400 flex items-start gap-2 -mt-2">
     <i class="pi pi-info-circle text-primary-500 mt-0.5 !text-xs"></i>
@@ -83,4 +102,5 @@
       </ul>
     }
   </section>
+  }
 </div>

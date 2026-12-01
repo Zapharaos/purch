@@ -18,6 +18,9 @@ import {
   DocumentsService,
   DocumentsSuggestion,
   HouseholdsService,
+  PaymentsPayment,
+  PaymentsReimbursement,
+  PaymentsService,
   PurchasesAttachment,
   PurchasesPurchaseInput,
   PurchasesPurchaseItemInput,
@@ -32,11 +35,21 @@ import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { unitToCents } from '@shared/money/money';
+import { MoneyPipe } from '@shared/money/money.pipe';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { triggerBlobDownload } from '@shared/utils/download';
+import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { addToDate, fromCalendarDate, toCalendarDate, today } from '@shared/utils/calendar-date';
+
+/** A reimbursement typed in the form, created after the purchase is saved. */
+interface StagedReimbursement {
+  debtor: string;
+  amount: number;
+  expectedAt: Date | null;
+}
 
 /** Resolved reference ids for a purchase payload. */
 interface ResolvedRefs {
@@ -63,6 +76,8 @@ interface ResolvedRefs {
     Select,
     Textarea,
     ComboboxComponent,
+    MoneyPipe,
+    LocalDatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-form.component.html',
@@ -77,6 +92,99 @@ export class PurchaseFormComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
+  private readonly payApi = inject(PaymentsService);
+  protected readonly accountStore = inject(PaymentAccountStore);
+
+  // ── Payment details (saved after the purchase itself) ──────────────────
+  /** Existing rows (edit mode), shown read-only; managed on the detail page. */
+  protected readonly existingPayments = signal<PaymentsPayment[]>([]);
+  protected readonly existingReimbursements = signal<PaymentsReimbursement[]>([]);
+
+  protected readonly accountOptions = computed(() => {
+    const all = this.accountStore.accounts();
+    return all
+      .filter((a) => !a.archived)
+      .map((a) => ({ label: accountLabel(a, all), value: a.id }))
+      .sort((x, y) => x.label.localeCompare(y.label));
+  });
+  protected readonly intervalOptions = computed(() =>
+    [0, 14, 30].map((d) => ({ label: this.translate.instant('purchases.payments.interval.' + d), value: d })),
+  );
+
+  /** New payment: card + instalments; amount defaults to the price, date to the purchase date. */
+  protected payAccount: string | null = null;
+  protected payAmount: number | null = null;
+  protected payInstallments = 1;
+  protected payInterval = 0;
+  protected payFirstDue: Date | null = null;
+
+  protected readonly stagedReimbursements = signal<StagedReimbursement[]>([]);
+  protected reimbDebtor = '';
+  protected reimbAmount: number | null = null;
+  protected reimbExpected: Date | null = null;
+
+  protected accountName(id?: string): string {
+    const all = this.accountStore.accounts();
+    return accountLabel(all.find((a) => a.id === id), all);
+  }
+
+  /** Per-instalment amount preview, based on the typed amount or the price. */
+  protected installmentPreview(): number | null {
+    const total = this.payAmount ?? this.form.controls.priceCents.value;
+    if (total == null || this.payInstallments < 2) {
+      return null;
+    }
+    return Math.floor(Math.round(total * 100) / this.payInstallments);
+  }
+
+  protected stageReimbursement(): void {
+    const debtor = this.reimbDebtor.trim();
+    if (!debtor || this.reimbAmount == null || this.reimbAmount <= 0) {
+      return;
+    }
+    this.stagedReimbursements.update((l) => [...l, { debtor, amount: this.reimbAmount!, expectedAt: this.reimbExpected }]);
+    this.reimbDebtor = '';
+    this.reimbAmount = null;
+    this.reimbExpected = null;
+  }
+
+  protected unstageReimbursement(i: number): void {
+    this.stagedReimbursements.update((l) => l.filter((_, j) => j !== i));
+  }
+
+  /** True when the payment block will create something on save. */
+  protected hasPendingPayment(): boolean {
+    return !!this.payAccount || this.payInstallments > 1 || this.payAmount != null;
+  }
+
+  /** Creates the staged payment + reimbursements on the saved purchase. */
+  private savePaymentDetails(purchaseId: string, ids: ResolvedRefs): Observable<unknown> {
+    const calls: Observable<unknown>[] = [];
+    const amount = this.payAmount ?? this.form.controls.priceCents.value;
+    if (this.hasPendingPayment() && amount != null && amount > 0) {
+      const plan = this.payInstallments > 1;
+      calls.push(
+        this.payApi.addPurchasePayment(purchaseId, {
+          amountCents: Math.round(amount * 100),
+          accountId: this.payAccount ?? undefined,
+          methodId: ids.paymentMethodIds.length === 1 ? ids.paymentMethodIds[0] : undefined,
+          dueDate: toCalendarDate(this.payFirstDue ?? this.form.controls.purchasedAt.value),
+          installments: plan ? this.payInstallments : undefined,
+          intervalDays: plan ? this.payInterval : undefined,
+        }),
+      );
+    }
+    for (const r of this.stagedReimbursements()) {
+      calls.push(
+        this.payApi.addPurchaseReimbursement(purchaseId, {
+          debtor: r.debtor,
+          amountCents: Math.round(r.amount * 100),
+          expectedAt: toCalendarDate(r.expectedAt),
+        }),
+      );
+    }
+    return calls.length ? forkJoin(calls) : of(null);
+  }
   protected readonly vocab = inject(VocabService);
   protected readonly refs = inject(ReferenceStore);
 
@@ -140,6 +248,7 @@ export class PurchaseFormComponent implements OnInit {
 
   ngOnInit(): void {
     this.refs.load();
+    this.accountStore.load();
     const id = this.id();
     this.loadHouseholds(id);
     const draftId = this.draft();
@@ -172,6 +281,8 @@ export class PurchaseFormComponent implements OnInit {
         this.paymentMethodNames = (p.paymentMethods ?? []).map((m) => m.name ?? '').filter(Boolean);
         this.attachments.set(attachments);
       });
+      this.payApi.listPurchasePayments(id).subscribe({ next: (l) => this.existingPayments.set(l ?? []), error: () => {} });
+      this.payApi.listPurchaseReimbursements(id).subscribe({ next: (l) => this.existingReimbursements.set(l ?? []), error: () => {} });
     }
   }
 
@@ -431,15 +542,29 @@ export class PurchaseFormComponent implements OnInit {
             },
           });
         };
+        // Payment details (card, instalments, people who owe money) need the purchase id.
+        const payDetails = (): void => {
+          if (!p.id) {
+            share();
+            return;
+          }
+          this.savePaymentDetails(p.id, ids).subscribe({
+            next: share,
+            error: (err: ApiError) => {
+              this.error(err);
+              share();
+            },
+          });
+        };
         // On create, upload any staged documents to the freshly created purchase first.
         if (staged.length && p.id) {
           const purchaseId = p.id;
           forkJoin(staged.map((f) => this.api.uploadAttachment(purchaseId, f))).subscribe({
-            next: share,
-            error: share,
+            next: payDetails,
+            error: payDetails,
           });
         } else {
-          share();
+          payDetails();
         }
       },
       error: (err: ApiError) => {
