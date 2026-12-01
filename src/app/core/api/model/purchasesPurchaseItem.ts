@@ -10,14 +10,27 @@
 
 
 export interface PurchasesPurchaseItem { 
+    /**
+     * Per-item details; nil / \"\" / zero date means \"same as the order\".
+     */
+    brandId?: string;
+    cashbackCents?: number;
+    cashbackStatus?: string;
     createdAt?: string;
+    deliveryDate?: string;
+    expectedRefundAt?: string;
     id?: string;
     label?: string;
+    link?: string;
+    note?: string;
     position?: number;
     purchaseId?: string;
     quantity?: number;
     retailUnitPriceCents?: number;
+    returnDeadline?: string;
+    status?: string;
     unitPriceCents?: number;
     userId?: string;
+    warrantyUntil?: string;
 }
 

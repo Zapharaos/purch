@@ -138,9 +138,45 @@
         <h2 class="text-sm font-semibold m-0">{{ 'purchases.items.title' | translate }}</h2>
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
           @for (it of p.items; track it.id) {
-            <div class="flex items-center justify-between py-2 first:pt-0">
-              <span>{{ it.label || '—' }} <span class="text-surface-400">×{{ it.quantity ?? 1 }}</span></span>
-              <span class="font-medium">{{ it.unitPriceCents | money: currency() }}</span>
+            <div class="flex items-start gap-3 py-2.5 first:pt-0">
+              @if (itemImages(it.id); as imgs) {
+                @if (imgs.length) {
+                  <div class="flex gap-1.5 shrink-0">
+                    @for (img of imgs; track img.id) {
+                      <button type="button" class="rounded-md overflow-hidden" (click)="download(img)">
+                        <app-attachment-image size="w-12 h-12" [purchaseId]="p.id" [attachmentId]="img.id" [alt]="img.fileName ?? ''" />
+                      </button>
+                    }
+                  </div>
+                }
+              }
+              <div class="flex flex-col gap-1 flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="truncate">{{ it.label || '—' }} <span class="text-surface-400">×{{ it.quantity ?? 1 }}</span></span>
+                  <span class="font-medium">{{ it.unitPriceCents | money: currency() }}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs text-surface-500">
+                  @if (it.brandId) {
+                    <span class="inline-flex items-center gap-1"><app-reference-logo size="xs" kind="brand" [refId]="it.brandId" [name]="refName('brand', it.brandId)" [hasLogo]="brandRef(it.brandId)?.hasLogo" [version]="brandRef(it.brandId)?.updatedAt" />{{ refName('brand', it.brandId) }}</span>
+                  }
+                  @if (it.status) {
+                    <p-tag [value]="vocab.label('vocab.status.', it.status)" [severity]="vocab.statusSeverity(it.status)" styleClass="!text-[10px] !py-0" />
+                  }
+                  @if (it.cashbackCents != null) {
+                    <span>{{ 'purchases.items.cashback' | translate }} {{ it.cashbackCents | money: currency() }}</span>
+                  }
+                  @if (it.cashbackStatus) {
+                    <p-tag [value]="vocab.label('vocab.cashbackStatus.', it.cashbackStatus)" [severity]="vocab.cashbackStatusSeverity(it.cashbackStatus)" styleClass="!text-[10px] !py-0" />
+                  }
+                  @if (it.deliveryDate) { <span><i class="pi pi-truck text-[10px]"></i> {{ it.deliveryDate | localDate: 'mediumDate' }}</span> }
+                  @if (it.returnDeadline) { <span>{{ 'purchases.items.returnDeadline' | translate }} {{ it.returnDeadline | localDate: 'mediumDate' }}</span> }
+                  @if (it.warrantyUntil) { <span><i class="pi pi-shield text-[10px]"></i> {{ it.warrantyUntil | localDate: 'mediumDate' }}</span> }
+                  @if (it.expectedRefundAt) { <span>{{ 'purchases.items.expectedRefundAt' | translate }} {{ it.expectedRefundAt | localDate: 'mediumDate' }}</span> }
+                  @if (itemRefunded(it.id); as r) { <span class="text-green-600">{{ 'purchases.items.refunded' | translate }} {{ r | money: currency() }}</span> }
+                  @if (it.link) { <a [href]="it.link" target="_blank" rel="noopener" class="text-primary-500 hover:underline"><i class="pi pi-external-link text-[10px]"></i> {{ 'purchases.items.link' | translate }}</a> }
+                </div>
+                @if (it.note) { <span class="text-xs text-surface-400">{{ it.note }}</span> }
+              </div>
             </div>
           }
         </div>
@@ -210,8 +246,14 @@
         <div class="flex flex-col gap-2 border-t border-surface-200 dark:border-surface-800 pt-3">
           <div class="flex flex-wrap items-end gap-2">
             <p-inputnumber [(ngModel)]="payAmount" [min]="0" [minFractionDigits]="0" [maxFractionDigits]="2" (onFocus)="prefillPayment()" [placeholder]="'purchases.payments.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
-            <p-select size="small" [options]="methodOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payMethod" [showClear]="true" [filter]="true" [placeholder]="'purchases.payments.method' | translate" styleClass="w-36" />
-            <p-select size="small" [options]="accountOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payAccount" [showClear]="true" [placeholder]="'purchases.payments.account' | translate" [emptyMessage]="'purchases.payments.noAccounts' | translate" styleClass="flex-1 min-w-[10rem]" />
+            <p-select size="small" [options]="methodOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payMethod" [showClear]="true" [filter]="true" [placeholder]="'purchases.payments.method' | translate" styleClass="w-36">
+              <ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="payment_method" [refId]="o.ref.id" [name]="o.label" [hasLogo]="o.ref.hasLogo" [version]="o.ref.updatedAt" />{{ o.label }}</span></ng-template>
+              <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-reference-logo size="xs" kind="payment_method" [refId]="o.ref.id" [name]="o.label" [hasLogo]="o.ref.hasLogo" [version]="o.ref.updatedAt" />{{ o.label }}</span></ng-template>
+            </p-select>
+            <p-select size="small" [options]="accountOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payAccount" [showClear]="true" [placeholder]="'purchases.payments.account' | translate" [emptyMessage]="'purchases.payments.noAccounts' | translate" styleClass="flex-1 min-w-[10rem]">
+            <ng-template #item let-o><span class="flex items-center gap-2"><app-account-logo size="w-5 h-5" [account]="o.account" />{{ o.label }}</span></ng-template>
+            <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-account-logo size="w-4 h-4" [account]="o.account" />{{ o.label }}</span></ng-template>
+          </p-select>
           </div>
           <div class="flex flex-wrap items-end gap-2">
             <p-datepicker [(ngModel)]="payDate" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="(payInstallments > 1 ? 'purchases.payments.firstDue' : 'purchases.payments.paidAt') | translate" styleClass="w-36" [inputStyleClass]="'!py-1.5 !text-sm'" />
@@ -291,6 +333,9 @@
                 <div class="min-w-0">
                   <span class="font-medium">{{ r.amountCents | money: currency() }}</span>
                   <span class="text-surface-400"> · {{ r.refundedAt ? (r.refundedAt | localDate: 'mediumDate') : '—' }}</span>
+                  @if (r.itemId && itemLabel(r.itemId)) {
+                    <span class="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300"><i class="pi pi-box text-[9px]"></i>{{ itemLabel(r.itemId) }}</span>
+                  }
                   @if (r.note) { <span class="text-surface-500 block truncate">{{ r.note }}</span> }
                 </div>
                 <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteRefund(r)"><i class="pi pi-trash"></i></button>
@@ -302,6 +347,9 @@
         }
         <div class="flex flex-wrap items-end gap-2 border-t border-surface-200 dark:border-surface-800 pt-3">
           <p-inputnumber [(ngModel)]="refundAmount" [min]="0" [placeholder]="'purchases.refunds.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+          @if (refundItemOptions().length > 1) {
+            <p-select size="small" appendTo="body" [options]="refundItemOptions()" optionLabel="label" optionValue="value" [(ngModel)]="refundItem" [showClear]="true" [placeholder]="'purchases.refunds.wholeOrder' | translate" styleClass="w-44" />
+          }
           <p-datepicker [(ngModel)]="refundDate" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="'purchases.refunds.refundedAt' | translate" styleClass="w-40" [inputStyleClass]="'!py-1.5 !text-sm'" />
           <input pInputText pSize="small" [(ngModel)]="refundNote" [placeholder]="'common.note' | translate" class="flex-1 min-w-[8rem]" />
           <p-button size="small" icon="pi pi-plus" [label]="'purchases.refunds.add' | translate" (onClick)="addRefund()" [disabled]="refundAmount == null" />
@@ -346,9 +394,9 @@
           <input type="file" class="hidden" (change)="onFileSelected($event)" />
         </label>
       </div>
-      @if (attachments().length) {
+      @if (documents().length) {
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
-          @for (a of attachments(); track a.id) {
+          @for (a of documents(); track a.id) {
             <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
               <span class="inline-flex items-center gap-2 min-w-0"><i class="pi pi-file text-surface-400"></i><span class="truncate">{{ a.fileName }}</span></span>
               <span class="flex items-center gap-1">

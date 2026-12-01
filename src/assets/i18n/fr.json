@@ -718,7 +718,26 @@
       "unitPrice": "Prix unitaire",
       "retailUnitPrice": "Prix unitaire retail",
       "add": "Ajouter un article",
-      "empty": "Aucun article."
+      "empty": "Aucun article.",
+      "details": "Détails",
+      "hideDetails": "Masquer",
+      "inherit": "Idem commande",
+      "brand": "Marque",
+      "status": "Statut",
+      "cashback": "Cashback",
+      "cashbackStatus": "Statut cashback",
+      "deliveryDate": "Livraison",
+      "returnDeadline": "Retour avant le",
+      "warrantyUntil": "Garantie jusqu'au",
+      "expectedRefundAt": "Remboursement attendu",
+      "link": "Lien",
+      "note": "Note",
+      "images": "Photos",
+      "addImage": "Ajouter une photo",
+      "imagesStagedHint": "Les photos seront envoyées à l'enregistrement.",
+      "overrides": "{{count}} détail(s) propre(s)",
+      "refunds": "Remboursements",
+      "refunded": "Remboursé"
     },
     "adjustments": {
       "title": "Ajustements",
@@ -740,7 +759,8 @@
       "added": "Remboursement enregistré.",
       "deleted": "Remboursement supprimé.",
       "deleteConfirm": "Supprimer ce remboursement ?",
-      "deleteConfirmHeader": "Supprimer le remboursement"
+      "deleteConfirmHeader": "Supprimer le remboursement",
+      "wholeOrder": "Toute la commande"
     },
     "resales": {
       "title": "Reventes",

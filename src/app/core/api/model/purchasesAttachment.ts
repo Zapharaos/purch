@@ -13,6 +13,10 @@ export interface PurchasesAttachment {
     createdAt?: string;
     fileName?: string;
     id?: string;
+    /**
+     * ItemID ties the file to one article of the purchase (e.g. its picture).
+     */
+    itemId?: string;
     mimeType?: string;
     purchaseId?: string;
     sizeBytes?: number;

@@ -221,14 +221,15 @@ export class AttachmentsService extends BaseService {
      * @param id purchase id
      * @param file file to upload
      * @param type attachment type
+     * @param itemId item of the purchase the file belongs to (e.g. its picture)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public uploadAttachment(id: string, file: Blob, type?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesAttachment>;
-    public uploadAttachment(id: string, file: Blob, type?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesAttachment>>;
-    public uploadAttachment(id: string, file: Blob, type?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesAttachment>>;
-    public uploadAttachment(id: string, file: Blob, type?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public uploadAttachment(id: string, file: Blob, type?: string, itemId?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesAttachment>;
+    public uploadAttachment(id: string, file: Blob, type?: string, itemId?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesAttachment>>;
+    public uploadAttachment(id: string, file: Blob, type?: string, itemId?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesAttachment>>;
+    public uploadAttachment(id: string, file: Blob, type?: string, itemId?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling uploadAttachment.');
         }
@@ -273,6 +274,9 @@ export class AttachmentsService extends BaseService {
 
         if (type !== undefined) {
             localVarFormParams = localVarFormParams.append('type', <any>type) as any || localVarFormParams;
+        }
+        if (itemId !== undefined) {
+            localVarFormParams = localVarFormParams.append('itemId', <any>itemId) as any || localVarFormParams;
         }
         if (file !== undefined) {
             localVarFormParams = localVarFormParams.append('file', <any>file) as any || localVarFormParams;
