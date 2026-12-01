@@ -97,11 +97,11 @@
       <div class="grid grid-cols-2 gap-3">
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.dateFrom' | translate }}</label>
-          <p-datepicker appendTo="body" [(ngModel)]="dateFrom" (ngModelChange)="applyFilters()" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+          <p-datepicker appendTo="body" [(ngModel)]="dateFrom" (ngModelChange)="applyFilters()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
         </div>
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.dateTo' | translate }}</label>
-          <p-datepicker appendTo="body" [(ngModel)]="dateTo" (ngModelChange)="applyFilters()" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+          <p-datepicker appendTo="body" [(ngModel)]="dateTo" (ngModelChange)="applyFilters()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
         </div>
       </div>
       <div class="grid grid-cols-2 gap-3">

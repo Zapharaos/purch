@@ -31,7 +31,7 @@ const TONES = {
  * to its icon, i18n keys, message parameters and target screen. Unknown types
  * degrade to a neutral, link-less row.
  */
-export function notificationView(n: NotificationsNotification, lang: string): NotificationView {
+export function notificationView(n: NotificationsNotification, lang: string, dateFormat?: string): NotificationView {
   const d = (n.data ?? {}) as Data;
   const locale = localeForLang(lang);
   const str = (k: string) => (typeof d[k] === 'string' ? (d[k] as string) : '');
@@ -40,7 +40,7 @@ export function notificationView(n: NotificationsNotification, lang: string): No
   const date = (k: string) => {
     const v = str(k);
     try {
-      return v ? formatDate(v, 'mediumDate', locale) : '';
+      return v ? formatDate(v, dateFormat || 'mediumDate', locale) : '';
     } catch {
       return v;
     }

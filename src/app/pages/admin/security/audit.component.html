@@ -32,11 +32,11 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="flex flex-col gap-1.5">
               <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.from' | translate }}</label>
-              <p-datepicker appendTo="body" [ngModel]="suspFrom()" (ngModelChange)="suspFrom.set($event); onSuspFilter()" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+              <p-datepicker appendTo="body" [ngModel]="suspFrom()" (ngModelChange)="suspFrom.set($event); onSuspFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
             </div>
             <div class="flex flex-col gap-1.5">
               <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.to' | translate }}</label>
-              <p-datepicker appendTo="body" [ngModel]="suspTo()" (ngModelChange)="suspTo.set($event); onSuspFilter()" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+              <p-datepicker appendTo="body" [ngModel]="suspTo()" (ngModelChange)="suspTo.set($event); onSuspFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
             </div>
           </div>
 
@@ -127,11 +127,11 @@
             </div>
             <div class="flex flex-col gap-1.5">
               <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.from' | translate }}</label>
-              <p-datepicker appendTo="body" [ngModel]="evFrom()" (ngModelChange)="evFrom.set($event); onEvFilter()" dateFormat="yy-mm-dd" [showButtonBar]="true" [disabled]="!selectedUserId()" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+              <p-datepicker appendTo="body" [ngModel]="evFrom()" (ngModelChange)="evFrom.set($event); onEvFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" [disabled]="!selectedUserId()" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
             </div>
             <div class="flex flex-col gap-1.5">
               <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.to' | translate }}</label>
-              <p-datepicker appendTo="body" [ngModel]="evTo()" (ngModelChange)="evTo.set($event); onEvFilter()" dateFormat="yy-mm-dd" [showButtonBar]="true" [disabled]="!selectedUserId()" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+              <p-datepicker appendTo="body" [ngModel]="evTo()" (ngModelChange)="evTo.set($event); onEvFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" [disabled]="!selectedUserId()" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
             </div>
           </div>
 

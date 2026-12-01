@@ -342,7 +342,7 @@ export class SubscriptionsService extends BaseService {
 
     /**
      * Add a version to a subscription
-     * Adds a price/plan version effective from a date. With apply&#x3D;true, the generated unlocked purchases with an occurrence on or after effectiveFrom are updated to the new amounts (one transaction).
+     * Adds a price/plan version effective from a date. Each version re-anchors the schedule: effectiveFrom is itself an occurrence and the walk restarts from it with the version\&#39;s interval (older occurrences on/after it are dropped); nextOccurrenceAt is recomputed. With apply&#x3D;true, the generated unlocked purchases from effectiveFrom are reconciled with the new schedule: re-dated / re-priced, extra ones deleted, missing past ones created (one transaction). With apply&#x3D;false, existing purchases are kept and only future generation follows the new anchor.
      * @endpoint post /api/v1/user/subscriptions/{id}/versions
      * @param id subscription id
      * @param body version payload
@@ -476,7 +476,7 @@ export class SubscriptionsService extends BaseService {
 
     /**
      * Delete a subscription version
-     * Deletes a version (the last one cannot be deleted → 400). apply&#x3D;true (query parameter or JSON body {\&quot;apply\&quot;:true}) recomputes the affected unlocked generated purchases.
+     * Deletes a version (the last one cannot be deleted → 400). apply&#x3D;true (query parameter or JSON body {\&quot;apply\&quot;:true}) reconciles the affected unlocked generated purchases with the new schedule (re-dated, re-priced, deleted or created). nextOccurrenceAt is recomputed.
      * @endpoint delete /api/v1/user/subscriptions/{id}/versions/{vid}
      * @param id subscription id
      * @param vid version id
@@ -1158,7 +1158,7 @@ export class SubscriptionsService extends BaseService {
 
     /**
      * Preview the impact of a version change
-     * Lists the generated purchases whose amount a proposed version (new, edited via id, or deleted via deleteId) would change. Locked purchases are listed with locked&#x3D;true and never modified. No writes.
+     * Lists the generated purchases whose amount or date a proposed version (new, edited via id, or deleted via deleteId) would change, with oldDate/newDate and an action (create, update, delete) per row as apply&#x3D;true would perform it. Locked purchases are listed with locked&#x3D;true and never modified. No writes.
      * @endpoint post /api/v1/user/subscriptions/{id}/versions/preview
      * @param id subscription id
      * @param body proposed version
@@ -1377,7 +1377,7 @@ export class SubscriptionsService extends BaseService {
 
     /**
      * Update a subscription version
-     * Replaces a version. With apply&#x3D;true, the generated unlocked purchases affected by the change are recomputed.
+     * Replaces a version. The schedule is re-anchored and nextOccurrenceAt recomputed. With apply&#x3D;true, the generated unlocked purchases affected by the change are reconciled (re-dated, re-priced, deleted or created).
      * @endpoint put /api/v1/user/subscriptions/{id}/versions/{vid}
      * @param id subscription id
      * @param vid version id

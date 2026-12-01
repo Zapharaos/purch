@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -61,6 +62,7 @@ interface ActionGroup {
   templateUrl: './dashboard.component.html',
 })
 export class DashboardComponent implements OnInit {
+  private readonly dateFormatSvc = inject(DateFormatService);
   private readonly dashboardApi = inject(DashboardService);
   private readonly notificationsApi = inject(NotificationsService);
   private readonly badge = inject(NotificationBadgeService);
@@ -161,7 +163,7 @@ export class DashboardComponent implements OnInit {
 
   protected readonly notifications = computed(() => {
     const lang = this.lang();
-    return this.latestUnread().map((n) => ({ n, view: notificationView(n, lang) }));
+    return this.latestUnread().map((n) => ({ n, view: notificationView(n, lang, this.dateFormatSvc.resolve('mediumDate')) }));
   });
 
   ngOnInit(): void {

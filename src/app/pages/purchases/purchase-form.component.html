@@ -68,17 +68,17 @@
 
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.purchasedAt' | translate }}</label>
-      <p-datepicker formControlName="purchasedAt" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+      <p-datepicker formControlName="purchasedAt" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.expectedRefundAt' | translate }}</label>
-      <p-datepicker formControlName="expectedRefundAt" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+      <p-datepicker formControlName="expectedRefundAt" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
     </div>
 
     <!-- After-sales deadlines (quick fill counted from the purchase date) -->
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.returnDeadline' | translate }}</label>
-      <p-datepicker formControlName="returnDeadline" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+      <p-datepicker formControlName="returnDeadline" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
       <div class="flex flex-wrap gap-1.5">
         @for (o of returnPresets; track o.labelKey) {
           <button type="button" (click)="setDeadline('returnDeadline', o.offset)"
@@ -90,7 +90,7 @@
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.warrantyUntil' | translate }}</label>
-      <p-datepicker formControlName="warrantyUntil" dateFormat="yy-mm-dd" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+      <p-datepicker formControlName="warrantyUntil" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
       <div class="flex flex-wrap gap-1.5">
         @for (o of warrantyPresets; track o.labelKey) {
           <button type="button" (click)="setDeadline('warrantyUntil', o.offset)"

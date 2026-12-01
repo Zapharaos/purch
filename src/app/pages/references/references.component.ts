@@ -10,6 +10,7 @@ import { Tag } from 'primeng/tag';
 import { PurchasesReference, PurchasesSharedReference, ReferencesService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import {
   PRIVATE_REFERENCE_KINDS,
@@ -34,7 +35,7 @@ const DEFAULT_COLOR = '#6366f1';
  */
 @Component({
   selector: 'app-references',
-  imports: [FormsModule, TranslatePipe, ButtonModule, ColorPicker, InputText, Tag],
+  imports: [FormsModule, TranslatePipe, ButtonModule, ColorPicker, InputText, Tag, ReferenceLogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './references.component.html',
   styles: [

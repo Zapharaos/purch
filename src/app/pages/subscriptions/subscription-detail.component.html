@@ -183,17 +183,35 @@
             <thead>
               <tr class="text-left text-xs uppercase tracking-wide text-surface-500">
                 <th class="py-1 font-medium">{{ 'common.date' | translate }}</th>
+                <th class="py-1 font-medium">{{ 'subscriptions.version.action' | translate }}</th>
                 <th class="py-1 font-medium text-right">{{ 'subscriptions.version.old' | translate }}</th>
                 <th class="py-1 font-medium text-right">{{ 'subscriptions.version.new' | translate }}</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
-              @for (a of vp.affected ?? []; track a.purchaseId) {
+              @for (a of vp.affected ?? []; track $index) {
                 <tr class="border-t border-surface-200 dark:border-surface-800" [class.opacity-60]="a.locked">
-                  <td class="py-1">{{ a.date | localDate: 'mediumDate' }}</td>
-                  <td class="py-1 text-right">{{ a.oldAmountCents | money: currency() }}</td>
-                  <td class="py-1 text-right font-medium">{{ a.locked ? '—' : (a.newAmountCents | money: currency()) }}</td>
+                  <td class="py-1">
+                    @if (a.oldDate && a.newDate && a.oldDate !== a.newDate && !a.locked) {
+                      <span class="text-surface-500 line-through">{{ a.oldDate | localDate: 'mediumDate' }}</span>
+                      <i class="pi pi-arrow-right mx-1 text-[0.6rem] text-surface-400"></i>
+                      <span class="font-medium">{{ a.newDate | localDate: 'mediumDate' }}</span>
+                    } @else if (a.action === 'delete') {
+                      <span class="line-through">{{ (a.oldDate ?? a.date) | localDate: 'mediumDate' }}</span>
+                    } @else {
+                      {{ (a.newDate ?? a.oldDate ?? a.date) | localDate: 'mediumDate' }}
+                    }
+                  </td>
+                  <td class="py-1 text-xs">
+                    @if (a.locked) {
+                      <span class="text-surface-500">{{ 'subscriptions.version.actionKept' | translate }}</span>
+                    } @else {
+                      <span [class.text-green-600]="a.action === 'create'" [class.text-red-600]="a.action === 'delete'">{{ 'subscriptions.version.action_' + (a.action ?? 'update') | translate }}</span>
+                    }
+                  </td>
+                  <td class="py-1 text-right">{{ a.action === 'create' ? '—' : (a.oldAmountCents | money: currency()) }}</td>
+                  <td class="py-1 text-right font-medium">{{ a.locked || a.action === 'delete' ? '—' : (a.newAmountCents | money: currency()) }}</td>
                   <td class="py-1 text-right">
                     @if (a.locked) {
                       <i class="pi pi-lock text-xs text-amber-600" [title]="'subscriptions.detail.lockedHint' | translate"></i>
@@ -208,6 +226,7 @@
           <p-checkbox [(ngModel)]="applyToExisting" [binary]="true" />
           {{ 'subscriptions.version.apply' | translate }}
         </label>
+        <div class="text-xs text-surface-500">{{ 'subscriptions.version.applyHint' | translate }}</div>
       }
     }
   </div>
@@ -223,7 +242,7 @@
   <form [formGroup]="versionForm" class="grid grid-cols-2 gap-3">
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.version.effectiveFrom' | translate }}</label>
-      <p-datepicker formControlName="effectiveFrom" dateFormat="yy-mm-dd" appendTo="body" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" (onSelect)="versionPreview.set(null)" />
+      <p-datepicker formControlName="effectiveFrom" [dateFormat]="dateFormat.pickerFormat()" appendTo="body" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" (onSelect)="versionPreview.set(null)" />
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.version.planLabel' | translate }}</label>

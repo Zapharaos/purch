@@ -10,10 +10,28 @@
 
 
 export interface PurchasesAffectedPurchase { 
+    action?: PurchasesAffectedPurchase.ActionEnum;
+    /**
+     * Date is the old occurrence (newDate for a \"create\" row).
+     */
     date?: string;
     locked?: boolean;
     newAmountCents?: number;
+    newDate?: string | null;
     oldAmountCents?: number;
+    oldDate?: string | null;
+    /**
+     * PurchaseID is the zero uuid for a \"create\" row.
+     */
     purchaseId?: string;
 }
+export namespace PurchasesAffectedPurchase {
+    export const ActionEnum = {
+        Create: 'create',
+        Update: 'update',
+        Delete: 'delete'
+    } as const;
+    export type ActionEnum = typeof ActionEnum[keyof typeof ActionEnum];
+}
+
 

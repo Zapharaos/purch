@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -48,6 +49,7 @@ import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
   templateUrl: './purchase-detail.component.html',
 })
 export class PurchaseDetailComponent implements OnInit {
+  protected readonly dateFormat = inject(DateFormatService);
   private readonly api = inject(PurchasesService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);

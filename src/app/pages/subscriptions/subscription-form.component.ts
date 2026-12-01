@@ -1,3 +1,4 @@
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -63,6 +64,7 @@ interface ResolvedRefs {
 })
 export class SubscriptionFormComponent implements OnInit {
   private readonly api = inject(SubscriptionsService);
+  protected readonly dateFormat = inject(DateFormatService);
   private readonly refApi = inject(ReferencesService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
