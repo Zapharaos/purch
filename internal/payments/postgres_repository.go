@@ -182,12 +182,16 @@ func (r *PostgresRepository) CreatePayments(userID, purchaseID uuid.UUID, rows [
 }
 
 func (r *PostgresRepository) PatchPayment(userID, id uuid.UUID, patch PaymentPatch) error {
+	if err := patch.Validate(); err != nil {
+		return err
+	}
 	var due interface{}
 	if patch.DueDate != nil && !patch.DueDate.IsZero() {
 		due = *patch.DueDate
 	}
-	res, err := r.db.Exec(`UPDATE purchase_payments SET paid=COALESCE($3, paid), due_date=COALESCE($4::date, due_date)
-		WHERE id=$1 AND user_id=$2`, id, userID, patch.Paid, due)
+	res, err := r.db.Exec(`UPDATE purchase_payments SET paid=COALESCE($3, paid), due_date=COALESCE($4::date, due_date),
+		amount_cents=COALESCE($5, amount_cents)
+		WHERE id=$1 AND user_id=$2`, id, userID, patch.Paid, due, patch.AmountCents)
 	return affected(res, err, ErrNotFound)
 }
 
