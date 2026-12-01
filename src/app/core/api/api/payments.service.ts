@@ -795,7 +795,8 @@ export class PaymentsService extends BaseService {
     }
 
     /**
-     * Mark a payment paid/unpaid or move its due date
+     * Edit one payment / instalment: paid flag, due date and/or amount
+     * Each instalment is edited individually; the plan total becomes the sum of its instalments (purchase price unchanged). amountCents must be &gt; 0.
      * @endpoint patch /api/v1/user/purchases/{id}/payments/{paymentId}
      * @param id purchase id
      * @param paymentId payment id
