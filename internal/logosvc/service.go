@@ -185,3 +185,21 @@ func cleanupBlob(key string) {
 		zap.L().Warn("logosvc: failed to clean up logo blob", zap.String("key", key), zap.Error(err))
 	}
 }
+
+// ReadValidated reads an uploaded logo under the configured size cap and checks
+// its type. Shared with other logo owners (e.g. the user's payment accounts).
+func ReadValidated(src io.Reader) (data []byte, mimeType, ext string, err error) {
+	max := maxLogoBytes()
+	data, err = io.ReadAll(io.LimitReader(src, max+1))
+	if err != nil {
+		return nil, "", "", err
+	}
+	if int64(len(data)) > max {
+		return nil, "", "", purchases.ErrLogoTooLarge
+	}
+	mimeType, ext, err = detectLogoType(data)
+	return data, mimeType, ext, err
+}
+
+// CleanupBlob best-effort removes a stored blob.
+func CleanupBlob(key string) { cleanupBlob(key) }
