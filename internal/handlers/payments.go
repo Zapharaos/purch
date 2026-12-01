@@ -244,7 +244,8 @@ func AddPurchasePayment(w http.ResponseWriter, r *http.Request) {
 // PatchPurchasePayment godoc
 //
 //	@ID			PatchPurchasePayment
-//	@Summary	Mark a payment paid/unpaid or move its due date
+//	@Summary		Edit one payment / instalment: paid flag, due date and/or amount
+//	@Description	Each instalment is edited individually; the plan total becomes the sum of its instalments (purchase price unchanged). amountCents must be > 0.
 //	@Tags		Payments
 //	@Accept		json
 //	@Security	Bearer
@@ -265,6 +266,10 @@ func PatchPurchasePayment(w http.ResponseWriter, r *http.Request) {
 	}
 	var in payments.PaymentPatch
 	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if err := in.Validate(); err != nil {
+		paymentError(w, r, err, "Patch payment")
 		return
 	}
 	if err := payments.R().PatchPayment(userID, id, in); err != nil {
