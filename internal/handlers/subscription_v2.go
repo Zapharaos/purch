@@ -179,7 +179,7 @@ func decodeVersionInput(w http.ResponseWriter, r *http.Request) (purchases.Subsc
 //
 //	@ID				CreateSubscriptionVersion
 //	@Summary		Add a version to a subscription
-//	@Description	Adds a price/plan version effective from a date. With apply=true, the generated unlocked purchases with an occurrence on or after effectiveFrom are updated to the new amounts (one transaction).
+//	@Description	Adds a price/plan version effective from a date. Each version re-anchors the schedule: effectiveFrom is itself an occurrence and the walk restarts from it with the version's interval (older occurrences on/after it are dropped); nextOccurrenceAt is recomputed. With apply=true, the generated unlocked purchases from effectiveFrom are reconciled with the new schedule: re-dated / re-priced, extra ones deleted, missing past ones created (one transaction). With apply=false, existing purchases are kept and only future generation follows the new anchor.
 //	@Tags			Subscriptions
 //	@Accept			json
 //	@Produce		json
@@ -218,7 +218,7 @@ func CreateSubscriptionVersion(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				UpdateSubscriptionVersion
 //	@Summary		Update a subscription version
-//	@Description	Replaces a version. With apply=true, the generated unlocked purchases affected by the change are recomputed.
+//	@Description	Replaces a version. The schedule is re-anchored and nextOccurrenceAt recomputed. With apply=true, the generated unlocked purchases affected by the change are reconciled (re-dated, re-priced, deleted or created).
 //	@Tags			Subscriptions
 //	@Accept			json
 //	@Produce		json
@@ -262,7 +262,7 @@ func UpdateSubscriptionVersion(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				DeleteSubscriptionVersion
 //	@Summary		Delete a subscription version
-//	@Description	Deletes a version (the last one cannot be deleted → 400). apply=true (query parameter or JSON body {"apply":true}) recomputes the affected unlocked generated purchases.
+//	@Description	Deletes a version (the last one cannot be deleted → 400). apply=true (query parameter or JSON body {"apply":true}) reconciles the affected unlocked generated purchases with the new schedule (re-dated, re-priced, deleted or created). nextOccurrenceAt is recomputed.
 //	@Tags			Subscriptions
 //	@Security		Bearer
 //	@Param			id		path	string	true	"subscription id"	format(uuid)
@@ -305,7 +305,7 @@ func DeleteSubscriptionVersion(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				PreviewSubscriptionVersion
 //	@Summary		Preview the impact of a version change
-//	@Description	Lists the generated purchases whose amount a proposed version (new, edited via id, or deleted via deleteId) would change. Locked purchases are listed with locked=true and never modified. No writes.
+//	@Description	Lists the generated purchases whose amount or date a proposed version (new, edited via id, or deleted via deleteId) would change, with oldDate/newDate and an action (create, update, delete) per row as apply=true would perform it. Locked purchases are listed with locked=true and never modified. No writes.
 //	@Tags			Subscriptions
 //	@Accept			json
 //	@Produce		json
