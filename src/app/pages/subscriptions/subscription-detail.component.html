@@ -273,13 +273,14 @@
             </tbody>
           </table>
         </div>
-        <label class="flex items-center gap-2 text-sm">
-          <p-checkbox [(ngModel)]="applyToExisting" [binary]="true" />
-          {{ 'subscriptions.version.apply' | translate }}
-        </label>
-        <div class="text-xs text-surface-500">{{ 'subscriptions.version.applyHint' | translate }}</div>
       }
     }
+    <!-- Always visible, so a version can be saved without touching past purchases. -->
+    <label class="flex items-center gap-2 text-sm">
+      <p-checkbox [(ngModel)]="applyToExisting" [binary]="true" />
+      {{ 'subscriptions.version.apply' | translate }}
+    </label>
+    <div class="text-xs text-surface-500">{{ 'subscriptions.version.applyHint' | translate }}</div>
   </div>
 </ng-template>
 
