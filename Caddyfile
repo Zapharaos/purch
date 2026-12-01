@@ -24,6 +24,12 @@
 		X-Robots-Tag "noindex, nofollow"
 		# Receipt capture uses the camera through the file picker (no getUserMedia).
 		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		# Strict CSP: only our own scripts. PrimeNG injects its theme as <style>, hence
+		# style-src unsafe-inline; Inter comes from Google Fonts. Pictures and previews
+		# are shown from blob:/data: URLs.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Cross-Origin-Opener-Policy "same-origin"
 		-Server
 	}
 

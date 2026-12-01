@@ -19,17 +19,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap"
     rel="stylesheet">
-  <script>
-    // Apply the persisted theme before first paint to avoid a flash of the wrong theme.
-    (function () {
-      try {
-        var pref = localStorage.getItem('purch_theme') || 'system';
-        var dark = pref === 'dark' ||
-          (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (dark) document.documentElement.classList.add('dark');
-      } catch (e) {}
-    })();
-  </script>
+  <script src="theme-init.js"></script>
 </head>
 <body>
   <app-root></app-root>
