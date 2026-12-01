@@ -82,6 +82,13 @@ export class PurchaseDetailComponent implements OnInit {
    * Return deadline and warranty end with their state relative to today (badge
    * label key + tone). The return state only matters while the purchase is open.
    */
+  /** Subscription charges have no delivery workflow: "received" is not offered. */
+  protected readonly statusOptions = computed(() =>
+    this.purchase()?.subscriptionId
+      ? this.vocab.statusOptions().filter((o) => o.value !== 'received' || this.purchase()?.status === 'received')
+      : this.vocab.statusOptions(),
+  );
+
   protected readonly deadlines = computed(() => {
     const p = this.purchase();
     if (!p) {

@@ -16,7 +16,7 @@
       <div class="flex items-center gap-2">
         <p-select
           size="small"
-          [options]="vocab.statusOptions()"
+          [options]="statusOptions()"
           optionLabel="label"
           optionValue="value"
           [(ngModel)]="statusModel"
@@ -36,10 +36,17 @@
             <dt class="text-xs text-surface-500">{{ 'purchases.detail.purchasedAt' | translate }}</dt>
             <dd class="m-0">{{ p.purchasedAt ? (p.purchasedAt | localDate: 'mediumDate') : '—' }}</dd>
           </div>
-          <div>
-            <dt class="text-xs text-surface-500">{{ 'purchases.detail.orderNumber' | translate }}</dt>
-            <dd class="m-0">{{ p.orderNumber || '—' }}</dd>
-          </div>
+          @if (p.subscriptionId) {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.subscription' | translate }}</dt>
+              <dd class="m-0"><a [routerLink]="['/app/subscriptions', p.subscriptionId]" class="hover:text-primary-500"><i class="pi pi-replay text-xs"></i> {{ 'purchases.detail.subscriptionLink' | translate }}</a></dd>
+            </div>
+          } @else {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.orderNumber' | translate }}</dt>
+              <dd class="m-0">{{ p.orderNumber || '—' }}</dd>
+            </div>
+          }
           <div>
             <dt class="text-xs text-surface-500">{{ 'vocab.field.cashbackStatus' | translate }}</dt>
             <dd class="m-0">
@@ -70,7 +77,7 @@
             <dt class="text-xs text-surface-500">{{ 'purchases.detail.refundedAt' | translate }}</dt>
             <dd class="m-0">{{ p.refundedAt ? (p.refundedAt | localDate: 'mediumDate') : '—' }}</dd>
           </div>
-          @for (dl of deadlines(); track dl.key) {
+          @for (dl of (p.subscriptionId ? [] : deadlines()); track dl.key) {
             <div>
               <dt class="text-xs text-surface-500">{{ 'purchases.detail.' + dl.key | translate }}</dt>
               <dd class="m-0 flex flex-wrap items-center gap-2">
@@ -168,8 +175,8 @@
                   @if (it.cashbackStatus) {
                     <p-tag [value]="vocab.label('vocab.cashbackStatus.', it.cashbackStatus)" [severity]="vocab.cashbackStatusSeverity(it.cashbackStatus)" styleClass="!text-[10px] !py-0" />
                   }
-                  @if (it.deliveryDate) { <span><i class="pi pi-truck text-[10px]"></i> {{ it.deliveryDate | localDate: 'mediumDate' }}</span> }
-                  @if (it.returnDeadline) { <span>{{ 'purchases.items.returnDeadline' | translate }} {{ it.returnDeadline | localDate: 'mediumDate' }}</span> }
+                  @if (it.deliveryDate && !p.subscriptionId) { <span><i class="pi pi-truck text-[10px]"></i> {{ it.deliveryDate | localDate: 'mediumDate' }}</span> }
+                  @if (it.returnDeadline && !p.subscriptionId) { <span>{{ 'purchases.items.returnDeadline' | translate }} {{ it.returnDeadline | localDate: 'mediumDate' }}</span> }
                   @if (it.warrantyUntil) { <span><i class="pi pi-shield text-[10px]"></i> {{ it.warrantyUntil | localDate: 'mediumDate' }}</span> }
                   @if (it.expectedRefundAt) { <span>{{ 'purchases.items.expectedRefundAt' | translate }} {{ it.expectedRefundAt | localDate: 'mediumDate' }}</span> }
                   @if (itemRefunded(it.id); as r) { <span class="text-green-600">{{ 'purchases.items.refunded' | translate }} {{ r | money: currency() }}</span> }

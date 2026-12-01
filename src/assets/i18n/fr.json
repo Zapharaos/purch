@@ -735,7 +735,9 @@
       "changeStatus": "Changer le statut",
       "statusUpdated": "Statut mis à jour.",
       "returnDeadline": "Retour possible jusqu’au",
-      "warrantyUntil": "Garantie jusqu’au"
+      "warrantyUntil": "Garantie jusqu’au",
+      "subscription": "Abonnement",
+      "subscriptionLink": "Voir l'abonnement"
     },
     "items": {
       "title": "Articles",
@@ -1089,6 +1091,12 @@
       "list": "Abonnements",
       "overview": "Vue d'ensemble",
       "suggestions": "Détectés"
+    },
+    "occurrence": {
+      "edit": "Modifier l'échéance",
+      "title": "Modifier l'échéance",
+      "hint": "L'échéance modifiée est verrouillée : les changements de tarif de l'abonnement ne l'écraseront pas.",
+      "saved": "Échéance mise à jour"
     }
   },
   "references": {

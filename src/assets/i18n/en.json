@@ -735,7 +735,9 @@
       "changeStatus": "Change status",
       "statusUpdated": "Status updated.",
       "returnDeadline": "Return deadline",
-      "warrantyUntil": "Warranty until"
+      "warrantyUntil": "Warranty until",
+      "subscription": "Subscription",
+      "subscriptionLink": "View subscription"
     },
     "items": {
       "title": "Items",
@@ -1089,6 +1091,12 @@
       "list": "Subscriptions",
       "overview": "Overview",
       "suggestions": "Detected"
+    },
+    "occurrence": {
+      "edit": "Edit occurrence",
+      "title": "Edit occurrence",
+      "hint": "The edited occurrence is locked: subscription price changes will not overwrite it.",
+      "saved": "Occurrence updated"
     }
   },
   "references": {
