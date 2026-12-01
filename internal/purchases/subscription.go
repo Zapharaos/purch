@@ -30,6 +30,25 @@ var (
 	ErrSubscriptionNotFound = errors.New("subscription-not-found")
 	ErrIntervalUnitInvalid  = errors.New("subscription-interval-unit-invalid")
 	ErrIntervalCountInvalid = errors.New("subscription-interval-count-invalid")
+	ErrSharePercentInvalid  = errors.New("subscription-share-percent-invalid")
+	ErrRemindDaysInvalid    = errors.New("subscription-remind-days-invalid")
+	ErrPlanLabelTooLong     = errors.New("subscription-plan-label-too-long")
+	// ErrSubscriptionInactive: the action requires an active subscription.
+	ErrSubscriptionInactive = errors.New("inactive")
+	// ErrSubscriptionNotPaused: resume requires a paused subscription.
+	ErrSubscriptionNotPaused = errors.New("subscription-not-paused")
+	ErrVersionNotFound       = errors.New("subscription-version-not-found")
+	ErrVersionLast           = errors.New("subscription-version-last")
+	ErrVersionDateTaken      = errors.New("subscription-version-date-taken")
+	ErrVersionDateRequired   = errors.New("subscription-version-effective-from-required")
+	ErrSuggestionPurchases   = errors.New("subscription-suggestion-purchases-invalid")
+)
+
+// Subscription lifecycle statuses (mirrors the DB CHECK).
+const (
+	SubStatusActive    = "active"
+	SubStatusPaused    = "paused"
+	SubStatusCancelled = "cancelled"
 )
 
 // Subscription is a recurring purchase template. A background job generates a
@@ -54,9 +73,21 @@ type Subscription struct {
 	Link             string     `json:"link" db:"link"`
 	Note             string     `json:"note" db:"note"`
 	LastGeneratedAt  utils.Date `json:"lastGeneratedAt" db:"last_generated_at" swaggertype:"string" format:"date"`
+	StartAt          utils.Date `json:"startAt" db:"start_at" swaggertype:"string" format:"date"`
+	Status           string     `json:"status" db:"status" enums:"active,paused,cancelled"`
+	PausedAt         utils.Date `json:"pausedAt" db:"paused_at" swaggertype:"string" format:"date"`
+	CancelledAt      utils.Date `json:"cancelledAt" db:"cancelled_at" swaggertype:"string" format:"date"`
+	CancelReason     string     `json:"cancelReason" db:"cancel_reason"`
+	TrialEndAt       utils.Date `json:"trialEndAt" db:"trial_end_at" swaggertype:"string" format:"date"`
+	RemindDaysBefore int        `json:"remindDaysBefore" db:"remind_days_before"`
+	SharePercent     int        `json:"sharePercent" db:"share_percent"`
 	dbutils.ModelTimes
 	Tags           []Reference       `json:"tags" db:"-"`
 	PaymentMethods []SharedReference `json:"paymentMethods" db:"-"`
+	// Versions are the price/plan versions, sorted by effectiveFrom ascending.
+	Versions           []SubscriptionVersion `json:"versions" db:"-"`
+	CurrentPlanLabel   string                `json:"currentPlanLabel" db:"-"`
+	PriceChangePercent float64               `json:"priceChangePercent" db:"-"`
 }
 
 // SubscriptionInput is the create/update payload.
@@ -79,6 +110,15 @@ type SubscriptionInput struct {
 	Note             string      `json:"note"`
 	TagIDs           []uuid.UUID `json:"tagIds"`
 	PaymentMethodIDs []uuid.UUID `json:"paymentMethodIds"`
+	StartAt          utils.Date  `json:"startAt" swaggertype:"string" format:"date"`
+	TrialEndAt       utils.Date  `json:"trialEndAt" swaggertype:"string" format:"date"`
+	// RemindDaysBefore: days before each occurrence to remind (0 = off, default 3).
+	RemindDaysBefore *int `json:"remindDaysBefore"`
+	// SharePercent: the user's share of the cost, 1..100 (default 100).
+	SharePercent int    `json:"sharePercent"`
+	PlanLabel    string `json:"planLabel"`
+	// GeneratePast (create only): generate every occurrence from startAt to today.
+	GeneratePast bool `json:"generatePast"`
 }
 
 // Normalize applies defaults before validation/persistence.
@@ -89,13 +129,45 @@ func (in *SubscriptionInput) Normalize() {
 	if in.IntervalCount == 0 {
 		in.IntervalCount = 1
 	}
-	if in.NextOccurrenceAt.IsZero() {
-		now := utils.GetNowTZ()
-		in.NextOccurrenceAt = utils.NewDate(now.Year(), now.Month(), now.Day())
+	today := Today()
+	if in.StartAt.IsZero() {
+		if !in.NextOccurrenceAt.IsZero() {
+			in.StartAt = in.NextOccurrenceAt
+		} else {
+			in.StartAt = today
+		}
+	}
+	if in.NextOccurrenceAt.IsZero() && IsValidIntervalUnit(in.IntervalUnit) && in.IntervalCount > 0 {
+		in.NextOccurrenceAt = NextScheduleOnOrAfter(in.StartAt, in.versions(), today)
 	}
 	if in.Active == nil {
 		active := true
 		in.Active = &active
+	}
+	if in.RemindDaysBefore == nil {
+		d := 3
+		in.RemindDaysBefore = &d
+	}
+	if in.SharePercent == 0 {
+		in.SharePercent = 100
+	}
+}
+
+// versions returns the single version described by the input (effective from startAt).
+func (in SubscriptionInput) versions() []SubscriptionVersion {
+	return []SubscriptionVersion{in.firstVersion()}
+}
+
+// firstVersion is the initial version created along with the subscription.
+func (in SubscriptionInput) firstVersion() SubscriptionVersion {
+	return SubscriptionVersion{
+		EffectiveFrom:    in.StartAt,
+		PlanLabel:        in.PlanLabel,
+		AmountCents:      in.AmountCents,
+		RetailPriceCents: in.RetailPriceCents,
+		CashbackCents:    in.CashbackCents,
+		IntervalUnit:     in.IntervalUnit,
+		IntervalCount:    in.IntervalCount,
 	}
 }
 
@@ -112,6 +184,15 @@ func (in SubscriptionInput) IsValid() (bool, error) {
 	}
 	if in.AmountCents < 0 || in.RetailPriceCents < 0 || in.CashbackCents < 0 {
 		return false, ErrAmountNegative
+	}
+	if in.SharePercent < 1 || in.SharePercent > 100 {
+		return false, ErrSharePercentInvalid
+	}
+	if in.RemindDaysBefore != nil && *in.RemindDaysBefore < 0 {
+		return false, ErrRemindDaysInvalid
+	}
+	if len(in.PlanLabel) > 120 {
+		return false, ErrPlanLabelTooLong
 	}
 	return true, nil
 }
@@ -189,7 +270,8 @@ func dateNotAfter(a, b utils.Date) bool {
 
 // toPurchaseInput builds the purchase to generate for the given occurrence date.
 // The fixed amount becomes a single-item purchase (via the PriceCents shorthand).
-func (s Subscription) toPurchaseInput(occ utils.Date) PurchaseInput {
+func (s Subscription) toPurchaseInput(o Occurrence) PurchaseInput {
+	occ := o.Date
 	tagIDs := make([]uuid.UUID, len(s.Tags))
 	for i, t := range s.Tags {
 		tagIDs[i] = t.ID
@@ -206,15 +288,17 @@ func (s Subscription) toPurchaseInput(occ utils.Date) PurchaseInput {
 		BrokerID:         s.BrokerID,
 		CategoryID:       s.CategoryID,
 		Currency:         s.Currency,
-		PriceCents:       s.AmountCents,
-		RetailPriceCents: s.RetailPriceCents,
-		CashbackCents:    s.CashbackCents,
+		PriceCents:       o.AmountCents,
+		RetailPriceCents: o.RetailPriceCents,
+		CashbackCents:    o.CashbackCents,
 		PurchasedAt:      occ,
 		Link:             s.Link,
 		Note:             s.Note,
 		TagIDs:           tagIDs,
 		PaymentMethodIDs: pmIDs,
 		SubscriptionID:   &subID,
+
+		SubscriptionOccurrence: occ,
 	}
 	in.Normalize()
 	return in

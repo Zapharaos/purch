@@ -99,10 +99,24 @@ func (router *Router) buildSubscriptions() func(r chi.Router) {
 		r.Post("/", handlers.CreateSubscription)
 		// Static route registered before the "/{id}" param route.
 		r.Get("/commitment", handlers.GetSubscriptionCommitment)
+		r.Get("/overview", handlers.GetSubscriptionOverview)
+		r.Post("/preview", handlers.PreviewSubscription)
+		r.Get("/suggestions", handlers.ListSubscriptionSuggestions)
+		r.Post("/suggestions/convert", handlers.ConvertSubscriptionSuggestion)
 		r.Get("/{id}", handlers.GetSubscription)
 		r.Put("/{id}", handlers.UpdateSubscription)
 		r.Delete("/{id}", handlers.DeleteSubscription)
 		r.Post("/{id}/generate", handlers.GenerateSubscriptionNow)
+		r.Post("/{id}/catch-up", handlers.CatchUpSubscription)
+		r.Post("/{id}/pause", handlers.PauseSubscription)
+		r.Post("/{id}/resume", handlers.ResumeSubscription)
+		r.Post("/{id}/cancel", handlers.CancelSubscription)
+		r.Get("/{id}/stats", handlers.GetSubscriptionStats)
+		r.Get("/{id}/versions", handlers.ListSubscriptionVersions)
+		r.Post("/{id}/versions", handlers.CreateSubscriptionVersion)
+		r.Post("/{id}/versions/preview", handlers.PreviewSubscriptionVersion)
+		r.Put("/{id}/versions/{vid}", handlers.UpdateSubscriptionVersion)
+		r.Delete("/{id}/versions/{vid}", handlers.DeleteSubscriptionVersion)
 	}
 }
 

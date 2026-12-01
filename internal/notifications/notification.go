@@ -25,8 +25,11 @@ const (
 	// the configured number of days since the purchase.
 	TypeCashbackPending = "cashback_pending"
 	// TypeSubscriptionUpcoming: an active subscription will generate its next
-	// purchase within the configured number of days.
+	// purchase within its own remindDaysBefore (0 disables it).
 	TypeSubscriptionUpcoming = "subscription_upcoming"
+	// TypeSubscriptionTrialEnding: an active subscription's trial ends within its
+	// remindDaysBefore window (paid occurrences start afterwards).
+	TypeSubscriptionTrialEnding = "subscription_trial_ending"
 	// TypeSubscriptionGenerated: a subscription has just generated a purchase.
 	TypeSubscriptionGenerated = "subscription_generated"
 	// TypeLoginSuspicious: the user's account was signed into from an unusual country.

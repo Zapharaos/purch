@@ -162,12 +162,12 @@ type Purchase struct {
 	CashbackStatus   string     `json:"cashbackStatus" db:"cashback_status"`
 	PurchasedAt      utils.Date `json:"purchasedAt" db:"purchased_at" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" db:"expected_refund_at" swaggertype:"string" format:"date"`
-	RefundedAt       *time.Time `json:"refundedAt,omitempty" db:"refunded_at"`
 	// ReturnDeadline is the last day the item can be sent back (withdrawal period,
 	// merchant return policy). WarrantyUntil is the last day it is covered by the
 	// warranty. Both optional; reminders fire as they approach.
 	ReturnDeadline utils.Date `json:"returnDeadline" db:"return_deadline" swaggertype:"string" format:"date"`
 	WarrantyUntil  utils.Date `json:"warrantyUntil" db:"warranty_until" swaggertype:"string" format:"date"`
+	RefundedAt       *time.Time `json:"refundedAt,omitempty" db:"refunded_at"`
 
 	OrderNumber string `json:"orderNumber" db:"order_number"`
 	Link        string `json:"link" db:"link"`
@@ -175,6 +175,11 @@ type Purchase struct {
 
 	// SubscriptionID is set on purchases auto-generated from a subscription.
 	SubscriptionID *uuid.UUID `json:"subscriptionId,omitempty" db:"subscription_id"`
+	// SubscriptionOccurrence is the schedule date that generated this purchase.
+	SubscriptionOccurrence utils.Date `json:"subscriptionOccurrence" db:"subscription_occurrence" swaggertype:"string" format:"date"`
+	// SubscriptionLocked is set once the user edits a generated purchase's amounts:
+	// version changes never overwrite it afterwards.
+	SubscriptionLocked bool `json:"subscriptionLocked" db:"subscription_locked"`
 
 	dbutils.ModelTimes
 
@@ -440,9 +445,9 @@ type PurchaseInput struct {
 	CashbackStatus   string     `json:"cashbackStatus"`
 	PurchasedAt      utils.Date `json:"purchasedAt" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" swaggertype:"string" format:"date"`
-	RefundedAt       *time.Time `json:"refundedAt"`
 	ReturnDeadline   utils.Date `json:"returnDeadline" swaggertype:"string" format:"date"`
 	WarrantyUntil    utils.Date `json:"warrantyUntil" swaggertype:"string" format:"date"`
+	RefundedAt       *time.Time `json:"refundedAt"`
 
 	OrderNumber string `json:"orderNumber"`
 	Link        string `json:"link"`
@@ -457,6 +462,8 @@ type PurchaseInput struct {
 	// SubscriptionID is set by the subscription generator; not part of the public
 	// create payload.
 	SubscriptionID *uuid.UUID `json:"-"`
+	// SubscriptionOccurrence is the schedule date that generated the purchase.
+	SubscriptionOccurrence utils.Date `json:"-"`
 }
 
 // effectiveItems returns the effective items for persistence, applying the
@@ -564,9 +571,9 @@ type PurchasePatch struct {
 	CashbackStatus   utils.Optional[string]     `json:"cashbackStatus" swaggertype:"string"`
 	PurchasedAt      utils.Optional[utils.Date] `json:"purchasedAt" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Optional[utils.Date] `json:"expectedRefundAt" swaggertype:"string" format:"date"`
-	RefundedAt       utils.Optional[*time.Time] `json:"refundedAt" swaggertype:"string" format:"date-time"`
 	ReturnDeadline   utils.Optional[utils.Date] `json:"returnDeadline" swaggertype:"string" format:"date"`
 	WarrantyUntil    utils.Optional[utils.Date] `json:"warrantyUntil" swaggertype:"string" format:"date"`
+	RefundedAt       utils.Optional[*time.Time] `json:"refundedAt" swaggertype:"string" format:"date-time"`
 
 	OrderNumber utils.Optional[string] `json:"orderNumber" swaggertype:"string"`
 	Link        utils.Optional[string] `json:"link" swaggertype:"string"`

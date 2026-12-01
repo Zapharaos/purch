@@ -152,6 +152,42 @@ func registerTools(s *mcpsdk.Server) {
 	}, toolSubscriptionDelete)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "subscription_generate",
-		Description: "Immediately generate purchases for the subscription's due occurrences (on or before today), advancing its schedule. Returns how many were created.",
+		Description: "Immediately generate the purchase of the subscription's NEXT occurrence (even if it is in the future), advancing its schedule. Fails if the subscription is not active.",
 	}, toolSubscriptionGenerate)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_catch_up",
+		Description: "Generate purchases for every due occurrence (on or before today) of an active subscription. Idempotent per occurrence. Returns how many were created.",
+	}, toolSubscriptionCatchUp)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_pause",
+		Description: "Pause an active subscription (optional date, default today). Nothing is generated while paused.",
+	}, toolSubscriptionPause)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_resume",
+		Description: "Resume a paused subscription (optional date, default today); the next occurrence becomes the first schedule date on or after it. Skipped occurrences are not generated.",
+	}, toolSubscriptionResume)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_cancel",
+		Description: "Cancel a subscription with an optional date and reason; generation ends.",
+	}, toolSubscriptionCancel)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_stats",
+		Description: "Statistics of a subscription: total spent / cashback, occurrence count, monthly & yearly cost, price change %, cumulative spend, price history and generated purchases.",
+	}, toolSubscriptionStats)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_version_list",
+		Description: "List a subscription's price/plan versions (effectiveFrom ascending).",
+	}, toolSubscriptionVersionList)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_version_upsert",
+		Description: "Add a price/plan version to a subscription (or edit one when versionId is given). apply=true also rewrites the amounts of generated, unlocked purchases with an occurrence on or after effectiveFrom; use preview=true first to see the affected purchases without writing.",
+	}, toolSubscriptionVersionUpsert)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_version_delete",
+		Description: "Delete a subscription version (the last one cannot be deleted). apply=true recomputes the affected unlocked generated purchases.",
+	}, toolSubscriptionVersionDelete)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "subscription_suggestions",
+		Description: "Detect recurring purchases not yet linked to a subscription (same brand or label, similar amounts, weekly/monthly/yearly gaps).",
+	}, toolSubscriptionSuggestions)
 }

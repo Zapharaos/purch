@@ -233,24 +233,20 @@ func DeleteSubscription(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// generateSubscriptionResponse is the body returned by the manual generate endpoint.
-type generateSubscriptionResponse struct {
-	Generated int `json:"generated"`
-}
-
 // GenerateSubscriptionNow godoc
 //
 //	@ID				GenerateSubscription
-//	@Summary		Generate due occurrences of a subscription now
-//	@Description	Immediately generates a purchase for each occurrence of the subscription that is due (on or before today), advancing its schedule.
+//	@Summary		Generate the next occurrence of a subscription now
+//	@Description	Immediately generates the purchase of the subscription's NEXT occurrence (even if it lies in the future) and advances its schedule. 409 {"error":"inactive"} when the subscription is not active.
 //	@Tags			Subscriptions
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			id	path	string	true	"subscription id"	format(uuid)
-//	@Success		200	{object}	generateSubscriptionResponse	"number of purchases generated"
-//	@Failure		401	{string}	string							"Unauthorized"
-//	@Failure		404	{string}	string							"Not Found"
-//	@Failure		500	{object}	render.ErrorResponse			"Internal Server Error"
+//	@Success		200	{object}	purchases.GenerateResult	"generated purchases"
+//	@Failure		401	{string}	string						"Unauthorized"
+//	@Failure		404	{string}	string						"Not Found"
+//	@Failure		409	{object}	inactiveResponse			"Subscription not active"
+//	@Failure		500	{object}	render.ErrorResponse		"Internal Server Error"
 //	@Router			/api/v1/user/subscriptions/{id}/generate [post]
 func GenerateSubscriptionNow(w http.ResponseWriter, r *http.Request) {
 	userID, ok := GetUserIDFromContext(r)
@@ -262,16 +258,12 @@ func GenerateSubscriptionNow(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	n, err := purchases.R().GenerateSubscription(userID, id)
+	res, err := purchases.R().GenerateNextSubscription(userID, id)
 	if err != nil {
-		if errors.Is(err, purchases.ErrSubscriptionNotFound) {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		render.Error(w, r, err, "Generate subscription")
+		writeSubscriptionError(w, r, err, "Generate subscription")
 		return
 	}
-	render.JSON(w, r, generateSubscriptionResponse{Generated: n})
+	render.JSON(w, r, res)
 }
 
 // writeSubscription reloads a subscription and renders it (used after create/update).
