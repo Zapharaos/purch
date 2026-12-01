@@ -61,7 +61,7 @@ var purchaseFields = []string{
 	"price_cents", "retail_price_cents", "cashback_cents", "refunded_cents", "resale_proceeds_cents",
 	"status", "cashback_status", "purchased_at", "expected_refund_at", "refunded_at",
 	"return_deadline", "warranty_until",
-	"order_number", "link", "note", "subscription_id", "updated_at", "created_at",
+	"order_number", "link", "note", "subscription_id", "subscription_occurrence", "subscription_locked", "updated_at", "created_at",
 }
 
 var refFields = []string{"id", "user_id", "kind", "name", "color", "updated_at", "created_at"}
@@ -136,7 +136,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 			input.Currency, input.PriceCents, input.RetailPriceCents, input.CashbackCents, input.RefundedCents, int64(0),
 			input.Status, input.CashbackStatus, input.PurchasedAt, input.ExpectedRefundAt, input.RefundedAt,
 			input.ReturnDeadline, input.WarrantyUntil,
-			input.OrderNumber, input.Link, input.Note, input.SubscriptionID, now, now).
+			input.OrderNumber, input.Link, input.Note, input.SubscriptionID, input.SubscriptionOccurrence, false, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
 	}
@@ -436,6 +436,12 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	if patch.WarrantyUntil.Present {
 		ub = ub.Set("warranty_until", patch.WarrantyUntil.Value)
 	}
+	if patch.ReturnDeadline.Present {
+		ub = ub.Set("return_deadline", patch.ReturnDeadline.Value)
+	}
+	if patch.WarrantyUntil.Present {
+		ub = ub.Set("warranty_until", patch.WarrantyUntil.Value)
+	}
 	if patch.OrderNumber.Present {
 		ub = ub.Set("order_number", patch.OrderNumber.Value)
 	}
@@ -454,6 +460,12 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	// Always bump updated_at; this also guarantees the UPDATE has a SET clause
 	// even when only links change, so RowsAffected reflects existence.
 	ub = ub.Set("updated_at", utils.GetNowTZ())
+
+	// A manual edit of a subscription-generated purchase's amounts locks it so a
+	// later price/version change never overwrites the user's figures.
+	if patch.Items.Present {
+		ub = ub.Set("subscription_locked", sq.Expr("subscription_locked OR subscription_id IS NOT NULL"))
+	}
 
 	result, err := ub.Exec()
 	if err != nil {

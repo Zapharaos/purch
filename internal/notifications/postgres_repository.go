@@ -171,21 +171,35 @@ var reminderQueries = []reminderQuery{
 		args: func(today string, s ReminderSettings, _ time.Time) []any { return []any{today, s.CashbackPendingDays} },
 	},
 
-	// Active subscription about to generate its next purchase.
+	// Active subscription about to generate its next purchase (per-subscription
+	// remind_days_before; 0 = off). Occurrences inside the trial cost 0.
 	{
 		sql: `INSERT INTO notifications (user_id, type, subscription_id, data, dedupe_key)
 	 SELECT s.user_id, '` + TypeSubscriptionUpcoming + `', s.id,
 	        jsonb_build_object('nextOccurrenceAt', s.next_occurrence_at,
-	                           'amountCents', s.amount_cents, 'currency', s.currency),
+	                           'amountCents', CASE WHEN s.trial_end_at > s.next_occurrence_at THEN 0 ELSE s.amount_cents END,
+	                           'currency', s.currency),
 	        '` + TypeSubscriptionUpcoming + `:' || s.id || ':' || s.next_occurrence_at
 	 FROM purchase_subscriptions s
-	 WHERE s.active
-	   AND s.next_occurrence_at BETWEEN $1::date AND $1::date + $2::int
+	 WHERE s.status = 'active' AND s.remind_days_before > 0
+	   AND s.next_occurrence_at BETWEEN $1::date AND $1::date + s.remind_days_before
 	   AND (s.end_at IS NULL OR s.end_at >= s.next_occurrence_at)
 	 ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
-		args: func(today string, s ReminderSettings, _ time.Time) []any {
-			return []any{today, s.SubscriptionUpcomingDays}
-		},
+		args: func(today string, _ ReminderSettings, _ time.Time) []any { return []any{today} },
+	},
+
+	// Trial ending soon (trial_end_at - remind_days_before reached).
+	{
+		sql: `INSERT INTO notifications (user_id, type, subscription_id, data, dedupe_key)
+	 SELECT s.user_id, '` + TypeSubscriptionTrialEnding + `', s.id,
+	        jsonb_build_object('trialEndAt', s.trial_end_at, 'amountCents', s.amount_cents,
+	                           'currency', s.currency, 'days', s.trial_end_at - $1::date),
+	        '` + TypeSubscriptionTrialEnding + `:' || s.id || ':' || s.trial_end_at
+	 FROM purchase_subscriptions s
+	 WHERE s.status = 'active' AND s.remind_days_before > 0 AND s.trial_end_at IS NOT NULL
+	   AND s.trial_end_at BETWEEN $1::date AND $1::date + s.remind_days_before
+	 ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+		args: func(today string, _ ReminderSettings, _ time.Time) []any { return []any{today} },
 	},
 
 	// Purchase recently generated from a subscription.
