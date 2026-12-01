@@ -114,7 +114,7 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 		filter purchases.ListFilter
 	}{
 		{&resp.OverdueRefunds, purchases.ListFilter{RefundOverdueAsOf: &today, SortBy: "purchasedAt", SortDir: "asc"}},
-		{&resp.AwaitingDelivery, purchases.ListFilter{Statuses: purchases.AwaitingDeliveryStatuses, SortBy: "purchasedAt", SortDir: "asc"}},
+		{&resp.AwaitingDelivery, purchases.ListFilter{Statuses: purchases.AwaitingDeliveryStatuses, ExcludeSubscriptions: true, SortBy: "purchasedAt", SortDir: "asc"}},
 		{&resp.PendingCashbackItems, purchases.ListFilter{CashbackStatuses: purchases.PendingCashbackStatuses, SortBy: "purchasedAt", SortDir: "asc"}},
 		{&resp.ReturnsClosingSoon, purchases.ListFilter{Statuses: purchases.OpenStatuses, ReturnDeadlineFrom: &today, ReturnDeadlineTo: &returnTo, SortBy: "returnDeadline", SortDir: "asc"}},
 		{&resp.WarrantiesExpiring, purchases.ListFilter{Statuses: purchases.WarrantyRelevantStatuses, WarrantyUntilFrom: &today, WarrantyUntilTo: &warrantyTo, SortBy: "warrantyUntil", SortDir: "asc"}},

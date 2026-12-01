@@ -460,9 +460,9 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	// even when only links change, so RowsAffected reflects existence.
 	ub = ub.Set("updated_at", utils.GetNowTZ())
 
-	// A manual edit of a subscription-generated purchase's amounts locks it so a
+	// A manual edit of a subscription-generated purchase's amounts or date locks it so a
 	// later price/version change never overwrites the user's figures.
-	if patch.Items.Present {
+	if patch.Items.Present || patch.PurchasedAt.Present {
 		ub = ub.Set("subscription_locked", sq.Expr("subscription_locked OR subscription_id IS NOT NULL"))
 	}
 
