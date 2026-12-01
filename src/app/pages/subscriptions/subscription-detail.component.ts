@@ -18,6 +18,8 @@ import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 
 import {
+  NotebooksPurchaseEntry,
+  NotebooksService,
   PurchasesSubscription,
   PurchasesSubscriptionStats,
   PurchasesSubscriptionVersion,
@@ -27,7 +29,9 @@ import {
 } from '@core/api';
 import { ApiError } from '@core/auth';
 import { ThemeService } from '@core/theme/theme.service';
+import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
+import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { centsToUnit as toUnit, formatMoney, localeForLang, unitToCents } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
@@ -51,6 +55,7 @@ import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
     TranslatePipe,
     LocalDatePipe,
     MoneyPipe,
+    NotebookFileDialogComponent,
     ButtonModule,
     UIChart,
     Checkbox,
@@ -68,6 +73,7 @@ import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
 })
 export class SubscriptionDetailComponent implements OnInit {
   private readonly api = inject(SubscriptionsService);
+  private readonly notebooksApi = inject(NotebooksService);
   protected readonly dateFormat = inject(DateFormatService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -77,6 +83,10 @@ export class SubscriptionDetailComponent implements OnInit {
   protected readonly vocab = inject(VocabService);
 
   readonly id = input.required<string>();
+
+  protected readonly notebookEntries = signal<NotebooksPurchaseEntry[]>([]);
+  protected readonly showFileDialog = signal(false);
+  protected readonly notebookDefaultColor = NOTEBOOK_DEFAULT_COLOR;
 
   protected readonly sub = signal<PurchasesSubscription | null>(null);
   protected readonly stats = signal<PurchasesSubscriptionStats | null>(null);
@@ -194,6 +204,36 @@ export class SubscriptionDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.reload();
+    this.loadNotebookEntries();
+  }
+
+  // ── Notebooks ─────────────────────────────────────────────────────────────
+  protected loadNotebookEntries(): void {
+    this.notebooksApi.getSubscriptionNotebooks(this.id()).subscribe({
+      next: (list) => this.notebookEntries.set(list ?? []),
+      error: () => {},
+    });
+  }
+
+  protected removeFromNotebook(e: NotebooksPurchaseEntry): void {
+    if (!e.id || !e.notebookId) {
+      return;
+    }
+    this.confirmation.confirm({
+      header: this.translate.instant('notebooks.entries.removeConfirmHeader'),
+      message: this.translate.instant('notebooks.subscriptionPage.removeConfirm'),
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: this.translate.instant('common.remove'),
+      rejectLabel: this.translate.instant('common.cancel'),
+      accept: () =>
+        this.notebooksApi.deleteNotebookEntry(e.notebookId!, e.id!).subscribe({
+          next: () => {
+            this.actions.ok('notebooks.entries.removed');
+            this.loadNotebookEntries();
+          },
+          error: (err: ApiError) => this.actions.error(err),
+        }),
+    });
   }
 
   protected reload(): void {

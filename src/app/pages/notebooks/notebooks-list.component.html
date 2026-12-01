@@ -50,7 +50,11 @@
         <div class="min-w-0 flex-1">
           <div class="font-semibold truncate">{{ n.name }}</div>
           <div class="text-xs text-surface-500">
-            {{ 'notebooks.purchaseCount' | translate: { count: n.purchaseCount ?? 0 } }} · {{ 'notebooks.sectionCount' | translate: { count: n.sectionCount ?? 0 } }}
+            {{ 'notebooks.purchaseCount' | translate: { count: n.purchaseCount ?? 0 } }}
+            @if (n.subscriptionCount) {
+              · {{ 'notebooks.subscriptionCount' | translate: { count: n.subscriptionCount } }}
+            }
+            · {{ 'notebooks.sectionCount' | translate: { count: n.sectionCount ?? 0 } }}
           </div>
         </div>
       </div>

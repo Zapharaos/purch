@@ -18,6 +18,9 @@ export interface NotebooksPurchaseEntry {
     notebookId?: string;
     notebookName?: string;
     position?: number;
+    /**
+     * PurchaseID is set for a purchase entry (whole or one item), SubscriptionID for a subscription entry (it stands for every purchase it generates).
+     */
     purchaseId?: string;
     sectionId?: string;
     sectionName?: string;
@@ -25,6 +28,7 @@ export interface NotebooksPurchaseEntry {
      * Status is one of in_use, replaced, sold, lost.
      */
     status?: NotebooksPurchaseEntry.StatusEnum;
+    subscriptionId?: string;
 }
 export namespace NotebooksPurchaseEntry {
     export const StatusEnum = {

@@ -283,7 +283,9 @@
     "payment-amount-invalid": "Amount must be positive",
     "payment-installments-invalid": "Invalid number of instalments (1 to 48)",
     "reimbursement-debtor-required": "Say who owes you this money",
-    "reimbursement-not-found": "Not found"
+    "reimbursement-not-found": "Not found",
+    "notebook-subscription-not-found": "Subscription not found.",
+    "notebook-entry-target-invalid": "Choose a purchase or a subscription, not both."
   },
   "auth": {
     "login": {
@@ -1516,7 +1518,7 @@
     "archivedCount": "Archived ({{count}})",
     "purchaseCount": "{{count}} purchase(s)",
     "sectionCount": "{{count}} section(s)",
-    "addPurchase": "Add a purchase",
+    "addPurchase": "Add",
     "section": "Section",
     "noSection": "No section",
     "filter": "Notebooks",
@@ -1529,7 +1531,10 @@
       "netCost": "Net cost (after resales)",
       "resales": "Resales",
       "current": "Current build · {{count}} part(s)",
-      "savingsShort": "incl. {{amount}} of cashback and refunds"
+      "savingsShort": "incl. {{amount}} of cashback and refunds",
+      "recurring": "Recurring · {{count}} active subscription(s)",
+      "perMonth": "/ month",
+      "perYear": "/ year"
     },
     "budget": {
       "label": "Budget",
@@ -1558,7 +1563,14 @@
       "removed": "Removed from notebook",
       "removeConfirmHeader": "Remove from notebook",
       "removeConfirm": "Remove this entry from the notebook? The purchase itself is not changed.",
-      "sold": "sold on {{date}}: {{amount}}"
+      "sold": "sold on {{date}}: {{amount}}",
+      "charges": "{{count}} charge(s)",
+      "subscription": "Subscription",
+      "subscriptionStatus": {
+        "active": "Active",
+        "paused": "Paused",
+        "cancelled": "Cancelled"
+      }
     },
     "file": {
       "title": "File in a notebook",
@@ -1575,7 +1587,14 @@
       "alreadyWhole": "This purchase is already filed whole in this notebook.",
       "alreadyItems": "Items of this purchase are already filed in this notebook: choose “Some items”.",
       "submit": "File",
-      "done": "Filed in “{{name}}”"
+      "done": "Filed in “{{name}}”",
+      "kindPurchase": "A purchase",
+      "kindSubscription": "A subscription",
+      "subscription": "Subscription",
+      "chooseSubscription": "Choose a subscription",
+      "noSubscription": "No subscription yet.",
+      "subscriptionHint": "All its charges, past and future, count in the notebook. Its monthly cost is shown apart while it is active.",
+      "alreadySubscription": "This subscription is already filed in this notebook."
     },
     "purchase": {
       "title": "Notebooks",
@@ -1609,6 +1628,25 @@
       "salePrice": "Sale price",
       "net": "Net",
       "link": "Open link"
+    },
+    "subscriptionCount": "{{count}} subscription(s)",
+    "every": {
+      "day": "day",
+      "week": "week",
+      "month": "month",
+      "year": "year"
+    },
+    "subscriptionPage": {
+      "title": "Notebooks",
+      "add": "File in a notebook",
+      "none": "Not filed in a notebook yet.",
+      "removeConfirm": "Remove this subscription from the notebook? The subscription itself is not changed."
+    },
+    "everyN": {
+      "day": "{{count}} days",
+      "week": "{{count}} weeks",
+      "month": "{{count}} months",
+      "year": "{{count}} years"
     }
   },
   "paymentAccounts": {

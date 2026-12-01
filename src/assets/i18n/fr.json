@@ -283,7 +283,9 @@
     "payment-amount-invalid": "Le montant doit être positif",
     "payment-installments-invalid": "Nombre d'échéances invalide (1 à 48)",
     "reimbursement-debtor-required": "Indiquez qui vous doit cet argent",
-    "reimbursement-not-found": "Introuvable"
+    "reimbursement-not-found": "Introuvable",
+    "notebook-subscription-not-found": "Abonnement introuvable.",
+    "notebook-entry-target-invalid": "Choisissez un achat ou un abonnement, pas les deux."
   },
   "auth": {
     "login": {
@@ -1516,7 +1518,7 @@
     "archivedCount": "Archivés ({{count}})",
     "purchaseCount": "{{count}} achat(s)",
     "sectionCount": "{{count}} section(s)",
-    "addPurchase": "Ajouter un achat",
+    "addPurchase": "Ajouter",
     "section": "Section",
     "noSection": "Sans section",
     "filter": "Carnets",
@@ -1529,7 +1531,10 @@
       "netCost": "Coût net (après reventes)",
       "resales": "Reventes",
       "current": "Config actuelle · {{count}} pièce(s)",
-      "savingsShort": "dont {{amount}} de cashback et remboursements"
+      "savingsShort": "dont {{amount}} de cashback et remboursements",
+      "recurring": "Récurrent · {{count}} abonnement(s) actif(s)",
+      "perMonth": "/ mois",
+      "perYear": "/ an"
     },
     "budget": {
       "label": "Budget",
@@ -1558,7 +1563,14 @@
       "removed": "Retiré du carnet",
       "removeConfirmHeader": "Retirer du carnet",
       "removeConfirm": "Retirer cette entrée du carnet ? L’achat lui-même n’est pas modifié.",
-      "sold": "vendu le {{date}} : {{amount}}"
+      "sold": "vendu le {{date}} : {{amount}}",
+      "charges": "{{count}} prélèvement(s)",
+      "subscription": "Abonnement",
+      "subscriptionStatus": {
+        "active": "Actif",
+        "paused": "En pause",
+        "cancelled": "Résilié"
+      }
     },
     "file": {
       "title": "Ranger dans un carnet",
@@ -1575,7 +1587,14 @@
       "alreadyWhole": "Cet achat est déjà rangé en entier dans ce carnet.",
       "alreadyItems": "Des articles de cet achat sont déjà rangés dans ce carnet : choisissez « Certains articles ».",
       "submit": "Ranger",
-      "done": "Rangé dans « {{name}} »"
+      "done": "Rangé dans « {{name}} »",
+      "kindPurchase": "Un achat",
+      "kindSubscription": "Un abonnement",
+      "subscription": "Abonnement",
+      "chooseSubscription": "Choisir un abonnement",
+      "noSubscription": "Aucun abonnement pour l’instant.",
+      "subscriptionHint": "Tous ses prélèvements, passés et à venir, comptent dans le carnet. Son coût mensuel apparaît à part tant qu’il est actif.",
+      "alreadySubscription": "Cet abonnement est déjà rangé dans ce carnet."
     },
     "purchase": {
       "title": "Carnets",
@@ -1609,6 +1628,25 @@
       "salePrice": "Prix vente",
       "net": "Net",
       "link": "Ouvrir le lien"
+    },
+    "subscriptionCount": "{{count}} abonnement(s)",
+    "every": {
+      "day": "jour",
+      "week": "semaine",
+      "month": "mois",
+      "year": "an"
+    },
+    "subscriptionPage": {
+      "title": "Carnets",
+      "add": "Ranger dans un carnet",
+      "none": "Pas encore rangé dans un carnet.",
+      "removeConfirm": "Retirer cet abonnement du carnet ? L’abonnement lui-même n’est pas modifié."
+    },
+    "everyN": {
+      "day": "{{count}} jours",
+      "week": "{{count}} semaines",
+      "month": "{{count}} mois",
+      "year": "{{count}} ans"
     }
   },
   "paymentAccounts": {

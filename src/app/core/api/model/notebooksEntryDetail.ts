@@ -8,6 +8,7 @@
  * Do not edit the class manually.
  */
 import { NotebooksAmounts } from './notebooksAmounts';
+import { NotebooksEntrySubscription } from './notebooksEntrySubscription';
 import { NotebooksEntryResale } from './notebooksEntryResale';
 
 
@@ -27,6 +28,9 @@ export interface NotebooksEntryDetail {
     notebookId?: string;
     platformId?: string;
     position?: number;
+    /**
+     * PurchaseID is set for a purchase entry (whole or one item), SubscriptionID for a subscription entry (it stands for every purchase it generates).
+     */
     purchaseId?: string;
     purchaseLabel?: string;
     purchaseStatus?: string;
@@ -38,6 +42,11 @@ export interface NotebooksEntryDetail {
      * Status is one of in_use, replaced, sold, lost.
      */
     status?: NotebooksEntryDetail.StatusEnum;
+    /**
+     * Subscription is set on a subscription entry: its amounts sum the purchases it generated (minus those filed directly in the notebook).
+     */
+    subscription?: NotebooksEntrySubscription;
+    subscriptionId?: string;
 }
 export namespace NotebooksEntryDetail {
     export const StatusEnum = {

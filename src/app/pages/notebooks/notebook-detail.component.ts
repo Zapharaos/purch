@@ -231,6 +231,15 @@ export class NotebookDetailComponent implements OnInit {
   protected platformName(id?: string): string {
     return id ? (this.refs.platforms().find((b) => b.id === id)?.name ?? '') : '';
   }
+  protected recurringCount(n: NotebooksDetail): number {
+    return (n.recurring ?? []).reduce((sum, r) => sum + (r.count ?? 0), 0);
+  }
+
+  /** Where an entry leads: its subscription or its purchase. */
+  protected entryLink(e: NotebooksEntryDetail): string[] {
+    return e.subscriptionId ? ['/app/subscriptions', e.subscriptionId] : ['/app/purchases', e.purchaseId ?? ''];
+  }
+
   protected statusOf(e: NotebooksEntryDetail): EntryStatus {
     return (e.status as EntryStatus) || 'in_use';
   }

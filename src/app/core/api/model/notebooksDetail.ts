@@ -8,6 +8,7 @@
  * Do not edit the class manually.
  */
 import { NotebooksSectionDetail } from './notebooksSectionDetail';
+import { NotebooksRecurring } from './notebooksRecurring';
 import { NotebooksTotals } from './notebooksTotals';
 import { NotebooksEntryDetail } from './notebooksEntryDetail';
 
@@ -35,6 +36,10 @@ export interface NotebooksDetail {
     icon?: string;
     id?: string;
     name?: string;
+    /**
+     * Recurring is the running cost of the active subscriptions in use, per currency.
+     */
+    recurring?: Array<NotebooksRecurring>;
     sections?: Array<NotebooksSectionDetail>;
     totals?: NotebooksTotals;
     /**

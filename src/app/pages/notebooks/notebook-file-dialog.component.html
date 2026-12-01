@@ -27,8 +27,67 @@
       </div>
     }
 
+    <!-- Purchase or subscription -->
+    @if (!purchaseId() && !subscriptionId()) {
+      <div class="inline-flex rounded-lg border border-surface-200 dark:border-surface-700 p-0.5 w-fit text-sm">
+        <button
+          type="button"
+          class="px-3 py-1 rounded-md transition-colors"
+          [class]="kind() === 'purchase' ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
+          (click)="kind.set('purchase')">
+          <i class="pi pi-shopping-bag text-xs mr-1"></i>{{ 'notebooks.file.kindPurchase' | translate }}
+        </button>
+        <button
+          type="button"
+          class="px-3 py-1 rounded-md transition-colors"
+          [class]="kind() === 'subscription' ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
+          (click)="kind.set('subscription')">
+          <i class="pi pi-sync text-xs mr-1"></i>{{ 'notebooks.file.kindSubscription' | translate }}
+        </button>
+      </div>
+    }
+
+    @if (kind() === 'subscription') {
+      @if (!subscriptionId()) {
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.file.subscription' | translate }}</label>
+          @if (subscriptions().length === 0) {
+            <p class="text-sm text-surface-500 m-0">{{ 'notebooks.file.noSubscription' | translate }}</p>
+          } @else {
+            <p-select
+              size="small"
+              appendTo="body"
+              [filter]="true"
+              filterBy="label"
+              [options]="subscriptionOptions()"
+              optionLabel="label"
+              optionValue="id"
+              [ngModel]="subscription()?.id ?? null"
+              (ngModelChange)="chooseSubscription($event)"
+              [placeholder]="'notebooks.file.chooseSubscription' | translate"
+              styleClass="w-full">
+              <ng-template #item let-s>
+                <span class="flex w-full items-center justify-between gap-3">
+                  <span class="truncate" [class.text-surface-400]="s.status === 'cancelled'">{{ s.label || '—' }}</span>
+                  <span class="shrink-0 text-xs text-surface-500">
+                    {{ s.amountCents | money: s.currency }} / {{ ((s.intervalCount ?? 1) > 1 ? 'notebooks.everyN.' : 'notebooks.every.') + s.intervalUnit | translate: { count: s.intervalCount } }}
+                  </span>
+                </span>
+              </ng-template>
+            </p-select>
+          }
+        </div>
+      }
+      @if (subscription()) {
+        <p class="text-xs text-surface-500 m-0">{{ 'notebooks.file.subscriptionHint' | translate }}</p>
+        @if (subscriptionFiled()) {
+          <p class="text-sm text-amber-600 dark:text-amber-400 m-0">{{ 'notebooks.file.alreadySubscription' | translate }}</p>
+        }
+      }
+    }
+
     <!-- Purchase -->
-    @if (!purchaseId()) {
+    @if (kind() === 'purchase' && !purchaseId()) {
       <div class="flex flex-col gap-1.5">
         <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.file.purchase' | translate }}</label>
         @if (purchase(); as p) {
@@ -65,7 +124,7 @@
       </div>
     }
 
-    @if (purchase(); as p) {
+    @if (kind() === 'purchase' && purchase(); as p) {
       @if (selectedNotebookId()) {
         <!-- Whole purchase or some items -->
         @if ((p.items?.length ?? 0) > 1) {
@@ -114,6 +173,10 @@
           </p>
         }
 
+      }
+    }
+
+    @if (hasTarget() && selectedNotebookId()) {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="flex flex-col gap-1.5">
             <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.section' | translate }}</label>
@@ -128,7 +191,6 @@
             <input pInputText pSize="small" [(ngModel)]="note" maxlength="500" class="w-full" />
           </div>
         </div>
-      }
     }
 
     <div class="flex justify-end gap-2 pt-2">

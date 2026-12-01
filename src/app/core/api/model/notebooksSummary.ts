@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { NotebooksRecurring } from './notebooksRecurring';
 import { NotebooksTotals } from './notebooksTotals';
 
 
@@ -27,7 +28,9 @@ export interface NotebooksSummary {
     id?: string;
     name?: string;
     purchaseCount?: number;
+    recurring?: Array<NotebooksRecurring>;
     sectionCount?: number;
+    subscriptionCount?: number;
     totals?: NotebooksTotals;
     updatedAt?: string;
     userId?: string;

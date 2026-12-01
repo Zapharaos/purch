@@ -81,8 +81,10 @@ model/notebooksEntryDetail.ts
 model/notebooksEntryInput.ts
 model/notebooksEntryPatch.ts
 model/notebooksEntryResale.ts
+model/notebooksEntrySubscription.ts
 model/notebooksInput.ts
 model/notebooksPurchaseEntry.ts
+model/notebooksRecurring.ts
 model/notebooksSectionDetail.ts
 model/notebooksSectionInput.ts
 model/notebooksSectionOrder.ts

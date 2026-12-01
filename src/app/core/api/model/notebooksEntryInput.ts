@@ -12,12 +12,16 @@
 export interface NotebooksEntryInput { 
     itemIds?: Array<string>;
     note?: string;
+    /**
+     * Either PurchaseID (optionally with ItemIDs) or SubscriptionID.
+     */
     purchaseId?: string;
     sectionId?: string;
     /**
      * Status of the new entries (default in_use).
      */
     status?: NotebooksEntryInput.StatusEnum;
+    subscriptionId?: string;
 }
 export namespace NotebooksEntryInput {
     export const StatusEnum = {
