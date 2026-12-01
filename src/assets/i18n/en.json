@@ -735,7 +735,9 @@
       "changeStatus": "Change status",
       "statusUpdated": "Status updated.",
       "returnDeadline": "Return deadline",
-      "warrantyUntil": "Warranty until"
+      "warrantyUntil": "Warranty until",
+      "subscription": "Subscription",
+      "subscriptionLink": "View subscription"
     },
     "items": {
       "title": "Items",
@@ -878,6 +880,12 @@
       "warrantyExpired": "Expired"
     },
     "payments": {
+      "updated": "Payment updated",
+      "edit": "Edit amount and date",
+      "save": "Save",
+      "cancelEdit": "Cancel",
+      "dueDate": "Due date",
+      "total": "Total",
       "title": "Payments",
       "empty": "No detailed payments. Record how the purchase was paid (card, PayPal, pay in instalments…).",
       "paidTotal": "Paid",
@@ -1089,6 +1097,12 @@
       "list": "Subscriptions",
       "overview": "Overview",
       "suggestions": "Detected"
+    },
+    "occurrence": {
+      "edit": "Edit occurrence",
+      "title": "Edit occurrence",
+      "hint": "The edited occurrence is locked: subscription price changes will not overwrite it.",
+      "saved": "Occurrence updated"
     }
   },
   "references": {
@@ -1689,5 +1703,10 @@
     "replaceLogo": "Replace logo",
     "removeLogo": "Remove logo",
     "logoUploaded": "Logo saved"
+  },
+  "viewer": {
+    "loadError": "Could not load the document.",
+    "noPreview": "No preview available for this file type.",
+    "openInNewTab": "Open in a new tab"
   }
 }

@@ -9,6 +9,7 @@
           <i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
         </a>
         <div class="flex items-center gap-3 flex-wrap">
+          <app-purchase-logo size="md" [brandId]="p.brandId" [platformId]="p.platformId" [label]="p.label" />
           <h1 class="text-xl font-semibold tracking-tight m-0">{{ p.label || '—' }}</h1>
           <p-tag [value]="vocab.label('vocab.status.', p.status)" [severity]="vocab.statusSeverity(p.status)" />
         </div>
@@ -16,7 +17,7 @@
       <div class="flex items-center gap-2">
         <p-select
           size="small"
-          [options]="vocab.statusOptions()"
+          [options]="statusOptions()"
           optionLabel="label"
           optionValue="value"
           [(ngModel)]="statusModel"
@@ -36,10 +37,17 @@
             <dt class="text-xs text-surface-500">{{ 'purchases.detail.purchasedAt' | translate }}</dt>
             <dd class="m-0">{{ p.purchasedAt ? (p.purchasedAt | localDate: 'mediumDate') : '—' }}</dd>
           </div>
-          <div>
-            <dt class="text-xs text-surface-500">{{ 'purchases.detail.orderNumber' | translate }}</dt>
-            <dd class="m-0">{{ p.orderNumber || '—' }}</dd>
-          </div>
+          @if (p.subscriptionId) {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.subscription' | translate }}</dt>
+              <dd class="m-0"><a [routerLink]="['/app/subscriptions', p.subscriptionId]" class="hover:text-primary-500"><i class="pi pi-replay text-xs"></i> {{ 'purchases.detail.subscriptionLink' | translate }}</a></dd>
+            </div>
+          } @else {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.orderNumber' | translate }}</dt>
+              <dd class="m-0">{{ p.orderNumber || '—' }}</dd>
+            </div>
+          }
           <div>
             <dt class="text-xs text-surface-500">{{ 'vocab.field.cashbackStatus' | translate }}</dt>
             <dd class="m-0">
@@ -70,7 +78,7 @@
             <dt class="text-xs text-surface-500">{{ 'purchases.detail.refundedAt' | translate }}</dt>
             <dd class="m-0">{{ p.refundedAt ? (p.refundedAt | localDate: 'mediumDate') : '—' }}</dd>
           </div>
-          @for (dl of deadlines(); track dl.key) {
+          @for (dl of (p.subscriptionId ? [] : deadlines()); track dl.key) {
             <div>
               <dt class="text-xs text-surface-500">{{ 'purchases.detail.' + dl.key | translate }}</dt>
               <dd class="m-0 flex flex-wrap items-center gap-2">
@@ -143,7 +151,7 @@
                 @if (imgs.length) {
                   <div class="flex gap-1.5 shrink-0">
                     @for (img of imgs; track img.id) {
-                      <button type="button" class="rounded-md overflow-hidden" (click)="download(img)">
+                      <button type="button" class="rounded-md overflow-hidden" (click)="view(img)">
                         <app-attachment-image size="w-12 h-12" [purchaseId]="p.id" [attachmentId]="img.id" [alt]="img.fileName ?? ''" />
                       </button>
                     }
@@ -168,8 +176,8 @@
                   @if (it.cashbackStatus) {
                     <p-tag [value]="vocab.label('vocab.cashbackStatus.', it.cashbackStatus)" [severity]="vocab.cashbackStatusSeverity(it.cashbackStatus)" styleClass="!text-[10px] !py-0" />
                   }
-                  @if (it.deliveryDate) { <span><i class="pi pi-truck text-[10px]"></i> {{ it.deliveryDate | localDate: 'mediumDate' }}</span> }
-                  @if (it.returnDeadline) { <span>{{ 'purchases.items.returnDeadline' | translate }} {{ it.returnDeadline | localDate: 'mediumDate' }}</span> }
+                  @if (it.deliveryDate && !p.subscriptionId) { <span><i class="pi pi-truck text-[10px]"></i> {{ it.deliveryDate | localDate: 'mediumDate' }}</span> }
+                  @if (it.returnDeadline && !p.subscriptionId) { <span>{{ 'purchases.items.returnDeadline' | translate }} {{ it.returnDeadline | localDate: 'mediumDate' }}</span> }
                   @if (it.warrantyUntil) { <span><i class="pi pi-shield text-[10px]"></i> {{ it.warrantyUntil | localDate: 'mediumDate' }}</span> }
                   @if (it.expectedRefundAt) { <span>{{ 'purchases.items.expectedRefundAt' | translate }} {{ it.expectedRefundAt | localDate: 'mediumDate' }}</span> }
                   @if (itemRefunded(it.id); as r) { <span class="text-green-600">{{ 'purchases.items.refunded' | translate }} {{ r | money: currency() }}</span> }
@@ -238,6 +246,7 @@
             <span class="text-xs text-surface-500">
               {{ 'purchases.payments.paidTotal' | translate }} {{ paymentSummary().paid | money: currency() }}
               @if (paymentSummary().scheduled) { · {{ 'purchases.payments.scheduledTotal' | translate }} {{ paymentSummary().scheduled | money: currency() }} }
+              · {{ 'purchases.payments.total' | translate }} {{ paymentSummary().total | money: currency() }}
             </span>
           }
         </div>
@@ -248,19 +257,32 @@
                 <button type="button" class="px-1" [title]="(pm.paid ? 'purchases.payments.markUnpaid' : 'purchases.payments.markPaid') | translate" (click)="togglePaid(pm)">
                   <i class="pi" [class]="pm.paid ? 'pi-check-circle text-green-500' : 'pi-clock text-amber-500'"></i>
                 </button>
-                <div class="min-w-0 flex-1">
-                  <span class="font-medium">{{ pm.amountCents | money: currency() }}</span>
-                  @if ((pm.installmentCount ?? 1) > 1) {
-                    <span class="text-[11px] ml-1 px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span>
-                  }
-                  <span class="text-surface-400"> · {{ pm.dueDate | localDate: 'mediumDate' }}</span>
-                  <span class="text-surface-500 block truncate text-xs">
-                    @if (methodName(pm.methodId); as m) { {{ m }} }
-                    @if (methodName(pm.methodId) && accountName(pm.accountId)) { · }
-                    @if (accountName(pm.accountId); as a) { <app-account-logo class="inline-block align-middle" [account]="accountStore.logoOwner(accountOf(pm.accountId))" size="w-4 h-4" /> {{ a }} }
-                    @if (pm.note) { — {{ pm.note }} }
-                  </span>
-                </div>
+                @if (editingPaymentId() === pm.id) {
+                  <div class="min-w-0 flex-1 flex flex-wrap items-center gap-2">
+                    @if ((pm.installmentCount ?? 1) > 1) {
+                      <span class="text-[11px] px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span>
+                    }
+                    <p-inputnumber [(ngModel)]="editAmount" [min]="0.01" [minFractionDigits]="0" [maxFractionDigits]="2" [placeholder]="'purchases.payments.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+                    <p-datepicker [(ngModel)]="editDate" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="'purchases.payments.dueDate' | translate" styleClass="w-36" [inputStyleClass]="'!py-1.5 !text-sm'" appendTo="body" />
+                    <p-button size="small" icon="pi pi-check" [text]="true" [title]="'purchases.payments.save' | translate" (onClick)="saveEditPayment(pm)" [disabled]="editAmount == null || editAmount <= 0 || !editDate" />
+                    <p-button size="small" icon="pi pi-times" [text]="true" severity="secondary" [title]="'purchases.payments.cancelEdit' | translate" (onClick)="cancelEditPayment()" />
+                  </div>
+                } @else {
+                  <div class="min-w-0 flex-1">
+                    <span class="font-medium">{{ pm.amountCents | money: currency() }}</span>
+                    @if ((pm.installmentCount ?? 1) > 1) {
+                      <span class="text-[11px] ml-1 px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span>
+                    }
+                    <span class="text-surface-400"> · {{ pm.dueDate | localDate: 'mediumDate' }}</span>
+                    <span class="text-surface-500 block truncate text-xs">
+                      @if (methodName(pm.methodId); as m) { {{ m }} }
+                      @if (methodName(pm.methodId) && accountName(pm.accountId)) { · }
+                      @if (accountName(pm.accountId); as a) { <app-account-logo class="inline-block align-middle" [account]="accountStore.logoOwner(accountOf(pm.accountId))" size="w-4 h-4" /> {{ a }} }
+                      @if (pm.note) { — {{ pm.note }} }
+                    </span>
+                  </div>
+                  <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'purchases.payments.edit' | translate" (click)="startEditPayment(pm)"><i class="pi pi-pencil"></i></button>
+                }
                 <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deletePayment(pm)"><i class="pi pi-trash"></i></button>
               </div>
             }
@@ -436,8 +458,9 @@
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
           @for (a of documents(); track a.id) {
             <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
-              <span class="inline-flex items-center gap-2 min-w-0"><i class="pi pi-file text-surface-400"></i><span class="truncate">{{ a.fileName }}</span></span>
+              <span class="inline-flex items-center gap-2 min-w-0"><i class="pi pi-file text-surface-400"></i><button type="button" class="truncate hover:text-primary-500 text-left" (click)="view(a)">{{ a.fileName }}</button></span>
               <span class="flex items-center gap-1">
+                <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [attr.aria-label]="'documents.viewFile' | translate" (click)="view(a)"><i class="pi pi-eye"></i></button>
                 <button type="button" class="text-surface-400 hover:text-primary-500 px-1" (click)="download(a)"><i class="pi pi-download"></i></button>
                 <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteAttachment(a)"><i class="pi pi-trash"></i></button>
               </span>
@@ -453,3 +476,5 @@
 } @else {
   <div class="py-16 text-center text-surface-500">{{ 'errors.purchase-not-found' | translate }}</div>
 }
+
+<app-document-viewer [(source)]="viewer" />

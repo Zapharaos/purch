@@ -6,6 +6,7 @@
       </a>
       @if (sub(); as s) {
         <div class="flex items-center gap-3 flex-wrap">
+          <app-purchase-logo size="md" [brandId]="s.brandId" [platformId]="s.platformId" [label]="s.label" />
           <h1 class="text-xl font-semibold tracking-tight m-0 truncate">{{ s.label || '—' }}</h1>
           <p-tag [value]="'subscriptions.status.' + status() | translate" [severity]="severity(status())" />
           @if (s.priceChangePercent) {
@@ -170,9 +171,12 @@
                 <td class="py-2"><a [routerLink]="['/app/purchases', p.id]" class="hover:text-primary-500">{{ p.date | localDate: 'mediumDate' }}</a></td>
                 <td class="py-2 text-right font-medium">{{ p.amountCents | money: currency() }}</td>
                 <td class="py-2 text-right">
-                  @if (p.locked) {
-                    <span class="text-xs text-amber-600" [title]="'subscriptions.detail.lockedHint' | translate"><i class="pi pi-lock text-xs"></i> {{ 'subscriptions.detail.locked' | translate }}</span>
-                  }
+                  <div class="inline-flex items-center gap-2">
+                    @if (p.locked) {
+                      <span class="text-xs text-amber-600" [title]="'subscriptions.detail.lockedHint' | translate"><i class="pi pi-lock text-xs"></i> {{ 'subscriptions.detail.locked' | translate }}</span>
+                    }
+                    <p-button size="small" icon="pi pi-pencil" severity="secondary" [text]="true" [ariaLabel]="'subscriptions.occurrence.edit' | translate" [title]="'subscriptions.occurrence.edit' | translate" (onClick)="openOccurrence(p)" />
+                  </div>
                 </td>
               </tr>
             }
@@ -182,6 +186,25 @@
     </section>
   }
 </div>
+
+<!-- Occurrence edit dialog -->
+<p-dialog [visible]="!!occurrenceEditing()" (visibleChange)="!$event && occurrenceEditing.set(null)" [modal]="true" [header]="'subscriptions.occurrence.title' | translate" [style]="{ width: '24rem' }">
+  <form [formGroup]="occurrenceForm" (ngSubmit)="saveOccurrence()" class="flex flex-col gap-3">
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'common.date' | translate }}</label>
+      <p-datepicker formControlName="date" [dateFormat]="dateFormat.pickerFormat()" appendTo="body" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'common.amount' | translate }}</label>
+      <p-inputnumber formControlName="amount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+    </div>
+    <div class="text-xs text-surface-500">{{ 'subscriptions.occurrence.hint' | translate }}</div>
+  </form>
+  <ng-template #footer>
+    <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="occurrenceEditing.set(null)" />
+    <p-button size="small" icon="pi pi-check" [label]="'common.save' | translate" [loading]="occurrenceSaving()" (onClick)="saveOccurrence()" />
+  </ng-template>
+</p-dialog>
 
 <!-- Cancel dialog -->
 <p-dialog [visible]="cancelOpen()" (visibleChange)="cancelOpen.set($event)" [modal]="true" [header]="'subscriptions.cancelDialog.title' | translate" [style]="{ width: '28rem' }">
@@ -250,13 +273,14 @@
             </tbody>
           </table>
         </div>
-        <label class="flex items-center gap-2 text-sm">
-          <p-checkbox [(ngModel)]="applyToExisting" [binary]="true" />
-          {{ 'subscriptions.version.apply' | translate }}
-        </label>
-        <div class="text-xs text-surface-500">{{ 'subscriptions.version.applyHint' | translate }}</div>
       }
     }
+    <!-- Always visible, so a version can be saved without touching past purchases. -->
+    <label class="flex items-center gap-2 text-sm">
+      <p-checkbox [(ngModel)]="applyToExisting" [binary]="true" />
+      {{ 'subscriptions.version.apply' | translate }}
+    </label>
+    <div class="text-xs text-surface-500">{{ 'subscriptions.version.applyHint' | translate }}</div>
   </div>
 </ng-template>
 

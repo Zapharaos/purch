@@ -1,3 +1,4 @@
+import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
 import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
@@ -35,14 +36,17 @@ import { ReferenceStore } from '@shared/references/reference-store.service';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
 import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 import { triggerBlobDownload } from '@shared/utils/download';
+import { DocumentViewerComponent, ViewerSource } from '@shared/components/document-viewer/document-viewer.component';
 import { VocabService } from '@shared/vocab/vocab.service';
-import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
+import { daysUntil, fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
 import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 
 @Component({
   selector: 'app-purchase-detail',
   imports: [
+    PurchaseLogoComponent,
+    DocumentViewerComponent,
     AttachmentImageComponent,
     ReferenceLogoComponent,
     FormDetailSkeletonComponent,
@@ -82,6 +86,13 @@ export class PurchaseDetailComponent implements OnInit {
    * Return deadline and warranty end with their state relative to today (badge
    * label key + tone). The return state only matters while the purchase is open.
    */
+  /** Subscription charges have no delivery workflow: "received" is not offered. */
+  protected readonly statusOptions = computed(() =>
+    this.purchase()?.subscriptionId
+      ? this.vocab.statusOptions().filter((o) => o.value !== 'received' || this.purchase()?.status === 'received')
+      : this.vocab.statusOptions(),
+  );
+
   protected readonly deadlines = computed(() => {
     const p = this.purchase();
     if (!p) {
@@ -124,6 +135,7 @@ export class PurchaseDetailComponent implements OnInit {
       { key: 'warrantyUntil', date: p.warrantyUntil, days: war ?? 0, ...warState },
     ];
   });
+  protected readonly viewer = signal<ViewerSource | null>(null);
   protected readonly attachments = signal<PurchasesAttachment[]>([]);
   /** Where this purchase (or one of its items) is filed. */
   protected readonly notebookEntries = signal<NotebooksPurchaseEntry[]>([]);
@@ -180,7 +192,7 @@ export class PurchaseDetailComponent implements OnInit {
     const paid = list.filter((x) => x.paid).reduce((s, x) => s + (x.amountCents ?? 0), 0);
     const scheduled = list.filter((x) => !x.paid).reduce((s, x) => s + (x.amountCents ?? 0), 0);
     const price = this.purchase()?.priceCents ?? 0;
-    return { paid, scheduled, uncovered: list.length ? price - paid - scheduled : 0 };
+    return { paid, scheduled, total: paid + scheduled, uncovered: list.length ? price - paid - scheduled : 0 };
   });
 
   protected readonly reimbursementSummary = computed(() => {
@@ -462,6 +474,42 @@ export class PurchaseDetailComponent implements OnInit {
       });
   }
 
+  // Inline edit of one payment / instalment (amount + due date). Each instalment
+  // is independent: the plan total becomes the sum of its rows (fees allowed),
+  // the purchase price is unchanged and the difference shows as uncovered.
+  protected readonly editingPaymentId = signal<string | null>(null);
+  protected editAmount: number | null = null;
+  protected editDate: Date | null = null;
+
+  protected startEditPayment(p: PaymentsPayment): void {
+    this.editAmount = (p.amountCents ?? 0) / 100;
+    this.editDate = fromCalendarDate(p.dueDate);
+    this.editingPaymentId.set(p.id ?? null);
+  }
+
+  protected cancelEditPayment(): void {
+    this.editingPaymentId.set(null);
+  }
+
+  protected saveEditPayment(p: PaymentsPayment): void {
+    if (this.editAmount == null || this.editAmount <= 0 || !this.editDate) {
+      return;
+    }
+    this.payApi
+      .patchPurchasePayment(this.id(), p.id!, {
+        amountCents: Math.round(this.editAmount * 100),
+        dueDate: toCalendarDate(this.editDate),
+      })
+      .subscribe({
+        next: () => {
+          this.editingPaymentId.set(null);
+          this.toast('purchases.payments.updated');
+          this.reloadPayments();
+        },
+        error: (err: ApiError) => this.error(err),
+      });
+  }
+
   protected togglePaid(p: PaymentsPayment): void {
     this.payApi.patchPurchasePayment(this.id(), p.id!, { paid: !p.paid }).subscribe({
       next: () => this.reloadPayments(),
@@ -557,6 +605,14 @@ export class PurchaseDetailComponent implements OnInit {
       next: (blob) => triggerBlobDownload(blob, a.fileName || 'attachment'),
       error: (err: ApiError) => this.error(err),
     });
+  }
+
+  protected view(a: PurchasesAttachment): void {
+    if (!a.id) {
+      return;
+    }
+    const [pid, id] = [this.id(), a.id];
+    this.viewer.set({ fileName: a.fileName || 'attachment', mimeType: a.mimeType, load: () => this.api.downloadAttachment(pid, id) });
   }
 
   protected deleteAttachment(a: PurchasesAttachment): void {

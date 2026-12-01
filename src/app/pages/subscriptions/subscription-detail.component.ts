@@ -1,3 +1,4 @@
+import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -20,7 +21,9 @@ import { Textarea } from 'primeng/textarea';
 import {
   NotebooksPurchaseEntry,
   NotebooksService,
+  PurchasesService,
   PurchasesSubscription,
+  PurchasesSubscriptionStatPurchase,
   PurchasesSubscriptionStats,
   PurchasesSubscriptionVersion,
   PurchasesSubscriptionVersionInput,
@@ -48,6 +51,7 @@ import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
 @Component({
   selector: 'app-subscription-detail',
   imports: [
+    PurchaseLogoComponent,
     RouterLink,
     NgTemplateOutlet,
     FormsModule,
@@ -74,6 +78,7 @@ import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
 export class SubscriptionDetailComponent implements OnInit {
   private readonly api = inject(SubscriptionsService);
   private readonly notebooksApi = inject(NotebooksService);
+  private readonly purchasesApi = inject(PurchasesService);
   protected readonly dateFormat = inject(DateFormatService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -102,6 +107,15 @@ export class SubscriptionDetailComponent implements OnInit {
 
   // Cancel dialog
   protected readonly cancelOpen = signal(false);
+
+  // Single occurrence edit (out-of-plan charge, shifted date): the purchase gets
+  // locked server-side so later version changes never overwrite it.
+  protected readonly occurrenceEditing = signal<PurchasesSubscriptionStatPurchase | null>(null);
+  protected readonly occurrenceSaving = signal(false);
+  protected readonly occurrenceForm = new FormGroup({
+    date: new FormControl<Date | null>(null, Validators.required),
+    amount: new FormControl<number | null>(null, Validators.required),
+  });
   protected cancelReason = '';
 
   // Version dialog
@@ -302,6 +316,57 @@ export class SubscriptionDetailComponent implements OnInit {
   }
   protected edit(): void {
     void this.router.navigate(['/app/subscriptions', this.id(), 'edit']);
+  }
+
+  // ── Occurrences ──────────────────────────────────────────────────────────
+  protected openOccurrence(p: PurchasesSubscriptionStatPurchase): void {
+    this.occurrenceForm.reset({ date: fromCalendarDate(p.date), amount: toUnit(p.amountCents) });
+    this.occurrenceEditing.set(p);
+  }
+
+  protected saveOccurrence(): void {
+    const occ = this.occurrenceEditing();
+    if (!occ?.id || this.occurrenceForm.invalid) {
+      this.occurrenceForm.markAllAsTouched();
+      return;
+    }
+    const v = this.occurrenceForm.getRawValue();
+    const id = occ.id;
+    this.occurrenceSaving.set(true);
+    this.purchasesApi.getPurchase(id).subscribe({
+      next: (purchase) => {
+        const first = purchase.items?.[0];
+        this.purchasesApi
+          .patchPurchase(id, {
+            purchasedAt: toCalendarDate(v.date),
+            items: [
+              {
+                id: first?.id,
+                label: first?.label || purchase.label || this.sub()?.label || '',
+                quantity: 1,
+                unitPriceCents: unitToCents(v.amount) ?? 0,
+                retailUnitPriceCents: first?.retailUnitPriceCents,
+              },
+            ],
+          })
+          .subscribe({
+            next: () => {
+              this.occurrenceSaving.set(false);
+              this.occurrenceEditing.set(null);
+              this.actions.ok('subscriptions.occurrence.saved');
+              this.reload();
+            },
+            error: (err: ApiError) => {
+              this.occurrenceSaving.set(false);
+              this.actions.error(err);
+            },
+          });
+      },
+      error: (err: ApiError) => {
+        this.occurrenceSaving.set(false);
+        this.actions.error(err);
+      },
+    });
   }
 
   // ── Versions ─────────────────────────────────────────────────────────────

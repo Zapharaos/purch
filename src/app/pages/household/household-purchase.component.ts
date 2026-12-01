@@ -13,12 +13,15 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { triggerBlobDownload } from '@shared/utils/download';
+import { DocumentViewerComponent, ViewerSource } from '@shared/components/document-viewer/document-viewer.component';
 import { VocabService } from '@shared/vocab/vocab.service';
 
 /** A purchase shared with a household, as the other members see it (read-only). */
 @Component({
   selector: 'app-household-purchase',
-  imports: [RouterLink, TranslatePipe, ButtonModule, Tag, FormDetailSkeletonComponent, UserAvatarComponent, LocalDatePipe, MoneyPipe],
+  imports: [
+    DocumentViewerComponent,
+    RouterLink, TranslatePipe, ButtonModule, Tag, FormDetailSkeletonComponent, UserAvatarComponent, LocalDatePipe, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './household-purchase.component.html',
 })
@@ -31,6 +34,7 @@ export class HouseholdPurchaseComponent implements OnInit {
   readonly householdId = input.required<string>();
   readonly purchaseId = input.required<string>();
 
+  protected readonly viewer = signal<ViewerSource | null>(null);
   protected readonly loading = signal(true);
   protected readonly detail = signal<HandlersHouseholdPurchaseDetail | null>(null);
 
@@ -61,14 +65,9 @@ export class HouseholdPurchaseComponent implements OnInit {
     if (!att.id) {
       return;
     }
-    this.api.downloadHouseholdAttachment(this.householdId(), this.purchaseId(), att.id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      },
-      error: (err: ApiError) => this.error(err),
-    });
+    const id = att.id;
+    const [hh, pid] = [this.householdId(), this.purchaseId()];
+    this.viewer.set({ fileName: att.fileName || 'document', mimeType: att.mimeType, load: () => this.api.downloadHouseholdAttachment(hh, pid, id) });
   }
 
   private error(err: ApiError): void {

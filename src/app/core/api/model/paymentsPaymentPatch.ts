@@ -10,6 +10,7 @@
 
 
 export interface PaymentsPaymentPatch { 
+    amountCents?: number;
     dueDate?: string;
     paid?: boolean;
 }
