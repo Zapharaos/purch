@@ -163,12 +163,12 @@ type Purchase struct {
 	CashbackStatus   string     `json:"cashbackStatus" db:"cashback_status"`
 	PurchasedAt      utils.Date `json:"purchasedAt" db:"purchased_at" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" db:"expected_refund_at" swaggertype:"string" format:"date"`
-	RefundedAt       *time.Time `json:"refundedAt,omitempty" db:"refunded_at"`
 	// ReturnDeadline is the last day the item can be sent back (withdrawal period,
 	// merchant return policy). WarrantyUntil is the last day it is covered by the
 	// warranty. Both optional; reminders fire as they approach.
 	ReturnDeadline utils.Date `json:"returnDeadline" db:"return_deadline" swaggertype:"string" format:"date"`
 	WarrantyUntil  utils.Date `json:"warrantyUntil" db:"warranty_until" swaggertype:"string" format:"date"`
+	RefundedAt     *time.Time `json:"refundedAt,omitempty" db:"refunded_at"`
 
 	OrderNumber string `json:"orderNumber" db:"order_number"`
 	Link        string `json:"link" db:"link"`
@@ -176,6 +176,11 @@ type Purchase struct {
 
 	// SubscriptionID is set on purchases auto-generated from a subscription.
 	SubscriptionID *uuid.UUID `json:"subscriptionId,omitempty" db:"subscription_id"`
+	// SubscriptionOccurrence is the schedule date that generated this purchase.
+	SubscriptionOccurrence utils.Date `json:"subscriptionOccurrence" db:"subscription_occurrence" swaggertype:"string" format:"date"`
+	// SubscriptionLocked is set once the user edits a generated purchase's amounts:
+	// version changes never overwrite it afterwards.
+	SubscriptionLocked bool `json:"subscriptionLocked" db:"subscription_locked"`
 
 	dbutils.ModelTimes
 
@@ -235,6 +240,17 @@ type PurchaseItem struct {
 	RetailUnitPriceCents int64     `json:"retailUnitPriceCents" db:"retail_unit_price_cents"`
 	Position             int       `json:"position" db:"position"`
 	CreatedAt            time.Time `json:"createdAt" db:"created_at"`
+	// Per-item details; nil / "" / zero date means "same as the order".
+	BrandID          *uuid.UUID `json:"brandId,omitempty" db:"brand_id"`
+	Status           string     `json:"status" db:"status"`
+	CashbackCents    *int64     `json:"cashbackCents,omitempty" db:"cashback_cents"`
+	CashbackStatus   string     `json:"cashbackStatus" db:"cashback_status"`
+	DeliveryDate     utils.Date `json:"deliveryDate" db:"delivery_date" swaggertype:"string" format:"date"`
+	ReturnDeadline   utils.Date `json:"returnDeadline" db:"return_deadline" swaggertype:"string" format:"date"`
+	WarrantyUntil    utils.Date `json:"warrantyUntil" db:"warranty_until" swaggertype:"string" format:"date"`
+	ExpectedRefundAt utils.Date `json:"expectedRefundAt" db:"expected_refund_at" swaggertype:"string" format:"date"`
+	Link             string     `json:"link" db:"link"`
+	Note             string     `json:"note" db:"note"`
 }
 
 // PurchaseAdjustment is a shipping fee, tax line, discount or gift card applied
@@ -420,11 +436,26 @@ type NotebookRef struct {
 // links that point at it: notebook entries, item refunds/resales); items without
 // a known ID are inserted and existing items missing from the payload are removed.
 type PurchaseItemInput struct {
-	ID                   *uuid.UUID `json:"id,omitempty"`
-	Label                string     `json:"label"`
-	Quantity             int        `json:"quantity"`
-	UnitPriceCents       int64      `json:"unitPriceCents"`
-	RetailUnitPriceCents int64      `json:"retailUnitPriceCents"`
+	Label                string `json:"label"`
+	Quantity             int    `json:"quantity"`
+	UnitPriceCents       int64  `json:"unitPriceCents"`
+	RetailUnitPriceCents int64  `json:"retailUnitPriceCents"`
+
+	// ID of an existing item to update in place (keeps its pictures and refunds);
+	// nil creates a new item. Items of the purchase absent from the payload are deleted.
+	ID *uuid.UUID `json:"id"`
+
+	// Per-item details; nil / "" / omitted date means "same as the order".
+	BrandID          *uuid.UUID `json:"brandId"`
+	Status           string     `json:"status"`
+	CashbackCents    *int64     `json:"cashbackCents"`
+	CashbackStatus   string     `json:"cashbackStatus"`
+	DeliveryDate     utils.Date `json:"deliveryDate" swaggertype:"string" format:"date"`
+	ReturnDeadline   utils.Date `json:"returnDeadline" swaggertype:"string" format:"date"`
+	WarrantyUntil    utils.Date `json:"warrantyUntil" swaggertype:"string" format:"date"`
+	ExpectedRefundAt utils.Date `json:"expectedRefundAt" swaggertype:"string" format:"date"`
+	Link             string     `json:"link"`
+	Note             string     `json:"note"`
 }
 
 // PurchaseAdjustmentInput is one adjustment line in a create/patch payload. It
@@ -462,9 +493,9 @@ type PurchaseInput struct {
 	CashbackStatus   string     `json:"cashbackStatus"`
 	PurchasedAt      utils.Date `json:"purchasedAt" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" swaggertype:"string" format:"date"`
-	RefundedAt       *time.Time `json:"refundedAt"`
 	ReturnDeadline   utils.Date `json:"returnDeadline" swaggertype:"string" format:"date"`
 	WarrantyUntil    utils.Date `json:"warrantyUntil" swaggertype:"string" format:"date"`
+	RefundedAt       *time.Time `json:"refundedAt"`
 
 	OrderNumber string `json:"orderNumber"`
 	Link        string `json:"link"`
@@ -479,6 +510,8 @@ type PurchaseInput struct {
 	// SubscriptionID is set by the subscription generator; not part of the public
 	// create payload.
 	SubscriptionID *uuid.UUID `json:"-"`
+	// SubscriptionOccurrence is the schedule date that generated the purchase.
+	SubscriptionOccurrence utils.Date `json:"-"`
 }
 
 // effectiveItems returns the effective items for persistence, applying the
@@ -504,6 +537,15 @@ func validateBreakdown(items []PurchaseItemInput, adjustments []PurchaseAdjustme
 		}
 		if it.UnitPriceCents < 0 || it.RetailUnitPriceCents < 0 {
 			return false, ErrAmountNegative
+		}
+		if it.CashbackCents != nil && *it.CashbackCents < 0 {
+			return false, ErrAmountNegative
+		}
+		if it.Status != "" && !IsValidStatus(it.Status) {
+			return false, ErrStatusInvalid
+		}
+		if it.CashbackStatus != "" && !IsValidCashbackStatus(it.CashbackStatus) {
+			return false, ErrCashbackStatusInvalid
 		}
 	}
 	for _, a := range adjustments {
@@ -586,9 +628,9 @@ type PurchasePatch struct {
 	CashbackStatus   utils.Optional[string]     `json:"cashbackStatus" swaggertype:"string"`
 	PurchasedAt      utils.Optional[utils.Date] `json:"purchasedAt" swaggertype:"string" format:"date"`
 	ExpectedRefundAt utils.Optional[utils.Date] `json:"expectedRefundAt" swaggertype:"string" format:"date"`
-	RefundedAt       utils.Optional[*time.Time] `json:"refundedAt" swaggertype:"string" format:"date-time"`
 	ReturnDeadline   utils.Optional[utils.Date] `json:"returnDeadline" swaggertype:"string" format:"date"`
 	WarrantyUntil    utils.Optional[utils.Date] `json:"warrantyUntil" swaggertype:"string" format:"date"`
+	RefundedAt       utils.Optional[*time.Time] `json:"refundedAt" swaggertype:"string" format:"date-time"`
 
 	OrderNumber utils.Optional[string] `json:"orderNumber" swaggertype:"string"`
 	Link        utils.Optional[string] `json:"link" swaggertype:"string"`

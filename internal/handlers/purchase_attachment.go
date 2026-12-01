@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"github.com/google/uuid"
 	"net/http"
 
 	"github.com/Zapharaos/purch-backend/internal/attachmentsvc"
@@ -34,7 +35,8 @@ func maxUploadBytes() int64 {
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			id		path		string	true	"purchase id"	format(uuid)
-//	@Param			type	formData	string	false	"attachment type"	Enums(invoice, payment_proof, cashback_proof, other)
+//	@Param			type	formData	string	false	"attachment type"	Enums(invoice, payment_proof, cashback_proof, image, other)
+//	@Param			itemId	formData	string	false	"item of the purchase the file belongs to (e.g. its picture)"	format(uuid)
 //	@Param			file	formData	file	true	"file to upload"
 //	@Success		200	{object}	purchases.Attachment	"created attachment"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
@@ -77,7 +79,17 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	att, err := attachmentsvc.Upload(userID, purchaseID, attType, header.Filename, header.Header.Get("Content-Type"), file)
+	var itemID *uuid.UUID
+	if raw := r.FormValue("itemId"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			render.BadRequest(w, r, errors.New("invalid itemId"))
+			return
+		}
+		itemID = &id
+	}
+
+	att, err := attachmentsvc.UploadForItem(userID, purchaseID, itemID, attType, header.Filename, header.Header.Get("Content-Type"), file)
 	if err != nil {
 		switch {
 		case errors.Is(err, purchases.ErrNotFound):

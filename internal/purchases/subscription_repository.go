@@ -16,6 +16,7 @@ const (
 	subscriptionTable         = "purchase_subscriptions"
 	subTagLinkTable           = "subscription_tag_links"
 	subPaymentMethodLinkTable = "subscription_payment_method_links"
+	subVersionTable           = "subscription_versions"
 )
 
 // maxOccurrencesPerRun caps how many purchases a single subscription may generate
@@ -26,7 +27,8 @@ var subscriptionFields = []string{
 	"id", "user_id", "label", "brand_id", "platform_id", "broker_id", "category_id", "currency",
 	"amount_cents", "retail_price_cents", "cashback_cents", "interval_unit", "interval_count",
 	"next_occurrence_at", "end_at", "active", "link", "note",
-	"last_generated_at", "updated_at", "created_at",
+	"last_generated_at", "start_at", "status", "paused_at", "cancelled_at", "cancel_reason",
+	"trial_end_at", "remind_days_before", "share_percent", "updated_at", "created_at",
 }
 
 // activeOrDefault resolves the optional Active flag (defaults to true).
@@ -54,14 +56,28 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 	if err := assertUserRefExists(tx, userID, in.CategoryID, KindCategory); err != nil {
 		return uuid.Nil, err
 	}
+	next := in.NextOccurrenceAt
+	if in.GeneratePast {
+		next = in.StartAt
+	}
+	status := SubStatusActive
+	var pausedAt utils.Date
+	if !activeOrDefault(in.Active) {
+		status = SubStatusPaused
+		pausedAt = Today()
+	}
 	if _, err := dbutils.NewTransactionStatement(tx).
 		Insert(subscriptionTable).
 		Columns(subscriptionFields...).
 		Values(id, userID, in.Label, in.BrandID, in.PlatformID, in.BrokerID, in.CategoryID, in.Currency,
 			in.AmountCents, in.RetailPriceCents, in.CashbackCents, in.IntervalUnit, in.IntervalCount,
-			in.NextOccurrenceAt, in.EndAt, activeOrDefault(in.Active), in.Link, in.Note,
-			utils.Date{}, now, now).
+			next, in.EndAt, status == SubStatusActive, in.Link, in.Note,
+			utils.Date{}, in.StartAt, status, pausedAt, utils.Date{}, "",
+			in.TrialEndAt, remindOrDefault(in.RemindDaysBefore), in.SharePercent, now, now).
 		Exec(); err != nil {
+		return uuid.Nil, err
+	}
+	if err := insertVersion(tx, id, in.firstVersion()); err != nil {
 		return uuid.Nil, err
 	}
 	if err := setLinks(tx, subTagLinkTable, "subscription_id", id, userID, in.TagIDs, KindTag); err != nil {
@@ -70,7 +86,29 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 	if err := setSharedLinks(tx, subPaymentMethodLinkTable, "subscription_id", id, in.PaymentMethodIDs, KindPaymentMethod); err != nil {
 		return uuid.Nil, err
 	}
-	return id, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return uuid.Nil, err
+	}
+	if in.GeneratePast && status == SubStatusActive {
+		sub, found, err := r.GetSubscription(userID, id)
+		if err != nil {
+			return id, err
+		}
+		if found {
+			if _, err := r.generateOccurrences(sub, Today(), maxPastOccurrences); err != nil {
+				return id, err
+			}
+		}
+	}
+	return id, nil
+}
+
+// remindOrDefault resolves the optional reminder delay (defaults to 3 days).
+func remindOrDefault(d *int) int {
+	if d == nil {
+		return 3
+	}
+	return *d
 }
 
 // GetSubscription returns a subscription owned by the user, with its relations.
@@ -122,9 +160,9 @@ func (r *PostgresRepository) ListSubscriptions(userID uuid.UUID) ([]Subscription
 // excluded; each amount is scaled by its monthly occurrence factor.
 func (r *PostgresRepository) SubscriptionCommitment(userID uuid.UUID) (SubscriptionCommitment, error) {
 	rows, err := dbutils.NewStatement(r.conn).
-		Select("currency", "amount_cents", "cashback_cents", "interval_unit", "interval_count", "end_at").
+		Select("currency", "amount_cents", "cashback_cents", "interval_unit", "interval_count", "end_at", "share_percent").
 		From(subscriptionTable).
-		Where(sq.Eq{"user_id": userID, "active": true}).
+		Where(sq.Eq{"user_id": userID, "status": SubStatusActive}).
 		Query()
 	if err != nil {
 		return SubscriptionCommitment{}, err
@@ -143,16 +181,17 @@ func (r *PostgresRepository) SubscriptionCommitment(userID uuid.UUID) (Subscript
 	for rows.Next() {
 		var currency, unit string
 		var amount, cashback int64
-		var intervalCount int
+		var intervalCount, share int
 		var endAt utils.Date
-		if err := rows.Scan(&currency, &amount, &cashback, &unit, &intervalCount, &endAt); err != nil {
+		if err := rows.Scan(&currency, &amount, &cashback, &unit, &intervalCount, &endAt, &share); err != nil {
 			return SubscriptionCommitment{}, err
 		}
 		// Skip subscriptions whose end date has already passed.
 		if !endAt.IsZero() && dateNotAfter(endAt, today) {
 			continue
 		}
-		f := monthlyFactor(unit, intervalCount)
+		// Only the user's share of a household subscription counts.
+		f := monthlyFactor(unit, intervalCount) * float64(share) / 100
 		a := perCur[currency]
 		if a == nil {
 			a = &acc{}
@@ -192,6 +231,24 @@ func (r *PostgresRepository) SubscriptionCommitment(userID uuid.UUID) (Subscript
 // last_generated_at is managed by the generator and left untouched.
 func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in SubscriptionInput) error {
 	now := utils.GetNowTZ()
+	current, found, err := r.GetSubscription(userID, id)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrSubscriptionNotFound
+	}
+	// The legacy active flag maps onto pause/resume.
+	if in.Active != nil && *in.Active != current.Active {
+		if *in.Active {
+			err = current.Resume(Today())
+		} else {
+			err = current.Pause(Today())
+		}
+		if err == nil {
+			in.NextOccurrenceAt = current.NextOccurrenceAt
+		}
+	}
 	tx, err := r.conn.BeginTx(context.Background(), nil)
 	if err != nil {
 		return err
@@ -219,7 +276,13 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 		Set("interval_count", in.IntervalCount).
 		Set("next_occurrence_at", in.NextOccurrenceAt).
 		Set("end_at", in.EndAt).
-		Set("active", activeOrDefault(in.Active)).
+		Set("active", current.Status == SubStatusActive).
+		Set("status", current.Status).
+		Set("paused_at", current.PausedAt).
+		Set("start_at", in.StartAt).
+		Set("trial_end_at", in.TrialEndAt).
+		Set("remind_days_before", remindOrDefault(in.RemindDaysBefore)).
+		Set("share_percent", in.SharePercent).
 		Set("link", in.Link).
 		Set("note", in.Note).
 		Set("updated_at", now).
@@ -235,6 +298,22 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 		return err
 	}
 	if err := setSharedLinks(tx, subPaymentMethodLinkTable, "subscription_id", id, in.PaymentMethodIDs, KindPaymentMethod); err != nil {
+		return err
+	}
+	// The amount/interval fields edit the version currently in force.
+	if len(current.Versions) > 0 {
+		cur := VersionAt(current.Versions, Today())
+		if _, err := tx.Exec(
+			`UPDATE `+subVersionTable+` SET amount_cents=$1, retail_price_cents=$2, cashback_cents=$3,
+			 interval_unit=$4, interval_count=$5, plan_label=$6, updated_at=$7 WHERE id=$8`,
+			in.AmountCents, in.RetailPriceCents, in.CashbackCents, in.IntervalUnit, in.IntervalCount,
+			in.PlanLabel, now, cur.ID); err != nil {
+			return err
+		}
+	} else if err := insertVersion(tx, id, in.firstVersion()); err != nil {
+		return err
+	}
+	if err := refreshSubscriptionMirror(tx, id); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -262,7 +341,7 @@ func (r *PostgresRepository) ListDueSubscriptions(today utils.Date) ([]Subscript
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(subscriptionFields...).
 		From(subscriptionTable).
-		Where(sq.Eq{"active": true}).
+		Where(sq.Eq{"status": SubStatusActive}).
 		Where(sq.LtOrEq{"next_occurrence_at": today}).
 		OrderBy("next_occurrence_at asc").
 		Query()
@@ -286,7 +365,11 @@ func (r *PostgresRepository) UpdateSubscriptionSchedule(sub Subscription) error 
 		Update(subscriptionTable).
 		Set("next_occurrence_at", sub.NextOccurrenceAt).
 		Set("last_generated_at", sub.LastGeneratedAt).
-		Set("active", sub.Active).
+		Set("active", sub.Status == SubStatusActive).
+		Set("status", sub.Status).
+		Set("paused_at", sub.PausedAt).
+		Set("cancelled_at", sub.CancelledAt).
+		Set("cancel_reason", sub.CancelReason).
 		Set("updated_at", utils.GetNowTZ()).
 		Where(sq.Eq{"id": sub.ID}).
 		Exec()
@@ -305,7 +388,7 @@ func (r *PostgresRepository) GenerateDueSubscriptions() (int, error) {
 	}
 	total := 0
 	for _, sub := range due {
-		n, err := r.generateOccurrences(sub, today)
+		n, err := r.generateOccurrences(sub, today, maxOccurrencesPerRun)
 		total += n
 		if err != nil {
 			zap.L().Warn("subscription generation failed",
@@ -327,43 +410,68 @@ func (r *PostgresRepository) GenerateSubscription(userID, id uuid.UUID) (int, er
 	}
 	// Inactive subscriptions never generate, matching the automatic job which
 	// only lists active ones (see ListDueSubscriptions).
-	if !sub.Active {
+	if sub.Status != SubStatusActive {
 		return 0, nil
 	}
-	now := utils.GetNowTZ()
-	today := utils.NewDate(now.Year(), now.Month(), now.Day())
-	return r.generateOccurrences(sub, today)
+	return r.generateOccurrences(sub, Today(), maxPastOccurrences)
 }
 
 // generateOccurrences creates a purchase for each occurrence due on or before
 // today (and within end_at), advancing and persisting the schedule after each so
-// a mid-run failure never re-creates an already-generated occurrence.
-func (r *PostgresRepository) generateOccurrences(sub Subscription, today utils.Date) (int, error) {
-	occ := sub.NextOccurrenceAt
+// a mid-run failure never re-creates an already-generated occurrence. Generation is
+// idempotent per (subscription, occurrence date).
+func (r *PostgresRepository) generateOccurrences(sub Subscription, today utils.Date, limit int) (int, error) {
 	count := 0
-	for count < maxOccurrencesPerRun &&
-		dateNotAfter(occ, today) &&
-		(sub.EndAt.IsZero() || dateNotAfter(occ, sub.EndAt)) {
-
-		if _, err := r.Create(sub.UserID, sub.toPurchaseInput(occ)); err != nil {
+	steps := 0
+	for steps < limit && sub.Status == SubStatusActive && dateNotAfter(sub.NextOccurrenceAt, today) {
+		steps++
+		created, err := r.generateOne(&sub)
+		if err != nil {
 			return count, err
 		}
-		sub.LastGeneratedAt = occ
-		occ = advanceDate(occ, sub.IntervalUnit, sub.IntervalCount)
-		sub.NextOccurrenceAt = occ
-		if !sub.EndAt.IsZero() && !dateNotAfter(occ, sub.EndAt) {
-			sub.Active = false
+		if created != uuid.Nil {
+			count++
 		}
-		if err := r.UpdateSubscriptionSchedule(sub); err != nil {
-			return count, err
-		}
-		count++
 	}
-	if count == maxOccurrencesPerRun {
+	if steps == limit {
 		zap.L().Warn("subscription hit the per-run occurrence cap; remaining occurrences will be generated on the next run",
-			zap.String("subscription", sub.ID.String()), zap.Int("cap", maxOccurrencesPerRun))
+			zap.String("subscription", sub.ID.String()), zap.Int("cap", limit))
 	}
 	return count, nil
+}
+
+// generateOne generates the purchase of sub.NextOccurrenceAt (unless one already
+// exists for that occurrence), advances the schedule and persists it. Returns the
+// created purchase id (uuid.Nil when skipped or past end_at).
+func (r *PostgresRepository) generateOne(sub *Subscription) (uuid.UUID, error) {
+	occ := sub.NextOccurrenceAt
+	if !sub.EndAt.IsZero() && !dateNotAfter(occ, sub.EndAt) {
+		sub.Status, sub.Active, sub.CancelledAt = SubStatusCancelled, false, sub.EndAt
+		return uuid.Nil, r.UpdateSubscriptionSchedule(*sub)
+	}
+	if len(sub.Versions) == 0 {
+		sub.Versions = []SubscriptionVersion{sub.mirrorVersion()}
+	}
+	var exists bool
+	if err := r.conn.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM `+table+` WHERE subscription_id=$1 AND subscription_occurrence=$2)`,
+		sub.ID, occ).Scan(&exists); err != nil {
+		return uuid.Nil, err
+	}
+	id := uuid.Nil
+	if !exists {
+		var err error
+		id, err = r.Create(sub.UserID, sub.toPurchaseInput(occurrenceAt(sub.Versions, sub.TrialEndAt, occ)))
+		if err != nil {
+			return uuid.Nil, err
+		}
+	}
+	sub.LastGeneratedAt = occ
+	sub.NextOccurrenceAt = nextAfter(sub.Versions, occ)
+	if !sub.EndAt.IsZero() && !dateNotAfter(sub.NextOccurrenceAt, sub.EndAt) {
+		sub.Status, sub.Active, sub.CancelledAt = SubStatusCancelled, false, sub.EndAt
+	}
+	return id, r.UpdateSubscriptionSchedule(*sub)
 }
 
 // loadSubRelations fills the Tags/PaymentMethods of the given subscriptions in
@@ -387,7 +495,17 @@ func (r *PostgresRepository) loadSubRelations(subs []Subscription) error {
 	if err != nil {
 		return err
 	}
+	versions, err := loadVersions(r.conn, ids)
+	if err != nil {
+		return err
+	}
+	today := Today()
 	for i := range subs {
+		subs[i].Versions = versions[subs[i].ID]
+		if subs[i].Versions == nil {
+			subs[i].Versions = []SubscriptionVersion{}
+		}
+		subs[i].fillDerived(today)
 		if t, ok := tags[subs[i].ID]; ok {
 			subs[i].Tags = t
 		}

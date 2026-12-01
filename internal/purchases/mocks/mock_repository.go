@@ -13,6 +13,7 @@ import (
 	reflect "reflect"
 
 	purchases "github.com/Zapharaos/purch-backend/internal/purchases"
+	utils "github.com/Zapharaos/purch-backend/internal/utils"
 	uuid "github.com/google/uuid"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -86,6 +87,20 @@ func (mr *MockRepositoryMockRecorder) Breakdown(userID, filter, dim any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Breakdown", reflect.TypeOf((*MockRepository)(nil).Breakdown), userID, filter, dim)
 }
 
+// CancelSubscription mocks base method.
+func (m *MockRepository) CancelSubscription(userID, id uuid.UUID, date utils.Date, reason string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CancelSubscription", userID, id, date, reason)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CancelSubscription indicates an expected call of CancelSubscription.
+func (mr *MockRepositoryMockRecorder) CancelSubscription(userID, id, date, reason any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CancelSubscription", reflect.TypeOf((*MockRepository)(nil).CancelSubscription), userID, id, date, reason)
+}
+
 // ClearSharedReferenceLogo mocks base method.
 func (m *MockRepository) ClearSharedReferenceLogo(id uuid.UUID) (string, error) {
 	m.ctrl.T.Helper()
@@ -114,6 +129,21 @@ func (m *MockRepository) Concentration(userID uuid.UUID, filter purchases.ListFi
 func (mr *MockRepositoryMockRecorder) Concentration(userID, filter, dim, topN any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Concentration", reflect.TypeOf((*MockRepository)(nil).Concentration), userID, filter, dim, topN)
+}
+
+// ConvertSuggestion mocks base method.
+func (m *MockRepository) ConvertSuggestion(userID uuid.UUID, in purchases.ConvertSuggestionInput) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ConvertSuggestion", userID, in)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ConvertSuggestion indicates an expected call of ConvertSuggestion.
+func (mr *MockRepositoryMockRecorder) ConvertSuggestion(userID, in any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConvertSuggestion", reflect.TypeOf((*MockRepository)(nil).ConvertSuggestion), userID, in)
 }
 
 // Create mocks base method.
@@ -218,6 +248,21 @@ func (mr *MockRepositoryMockRecorder) CreateSubscription(userID, in any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSubscription", reflect.TypeOf((*MockRepository)(nil).CreateSubscription), userID, in)
 }
 
+// CreateSubscriptionVersion mocks base method.
+func (m *MockRepository) CreateSubscriptionVersion(userID, subID uuid.UUID, in purchases.SubscriptionVersionInput) (purchases.SubscriptionVersion, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateSubscriptionVersion", userID, subID, in)
+	ret0, _ := ret[0].(purchases.SubscriptionVersion)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateSubscriptionVersion indicates an expected call of CreateSubscriptionVersion.
+func (mr *MockRepositoryMockRecorder) CreateSubscriptionVersion(userID, subID, in any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSubscriptionVersion", reflect.TypeOf((*MockRepository)(nil).CreateSubscriptionVersion), userID, subID, in)
+}
+
 // Delete mocks base method.
 func (m *MockRepository) Delete(userID, id uuid.UUID) error {
 	m.ctrl.T.Helper()
@@ -319,6 +364,20 @@ func (mr *MockRepositoryMockRecorder) DeleteSubscription(userID, id any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSubscription", reflect.TypeOf((*MockRepository)(nil).DeleteSubscription), userID, id)
 }
 
+// DeleteSubscriptionVersion mocks base method.
+func (m *MockRepository) DeleteSubscriptionVersion(userID, subID, versionID uuid.UUID, apply bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteSubscriptionVersion", userID, subID, versionID, apply)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteSubscriptionVersion indicates an expected call of DeleteSubscriptionVersion.
+func (mr *MockRepositoryMockRecorder) DeleteSubscriptionVersion(userID, subID, versionID, apply any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSubscriptionVersion", reflect.TypeOf((*MockRepository)(nil).DeleteSubscriptionVersion), userID, subID, versionID, apply)
+}
+
 // GenerateDueSubscriptions mocks base method.
 func (m *MockRepository) GenerateDueSubscriptions() (int, error) {
 	m.ctrl.T.Helper()
@@ -332,6 +391,21 @@ func (m *MockRepository) GenerateDueSubscriptions() (int, error) {
 func (mr *MockRepositoryMockRecorder) GenerateDueSubscriptions() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GenerateDueSubscriptions", reflect.TypeOf((*MockRepository)(nil).GenerateDueSubscriptions))
+}
+
+// GenerateNextSubscription mocks base method.
+func (m *MockRepository) GenerateNextSubscription(userID, id uuid.UUID) (purchases.GenerateResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GenerateNextSubscription", userID, id)
+	ret0, _ := ret[0].(purchases.GenerateResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GenerateNextSubscription indicates an expected call of GenerateNextSubscription.
+func (mr *MockRepositoryMockRecorder) GenerateNextSubscription(userID, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GenerateNextSubscription", reflect.TypeOf((*MockRepository)(nil).GenerateNextSubscription), userID, id)
 }
 
 // GenerateSubscription mocks base method.
@@ -550,6 +624,21 @@ func (mr *MockRepositoryMockRecorder) ListSharedReferencesWithUsage(kind any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSharedReferencesWithUsage", reflect.TypeOf((*MockRepository)(nil).ListSharedReferencesWithUsage), kind)
 }
 
+// ListSubscriptionVersions mocks base method.
+func (m *MockRepository) ListSubscriptionVersions(userID, subID uuid.UUID) ([]purchases.SubscriptionVersion, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListSubscriptionVersions", userID, subID)
+	ret0, _ := ret[0].([]purchases.SubscriptionVersion)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListSubscriptionVersions indicates an expected call of ListSubscriptionVersions.
+func (mr *MockRepositoryMockRecorder) ListSubscriptionVersions(userID, subID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSubscriptionVersions", reflect.TypeOf((*MockRepository)(nil).ListSubscriptionVersions), userID, subID)
+}
+
 // ListSubscriptions mocks base method.
 func (m *MockRepository) ListSubscriptions(userID uuid.UUID) ([]purchases.Subscription, error) {
 	m.ctrl.T.Helper()
@@ -591,6 +680,35 @@ func (m *MockRepository) Patch(userID, id uuid.UUID, patch purchases.PurchasePat
 func (mr *MockRepositoryMockRecorder) Patch(userID, id, patch any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Patch", reflect.TypeOf((*MockRepository)(nil).Patch), userID, id, patch)
+}
+
+// PauseSubscription mocks base method.
+func (m *MockRepository) PauseSubscription(userID, id uuid.UUID, date utils.Date) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PauseSubscription", userID, id, date)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PauseSubscription indicates an expected call of PauseSubscription.
+func (mr *MockRepositoryMockRecorder) PauseSubscription(userID, id, date any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PauseSubscription", reflect.TypeOf((*MockRepository)(nil).PauseSubscription), userID, id, date)
+}
+
+// PreviewSubscriptionVersion mocks base method.
+func (m *MockRepository) PreviewSubscriptionVersion(userID, subID uuid.UUID, in purchases.SubscriptionVersionPreviewInput) (purchases.SubscriptionVersionPreview, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PreviewSubscriptionVersion", userID, subID, in)
+	ret0, _ := ret[0].(purchases.SubscriptionVersionPreview)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PreviewSubscriptionVersion indicates an expected call of PreviewSubscriptionVersion.
+func (mr *MockRepositoryMockRecorder) PreviewSubscriptionVersion(userID, subID, in any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewSubscriptionVersion", reflect.TypeOf((*MockRepository)(nil).PreviewSubscriptionVersion), userID, subID, in)
 }
 
 // ReprojectUser mocks base method.
@@ -635,6 +753,20 @@ func (m *MockRepository) ResolveSharedReference(kind, name string) (uuid.UUID, e
 func (mr *MockRepositoryMockRecorder) ResolveSharedReference(kind, name any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResolveSharedReference", reflect.TypeOf((*MockRepository)(nil).ResolveSharedReference), kind, name)
+}
+
+// ResumeSubscription mocks base method.
+func (m *MockRepository) ResumeSubscription(userID, id uuid.UUID, date utils.Date) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResumeSubscription", userID, id, date)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ResumeSubscription indicates an expected call of ResumeSubscription.
+func (mr *MockRepositoryMockRecorder) ResumeSubscription(userID, id, date any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResumeSubscription", reflect.TypeOf((*MockRepository)(nil).ResumeSubscription), userID, id, date)
 }
 
 // SetAttachmentText mocks base method.
@@ -724,6 +856,51 @@ func (mr *MockRepositoryMockRecorder) SubscriptionCommitment(userID any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionCommitment", reflect.TypeOf((*MockRepository)(nil).SubscriptionCommitment), userID)
 }
 
+// SubscriptionOverview mocks base method.
+func (m *MockRepository) SubscriptionOverview(userID uuid.UUID) (purchases.SubscriptionOverview, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SubscriptionOverview", userID)
+	ret0, _ := ret[0].(purchases.SubscriptionOverview)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SubscriptionOverview indicates an expected call of SubscriptionOverview.
+func (mr *MockRepositoryMockRecorder) SubscriptionOverview(userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionOverview", reflect.TypeOf((*MockRepository)(nil).SubscriptionOverview), userID)
+}
+
+// SubscriptionStats mocks base method.
+func (m *MockRepository) SubscriptionStats(userID, id uuid.UUID) (purchases.SubscriptionStats, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SubscriptionStats", userID, id)
+	ret0, _ := ret[0].(purchases.SubscriptionStats)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SubscriptionStats indicates an expected call of SubscriptionStats.
+func (mr *MockRepositoryMockRecorder) SubscriptionStats(userID, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionStats", reflect.TypeOf((*MockRepository)(nil).SubscriptionStats), userID, id)
+}
+
+// SubscriptionSuggestions mocks base method.
+func (m *MockRepository) SubscriptionSuggestions(userID uuid.UUID) ([]purchases.SubscriptionSuggestion, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SubscriptionSuggestions", userID)
+	ret0, _ := ret[0].([]purchases.SubscriptionSuggestion)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SubscriptionSuggestions indicates an expected call of SubscriptionSuggestions.
+func (mr *MockRepositoryMockRecorder) SubscriptionSuggestions(userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionSuggestions", reflect.TypeOf((*MockRepository)(nil).SubscriptionSuggestions), userID)
+}
+
 // UpdateReference mocks base method.
 func (m *MockRepository) UpdateReference(userID uuid.UUID, ref purchases.Reference) error {
 	m.ctrl.T.Helper()
@@ -764,4 +941,19 @@ func (m *MockRepository) UpdateSubscription(userID, id uuid.UUID, in purchases.S
 func (mr *MockRepositoryMockRecorder) UpdateSubscription(userID, id, in any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateSubscription", reflect.TypeOf((*MockRepository)(nil).UpdateSubscription), userID, id, in)
+}
+
+// UpdateSubscriptionVersion mocks base method.
+func (m *MockRepository) UpdateSubscriptionVersion(userID, subID, versionID uuid.UUID, in purchases.SubscriptionVersionInput) (purchases.SubscriptionVersion, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateSubscriptionVersion", userID, subID, versionID, in)
+	ret0, _ := ret[0].(purchases.SubscriptionVersion)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateSubscriptionVersion indicates an expected call of UpdateSubscriptionVersion.
+func (mr *MockRepositoryMockRecorder) UpdateSubscriptionVersion(userID, subID, versionID, in any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateSubscriptionVersion", reflect.TypeOf((*MockRepository)(nil).UpdateSubscriptionVersion), userID, subID, versionID, in)
 }

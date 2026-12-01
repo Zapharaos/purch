@@ -34,12 +34,14 @@ const (
 
 var attachmentFields = []string{
 	"id", "purchase_id", "user_id", "type", "file_name", "storage_key",
-	"mime_type", "size_bytes", "created_at",
+	"mime_type", "size_bytes", "created_at", "item_id",
 }
 
 var itemFields = []string{
 	"id", "purchase_id", "user_id", "label", "quantity",
 	"unit_price_cents", "retail_unit_price_cents", "position", "created_at",
+	"brand_id", "status", "cashback_cents", "cashback_status", "delivery_date",
+	"return_deadline", "warranty_until", "expected_refund_at", "link", "note",
 }
 
 var adjustmentFields = []string{
@@ -64,7 +66,7 @@ var purchaseFields = []string{
 	"price_cents", "retail_price_cents", "cashback_cents", "refunded_cents", "resale_proceeds_cents",
 	"status", "cashback_status", "purchased_at", "expected_refund_at", "refunded_at",
 	"return_deadline", "warranty_until",
-	"order_number", "link", "note", "subscription_id", "updated_at", "created_at",
+	"order_number", "link", "note", "subscription_id", "subscription_occurrence", "subscription_locked", "updated_at", "created_at",
 }
 
 var refFields = []string{"id", "user_id", "kind", "name", "color", "updated_at", "created_at"}
@@ -139,7 +141,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 			input.Currency, input.PriceCents, input.RetailPriceCents, input.CashbackCents, input.RefundedCents, int64(0),
 			input.Status, input.CashbackStatus, input.PurchasedAt, input.ExpectedRefundAt, input.RefundedAt,
 			input.ReturnDeadline, input.WarrantyUntil,
-			input.OrderNumber, input.Link, input.Note, input.SubscriptionID, now, now).
+			input.OrderNumber, input.Link, input.Note, input.SubscriptionID, input.SubscriptionOccurrence, false, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
 	}
@@ -439,6 +441,12 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	if patch.WarrantyUntil.Present {
 		ub = ub.Set("warranty_until", patch.WarrantyUntil.Value)
 	}
+	if patch.ReturnDeadline.Present {
+		ub = ub.Set("return_deadline", patch.ReturnDeadline.Value)
+	}
+	if patch.WarrantyUntil.Present {
+		ub = ub.Set("warranty_until", patch.WarrantyUntil.Value)
+	}
 	if patch.OrderNumber.Present {
 		ub = ub.Set("order_number", patch.OrderNumber.Value)
 	}
@@ -457,6 +465,12 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	// Always bump updated_at; this also guarantees the UPDATE has a SET clause
 	// even when only links change, so RowsAffected reflects existence.
 	ub = ub.Set("updated_at", utils.GetNowTZ())
+
+	// A manual edit of a subscription-generated purchase's amounts locks it so a
+	// later price/version change never overwrites the user's figures.
+	if patch.Items.Present {
+		ub = ub.Set("subscription_locked", sq.Expr("subscription_locked OR subscription_id IS NOT NULL"))
+	}
 
 	result, err := ub.Exec()
 	if err != nil {
@@ -1385,14 +1399,16 @@ func scanKind(tx *sql.Tx, id uuid.UUID) (string, error) {
 func (r *PostgresRepository) CreateAttachment(att Attachment) error {
 	result, err := r.conn.Exec(
 		`INSERT INTO `+attachmentTable+`
-		 (id, purchase_id, user_id, type, file_name, storage_key, mime_type, size_bytes)
-		 SELECT $1, $2, $3, $4, $5, $6, $7, $8
+		 (id, purchase_id, user_id, type, file_name, storage_key, mime_type, size_bytes, item_id)
+		 SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9::uuid
 		 WHERE EXISTS (
 		     SELECT 1 FROM `+table+`
 		     WHERE id = $2 AND user_id = $3 AND deleted_at IS NULL
-		 )`,
+		 ) AND ($9::uuid IS NULL OR EXISTS (
+		     SELECT 1 FROM `+itemTable+` WHERE id = $9::uuid AND purchase_id = $2
+		 ))`,
 		att.ID, att.PurchaseID, att.UserID, att.Type, att.FileName,
-		att.StorageKey, att.MimeType, att.SizeBytes,
+		att.StorageKey, att.MimeType, att.SizeBytes, att.ItemID,
 	)
 	if err != nil {
 		return err
@@ -2122,13 +2138,11 @@ func setSharedLinks(tx *sql.Tx, linkTable, parentCol string, parentID uuid.UUID,
 	return nil
 }
 
-// setItems replaces the items of a purchase (updating in place the ones whose id
-// is known) and returns their ids in the same order as the input, so adjustments
-// can resolve their ItemIndex to an id.
+// setItems syncs the items of a purchase with the payload and returns their ids
+// in input order, so adjustments can resolve their ItemIndex to an id. An input
+// carrying the id of one of the purchase's items updates it in place (keeping its
+// pictures and refunds); other inputs are inserted; items left out are deleted.
 func setItems(tx *sql.Tx, purchaseID, userID uuid.UUID, items []PurchaseItemInput) ([]uuid.UUID, error) {
-	// Existing items of the purchase: an input carrying one of these ids is updated
-	// in place so that rows referencing it (notebook entries, item-scoped refunds and
-	// resales) survive the edit. Unknown or repeated ids are treated as new items.
 	existing := map[uuid.UUID]bool{}
 	rows, err := tx.Query(`SELECT id FROM `+itemTable+` WHERE purchase_id=$1`, purchaseID)
 	if err != nil {
@@ -2140,7 +2154,7 @@ func setItems(tx *sql.Tx, purchaseID, userID uuid.UUID, items []PurchaseItemInpu
 			rows.Close()
 			return nil, err
 		}
-		existing[id] = false
+		existing[id] = true
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -2148,43 +2162,49 @@ func setItems(tx *sql.Tx, purchaseID, userID uuid.UUID, items []PurchaseItemInpu
 	}
 
 	ids := make([]uuid.UUID, len(items))
+	kept := map[uuid.UUID]bool{}
 	for i, it := range items {
-		if it.ID != nil {
-			if used, ok := existing[*it.ID]; ok && !used {
-				existing[*it.ID] = true
-				ids[i] = *it.ID
-				if _, err := tx.Exec(
-					`UPDATE `+itemTable+` SET label=$2, quantity=$3, unit_price_cents=$4, retail_unit_price_cents=$5, position=$6
-					 WHERE id=$1`,
-					*it.ID, it.Label, it.Quantity, it.UnitPriceCents, it.RetailUnitPriceCents, i,
-				); err != nil {
-					return nil, err
-				}
-				continue
+		if it.ID != nil && existing[*it.ID] && !kept[*it.ID] {
+			ids[i] = *it.ID
+		} else {
+			ids[i] = uuid.New()
+		}
+		kept[ids[i]] = true
+	}
+	for id := range existing {
+		if !kept[id] {
+			if _, err := tx.Exec(`DELETE FROM `+itemTable+` WHERE id=$1`, id); err != nil {
+				return nil, err
 			}
 		}
-		id := uuid.New()
-		ids[i] = id
+	}
+
+	for i, it := range items {
+		args := []any{
+			ids[i], purchaseID, userID, it.Label, it.Quantity, it.UnitPriceCents, it.RetailUnitPriceCents, i,
+			it.BrandID, it.Status, it.CashbackCents, it.CashbackStatus, it.DeliveryDate,
+			it.ReturnDeadline, it.WarrantyUntil, it.ExpectedRefundAt, it.Link, it.Note,
+		}
 		if _, err := tx.Exec(
 			`INSERT INTO `+itemTable+`
-			 (id, purchase_id, user_id, label, quantity, unit_price_cents, retail_unit_price_cents, position)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			id, purchaseID, userID, it.Label, it.Quantity, it.UnitPriceCents, it.RetailUnitPriceCents, i,
+			 (id, purchase_id, user_id, label, quantity, unit_price_cents, retail_unit_price_cents, position,
+			  brand_id, status, cashback_cents, cashback_status, delivery_date,
+			  return_deadline, warranty_until, expected_refund_at, link, note)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+			 ON CONFLICT (id) DO UPDATE SET
+			  label=EXCLUDED.label, quantity=EXCLUDED.quantity,
+			  unit_price_cents=EXCLUDED.unit_price_cents, retail_unit_price_cents=EXCLUDED.retail_unit_price_cents,
+			  position=EXCLUDED.position, brand_id=EXCLUDED.brand_id, status=EXCLUDED.status,
+			  cashback_cents=EXCLUDED.cashback_cents, cashback_status=EXCLUDED.cashback_status,
+			  delivery_date=EXCLUDED.delivery_date, return_deadline=EXCLUDED.return_deadline,
+			  warranty_until=EXCLUDED.warranty_until, expected_refund_at=EXCLUDED.expected_refund_at,
+			  link=EXCLUDED.link, note=EXCLUDED.note`,
+			args...,
 		); err != nil {
 			return nil, err
 		}
 	}
 
-	// Drop the items no longer in the payload (cascades to their adjustments and
-	// notebook entries; refunds/resales fall back to the whole purchase).
-	for id, kept := range existing {
-		if kept {
-			continue
-		}
-		if _, err := tx.Exec(`DELETE FROM `+itemTable+` WHERE id=$1`, id); err != nil {
-			return nil, err
-		}
-	}
 	return ids, nil
 }
 

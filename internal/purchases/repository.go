@@ -5,6 +5,7 @@ package purchases
 import (
 	"sync"
 
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/google/uuid"
 )
 
@@ -147,6 +148,24 @@ type Repository interface {
 	// SubscriptionCommitment projects the user's active subscriptions into a
 	// monthly recurring commitment, split by currency.
 	SubscriptionCommitment(userID uuid.UUID) (SubscriptionCommitment, error)
+	// GenerateNextSubscription generates the next occurrence now (even if in the
+	// future). ErrSubscriptionInactive when the subscription is not active.
+	GenerateNextSubscription(userID, id uuid.UUID) (GenerateResult, error)
+	// Subscription versions (price/plan history). Create/Update/Delete recompute
+	// the unlocked generated purchases when apply is set.
+	ListSubscriptionVersions(userID, subID uuid.UUID) ([]SubscriptionVersion, error)
+	CreateSubscriptionVersion(userID, subID uuid.UUID, in SubscriptionVersionInput) (SubscriptionVersion, error)
+	UpdateSubscriptionVersion(userID, subID, versionID uuid.UUID, in SubscriptionVersionInput) (SubscriptionVersion, error)
+	DeleteSubscriptionVersion(userID, subID, versionID uuid.UUID, apply bool) error
+	PreviewSubscriptionVersion(userID, subID uuid.UUID, in SubscriptionVersionPreviewInput) (SubscriptionVersionPreview, error)
+	// Lifecycle (zero date = today).
+	PauseSubscription(userID, id uuid.UUID, date utils.Date) error
+	ResumeSubscription(userID, id uuid.UUID, date utils.Date) error
+	CancelSubscription(userID, id uuid.UUID, date utils.Date, reason string) error
+	SubscriptionStats(userID, id uuid.UUID) (SubscriptionStats, error)
+	SubscriptionOverview(userID uuid.UUID) (SubscriptionOverview, error)
+	SubscriptionSuggestions(userID uuid.UUID) ([]SubscriptionSuggestion, error)
+	ConvertSuggestion(userID uuid.UUID, in ConvertSuggestionInput) (uuid.UUID, error)
 
 	// --- FX (multi-currency base projection) ---
 

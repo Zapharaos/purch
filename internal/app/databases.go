@@ -10,8 +10,9 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/documents"
-	"github.com/Zapharaos/purch-backend/internal/fx"
 	"github.com/Zapharaos/purch-backend/internal/household"
+	"github.com/Zapharaos/purch-backend/internal/payments"
+	"github.com/Zapharaos/purch-backend/internal/fx"
 	"github.com/Zapharaos/purch-backend/internal/notebooks"
 	"github.com/Zapharaos/purch-backend/internal/notifications"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
@@ -105,6 +106,8 @@ func initPostgresRepositories() {
 
 	// Notebooks (per-project mini ledgers of purchases)
 	notebooks.ReplaceGlobals(notebooks.NewPostgresRepository(db))
+	// Payment details (banks/cards, instalments, reimbursements owed by people)
+	payments.ReplaceGlobals(payments.NewPostgresRepository(db))
 }
 
 func createSuperUser() {
