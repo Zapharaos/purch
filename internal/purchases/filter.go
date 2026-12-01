@@ -62,6 +62,9 @@ type ListFilter struct {
 	WarrantyUntilFrom  *utils.Date
 	WarrantyUntilTo    *utils.Date
 	Search             string
+	// ExcludeSubscriptions drops purchases generated from a subscription (no
+	// delivery workflow: they never belong to the "awaiting delivery" list).
+	ExcludeSubscriptions bool
 
 	Limit   uint64
 	Offset  uint64
@@ -128,6 +131,9 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	}
 	if f.MaxPrice != nil {
 		conds = append(conds, sq.LtOrEq{"price_cents": *f.MaxPrice})
+	}
+	if f.ExcludeSubscriptions {
+		conds = append(conds, sq.Eq{"subscription_id": nil})
 	}
 	if f.Refunded != nil {
 		if *f.Refunded {

@@ -121,10 +121,29 @@ type PaymentInput struct {
 	Note         string     `json:"note"`
 }
 
-// PaymentPatch toggles the paid flag or moves the due date of a payment.
+// PaymentPatch edits one payment (or one instalment of a plan) individually:
+// paid flag, due date and/or amount. Omitted fields are left unchanged.
+//
+// Totals: instalments are independent rows, so editing one amount changes the
+// sum of the plan (e.g. to include fees) without touching the other
+// instalments nor the purchase price. The payments total is always the sum of
+// the rows; its difference with the purchase price is shown as uncovered /
+// over-covered by the UI.
 type PaymentPatch struct {
-	Paid    *bool       `json:"paid"`
-	DueDate *utils.Date `json:"dueDate" swaggertype:"string" format:"date"`
+	Paid        *bool       `json:"paid"`
+	DueDate     *utils.Date `json:"dueDate" swaggertype:"string" format:"date"`
+	AmountCents *int64      `json:"amountCents"`
+}
+
+// MaxAmountCents bounds a single payment amount (sanity check).
+const MaxAmountCents = int64(1_000_000_000_00)
+
+// Validate checks the patch values.
+func (p PaymentPatch) Validate() error {
+	if p.AmountCents != nil && (*p.AmountCents <= 0 || *p.AmountCents > MaxAmountCents) {
+		return ErrAmountInvalid
+	}
+	return nil
 }
 
 // BuildPayments validates the input and expands it into payment rows.

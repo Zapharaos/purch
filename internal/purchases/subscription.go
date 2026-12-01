@@ -307,6 +307,11 @@ func (s Subscription) toPurchaseInput(o Occurrence) PurchaseInput {
 
 		SubscriptionOccurrence: occ,
 	}
+	// A subscription charge has no delivery workflow: once its date is reached it
+	// is simply paid; only charges generated ahead of time stay "ordered".
+	if dateNotAfter(occ, Today()) {
+		in.Status = StatusPaid
+	}
 	in.Normalize()
 	return in
 }

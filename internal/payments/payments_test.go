@@ -34,3 +34,13 @@ func TestBuildPaymentsInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestPaymentPatchValidate(t *testing.T) {
+	neg, ok := int64(-1), int64(1)
+	if (PaymentPatch{AmountCents: &neg}).Validate() != ErrAmountInvalid {
+		t.Fatal("negative amount accepted")
+	}
+	if (PaymentPatch{AmountCents: &ok}).Validate() != nil || (PaymentPatch{}).Validate() != nil {
+		t.Fatal("valid patch rejected")
+	}
+}
