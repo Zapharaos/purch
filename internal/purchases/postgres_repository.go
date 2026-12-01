@@ -441,12 +441,6 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	if patch.WarrantyUntil.Present {
 		ub = ub.Set("warranty_until", patch.WarrantyUntil.Value)
 	}
-	if patch.ReturnDeadline.Present {
-		ub = ub.Set("return_deadline", patch.ReturnDeadline.Value)
-	}
-	if patch.WarrantyUntil.Present {
-		ub = ub.Set("warranty_until", patch.WarrantyUntil.Value)
-	}
 	if patch.OrderNumber.Present {
 		ub = ub.Set("order_number", patch.OrderNumber.Value)
 	}

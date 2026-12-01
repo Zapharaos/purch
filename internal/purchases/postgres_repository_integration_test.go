@@ -114,3 +114,32 @@ func TestPatchItemsKeepsAdjustments(t *testing.T) {
 		t.Fatalf("after clear: price=%d adjustments=%d", p.PriceCents, len(p.Adjustments))
 	}
 }
+
+// Setting the warranty or return deadline must not assign the column twice in
+// the UPDATE (Postgres rejects that, which surfaced as a 500 on PATCH).
+func TestPatchWarrantyAndReturnDeadline(t *testing.T) {
+	db, repo := setupDB(t)
+	user := newTestUser(t, db)
+	id, err := repo.Create(user, PurchaseInput{
+		Label: "TV", Currency: "EUR", Status: StatusPaid, CashbackStatus: CashbackNone,
+		PurchasedAt: utils.NewDate(2026, 10, 2),
+		Items:       []PurchaseItemInput{{Label: "TV", Quantity: 1, UnitPriceCents: 50000}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	warranty, deadline := utils.NewDate(2028, 10, 2), utils.NewDate(2026, 11, 1)
+	if err := repo.Patch(user, id, PurchasePatch{
+		WarrantyUntil:  utils.Optional[utils.Date]{Present: true, Value: warranty},
+		ReturnDeadline: utils.Optional[utils.Date]{Present: true, Value: deadline},
+	}); err != nil {
+		t.Fatalf("patch: %v", err)
+	}
+	p, _, err := repo.Get(user, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.WarrantyUntil.Format("2006-01-02") != "2028-10-02" || p.ReturnDeadline.Format("2006-01-02") != "2026-11-01" {
+		t.Fatalf("got warranty=%v deadline=%v", p.WarrantyUntil, p.ReturnDeadline)
+	}
+}
