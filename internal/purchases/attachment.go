@@ -12,6 +12,7 @@ const (
 	AttachmentInvoice       = "invoice"
 	AttachmentPaymentProof  = "payment_proof"
 	AttachmentCashbackProof = "cashback_proof"
+	AttachmentImage         = "image"
 	AttachmentOther         = "other"
 )
 
@@ -19,6 +20,7 @@ var validAttachmentTypes = map[string]struct{}{
 	AttachmentInvoice:       {},
 	AttachmentPaymentProof:  {},
 	AttachmentCashbackProof: {},
+	AttachmentImage:         {},
 	AttachmentOther:         {},
 }
 
@@ -42,4 +44,6 @@ type Attachment struct {
 	MimeType   string    `json:"mimeType" db:"mime_type"`
 	SizeBytes  int64     `json:"sizeBytes" db:"size_bytes"`
 	CreatedAt  time.Time `json:"createdAt" db:"created_at"`
+	// ItemID ties the file to one article of the purchase (e.g. its picture).
+	ItemID *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
 }

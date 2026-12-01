@@ -31,12 +31,14 @@ const (
 
 var attachmentFields = []string{
 	"id", "purchase_id", "user_id", "type", "file_name", "storage_key",
-	"mime_type", "size_bytes", "created_at",
+	"mime_type", "size_bytes", "created_at", "item_id",
 }
 
 var itemFields = []string{
 	"id", "purchase_id", "user_id", "label", "quantity",
 	"unit_price_cents", "retail_unit_price_cents", "position", "created_at",
+	"brand_id", "status", "cashback_cents", "cashback_status", "delivery_date",
+	"return_deadline", "warranty_until", "expected_refund_at", "link", "note",
 }
 
 var adjustmentFields = []string{
@@ -1394,14 +1396,16 @@ func scanKind(tx *sql.Tx, id uuid.UUID) (string, error) {
 func (r *PostgresRepository) CreateAttachment(att Attachment) error {
 	result, err := r.conn.Exec(
 		`INSERT INTO `+attachmentTable+`
-		 (id, purchase_id, user_id, type, file_name, storage_key, mime_type, size_bytes)
-		 SELECT $1, $2, $3, $4, $5, $6, $7, $8
+		 (id, purchase_id, user_id, type, file_name, storage_key, mime_type, size_bytes, item_id)
+		 SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9::uuid
 		 WHERE EXISTS (
 		     SELECT 1 FROM `+table+`
 		     WHERE id = $2 AND user_id = $3 AND deleted_at IS NULL
-		 )`,
+		 ) AND ($9::uuid IS NULL OR EXISTS (
+		     SELECT 1 FROM `+itemTable+` WHERE id = $9::uuid AND purchase_id = $2
+		 ))`,
 		att.ID, att.PurchaseID, att.UserID, att.Type, att.FileName,
-		att.StorageKey, att.MimeType, att.SizeBytes,
+		att.StorageKey, att.MimeType, att.SizeBytes, att.ItemID,
 	)
 	if err != nil {
 		return err
@@ -2090,21 +2094,68 @@ func setSharedLinks(tx *sql.Tx, linkTable, parentCol string, parentID uuid.UUID,
 	return nil
 }
 
-// setItems replaces all items of a purchase and returns the generated ids in the
-// same order as the input, so adjustments can resolve their ItemIndex to an id.
+// setItems syncs the items of a purchase with the payload and returns their ids
+// in input order, so adjustments can resolve their ItemIndex to an id. An input
+// carrying the id of one of the purchase's items updates it in place (keeping its
+// pictures and refunds); other inputs are inserted; items left out are deleted.
 func setItems(tx *sql.Tx, purchaseID, userID uuid.UUID, items []PurchaseItemInput) ([]uuid.UUID, error) {
-	if _, err := tx.Exec(`DELETE FROM `+itemTable+` WHERE purchase_id=$1`, purchaseID); err != nil {
+	existing := map[uuid.UUID]bool{}
+	rows, err := tx.Query(`SELECT id FROM `+itemTable+` WHERE purchase_id=$1`, purchaseID)
+	if err != nil {
 		return nil, err
 	}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		existing[id] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
 	ids := make([]uuid.UUID, len(items))
+	kept := map[uuid.UUID]bool{}
 	for i, it := range items {
-		id := uuid.New()
-		ids[i] = id
+		if it.ID != nil && existing[*it.ID] && !kept[*it.ID] {
+			ids[i] = *it.ID
+		} else {
+			ids[i] = uuid.New()
+		}
+		kept[ids[i]] = true
+	}
+	for id := range existing {
+		if !kept[id] {
+			if _, err := tx.Exec(`DELETE FROM `+itemTable+` WHERE id=$1`, id); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	for i, it := range items {
+		args := []any{
+			ids[i], purchaseID, userID, it.Label, it.Quantity, it.UnitPriceCents, it.RetailUnitPriceCents, i,
+			it.BrandID, it.Status, it.CashbackCents, it.CashbackStatus, it.DeliveryDate,
+			it.ReturnDeadline, it.WarrantyUntil, it.ExpectedRefundAt, it.Link, it.Note,
+		}
 		if _, err := tx.Exec(
 			`INSERT INTO `+itemTable+`
-			 (id, purchase_id, user_id, label, quantity, unit_price_cents, retail_unit_price_cents, position)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			id, purchaseID, userID, it.Label, it.Quantity, it.UnitPriceCents, it.RetailUnitPriceCents, i,
+			 (id, purchase_id, user_id, label, quantity, unit_price_cents, retail_unit_price_cents, position,
+			  brand_id, status, cashback_cents, cashback_status, delivery_date,
+			  return_deadline, warranty_until, expected_refund_at, link, note)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+			 ON CONFLICT (id) DO UPDATE SET
+			  label=EXCLUDED.label, quantity=EXCLUDED.quantity,
+			  unit_price_cents=EXCLUDED.unit_price_cents, retail_unit_price_cents=EXCLUDED.retail_unit_price_cents,
+			  position=EXCLUDED.position, brand_id=EXCLUDED.brand_id, status=EXCLUDED.status,
+			  cashback_cents=EXCLUDED.cashback_cents, cashback_status=EXCLUDED.cashback_status,
+			  delivery_date=EXCLUDED.delivery_date, return_deadline=EXCLUDED.return_deadline,
+			  warranty_until=EXCLUDED.warranty_until, expected_refund_at=EXCLUDED.expected_refund_at,
+			  link=EXCLUDED.link, note=EXCLUDED.note`,
+			args...,
 		); err != nil {
 			return nil, err
 		}
