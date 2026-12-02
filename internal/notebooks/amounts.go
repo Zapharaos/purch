@@ -510,6 +510,10 @@ func BuildDetail(nb Notebook, sections []Section, entries []Entry,
 			continue
 		}
 
+		if excludedFromTotals(e, ed) {
+			// Refunded / returned / cancelled: listed, but costs nothing any more.
+			continue
+		}
 		total.add(ed.Amounts, ed.BaseAmounts)
 		if inUse(e) {
 			current.add(ed.Amounts, ed.BaseAmounts)
@@ -542,6 +546,20 @@ func BuildDetail(nb Notebook, sections []Section, entries []Entry,
 	}
 	d.BudgetSpentCents, d.BudgetRemainingCents = budget(nb, d.Totals)
 	return d
+}
+
+// excludedFromTotals reports whether an entry is left out of every total: the
+// entry was returned or refunded, or its purchase was refunded or cancelled.
+func excludedFromTotals(e Entry, ed EntryDetail) bool {
+	switch e.Status {
+	case StatusRefunded, StatusReturned:
+		return true
+	}
+	switch ed.PurchaseStatus {
+	case purchases.StatusRefunded, purchases.StatusCancelled:
+		return true
+	}
+	return false
 }
 
 // inUse reports whether an entry belongs to the current build.
@@ -652,6 +670,9 @@ func subscriptionEntry(e Entry, sub purchases.Subscription, byPurchase map[uuid.
 
 	b := newTotalsBuilder()
 	for _, p := range occ {
+		if p.Status == purchases.StatusRefunded || p.Status == purchases.StatusCancelled {
+			continue
+		}
 		a, _ := EntryAmounts(p, nil)
 		b.add(a, BaseEntryAmounts(p, a, base[p.ID]))
 		ed.PurchasedAt = p.PurchasedAt

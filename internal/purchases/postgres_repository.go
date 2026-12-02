@@ -588,7 +588,7 @@ func baseScanTargets(bc *baseContribution) []interface{} {
 
 // Stats returns aggregated financial totals over the filtered set.
 func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, error) {
-	conds := filter.conditions(userID)
+	conds := filter.aggregateConditions(userID)
 	cols := append([]string{
 		"currency",
 		"count(*)",
@@ -673,7 +673,7 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 		return Breakdown{}, ErrBreakdownDimensionInvalid
 	}
 
-	conds := filter.conditions(userID)
+	conds := filter.aggregateConditions(userID)
 	cols := append([]string{
 		keyExpr + " AS bkey",
 		"currency",
@@ -792,7 +792,7 @@ func amountTierCase() string {
 // distribution profile of purchase amounts (per currency). Returned as a Breakdown
 // with Dimension "amountRange"; bucket keys are the tier labels, in ascending order.
 func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter) (Breakdown, error) {
-	conds := filter.conditions(userID)
+	conds := filter.aggregateConditions(userID)
 	cols := append([]string{
 		amountTierCase() + " AS tier",
 		"currency",
