@@ -179,7 +179,7 @@
             <h2 class="text-base font-semibold m-0 border-b border-surface-200 dark:border-surface-800 pb-2">{{ 'wishlists.sections.other' | translate }}</h2>
           }
 
-          <div class="flex flex-col gap-2">
+          <div class="flex flex-col gap-3">
             @for (it of g.items; track it.id; let i = $index, first = $first, last = $last) {
               <app-wishlist-item-card
                 [item]="it"
@@ -208,7 +208,7 @@
                   </ul>
                 }
 
-                <div class="flex items-center gap-1">
+                <div cardActions class="flex items-center">
                   @if (it.purchaseId) {
                     <a [routerLink]="['/app/purchases', it.purchaseId]" class="text-xs text-primary-500 hover:underline inline-flex items-center gap-1">
                       <i class="pi pi-shopping-bag text-xs"></i> {{ 'wishlists.purchase.view' | translate }}

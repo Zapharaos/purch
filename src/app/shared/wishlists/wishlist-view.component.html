@@ -57,7 +57,7 @@
   }
 
   @for (g of groups(); track g.section?.id ?? '_none') {
-    <section class="flex flex-col gap-3">
+    <section class="flex flex-col gap-4">
       @if (g.section; as s) {
         <div class="flex items-center gap-3">
           @if (s.hasImage) {
@@ -75,9 +75,10 @@
       } @else if (w.sections.length) {
         <h2 class="text-lg font-semibold m-0">{{ 'wishlists.sections.other' | translate }}</h2>
       }
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col gap-3">
         @for (it of g.items; track it.id) {
           <app-wishlist-item-card [item]="it" [source]="source()">
+            <ng-container ngProjectAs="[cardActions]">
             @if (!it.purchasedAt) {
               @if (isMine(it)) {
                 <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-times"
@@ -87,9 +88,10 @@
                   [label]="(it.groupGift ? 'publicWishlist.contribute' : 'publicWishlist.reserve') | translate"
                   [disabled]="mode() === 'preview'" (onClick)="reserve.emit(it)" />
               } @else if (it.full) {
-                <span class="text-xs text-surface-500 inline-flex items-center gap-1"><i class="pi pi-check text-xs"></i> {{ 'publicWishlist.taken' | translate }}</span>
+                <span class="text-sm text-surface-500 inline-flex items-center gap-1.5 px-2"><i class="pi pi-check text-xs"></i> {{ 'publicWishlist.taken' | translate }}</span>
               }
             }
+            </ng-container>
           </app-wishlist-item-card>
         }
       </div>

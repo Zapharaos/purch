@@ -1,76 +1,85 @@
 @let it = item();
 <article
-  class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 p-3 sm:p-4 flex gap-3 sm:gap-4 transition-opacity"
+  class="rounded-2xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 transition-opacity hover:border-surface-300 dark:hover:border-surface-700"
   [class.opacity-60]="unavailable()">
-  <div class="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-lg overflow-hidden bg-surface-100 dark:bg-surface-800 flex items-center justify-center">
-    @if (it.hasImage) {
-      <app-wishlist-image [source]="source()" kind="item" [refId]="it.id" [alt]="it.label ?? ''" />
-    } @else {
-      <i class="pi pi-gift text-xl text-surface-400"></i>
-    }
+  <div class="flex gap-4 sm:gap-5 min-w-0 flex-1">
+    <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl overflow-hidden bg-surface-100 dark:bg-surface-800 flex items-center justify-center">
+      @if (it.hasImage) {
+        <app-wishlist-image [source]="source()" kind="item" [refId]="it.id" [alt]="it.label ?? ''" />
+      } @else {
+        <i class="pi pi-gift text-2xl text-surface-400"></i>
+      }
+    </div>
+
+    <div class="min-w-0 flex-1 flex flex-col gap-2.5">
+      <div class="flex items-start gap-3">
+        <h3 class="m-0 text-base font-semibold leading-snug flex items-start gap-1.5 min-w-0 flex-1">
+          @if (it.priority === 2) {
+            <i class="pi pi-star-fill text-xs text-amber-500 mt-1.5" [title]="'wishlists.priority.2' | translate"></i>
+          }
+          <span class="line-clamp-2" [class.line-through]="it.purchasedAt">{{ it.label }}</span>
+        </h3>
+        <ng-content select="[cardMenu]" />
+      </div>
+
+      @if (it.priceCents != null || quantity() > 1) {
+        <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          @if (it.priceCents != null) {
+            <span class="text-lg font-semibold text-primary-600 dark:text-primary-400 leading-none">{{ it.priceCents | money: it.currency }}</span>
+          }
+          @if (quantity() > 1) {
+            <span class="text-xs text-surface-500">
+              × {{ quantity() }}
+              @if (it.priceCents != null) {
+                · {{ 'wishlists.quantity.total' | translate: { total: (it.priceCents * quantity() | money: it.currency) } }}
+              }
+            </span>
+          }
+        </div>
+      }
+
+      @if (it.note) {
+        <p class="m-0 text-sm text-surface-500 whitespace-pre-line line-clamp-3">{{ it.note }}</p>
+      }
+
+      @if (it.link || it.tags?.length || (!it.purchasedAt && !hideAvailability() && quantity() > 1) || it.purchasedAt) {
+        <div class="flex flex-wrap items-center gap-2">
+          @if (it.link) {
+            <a
+              [href]="it.link"
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              class="inline-flex items-center gap-1.5 rounded-full border border-surface-200 dark:border-surface-700 px-2.5 py-1 text-xs text-surface-600 dark:text-surface-300 hover:border-primary-400 hover:text-primary-500 no-underline max-w-full">
+              @if (faviconUrl() && !faviconFailed()) {
+                <img [src]="faviconUrl()" alt="" class="w-3.5 h-3.5 object-contain shrink-0" loading="lazy" (error)="faviconFailed.set(true)" />
+              } @else {
+                <i class="pi pi-shopping-cart text-[0.65rem]"></i>
+              }
+              <span class="truncate">{{ 'wishlists.link.viewOn' | translate: { site: it.linkSite || it.linkDomain } }}</span>
+              <i class="pi pi-arrow-up-right text-[0.55rem]"></i>
+            </a>
+          }
+          @for (t of it.tags ?? []; track t) {
+            <span class="text-xs px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300">#{{ t }}</span>
+          }
+          @if (it.purchasedAt) {
+            <span class="text-xs text-surface-500 inline-flex items-center gap-1"><i class="pi pi-check-circle text-xs"></i> {{ 'publicWishlist.alreadyOwned' | translate }}</span>
+          } @else if (!hideAvailability() && quantity() > 1) {
+            <span class="text-xs text-surface-500 inline-flex items-center gap-2">
+              <span class="w-16 h-1.5 rounded-full bg-surface-200 dark:bg-surface-800 overflow-hidden inline-block">
+                <span class="block h-full rounded-full bg-primary-500" [style.width.%]="percent()"></span>
+              </span>
+              {{ 'wishlists.quantity.left' | translate: { left: left(), total: quantity() } }}
+            </span>
+          }
+        </div>
+      }
+
+      <ng-content />
+    </div>
   </div>
 
-  <div class="min-w-0 flex-1 flex flex-col gap-1.5">
-    <div class="flex items-start gap-2">
-      <h3 class="m-0 text-sm sm:text-base font-semibold leading-snug flex items-start gap-1.5 min-w-0 flex-1">
-        @if (it.priority === 2) {
-          <i class="pi pi-star-fill text-xs text-amber-500 mt-1" [title]="'wishlists.priority.2' | translate"></i>
-        }
-        <span class="line-clamp-2" [class.line-through]="it.purchasedAt">{{ it.label }}</span>
-      </h3>
-      <ng-content select="[cardMenu]" />
-    </div>
-
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      @if (it.priceCents != null) {
-        <span class="font-medium text-primary-600 dark:text-primary-400">
-          {{ it.priceCents | money: it.currency }}
-          @if (quantity() > 1) {
-            <span class="text-xs font-normal text-surface-500">× {{ quantity() }} = {{ it.priceCents * quantity() | money: it.currency }}</span>
-          }
-        </span>
-      } @else if (quantity() > 1) {
-        <span class="text-xs text-surface-500">× {{ quantity() }}</span>
-      }
-      @if (it.link) {
-        <a
-          [href]="it.link"
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          class="inline-flex items-center gap-1.5 text-xs text-surface-600 dark:text-surface-300 hover:text-primary-500 no-underline min-w-0">
-          @if (faviconUrl() && !faviconFailed()) {
-            <img [src]="faviconUrl()" alt="" class="w-4 h-4 object-contain shrink-0" loading="lazy" (error)="faviconFailed.set(true)" />
-          } @else {
-            <i class="pi pi-shopping-cart text-xs"></i>
-          }
-          <span class="truncate">{{ 'wishlists.link.viewOn' | translate: { site: it.linkSite || it.linkDomain } }}</span>
-          <i class="pi pi-arrow-up-right text-[0.6rem]"></i>
-        </a>
-      }
-      @if (it.purchasedAt) {
-        <span class="text-xs text-surface-500 inline-flex items-center gap-1"><i class="pi pi-check-circle text-xs"></i> {{ 'publicWishlist.alreadyOwned' | translate }}</span>
-      } @else if (!hideAvailability() && quantity() > 1) {
-        <span class="text-xs text-surface-500 inline-flex items-center gap-2">
-          <span class="w-16 h-1.5 rounded-full bg-surface-200 dark:bg-surface-800 overflow-hidden inline-block">
-            <span class="block h-full rounded-full bg-primary-500" [style.width.%]="percent()"></span>
-          </span>
-          {{ 'wishlists.quantity.left' | translate: { left: left(), total: quantity() } }}
-        </span>
-      }
-    </div>
-
-    @if (it.note) {
-      <p class="m-0 text-xs sm:text-sm text-surface-500 whitespace-pre-line line-clamp-3">{{ it.note }}</p>
-    }
-
-    @if (it.tags?.length) {
-      <div class="flex flex-wrap gap-1">
-        @for (t of it.tags; track t) {
-          <span class="text-[0.7rem] px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300">#{{ t }}</span>
-        }
-      </div>
-    }
-
-    <ng-content />
+  <div class="flex sm:flex-col items-center sm:items-end justify-end gap-2 shrink-0 empty:hidden">
+    <ng-content select="[cardActions]" />
   </div>
 </article>
