@@ -161,12 +161,10 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-sm font-semibold m-0">{{ 'subscriptions.detail.purchases' | translate }} @if (st.purchases?.length) { <span class="text-surface-400 font-normal">({{ st.purchases?.length }})</span> }</h2>
         @if (purchaseYears().length > 1) {
-          <div class="flex flex-wrap gap-1">
-            <button type="button" class="px-2 py-0.5 rounded-full text-xs border transition-colors" [class]="purchaseYear() == null ? 'border-primary-500 text-primary-500' : 'border-surface-200 dark:border-surface-700 text-surface-500 hover:text-primary-500'" (click)="selectPurchaseYear(null)">{{ 'subscriptions.detail.allYears' | translate }}</button>
-            @for (y of purchaseYears(); track y) {
-              <button type="button" class="px-2 py-0.5 rounded-full text-xs border transition-colors" [class]="purchaseYear() === y ? 'border-primary-500 text-primary-500' : 'border-surface-200 dark:border-surface-700 text-surface-500 hover:text-primary-500'" (click)="selectPurchaseYear(y)">{{ y }}</button>
-            }
-          </div>
+          <p-select size="small" [options]="purchaseYearOptions()" [ngModel]="purchaseYear() ?? 0" (ngModelChange)="selectPurchaseYear($event || null)" [ariaLabel]="'subscriptions.detail.allYears' | translate">
+            <ng-template #selectedItem let-y>{{ y || ('subscriptions.detail.allYears' | translate) }}</ng-template>
+            <ng-template #item let-y>{{ y || ('subscriptions.detail.allYears' | translate) }}</ng-template>
+          </p-select>
         }
       </div>
       @if (!st.purchases?.length) {

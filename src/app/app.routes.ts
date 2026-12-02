@@ -21,6 +21,12 @@ export const routes: Routes = [
       import('@pages/auth/sso-callback/sso-callback.component').then((m) => m.SsoCallbackComponent),
   },
   {
+    // Public wishlist reached through its share link: no account, no shell.
+    path: 'w/:token',
+    loadComponent: () =>
+      import('@pages/public-wishlist/public-wishlist.component').then((m) => m.PublicWishlistComponent),
+  },
+  {
     // Authenticated shell (sidebar) hosting both the user area and the admin panel.
     path: '',
     canActivate: [authGuard],
@@ -123,6 +129,16 @@ export const routes: Routes = [
         path: 'app/notebooks/:id',
         loadComponent: () =>
           import('@pages/notebooks/notebook-detail.component').then((m) => m.NotebookDetailComponent),
+      },
+      {
+        path: 'app/wishlists',
+        loadComponent: () =>
+          import('@pages/wishlists/wishlists-list.component').then((m) => m.WishlistsListComponent),
+      },
+      {
+        path: 'app/wishlists/:id',
+        loadComponent: () =>
+          import('@pages/wishlists/wishlist-detail.component').then((m) => m.WishlistDetailComponent),
       },
       {
         path: 'app/subscriptions',

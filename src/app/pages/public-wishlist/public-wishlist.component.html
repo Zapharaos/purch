@@ -1,0 +1,51 @@
+<main class="min-h-screen bg-surface-50 dark:bg-surface-950 py-8 px-4">
+  <div class="max-w-5xl mx-auto">
+    @if (notFound()) {
+      <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 px-6 text-center flex flex-col items-center gap-3">
+        <i class="pi pi-lock text-3xl text-surface-400"></i>
+        <p class="text-sm text-surface-500 m-0">{{ 'publicWishlist.notFound' | translate }}</p>
+      </div>
+    } @else if (wishlist(); as w) {
+      <app-wishlist-view [wishlist]="w" [source]="source()" [mine]="mine()" (reserve)="openReserve($event)" (release)="release($event)" />
+    }
+  </div>
+
+  <p-dialog
+    [visible]="!!reserving()"
+    (visibleChange)="closeReserve($event)"
+    [modal]="true"
+    [style]="{ width: '28rem' }"
+    [breakpoints]="{ '640px': '95vw' }"
+    [header]="(reserving()?.groupGift ? 'publicWishlist.contributeTitle' : 'publicWishlist.reserveTitle') | translate">
+    <form (ngSubmit)="confirmReserve()" class="flex flex-col gap-4 pt-2">
+      <p class="text-sm font-medium m-0">{{ reserving()?.label }}</p>
+      @if (reserving()?.groupGift) {
+        <p class="text-xs text-surface-500 m-0">{{ 'publicWishlist.groupGiftHint' | translate }}</p>
+      }
+      <div class="flex flex-col gap-1.5">
+        <label for="pwName" class="text-xs font-medium uppercase tracking-wide text-surface-500">
+          {{ 'publicWishlist.yourName' | translate }} <span class="normal-case tracking-normal text-surface-400">({{ 'common.optional' | translate }})</span>
+        </label>
+        <input pInputText pSize="small" id="pwName" name="reserverName" [(ngModel)]="reserverName" maxlength="80" class="w-full" />
+      </div>
+      @if (maxQty() > 1) {
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">
+            {{ 'publicWishlist.howMany' | translate: { max: maxQty() } }}
+          </label>
+          <p-inputnumber name="quantity" [(ngModel)]="quantity" [min]="1" [max]="maxQty()" [showButtons]="true" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        </div>
+      }
+      <div class="flex flex-col gap-1.5">
+        <label for="pwMessage" class="text-xs font-medium uppercase tracking-wide text-surface-500">
+          {{ 'publicWishlist.message' | translate }} <span class="normal-case tracking-normal text-surface-400">({{ 'common.optional' | translate }})</span>
+        </label>
+        <textarea pTextarea pSize="small" id="pwMessage" name="message" [(ngModel)]="message" rows="2" maxlength="300" class="w-full"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="reserving.set(null)" />
+        <p-button size="small" type="submit" [label]="(reserving()?.groupGift ? 'publicWishlist.contribute' : 'publicWishlist.reserve') | translate" [loading]="busy()" />
+      </div>
+    </form>
+  </p-dialog>
+</main>

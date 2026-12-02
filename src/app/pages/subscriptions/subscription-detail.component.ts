@@ -113,6 +113,8 @@ export class SubscriptionDetailComponent implements OnInit {
   protected readonly purchaseYears = computed(() => [
     ...new Set(this.sortedPurchases().map((p) => Number((p.date ?? '').slice(0, 4))).filter((y) => y > 0)),
   ]);
+  /** 0 stands for "All years" (a null value would read as no selection). */
+  protected readonly purchaseYearOptions = computed(() => [0, ...this.purchaseYears()]);
   private readonly yearPurchases = computed(() => {
     const y = this.purchaseYear();
     return y == null ? this.sortedPurchases() : this.sortedPurchases().filter((p) => (p.date ?? '').startsWith(String(y)));

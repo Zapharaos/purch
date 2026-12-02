@@ -45,6 +45,7 @@ import { VocabService } from '@shared/vocab/vocab.service';
 import { daysUntil, fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
 import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
+import { AddToWishlistButtonComponent } from '@shared/wishlists/add-to-wishlist-button.component';
 import { adjustmentCents, itemSubtotal, shippingCents } from '@shared/purchases/adjustments';
 
 /** Document types, in the order offered. */
@@ -63,6 +64,7 @@ const ATTACHMENT_ICONS: Record<string, string> = {
 @Component({
   selector: 'app-purchase-detail',
   imports: [
+    AddToWishlistButtonComponent,
     NotebookCoverComponent,
     PurchaseLogoComponent,
     DocumentViewerComponent,

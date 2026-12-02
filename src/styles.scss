@@ -224,6 +224,11 @@ html.dark body {
   }
 }
 
+/* Text action buttons in wishlist item footers. */
+.wl-action {
+  @apply px-3 py-1.5 rounded-md bg-transparent border-0 cursor-pointer font-medium text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 hover:text-primary-500 disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent;
+}
+
 /* Quiet chip linking a record to its parent (e.g. a purchase to its subscription). */
 @layer tailwind-utilities {
   .parent-chip {
