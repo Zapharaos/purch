@@ -38,7 +38,7 @@ var (
 
 const (
 	defaultTimeout  = 5 * time.Second
-	defaultMaxBody  = 1 << 20 // 1 MiB of HTML is plenty for the <head>
+	defaultMaxBody  = 4 << 20 // big shops (Amazon) put the price/image deep in the body
 	defaultMaxImage = 5 << 20
 	maxRedirects    = 3
 	userAgent       = "Mozilla/5.0 (compatible; PurchLinkPreview/1.0)"
@@ -53,6 +53,7 @@ type Result struct {
 	PriceCents *int64 `json:"priceCents,omitempty"`
 	Currency   string `json:"currency,omitempty"`
 	ImageURL   string `json:"-"`
+	IconURL    string `json:"-"`
 }
 
 // Fetcher fetches pages and images with SSRF protection.
@@ -210,6 +211,7 @@ func (f *Fetcher) Fetch(ctx context.Context, raw string) (Result, error) {
 	if res.SiteName == "" {
 		res.SiteName = res.Domain
 	}
+	res.Title = TrimSiteSuffix(res.Title, res.Domain)
 	return res, nil
 }
 
@@ -235,6 +237,31 @@ func (f *Fetcher) FetchImage(ctx context.Context, raw string) ([]byte, error) {
 	return data, nil
 }
 
+// TrimSiteSuffix drops a trailing "… : Amazon.fr: Informatique" / "… | Fnac"
+// from a page title: the part from the first separator followed by the site's
+// name (the domain's first label).
+func TrimSiteSuffix(title, domain string) string {
+	site := strings.ToLower(strings.SplitN(domain, ".", 2)[0])
+	if len(site) < 3 {
+		return title
+	}
+	lower := strings.ToLower(title)
+	for _, sep := range []string{" : ", " | ", " - ", " – ", " — ", ": "} {
+		for from := 0; ; {
+			i := strings.Index(lower[from:], sep)
+			if i < 0 {
+				break
+			}
+			i += from
+			if i > 0 && strings.HasPrefix(strings.TrimSpace(lower[i+len(sep):]), site) {
+				return strings.TrimSpace(title[:i])
+			}
+			from = i + len(sep)
+		}
+	}
+	return title
+}
+
 // ── Parsing ──────────────────────────────────────────────────────────────────
 
 // Parse extracts the preview data from an HTML document (base resolves
@@ -244,14 +271,15 @@ func Parse(r io.Reader, base *url.URL) Result {
 	meta := map[string]string{}
 	var title string
 	var jsonLD []string
+	var hint pageHints
 
 	z := html.NewTokenizer(r)
-	inTitle, inJSONLD := false, false
+	inTitle, inJSONLD, inOffscreen := false, false, false
 	for {
 		tt := z.Next()
 		switch tt {
 		case html.ErrorToken:
-			return finish(res, meta, title, jsonLD, base)
+			return finish(res, meta, title, jsonLD, hint, base)
 		case html.StartTagToken, html.SelfClosingTagToken:
 			t := z.Token()
 			switch t.Data {
@@ -274,6 +302,14 @@ func Parse(r io.Reader, base *url.URL) Result {
 				}
 			case "title":
 				inTitle = title == ""
+			case "link":
+				hint.link(t)
+			case "img":
+				hint.img(t)
+			case "span":
+				if hint.offscreen == "" && strings.Contains(" "+attr(t, "class")+" ", " a-offscreen ") {
+					inOffscreen = true
+				}
 			case "script":
 				for _, a := range t.Attr {
 					if strings.EqualFold(a.Key, "type") && strings.EqualFold(strings.TrimSpace(a.Val), "application/ld+json") {
@@ -282,7 +318,10 @@ func Parse(r io.Reader, base *url.URL) Result {
 				}
 			}
 		case html.TextToken:
-			if inTitle {
+			if inOffscreen {
+				hint.offscreen = strings.TrimSpace(string(z.Text()))
+				inOffscreen = false
+			} else if inTitle {
 				title += string(z.Text())
 			} else if inJSONLD {
 				jsonLD = append(jsonLD, string(z.Text()))
@@ -292,6 +331,8 @@ func Parse(r io.Reader, base *url.URL) Result {
 			switch string(name) {
 			case "title":
 				inTitle = false
+			case "span":
+				inOffscreen = false
 			case "script":
 				inJSONLD = false
 			}
@@ -299,9 +340,9 @@ func Parse(r io.Reader, base *url.URL) Result {
 	}
 }
 
-func finish(res Result, meta map[string]string, title string, jsonLD []string, base *url.URL) Result {
+func finish(res Result, meta map[string]string, title string, jsonLD []string, hint pageHints, base *url.URL) Result {
 	ld := scanJSONLD(jsonLD)
-	res.Title = firstNonEmpty(meta["og:title"], meta["twitter:title"], ld.name, strings.TrimSpace(title))
+	res.Title = firstNonEmpty(meta["og:title"], meta["twitter:title"], ld.name, meta["title"], strings.TrimSpace(title))
 	res.SiteName = firstNonEmpty(meta["og:site_name"], meta["application-name"])
 	price := firstNonEmpty(meta["product:price:amount"], meta["og:price:amount"], meta["price"], ld.price)
 	res.Currency = strings.ToUpper(firstNonEmpty(meta["product:price:currency"], meta["og:price:currency"],
@@ -309,20 +350,107 @@ func finish(res Result, meta map[string]string, title string, jsonLD []string, b
 	if len(res.Currency) != 3 {
 		res.Currency = ""
 	}
+	if price == "" && hint.offscreen != "" {
+		// Amazon-style visible price ("69,99 €"): currency from its symbol.
+		price = hint.offscreen
+		if res.Currency == "" {
+			res.Currency = currencyFromSymbol(hint.offscreen)
+		}
+	}
 	if c, ok := ParsePriceCents(price); ok {
 		res.PriceCents = &c
 	}
-	if img := firstNonEmpty(meta["og:image:secure_url"], meta["og:image"], meta["og:image:url"], meta["twitter:image"], ld.image); img != "" {
-		if u, err := url.Parse(img); err == nil && base != nil {
-			abs := base.ResolveReference(u)
-			if abs.Scheme == "http" || abs.Scheme == "https" {
-				res.ImageURL = abs.String()
-			}
-		}
-	}
+	res.ImageURL = absolute(base, firstNonEmpty(meta["og:image:secure_url"], meta["og:image"], meta["og:image:url"],
+		meta["twitter:image"], ld.image, meta["image"], hint.image, hint.imageSrc))
+	res.IconURL = absolute(base, firstNonEmpty(hint.icon, "/favicon.ico"))
 	res.Title = clip(res.Title, 300)
 	res.SiteName = clip(res.SiteName, 120)
 	return res
+}
+
+func absolute(base *url.URL, ref string) string {
+	if ref == "" || base == nil {
+		return ""
+	}
+	u, err := url.Parse(ref)
+	if err != nil {
+		return ""
+	}
+	abs := base.ResolveReference(u)
+	if abs.Scheme != "http" && abs.Scheme != "https" {
+		return ""
+	}
+	return abs.String()
+}
+
+// pageHints collects fallbacks for pages without Open Graph tags.
+type pageHints struct {
+	icon, iconRank  string
+	image, imageSrc string
+	offscreen       string
+}
+
+func attr(t html.Token, key string) string {
+	for _, a := range t.Attr {
+		if strings.EqualFold(a.Key, key) {
+			return strings.TrimSpace(a.Val)
+		}
+	}
+	return ""
+}
+
+func (h *pageHints) link(t html.Token) {
+	rel := " " + strings.ToLower(attr(t, "rel")) + " "
+	href := attr(t, "href")
+	if href == "" {
+		return
+	}
+	switch {
+	case strings.Contains(rel, " image_src "):
+		if h.imageSrc == "" {
+			h.imageSrc = href
+		}
+	case strings.Contains(rel, " icon ") || strings.Contains(rel, " apple-touch-icon "):
+		// Prefer apple-touch-icon (bigger), then any icon.
+		rank := "1"
+		if strings.Contains(rel, "apple-touch-icon") {
+			rank = "2"
+		}
+		if strings.HasSuffix(strings.ToLower(strings.SplitN(href, "?", 2)[0]), ".svg") {
+			return // SVG is not an allowed image type
+		}
+		if rank > h.iconRank {
+			h.icon, h.iconRank = href, rank
+		}
+	}
+}
+
+// img picks a shop's main product image (Amazon #landingImage, itemprop=image).
+func (h *pageHints) img(t html.Token) {
+	if h.image != "" {
+		return
+	}
+	id := attr(t, "id")
+	if id == "landingImage" || id == "imgBlkFront" || strings.EqualFold(attr(t, "itemprop"), "image") {
+		h.image = firstNonEmpty(attr(t, "data-old-hires"), attr(t, "src"))
+		if strings.HasPrefix(h.image, "data:") {
+			h.image = ""
+		}
+	}
+}
+
+func currencyFromSymbol(s string) string {
+	switch {
+	case strings.Contains(s, "€"):
+		return "EUR"
+	case strings.Contains(s, "£"):
+		return "GBP"
+	case strings.Contains(s, "CHF"):
+		return "CHF"
+	case strings.Contains(s, "$"):
+		return "USD"
+	}
+	return ""
 }
 
 type ldData struct{ name, price, currency, image string }

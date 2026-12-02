@@ -29,6 +29,9 @@ func (router *Router) buildPublic(auth *auth.Auth) func(r chi.Router) {
 			r.With(httprate.LimitByIP(10, time.Minute)).Delete("/items/{itemId}/reserve", handlers.ReleaseWishlistItem)
 		})
 
+		// Favicons of sites linked from wishlists (only already-stored ones).
+		r.With(httprate.LimitByIP(300, time.Minute)).Get("/public/favicons/{domain}", handlers.GetLinkFavicon)
+
 		// Auth (token, registration)
 		r.Route("/auth", func(r chi.Router) {
 			r.Group(router.buildPublicAuth(auth))

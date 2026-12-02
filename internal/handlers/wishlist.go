@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/linkpreview"
@@ -410,6 +412,7 @@ func CreateWishlistItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	adoptPreview(userID, id, itemID, in.PreviewImageID)
+	go ensureFavicon(in.Link, "")
 	renderWishlistDetail(w, r, userID, id, "CreateWishlistItem.Get")
 }
 
@@ -446,6 +449,7 @@ func UpdateWishlistItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	adoptPreview(userID, id, itemID, in.PreviewImageID)
+	go ensureFavicon(in.Link, "")
 	renderWishlistDetail(w, r, userID, id, "UpdateWishlistItem.Get")
 }
 
@@ -765,7 +769,61 @@ func PreviewWishlistLink(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	ensureFavicon(res.URL, res.IconURL)
 	render.JSON(w, r, out)
+}
+
+// ensureFavicon stores the favicon of link's site once per domain (best
+// effort). iconURL is the icon the page declares, when known.
+func ensureFavicon(link, iconURL string) {
+	domain := wishlists.LinkDomain(link)
+	if link == "" || !wishlists.ValidDomain(domain) || wishlists.HasFavicon(domain) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	candidates := []string{iconURL}
+	if u, err := linkpreview.ValidateURL(link); err == nil {
+		candidates = append(candidates, u.Scheme+"://"+u.Host+"/favicon.ico")
+		if iconURL == "" {
+			// Not known yet: the page may declare a non-default icon.
+			if res, err := linkFetcher.Fetch(ctx, link); err == nil {
+				candidates = append(candidates, res.IconURL)
+			}
+		}
+	}
+	for _, c := range candidates {
+		if c == "" {
+			continue
+		}
+		if data, err := linkFetcher.FetchImage(ctx, c); err == nil && wishlists.StoreFavicon(domain, data) == nil {
+			return
+		}
+	}
+}
+
+// GetLinkFavicon godoc
+//
+//	@ID				GetLinkFavicon
+//	@Summary		Favicon of a site linked from a wishlist
+//	@Description	No authentication. Only serves icons already stored by a link preview; 404 otherwise.
+//	@Tags			Public wishlists
+//	@Produce		image/png
+//	@Param			domain	path	string	true	"site domain, e.g. amazon.fr"
+//	@Success		200
+//	@Failure		404	{object}	render.ErrorResponse	"Not Found"
+//	@Router			/api/v1/public/favicons/{domain} [get]
+func GetLinkFavicon(w http.ResponseWriter, r *http.Request) {
+	data, mt, err := wishlists.OpenFavicon(chi.URLParam(r, "domain"))
+	if err != nil {
+		render.NotFound(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", mt)
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	_, _ = w.Write(data)
 }
 
 // ── Public (share link, no auth) ─────────────────────────────────────────────

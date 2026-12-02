@@ -121,3 +121,35 @@ func TestParsePriceCents(t *testing.T) {
 		t.Error("non-numeric price parsed")
 	}
 }
+
+func TestTrimSiteSuffix(t *testing.T) {
+	cases := map[string]string{
+		"Vivo Support - Noir : Amazon.fr: Informatique": "Vivo Support - Noir",
+		"Casque Sony | Fnac":                            "Casque Sony | Fnac",
+		"Casque Sony | Fnac.com":                        "Casque Sony | Fnac.com",
+		"Amazon Echo":                                   "Amazon Echo",
+	}
+	for in, want := range cases {
+		if got := TrimSiteSuffix(in, "amazon.fr"); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+	if got := TrimSiteSuffix("Casque Sony | Fnac", "fnac.com"); got != "Casque Sony" {
+		t.Errorf("fnac: got %q", got)
+	}
+}
+
+func TestParseShopFallbacks(t *testing.T) {
+	page := `<html><head><title>x</title><meta name="title" content="Support écran : Amazon.fr"/>
+<link rel="shortcut icon" href="/favicon.png"><link rel="apple-touch-icon" href="/touch.png"></head><body>
+<span class="a-price"><span class="a-offscreen">69,99 €</span></span>
+<img id="landingImage" src="data:image/gif;base64,xx" data-old-hires="https://img.example/big.jpg"></body></html>`
+	base, _ := url.Parse("https://www.amazon.fr/dp/X")
+	r := Parse(strings.NewReader(page), base)
+	if r.Title != "Support écran : Amazon.fr" || r.PriceCents == nil || *r.PriceCents != 6999 || r.Currency != "EUR" {
+		t.Fatalf("got %+v", r)
+	}
+	if r.ImageURL != "https://img.example/big.jpg" || r.IconURL != "https://www.amazon.fr/touch.png" {
+		t.Fatalf("images: %q %q", r.ImageURL, r.IconURL)
+	}
+}
