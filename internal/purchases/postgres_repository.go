@@ -499,7 +499,13 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	// of removed items, which cascade with them. Then the cached price/retail
 	// totals are recomputed.
 	if patch.Items.Present {
-		itemIDs, err := setItems(tx, id, userID, patch.Items.Value)
+		items := patch.Items.Value
+		if len(items) == 0 {
+			if items, err = implicitItem(tx, id); err != nil {
+				return err
+			}
+		}
+		itemIDs, err := setItems(tx, id, userID, items)
 		if err != nil {
 			return err
 		}
@@ -2264,6 +2270,20 @@ func setAdjustments(tx *sql.Tx, purchaseID, userID uuid.UUID, adjustments []Purc
 // recomputeCachedTotals reloads a purchase's items and adjustments and refreshes
 // the cached price_cents / retail_price_cents columns, keeping Stats/filters/sort
 // working on plain indexed columns.
+// implicitItem is the single item a purchase without articles keeps: named
+// after the purchase and priced at the current goods total, so removing the
+// last article does not change what the purchase cost.
+func implicitItem(tx *sql.Tx, purchaseID uuid.UUID) ([]PurchaseItemInput, error) {
+	var it PurchaseItemInput
+	err := tx.QueryRow(
+		`SELECT p.label,
+		        COALESCE((SELECT SUM(quantity * unit_price_cents) FROM `+itemTable+` WHERE purchase_id = p.id), 0),
+		        COALESCE((SELECT SUM(quantity * retail_unit_price_cents) FROM `+itemTable+` WHERE purchase_id = p.id), 0)
+		 FROM `+table+` p WHERE p.id = $1`, purchaseID).Scan(&it.Label, &it.UnitPriceCents, &it.RetailUnitPriceCents)
+	it.Quantity = 1
+	return []PurchaseItemInput{it}, err
+}
+
 func recomputeCachedTotals(tx *sql.Tx, purchaseID uuid.UUID) error {
 	itemRows, err := tx.Query(
 		`SELECT id, quantity, unit_price_cents, retail_unit_price_cents

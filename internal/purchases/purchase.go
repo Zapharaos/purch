@@ -696,8 +696,10 @@ func (p PurchasePatch) IsValid() (bool, error) {
 		return false, ErrAdjustmentItemIndex
 	}
 	if p.Items.Present {
-		if len(p.Items.Value) == 0 {
-			return false, ErrItemQuantityInvalid
+		// An empty list removes every item: the purchase falls back to its
+		// implicit single item (see implicitItem), keeping the goods total.
+		if len(p.Items.Value) == 0 && p.Adjustments.Present && len(p.Adjustments.Value) > 0 {
+			return false, ErrAdjustmentItemIndex
 		}
 		var adj []PurchaseAdjustmentInput
 		if p.Adjustments.Present {
