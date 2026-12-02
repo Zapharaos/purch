@@ -185,7 +185,7 @@
                 [item]="it"
                 [source]="source()"
                 [hideAvailability]="!d.showReservations">
-                <div cardMenu class="flex -mr-2 -mt-1 shrink-0">
+                <div cardMenu class="flex sm:-mr-2 sm:-mt-1">
                   <p-button size="small" [text]="true" severity="secondary" icon="pi pi-arrow-up" [ariaLabel]="'wishlists.items.moveUp' | translate" [disabled]="first" (onClick)="moveItem(g.items, i, -1)" />
                   <p-button size="small" [text]="true" severity="secondary" icon="pi pi-arrow-down" [ariaLabel]="'wishlists.items.moveDown' | translate" [disabled]="last" (onClick)="moveItem(g.items, i, 1)" />
                   <p-button size="small" [text]="true" severity="secondary" icon="pi pi-pencil" [ariaLabel]="'common.edit' | translate" (onClick)="editItem(it)" />

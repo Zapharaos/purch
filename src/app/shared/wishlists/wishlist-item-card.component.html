@@ -19,7 +19,6 @@
           }
           <span class="line-clamp-2" [class.line-through]="it.purchasedAt">{{ it.label }}</span>
         </h3>
-        <ng-content select="[cardMenu]" />
       </div>
 
       @if (it.priceCents != null || quantity() > 1) {
@@ -79,7 +78,8 @@
     </div>
   </div>
 
-  <div class="flex sm:flex-col items-center sm:items-end justify-end gap-2 shrink-0 empty:hidden">
+  <div class="flex sm:flex-col items-center sm:items-end justify-between sm:self-stretch gap-2 shrink-0 empty:hidden">
+    <ng-content select="[cardMenu]" />
     <ng-content select="[cardActions]" />
   </div>
 </article>
