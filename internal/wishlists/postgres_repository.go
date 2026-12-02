@@ -525,10 +525,10 @@ func (r *PostgresRepository) GetPublic(token string) (PublicWishlist, bool, erro
 	var first, last string
 	var archived sql.NullTime
 	err := r.conn.QueryRow(`SELECT w.id, w.name, w.description, w.theme_color, w.event_date, w.archived_at,
-		(w.cover_key IS NOT NULL), u.first_name, u.last_name
+		(w.cover_key IS NOT NULL), w.show_reservations, u.first_name, u.last_name
 		FROM wishlists w JOIN users u ON u.id = w.user_id
 		WHERE w.share_token = $1 AND w.visibility = 'public'`, token).
-		Scan(&id, &out.Name, &out.Description, &out.ThemeColor, &out.EventDate, &archived, &out.HasCover, &first, &last)
+		Scan(&id, &out.Name, &out.Description, &out.ThemeColor, &out.EventDate, &archived, &out.HasCover, &out.ShowReservations, &first, &last)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, false, nil
 	}
@@ -549,7 +549,8 @@ func (r *PostgresRepository) GetPublic(token string) (PublicWishlist, bool, erro
 		return out, false, err
 	}
 	rows, err := r.conn.Query(`SELECT `+itemColumns+`,
-			COALESCE(SUM(c.quantity), 0) AS reserved_qty, COUNT(c.id) AS contributors
+			COALESCE(SUM(c.quantity), 0) AS reserved_qty, COUNT(c.id) AS contributors,
+			COALESCE(array_agg(c.reserver_name ORDER BY c.created_at) FILTER (WHERE c.reserver_name <> ''), '{}') AS reserved_by
 		FROM wishlist_items i LEFT JOIN wishlist_reservations c ON c.item_id = i.id
 		WHERE i.wishlist_id = $1 GROUP BY i.id ORDER BY i.position, i.created_at`, id)
 	if err != nil {
@@ -568,6 +569,9 @@ func (r *PostgresRepository) GetPublic(token string) (PublicWishlist, bool, erro
 		it.Full = it.PurchasedAt != nil || (!it.GroupGift && it.ReservedQty >= it.Quantity)
 		// Who bought what stays private.
 		it.PurchaseID = nil
+		if !out.ShowReservations || it.ReservedBy == nil {
+			it.ReservedBy = pq.StringArray{}
+		}
 	}
 	out.Tags = collectTags(publicItemsTags(out.Items))
 	return out, true, nil

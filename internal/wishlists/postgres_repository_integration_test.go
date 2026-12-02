@@ -292,6 +292,9 @@ func TestContributions(t *testing.T) {
 			if it.ReservedQty != 6 || !it.Full {
 				t.Fatalf("glasses: %+v", it)
 			}
+			if len(it.ReservedBy) != 0 {
+				t.Fatalf("names leaked in surprise mode: %v", it.ReservedBy)
+			}
 		case giftID:
 			if it.Contributors != 3 || it.Full {
 				t.Fatalf("group gift: %+v", it)
@@ -316,6 +319,13 @@ func TestContributions(t *testing.T) {
 	}
 	if total != 6 {
 		t.Fatalf("contributions shown: %d, want 6", total)
+	}
+	// Surprise mode off: visitors see who reserved (named reservations only).
+	pub, _, _ = repo.GetPublic(token)
+	for _, it := range pub.Items {
+		if it.ID == glassesID && (len(it.ReservedBy) != 1 || it.ReservedBy[0] != "Tonton") {
+			t.Fatalf("glasses reserved by: %v", it.ReservedBy)
+		}
 	}
 
 	wantErr(t, repo.Release(token, glassesID, "wrong"), ErrNotReserved)

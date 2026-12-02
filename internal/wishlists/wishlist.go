@@ -179,6 +179,10 @@ type PublicItem struct {
 	ReservedQty  int  `json:"reservedQty" db:"reserved_qty"`
 	Contributors int  `json:"contributors" db:"contributors"`
 	Full         bool `json:"full" db:"-"`
+	// ReservedBy lists the names left by those who reserved the item. Only
+	// filled when the owner turned the surprise mode off (anyone holding the
+	// link, the owner included, can read it).
+	ReservedBy pq.StringArray `json:"reservedBy" db:"reserved_by" swaggertype:"array,string"`
 }
 
 // PublicWishlist is the visitor's view of a public wishlist.
@@ -189,6 +193,9 @@ type PublicWishlist struct {
 	ThemeColor  string       `json:"themeColor"`
 	EventDate   utils.Date   `json:"eventDate" swaggertype:"string" format:"date"`
 	HasCover    bool         `json:"hasCover"`
+	// ShowReservations mirrors the owner's setting: when true, items carry
+	// the names of who reserved them.
+	ShowReservations bool `json:"showReservations"`
 	Ended       bool         `json:"ended"`
 	Sections    []Section    `json:"sections"`
 	Items       []PublicItem `json:"items"`
