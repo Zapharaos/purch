@@ -1,8 +1,8 @@
 package purchases
 
 import (
-	"math"
 	"errors"
+	"math"
 
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/internal/utils/dbutils"
@@ -89,6 +89,13 @@ type Subscription struct {
 	Versions           []SubscriptionVersion `json:"versions" db:"-"`
 	CurrentPlanLabel   string                `json:"currentPlanLabel" db:"-"`
 	PriceChangePercent float64               `json:"priceChangePercent" db:"-"`
+	// Base-currency estimate for a foreign-currency subscription: AmountCents
+	// converted at today's FX rate (FxRateDate). Unset when the subscription is
+	// already in the user's base currency, FX is off, or no rate is available.
+	BaseCurrency            string     `json:"baseCurrency,omitempty" db:"-"`
+	AmountBaseEstimateCents *int64     `json:"amountBaseEstimateCents,omitempty" db:"-"`
+	FxRateDate              utils.Date `json:"fxRateDate" db:"-" swaggertype:"string" format:"date"`
+	fxRate                  float64    // today's currency->base rate (0 = no conversion)
 }
 
 // SubscriptionInput is the create/update payload.

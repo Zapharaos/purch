@@ -3,6 +3,7 @@ package purchases
 import (
 	"context"
 	"database/sql"
+	"github.com/Zapharaos/purch-backend/internal/fx"
 	"math"
 	"sort"
 
@@ -17,8 +18,9 @@ import (
 
 // SubscriptionStatPoint is one point of the cumulative spend curve.
 type SubscriptionStatPoint struct {
-	Date  utils.Date `json:"date" swaggertype:"string" format:"date"`
-	Cents int64      `json:"cents"`
+	Date      utils.Date `json:"date" swaggertype:"string" format:"date"`
+	Cents     int64      `json:"cents"`
+	BaseCents int64      `json:"baseCents"`
 }
 
 // SubscriptionPricePoint is one step of the price history (one per version).
@@ -26,6 +28,8 @@ type SubscriptionPricePoint struct {
 	Date        utils.Date `json:"date" swaggertype:"string" format:"date"`
 	AmountCents int64      `json:"amountCents"`
 	PlanLabel   string     `json:"planLabel"`
+	// AmountBaseCents: AmountCents at today's rate (foreign currency only).
+	AmountBaseCents *int64 `json:"amountBaseCents,omitempty"`
 }
 
 // SubscriptionStatPurchase is a generated purchase listed in the stats.
@@ -34,23 +38,35 @@ type SubscriptionStatPurchase struct {
 	Date        utils.Date `json:"date" swaggertype:"string" format:"date"`
 	AmountCents int64      `json:"amountCents"`
 	Locked      bool       `json:"locked"`
+	// AmountBaseCents is the price in the base currency (foreign currency only):
+	// the manual value when BaseManual, else the FX estimate.
+	AmountBaseCents *int64 `json:"amountBaseCents,omitempty"`
+	BaseManual      bool   `json:"baseManual"`
 }
 
 // SubscriptionStats summarizes one subscription's history.
 type SubscriptionStats struct {
-	TotalSpentCents    int64                      `json:"totalSpentCents"`
-	TotalCashbackCents int64                      `json:"totalCashbackCents"`
-	OccurrenceCount    int                        `json:"occurrenceCount"`
-	MonthlyCostCents   int64                      `json:"monthlyCostCents"`
-	YearlyCostCents    int64                      `json:"yearlyCostCents"`
-	SinceDays          int                        `json:"sinceDays"`
-	StartAt            utils.Date                 `json:"startAt" swaggertype:"string" format:"date"`
-	NextOccurrenceAt   utils.Date                 `json:"nextOccurrenceAt" swaggertype:"string" format:"date"`
-	PriceChangePercent float64                    `json:"priceChangePercent"`
-	Currency           string                     `json:"currency"`
-	Cumulative         []SubscriptionStatPoint    `json:"cumulative"`
-	PriceHistory       []SubscriptionPricePoint   `json:"priceHistory"`
-	Purchases          []SubscriptionStatPurchase `json:"purchases"`
+	TotalSpentCents    int64      `json:"totalSpentCents"`
+	TotalCashbackCents int64      `json:"totalCashbackCents"`
+	OccurrenceCount    int        `json:"occurrenceCount"`
+	MonthlyCostCents   int64      `json:"monthlyCostCents"`
+	YearlyCostCents    int64      `json:"yearlyCostCents"`
+	SinceDays          int        `json:"sinceDays"`
+	StartAt            utils.Date `json:"startAt" swaggertype:"string" format:"date"`
+	NextOccurrenceAt   utils.Date `json:"nextOccurrenceAt" swaggertype:"string" format:"date"`
+	PriceChangePercent float64    `json:"priceChangePercent"`
+	Currency           string     `json:"currency"`
+	// Base-currency figures, set only for a foreign-currency subscription with FX on:
+	// occurrences use their own (manual or estimated) base price, monthly/yearly
+	// costs today's rate. Cumulative[].BaseCents follows the same rule.
+	BaseCurrency           string                     `json:"baseCurrency,omitempty"`
+	TotalSpentBaseCents    int64                      `json:"totalSpentBaseCents"`
+	TotalCashbackBaseCents int64                      `json:"totalCashbackBaseCents"`
+	MonthlyCostBaseCents   int64                      `json:"monthlyCostBaseCents"`
+	YearlyCostBaseCents    int64                      `json:"yearlyCostBaseCents"`
+	Cumulative             []SubscriptionStatPoint    `json:"cumulative"`
+	PriceHistory           []SubscriptionPricePoint   `json:"priceHistory"`
+	Purchases              []SubscriptionStatPurchase `json:"purchases"`
 }
 
 // SubscriptionUpcoming is a scheduled occurrence in the overview.
@@ -60,6 +76,9 @@ type SubscriptionUpcoming struct {
 	Date           utils.Date `json:"date" swaggertype:"string" format:"date"`
 	AmountCents    int64      `json:"amountCents"`
 	Currency       string     `json:"currency"`
+	// AmountBaseCents / BaseCurrency: the amount at today's rate (foreign currency only).
+	AmountBaseCents *int64 `json:"amountBaseCents,omitempty"`
+	BaseCurrency    string `json:"baseCurrency,omitempty"`
 }
 
 // SubscriptionCategoryMonthly is the monthly cost of active subscriptions per category.
@@ -490,7 +509,8 @@ func (r *PostgresRepository) SubscriptionStats(userID, id uuid.UUID) (Subscripti
 		return SubscriptionStats{}, ErrSubscriptionNotFound
 	}
 	rows, err := r.conn.Query(
-		`SELECT id, purchased_at, price_cents, cashback_cents, subscription_locked FROM `+table+`
+		`SELECT id, purchased_at, price_cents, cashback_cents, subscription_locked,
+		        price_base_cents, cashback_base_cents, price_base_manual FROM `+table+`
 		 WHERE subscription_id=$1 AND user_id=$2 AND deleted_at IS NULL
 		 ORDER BY purchased_at, created_at`, id, userID)
 	if err != nil {
@@ -500,7 +520,8 @@ func (r *PostgresRepository) SubscriptionStats(userID, id uuid.UUID) (Subscripti
 	var list []statInput
 	for rows.Next() {
 		var x statInput
-		if err := rows.Scan(&x.p.ID, &x.p.Date, &x.p.AmountCents, &x.cashback, &x.p.Locked); err != nil {
+		if err := rows.Scan(&x.p.ID, &x.p.Date, &x.p.AmountCents, &x.cashback, &x.p.Locked,
+			&x.priceBase, &x.cashbackBase, &x.p.BaseManual); err != nil {
 			return SubscriptionStats{}, err
 		}
 		list = append(list, x)
@@ -508,12 +529,50 @@ func (r *PostgresRepository) SubscriptionStats(userID, id uuid.UUID) (Subscripti
 	if err := rows.Err(); err != nil {
 		return SubscriptionStats{}, err
 	}
-	return buildStats(sub, list, Today()), nil
+	st := buildStats(sub, list, Today())
+	if sub.fxRate > 0 {
+		fillStatsBase(&st, sub, list)
+	}
+	return st, nil
 }
 
 type statInput struct {
-	p        SubscriptionStatPurchase
-	cashback int64
+	p            SubscriptionStatPurchase
+	cashback     int64
+	priceBase    sql.NullInt64
+	cashbackBase sql.NullInt64
+}
+
+// fillStatsBase converts the stats of a foreign-currency subscription into the
+// base currency: each occurrence uses its own base price (manual or estimated at
+// its date), falling back to today's rate when it has none; the monthly/yearly
+// costs and the price history use today's rate.
+func fillStatsBase(st *SubscriptionStats, sub Subscription, list []statInput) {
+	rate := sub.fxRate
+	conv := func(v sql.NullInt64, cents int64) int64 {
+		if v.Valid {
+			return v.Int64
+		}
+		return fx.ConvertCents(cents, rate)
+	}
+	st.BaseCurrency = sub.BaseCurrency
+	ci := -1
+	for i, x := range list {
+		b := conv(x.priceBase, x.p.AmountCents)
+		st.Purchases[i].AmountBaseCents = &b
+		st.TotalSpentBaseCents += b
+		st.TotalCashbackBaseCents += conv(x.cashbackBase, x.cashback)
+		if ci < 0 || !sameDay(st.Cumulative[ci].Date, x.p.Date) {
+			ci++
+		}
+		st.Cumulative[ci].BaseCents = st.TotalSpentBaseCents
+	}
+	st.MonthlyCostBaseCents = fx.ConvertCents(st.MonthlyCostCents, rate)
+	st.YearlyCostBaseCents = st.MonthlyCostBaseCents * 12
+	for i := range st.PriceHistory {
+		b := fx.ConvertCents(st.PriceHistory[i].AmountCents, rate)
+		st.PriceHistory[i].AmountBaseCents = &b
+	}
 }
 
 // buildStats assembles the stats from the subscription and its purchases (sorted).
@@ -570,7 +629,9 @@ func (r *PostgresRepository) SubscriptionOverview(userID uuid.UUID) (Subscriptio
 
 	start := utils.NewDate(today.Year(), today.Month()-23, 1)
 	rows, err := r.conn.Query(
-		`SELECT to_char(purchased_at, 'YYYY-MM') AS month, currency, COALESCE(SUM(price_cents), 0)
+		`SELECT to_char(purchased_at, 'YYYY-MM') AS month,
+		        CASE WHEN price_base_cents IS NOT NULL THEN base_currency ELSE currency END,
+		        COALESCE(SUM(COALESCE(price_base_cents, price_cents)), 0)
 		 FROM `+table+`
 		 WHERE user_id=$1 AND deleted_at IS NULL AND subscription_id IS NOT NULL AND purchased_at >= $2
 		 GROUP BY 1, 2 ORDER BY 1, 2`, userID, start)
@@ -615,9 +676,14 @@ func buildOverview(subs []Subscription, catNames map[uuid.UUID]string, today uti
 			}
 			if dateNotAfter(today, d) {
 				o := occurrenceAt(versions, s.TrialEndAt, d)
-				ov.Upcoming = append(ov.Upcoming, SubscriptionUpcoming{
+				up := SubscriptionUpcoming{
 					SubscriptionID: s.ID, Label: s.Label, Date: d, AmountCents: o.AmountCents, Currency: s.Currency,
-				})
+				}
+				if s.fxRate > 0 {
+					b := fx.ConvertCents(o.AmountCents, s.fxRate)
+					up.AmountBaseCents, up.BaseCurrency = &b, s.BaseCurrency
+				}
+				ov.Upcoming = append(ov.Upcoming, up)
 			}
 			d = nextAfter(versions, d)
 		}
@@ -625,14 +691,19 @@ func buildOverview(subs []Subscription, catNames map[uuid.UUID]string, today uti
 			continue
 		}
 		cur := VersionAt(versions, today)
+		// Category totals are in the base currency for foreign subscriptions.
 		k := catKey{cur: s.Currency}
+		factor := 1.0
+		if s.fxRate > 0 {
+			k.cur, factor = s.BaseCurrency, s.fxRate
+		}
 		if s.CategoryID != nil {
 			k.id = *s.CategoryID
 		}
 		if _, ok := perCat[k]; !ok {
 			order = append(order, k)
 		}
-		perCat[k] += float64(cur.AmountCents) * monthlyFactor(cur.IntervalUnit, cur.IntervalCount) * float64(s.SharePercent) / 100
+		perCat[k] += float64(cur.AmountCents) * factor * monthlyFactor(cur.IntervalUnit, cur.IntervalCount) * float64(s.SharePercent) / 100
 	}
 	sort.SliceStable(ov.Upcoming, func(i, j int) bool { return ov.Upcoming[i].Date.Time.Before(ov.Upcoming[j].Date.Time) })
 	for _, k := range order {

@@ -69,6 +69,12 @@ var purchaseFields = []string{
 	"order_number", "link", "note", "subscription_id", "subscription_occurrence", "subscription_locked", "updated_at", "created_at",
 }
 
+// purchaseReadFields extends purchaseFields with the (read-only) base-currency
+// projection columns, maintained by the FX snapshot rather than by Create/Patch.
+var purchaseReadFields = append(append([]string{}, purchaseFields...),
+	"base_currency", "price_base_cents", "fx_rate", "price_base_manual",
+	"cashback_base_cents", "refunded_base_cents", "resale_proceeds_base_cents")
+
 var refFields = []string{"id", "user_id", "kind", "name", "color", "updated_at", "created_at"}
 
 // sharedRefInsertFields are the columns written when a shared reference is created;
@@ -199,7 +205,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 // Get returns a single non-deleted purchase owned by the user, with its relations.
 func (r *PostgresRepository) Get(userID, id uuid.UUID) (PurchaseWithRelations, bool, error) {
 	rows, err := dbutils.NewStatement(r.conn).
-		Select(purchaseFields...).
+		Select(purchaseReadFields...).
 		From(table).
 		Where(sq.Eq{"id": id, "user_id": userID, "deleted_at": nil}).
 		Query()
@@ -244,7 +250,7 @@ func (r *PostgresRepository) List(userID uuid.UUID, filter ListFilter) ([]Purcha
 	countRows.Close()
 
 	rows, err := dbutils.NewStatement(r.conn).
-		Select(purchaseFields...).
+		Select(purchaseReadFields...).
 		From(table).
 		Where(conds).
 		OrderBy(filter.orderBy()).
@@ -276,7 +282,7 @@ func (r *PostgresRepository) ListForExport(userID uuid.UUID, filter ListFilter) 
 	conds := filter.conditions(userID)
 
 	rows, err := dbutils.NewStatement(r.conn).
-		Select(purchaseFields...).
+		Select(purchaseReadFields...).
 		From(table).
 		Where(conds).
 		OrderBy(filter.orderBy()).
@@ -450,6 +456,15 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	if patch.Note.Present {
 		ub = ub.Set("note", patch.Note.Value)
 	}
+	// A base-currency price entered by the user becomes the "actual" value; null
+	// reverts to the FX estimate (re-projected after commit).
+	if patch.PriceBaseCents.Present {
+		if patch.PriceBaseCents.Value != nil {
+			ub = ub.Set("price_base_cents", *patch.PriceBaseCents.Value).Set("price_base_manual", true)
+		} else {
+			ub = ub.Set("price_base_manual", false)
+		}
+	}
 
 	// Convenience: moving to "refunded" without an explicit timestamp stamps now.
 	if patch.Status.Present && patch.Status.Value == StatusRefunded && !patch.RefundedAt.Present {
@@ -518,8 +533,8 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	// and a new item breakdown changes price/retail. Refunds/resales are re-projected
 	// too (their currency basis follows the purchase). Best-effort: the write is
 	// already committed, so a projection failure is logged, not surfaced.
-	if fxEnabled() && (patch.Currency.Present || patch.PurchasedAt.Present ||
-		patch.CashbackCents.Present || patch.Items.Present) {
+	if patch.PriceBaseCents.Present || (fxEnabled() && (patch.Currency.Present || patch.PurchasedAt.Present ||
+		patch.CashbackCents.Present || patch.Items.Present)) {
 		if err := r.reprojectPurchase(id); err != nil {
 			zap.L().Warn("fx: failed to re-project purchase after patch",
 				zap.String("purchase_id", id.String()), zap.Error(err))
