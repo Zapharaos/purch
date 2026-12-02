@@ -1,3 +1,4 @@
+import { FormBlockComponent } from '@shared/components/form-block/form-block.component';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -59,6 +60,7 @@ interface ResolvedRefs {
 @Component({
   selector: 'app-subscription-form',
   imports: [
+    FormBlockComponent,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
@@ -120,6 +122,60 @@ export class SubscriptionFormComponent implements OnInit {
   protected brandName = '';
   protected platformName = '';
   protected brokerName = '';
+
+  // ── Folded form blocks: opened when they hold something ─────────────────────
+  protected readonly periodOpen = signal(false);
+  protected readonly shareOpen = signal(false);
+  protected readonly moreOpen = signal(false);
+
+  private syncBlocks(): void {
+    const v = this.form.getRawValue();
+    if (v.trialEndAt || v.endAt) {
+      this.periodOpen.set(true);
+    }
+    if (this.brokerName || v.cashbackCents != null || (v.sharePercent ?? 100) !== 100) {
+      this.shareOpen.set(true);
+    }
+    if (v.note || v.link || v.retailPriceCents != null) {
+      this.moreOpen.set(true);
+    }
+  }
+
+  private shortDate(d: Date | null | undefined): string {
+    return d ? d.toLocaleDateString(this.translate.currentLang || undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  }
+
+  protected periodSummary(): string {
+    const v = this.form.getRawValue();
+    const parts: string[] = [];
+    if (v.trialEndAt) {
+      parts.push(this.translate.instant('subscriptions.form.summary.trial', { date: this.shortDate(v.trialEndAt) }));
+    }
+    if (v.endAt) {
+      parts.push(this.translate.instant('subscriptions.form.summary.end', { date: this.shortDate(v.endAt) }));
+    }
+    if (v.remindDaysBefore) {
+      parts.push(this.translate.instant('subscriptions.form.summary.remind', { days: v.remindDaysBefore }));
+    }
+    return parts.join(' · ');
+  }
+
+  protected shareSummary(): string {
+    const v = this.form.getRawValue();
+    const parts: string[] = [];
+    if ((v.sharePercent ?? 100) !== 100) {
+      parts.push(this.translate.instant('subscriptions.form.summary.share', { percent: v.sharePercent }));
+    }
+    if (this.brokerName) {
+      parts.push(this.brokerName);
+    }
+    return parts.join(' · ');
+  }
+
+  protected moreSummary(): string {
+    const v = this.form.getRawValue();
+    return v.note ? v.note.split('\n')[0].slice(0, 60) : '';
+  }
   protected paymentMethodNames: string[] = [];
 
   protected readonly categoryOptions = computed(() => this.privNames(this.refs.categories()));
@@ -196,6 +252,7 @@ export class SubscriptionFormComponent implements OnInit {
         this.platformName = this.sharedById(platforms, s.platformId);
         this.brokerName = this.sharedById(brokers, s.brokerId);
         this.paymentMethodNames = (s.paymentMethods ?? []).map((m) => m.name ?? '').filter(Boolean);
+        this.syncBlocks();
       });
     } else {
       this.form.valueChanges

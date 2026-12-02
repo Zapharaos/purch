@@ -801,7 +801,8 @@
       "overrides": "{{count}} détail(s) propre(s)",
       "refunds": "Remboursements",
       "refunded": "Remboursé",
-      "shipping": "Port"
+      "shipping": "Port",
+      "lastItem": "Un achat garde au moins un article"
     },
     "adjustments": {
       "title": "Ajustements",
@@ -928,7 +929,20 @@
       "priceFromItemsHint": "Calculé depuis les articles et les ajustements (frais de port, remises…).",
       "retailFromItemsHint": "Calculé depuis les prix retail des articles.",
       "retailFromItemsMissingHint": "Calculé depuis les prix retail des articles (un article sans prix retail compte pour 0).",
-      "notebooksPlaceholder": "Ranger dans un ou plusieurs carnets…"
+      "notebooksPlaceholder": "Ranger dans un ou plusieurs carnets…",
+      "block": {
+        "essentials": "L'essentiel",
+        "where": "Où et comment",
+        "cashback": "Cashback",
+        "classify": "Classement",
+        "after": "Retour et garantie",
+        "more": "Plus de détails"
+      },
+      "summary": {
+        "return": "retour jusqu’au {{date}}",
+        "warranty": "garantie jusqu’au {{date}}"
+      },
+      "labelPlaceholder": "Ex. Casque Bluetooth, courses de la semaine…"
     },
     "created": "Achat créé.",
     "updated": "Achat mis à jour.",
@@ -1063,7 +1077,29 @@
       "paymentSplitsHint": "Appliquée à chaque échéance générée ; modifiable ensuite échéance par échéance. Laissez le montant vide pour « le reste ».",
       "remainingAmount": "Reste",
       "paymentSplitsOneRemaining": "Une seule ligne peut prendre le reste du montant.",
-      "addPaymentSplit": "Ajouter un paiement"
+      "addPaymentSplit": "Ajouter un paiement",
+      "block": {
+        "essentials": "L'essentiel",
+        "period": "Période et rappel",
+        "where": "Où et comment",
+        "share": "Partage et cashback",
+        "classify": "Classement",
+        "more": "Plus de détails"
+      },
+      "sentence": {
+        "every": "tous les",
+        "from": "à partir du"
+      },
+      "remind": {
+        "before": "Me prévenir",
+        "after": "jours avant chaque échéance (0 = jamais)"
+      },
+      "summary": {
+        "trial": "essai jusqu’au {{date}}",
+        "end": "fin le {{date}}",
+        "remind": "rappel {{days}} j avant",
+        "share": "ma part {{percent}} %"
+      }
     },
     "created": "Abonnement créé.",
     "updated": "Abonnement mis à jour.",

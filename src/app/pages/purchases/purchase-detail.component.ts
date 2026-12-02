@@ -1,3 +1,4 @@
+import { visibleItems } from '@shared/purchases/implicit-item';
 import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
@@ -290,6 +291,20 @@ export class PurchaseDetailComponent implements OnInit {
   }
 
   // ── Notebooks ─────────────────────────────────────────────────────────────
+  /** Articles worth showing (the implicit item of a purchase without articles is hidden, unless it has photos). */
+  protected readonly shownItems = computed(() => {
+    const p = this.purchase();
+    const items = visibleItems(p);
+    if (!items.length && p?.items?.length === 1 && this.itemImages(p.items[0].id).length) {
+      return p.items;
+    }
+    return items;
+  });
+
+  protected itemNotebooks(itemId?: string): NotebooksPurchaseEntry[] {
+    return itemId ? this.notebookEntries().filter((e) => e.itemId === itemId) : [];
+  }
+
   protected loadNotebookEntries(): void {
     this.notebooksApi.getPurchaseNotebooks(this.id()).subscribe({
       next: (list) => this.notebookEntries.set(list ?? []),

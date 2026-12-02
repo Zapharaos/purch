@@ -1,3 +1,4 @@
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -41,6 +42,7 @@ type FileKind = 'purchase' | 'subscription';
 @Component({
   selector: 'app-notebook-file-dialog',
   imports: [
+    NotebookCoverComponent,
     FormsModule,
     ReactiveFormsModule,
     TranslatePipe,

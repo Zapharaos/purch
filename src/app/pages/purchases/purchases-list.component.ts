@@ -1,3 +1,4 @@
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
@@ -55,6 +56,7 @@ import { PurchaseImportDialogComponent } from './purchase-import-dialog.componen
 @Component({
   selector: 'app-purchases-list',
   imports: [
+    NotebookCoverComponent,
     PurchaseLogoComponent,
     ReferenceLogoComponent,
     ListSkeletonComponent,
@@ -227,6 +229,9 @@ export class PurchasesListComponent implements OnInit {
     }
   }
 
+  protected brandOf(id?: string) {
+    return id ? this.refs.brands().find((b) => b.id === id) : undefined;
+  }
   protected brandName(id?: string): string {
     return this.refs.brands().find((b) => b.id === id)?.name ?? '';
   }

@@ -22,7 +22,10 @@
             [ngModel]="selectedNotebookId()"
             (ngModelChange)="chooseNotebook($event)"
             [placeholder]="'notebooks.file.chooseNotebook' | translate"
-            styleClass="w-full" />
+            styleClass="w-full">
+            <ng-template #item let-o><span class="flex items-center gap-2"><app-notebook-cover size="w-4 h-4" rounded="" iconClass="!text-xs" [notebook]="o" />{{ o.name }}</span></ng-template>
+            <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-notebook-cover size="w-4 h-4" rounded="" iconClass="!text-xs" [notebook]="o" />{{ o.name }}</span></ng-template>
+          </p-select>
         }
       </div>
     }

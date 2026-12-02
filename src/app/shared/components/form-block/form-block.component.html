@@ -1,0 +1,27 @@
+<section class="rounded-xl border border-surface-200 dark:border-surface-800 flex flex-col">
+  @if (collapsible()) {
+    <button type="button" (click)="toggle()" [attr.aria-expanded]="open()"
+      class="flex items-center gap-2.5 px-5 py-3.5 text-left w-full bg-transparent border-0 cursor-pointer text-inherit hover:bg-surface-50 dark:hover:bg-surface-900/50 transition-colors"
+      [class.rounded-xl]="!open()" [class.rounded-t-xl]="open()">
+      @if (icon()) { <i class="pi text-surface-400 !text-sm" [class]="icon()"></i> }
+      <h2 class="text-sm font-semibold m-0">{{ heading() }}</h2>
+      @if (!open() && summary()) {
+        <span class="text-xs text-surface-500 truncate min-w-0">· {{ summary() }}</span>
+      }
+      <span class="flex-1"></span>
+      <i class="pi pi-chevron-down text-surface-400 !text-xs transition-transform" [class.rotate-180]="open()"></i>
+    </button>
+  } @else {
+    <div class="flex items-center gap-2.5 px-5 pt-4 pb-1">
+      @if (icon()) { <i class="pi text-surface-400 !text-sm" [class]="icon()"></i> }
+      <h2 class="text-sm font-semibold m-0">{{ heading() }}</h2>
+      <span class="flex-1"></span>
+      <ng-content select="[blockActions]" />
+    </div>
+  }
+  @if (open() || !collapsible()) {
+    <div class="px-5 pb-5" [class.pt-3]="!collapsible()" [class.pt-1]="collapsible()" [class]="bodyClass()">
+      <ng-content />
+    </div>
+  }
+</section>
