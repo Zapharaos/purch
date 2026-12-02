@@ -11,6 +11,8 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
+import { Observable, of, switchMap, map } from 'rxjs';
 import { NotebooksDetail, NotebooksInput, NotebooksService, NotebooksSummary } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
@@ -23,7 +25,7 @@ import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
  */
 @Component({
   selector: 'app-notebook-form-dialog',
-  imports: [FormsModule, TranslatePipe, ButtonModule, Checkbox, ColorPicker, Dialog, InputNumber, InputText, Select, Textarea],
+  imports: [NotebookCoverComponent, FormsModule, TranslatePipe, ButtonModule, Checkbox, ColorPicker, Dialog, InputNumber, InputText, Select, Textarea],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notebook-form-dialog.component.html',
   styles: [
@@ -55,6 +57,10 @@ export class NotebookFormDialogComponent {
   protected budget: number | null = null;
   protected currency = 'EUR';
   protected archived = false;
+  /** New cover picked in the dialog (uploaded on save). */
+  protected readonly imageFile = signal<File | null>(null);
+  /** The existing cover is removed on save. */
+  protected readonly removeImage = signal(false);
 
   constructor() {
     // Reset the fields each time the dialog opens.
@@ -69,6 +75,8 @@ export class NotebookFormDialogComponent {
       this.budget = nb?.budgetCents != null ? nb.budgetCents / 100 : null;
       this.currency = nb?.currency || 'EUR';
       this.archived = !!nb?.archivedAt;
+      this.imageFile.set(null);
+      this.removeImage.set(false);
     });
   }
 
@@ -77,6 +85,43 @@ export class NotebookFormDialogComponent {
   }
   protected set pickerColor(value: string) {
     this.color = value ? (value.startsWith('#') ? value : `#${value}`) : NOTEBOOK_DEFAULT_COLOR;
+  }
+
+  protected hasCover(): boolean {
+    return !!this.imageFile() || (!!this.notebook()?.hasImage && !this.removeImage());
+  }
+
+  /** Notebook shown in the cover preview (no image once removed). */
+  protected coverSource() {
+    const nb = this.notebook();
+    return { id: nb?.id, color: this.color, hasImage: !!nb?.hasImage && !this.removeImage(), updatedAt: nb?.updatedAt };
+  }
+
+  protected onImagePicked(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (f) {
+      this.imageFile.set(f);
+      this.removeImage.set(false);
+    }
+  }
+
+  protected clearImage(): void {
+    this.imageFile.set(null);
+    this.removeImage.set(true);
+  }
+
+  /** Uploads / removes the cover after the notebook itself is saved. */
+  private saveImage(d: NotebooksDetail): Observable<NotebooksDetail> {
+    const file = this.imageFile();
+    if (file) {
+      return this.api.uploadNotebookImage(d.id!, file).pipe(map(() => ({ ...d, hasImage: true, updatedAt: new Date().toISOString() })));
+    }
+    if (this.removeImage() && d.hasImage) {
+      return this.api.deleteNotebookImage(d.id!).pipe(map(() => ({ ...d, hasImage: false, updatedAt: new Date().toISOString() })));
+    }
+    return of(d);
   }
 
   protected submit(): void {
@@ -93,7 +138,7 @@ export class NotebookFormDialogComponent {
     };
     const id = this.notebook()?.id;
     this.saving.set(true);
-    (id ? this.api.updateNotebook(id, body) : this.api.createNotebook(body)).subscribe({
+    (id ? this.api.updateNotebook(id, body) : this.api.createNotebook(body)).pipe(switchMap((d) => this.saveImage(d))).subscribe({
       next: (d) => {
         this.saving.set(false);
         this.visible.set(false);

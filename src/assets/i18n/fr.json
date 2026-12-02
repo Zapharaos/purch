@@ -763,7 +763,16 @@
       "subscriptionLink": "Voir l'abonnement",
       "itemsSubtotal": "Sous-total articles",
       "shipping": "Frais de port",
-      "priceComputedHint": "Calculé depuis les articles : Σ(qté × prix unitaire) + frais de port + taxes ajoutées − remises"
+      "priceComputedHint": "Calculé depuis les articles : Σ(qté × prix unitaire) + frais de port + taxes ajoutées − remises",
+      "groupOrder": "Commande",
+      "groupMerchant": "Marchand",
+      "groupFollowUp": "Suivi",
+      "addMore": "Ajouter :",
+      "section": {
+        "reimb": "Quelqu'un me doit",
+        "refund": "Remboursement",
+        "resale": "Revente"
+      }
     },
     "items": {
       "title": "Articles",
@@ -825,7 +834,8 @@
       "deleteConfirm": "Supprimer ce remboursement ?",
       "deleteConfirmHeader": "Supprimer le remboursement",
       "wholeOrder": "Toute la commande",
-      "item": "Article"
+      "item": "Article",
+      "expectedOn": "attendu le {{date}}"
     },
     "resales": {
       "title": "Reventes",
@@ -847,12 +857,25 @@
     "attachments": {
       "title": "Pièces jointes",
       "add": "Ajouter un fichier",
-      "empty": "Aucune pièce jointe.",
+      "empty": "Aucun fichier.",
       "stagedHint": "Sera téléversé à l'enregistrement.",
       "uploaded": "Fichier téléversé.",
       "deleted": "Fichier supprimé.",
       "deleteConfirm": "Supprimer cette pièce jointe ?",
-      "deleteConfirmHeader": "Supprimer la pièce jointe"
+      "deleteConfirmHeader": "Supprimer la pièce jointe",
+      "count": "{{count}} fichiers",
+      "labelPlaceholder": "Libellé…",
+      "type": {
+        "invoice": "Facture",
+        "receipt": "Reçu",
+        "delivery_note": "Bon de livraison",
+        "payment_proof": "Preuve de paiement",
+        "cashback_proof": "Preuve de cashback",
+        "warranty": "Garantie",
+        "dispute": "Litige",
+        "image": "Image",
+        "other": "Autre"
+      }
     },
     "export": {
       "label": "Exporter",
@@ -1106,7 +1129,9 @@
       "noPurchases": "Aucun achat lié pour l'instant.",
       "locked": "Verrouillé",
       "lockedHint": "Modifié manuellement : jamais écrasé",
-      "cancelReason": "Motif de résiliation"
+      "cancelReason": "Motif de résiliation",
+      "allYears": "Toutes",
+      "showMore": "Afficher plus ({{count}} restants)"
     },
     "version": {
       "createTitle": "Nouvelle version",
@@ -1628,7 +1653,10 @@
       "namePlaceholder": "ex. Mon PC",
       "description": "Description",
       "budget": "Budget",
-      "archived": "Archiver ce carnet"
+      "archived": "Archiver ce carnet",
+      "image": "Image",
+      "imageAdd": "Ajouter une image",
+      "imageReplace": "Remplacer"
     },
     "sections": {
       "add": "Ajouter une section",

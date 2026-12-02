@@ -19,6 +19,7 @@ import {
   NotebooksPurchaseEntry,
   NotebooksService,
   PurchasesAttachment,
+  PurchasesAttachmentPatch,
   PurchasesPurchaseRefund,
   PurchasesPurchaseResale,
   PurchasesPurchaseWithRelations,
@@ -43,6 +44,19 @@ import { daysUntil, fromCalendarDate, toCalendarDate } from '@shared/utils/calen
 import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { adjustmentCents, itemSubtotal, shippingCents } from '@shared/purchases/adjustments';
+
+/** Document types, in the order offered. */
+const ATTACHMENT_TYPES = ['invoice', 'receipt', 'delivery_note', 'payment_proof', 'cashback_proof', 'warranty', 'dispute', 'other'] as const;
+const ATTACHMENT_ICONS: Record<string, string> = {
+  invoice: 'pi-file-pdf',
+  receipt: 'pi-receipt',
+  delivery_note: 'pi-truck',
+  payment_proof: 'pi-credit-card',
+  cashback_proof: 'pi-percentage',
+  warranty: 'pi-shield',
+  dispute: 'pi-exclamation-triangle',
+  image: 'pi-image',
+};
 
 @Component({
   selector: 'app-purchase-detail',
@@ -315,6 +329,73 @@ export class PurchaseDetailComponent implements OnInit {
   }
   /** Purchase-level documents (item pictures are shown on their item). */
   protected readonly documents = computed(() => this.attachments().filter((a) => !a.itemId));
+
+  /** Deadlines + expected refund shown in the "follow-up" group of the overview. */
+  protected readonly followUps = computed(() => {
+    const p = this.purchase();
+    if (!p || p.subscriptionId) {
+      return [];
+    }
+    return this.deadlines().filter((d) => !!d.date);
+  });
+
+  // ── Owed / refunds / resales: only shown when used ─────────────────────────
+  protected showSection(s: 'reimb' | 'refund' | 'resale'): boolean {
+    const p = this.purchase();
+    if (this.openForm() === s) {
+      return true;
+    }
+    switch (s) {
+      case 'reimb':
+        return this.reimbursements().length > 0;
+      case 'refund':
+        return !!p?.refunds?.length || !!p?.expectedRefundAt;
+      case 'resale':
+        return !!p?.resales?.length;
+    }
+  }
+  protected readonly hiddenSections = computed(() => {
+    this.openForm();
+    this.purchase();
+    this.reimbursements();
+    return (['reimb', 'refund', 'resale'] as const).filter((s) => !this.showSection(s));
+  });
+  /** Payments + the visible optional sections (to place the add bar in the grid). */
+  protected readonly visibleSectionCount = computed(() => 1 + 3 - this.hiddenSections().length);
+
+  protected scrollToFiles(ev: Event): void {
+    ev.preventDefault();
+    document.getElementById('files')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ── Document types ─────────────────────────────────────────────────────────
+  protected readonly attachmentTypeOptions = computed(() =>
+    ATTACHMENT_TYPES.map((v) => ({ value: v, label: this.translate.instant('purchases.attachments.type.' + v) })),
+  );
+  protected attachmentIcon(type?: string): string {
+    return ATTACHMENT_ICONS[type ?? ''] ?? 'pi-file';
+  }
+  /** The label, else the type for typed documents, else the file name. */
+  protected attachmentTitle(a: PurchasesAttachment): string {
+    if (a.label) {
+      return a.label;
+    }
+    return a.type && a.type !== 'other' ? this.translate.instant('purchases.attachments.type.' + a.type) : (a.fileName ?? '');
+  }
+  protected setAttachmentType(a: PurchasesAttachment, type: string): void {
+    this.patchAttachment(a, { type: type as PurchasesAttachmentPatch['type'] });
+  }
+  protected setAttachmentLabel(a: PurchasesAttachment, label: string): void {
+    if ((a.label ?? '') !== label.trim()) {
+      this.patchAttachment(a, { label: label.trim() });
+    }
+  }
+  private patchAttachment(a: PurchasesAttachment, body: PurchasesAttachmentPatch): void {
+    this.api.patchAttachment(this.id(), a.id!, body).subscribe({
+      next: (upd) => this.attachments.update((l) => l.map((x) => (x.id === upd.id ? upd : x))),
+      error: (err: ApiError) => this.error(err),
+    });
+  }
   /** Total refunded on one item. */
   protected itemRefunded(itemId?: string): number {
     return (this.purchase()?.refunds ?? []).filter((r) => r.itemId === itemId).reduce((n, r) => n + (r.amountCents ?? 0), 0);
