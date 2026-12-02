@@ -21,7 +21,7 @@ func paymentError(w http.ResponseWriter, r *http.Request, err error, msg string)
 		errors.Is(err, payments.ErrPurchaseNotFound):
 		w.WriteHeader(http.StatusNotFound)
 	case errors.Is(err, payments.ErrAccountInvalid), errors.Is(err, payments.ErrAccountNameRequired),
-		errors.Is(err, payments.ErrAmountInvalid), errors.Is(err, payments.ErrInstallmentsInvalid),
+		errors.Is(err, payments.ErrAmountInvalid), errors.Is(err, payments.ErrInstallmentsInvalid), errors.Is(err, payments.ErrChannelInvalid),
 		errors.Is(err, payments.ErrDebtorRequired):
 		render.BadRequest(w, r, err)
 	default:

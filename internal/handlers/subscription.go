@@ -47,7 +47,7 @@ func CreateSubscription(w http.ResponseWriter, r *http.Request) {
 
 	id, err := purchases.R().CreateSubscription(userID, input)
 	if err != nil {
-		if errors.Is(err, purchases.ErrReferenceNotOwned) {
+		if errors.Is(err, purchases.ErrReferenceNotOwned) || errors.Is(err, purchases.ErrPaymentSplitsInvalid) {
 			render.BadRequest(w, r, err)
 			return
 		}
@@ -189,7 +189,7 @@ func UpdateSubscription(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, purchases.ErrSubscriptionNotFound):
 			w.WriteHeader(http.StatusNotFound)
-		case errors.Is(err, purchases.ErrReferenceNotOwned):
+		case errors.Is(err, purchases.ErrReferenceNotOwned), errors.Is(err, purchases.ErrPaymentSplitsInvalid):
 			render.BadRequest(w, r, err)
 		default:
 			render.Error(w, r, err, "Update subscription")

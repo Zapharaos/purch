@@ -44,3 +44,21 @@ func TestPaymentPatchValidate(t *testing.T) {
 		t.Fatal("valid patch rejected")
 	}
 }
+
+func TestAccountKindsNormalize(t *testing.T) {
+	w := AccountInput{Kind: KindWallet, Name: "PayPal", Last4: "1234"}
+	if err := w.Normalize(); err != nil || w.Last4 != "" {
+		t.Fatalf("wallet: %v %q", err, w.Last4)
+	}
+	c := AccountInput{Kind: KindCurrent, Name: "CC", Last4: "FR76 1"}
+	if err := c.Normalize(); err == nil {
+		t.Fatal("more than 4 IBAN chars must be refused")
+	}
+	card := AccountInput{Kind: KindCard, Name: "Visa", Last4: "12A4"}
+	if err := card.Normalize(); err == nil {
+		t.Fatal("letters refused on cards")
+	}
+	if _, err := (PaymentInput{AmountCents: 1, Channel: "bogus"}).BuildPayments(uuid.New(), uuid.New(), utils.NewDate(2026, 1, 1)); err != ErrChannelInvalid {
+		t.Fatalf("channel: %v", err)
+	}
+}

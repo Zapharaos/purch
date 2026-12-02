@@ -82,6 +82,9 @@ type Subscription struct {
 	TrialEndAt       utils.Date `json:"trialEndAt" db:"trial_end_at" swaggertype:"string" format:"date"`
 	RemindDaysBefore int        `json:"remindDaysBefore" db:"remind_days_before"`
 	SharePercent     int        `json:"sharePercent" db:"share_percent"`
+	// PaymentSplits is the default payment breakdown applied to each generated
+	// occurrence (amounts in the subscription currency, 0 = remaining amount).
+	PaymentSplits PaymentSplits `json:"paymentSplits" db:"payment_splits"`
 	dbutils.ModelTimes
 	Tags           []Reference       `json:"tags" db:"-"`
 	PaymentMethods []SharedReference `json:"paymentMethods" db:"-"`
@@ -125,6 +128,9 @@ type SubscriptionInput struct {
 	// SharePercent: the user's share of the cost, 1..100 (default 100).
 	SharePercent int    `json:"sharePercent"`
 	PlanLabel    string `json:"planLabel"`
+	// PaymentSplits: default payment breakdown of each generated occurrence
+	// (replaced on update; empty = none).
+	PaymentSplits PaymentSplits `json:"paymentSplits"`
 	// GeneratePast (create only): generate every occurrence from startAt to today.
 	GeneratePast bool `json:"generatePast"`
 }
@@ -192,6 +198,9 @@ func (in SubscriptionInput) IsValid() (bool, error) {
 	}
 	if in.AmountCents < 0 || in.RetailPriceCents < 0 || in.CashbackCents < 0 {
 		return false, ErrAmountNegative
+	}
+	if err := in.PaymentSplits.Validate(); err != nil {
+		return false, err
 	}
 	if in.SharePercent < 1 || in.SharePercent > 100 {
 		return false, ErrSharePercentInvalid
