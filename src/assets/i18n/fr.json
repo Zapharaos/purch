@@ -1791,8 +1791,7 @@
       "imageFromLink": "Image récupérée du lien",
       "removeImage": "Retirer l'image",
       "tags": "Étiquettes",
-      "tagsPlaceholder": "Entrée pour ajouter",
-      "dragHint": "Glisse une carte pour la déplacer, y compris vers une autre section."
+      "tagsPlaceholder": "Entrée pour ajouter"
     },
     "priority": {
       "0": "Basse",

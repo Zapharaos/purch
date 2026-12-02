@@ -1791,8 +1791,7 @@
       "imageFromLink": "Image fetched from link",
       "removeImage": "Remove image",
       "tags": "Tags",
-      "tagsPlaceholder": "Enter to add",
-      "dragHint": "Drag a card to move it, including to another section."
+      "tagsPlaceholder": "Enter to add"
     },
     "priority": {
       "0": "Low",

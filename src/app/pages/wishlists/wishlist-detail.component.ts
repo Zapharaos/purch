@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
-import { Observable, of, switchMap } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { WishlistsDetail, WishlistsOwnerItem, WishlistsSection, WishlistsService } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
@@ -31,9 +30,6 @@ import { WishlistSectionDialogComponent } from './wishlist-section-dialog.compon
 @Component({
   selector: 'app-wishlist-detail',
   imports: [
-    CdkDrag,
-    CdkDropList,
-    CdkDropListGroup,
     ListSkeletonComponent,
     LocalDatePipe,
     MoneyPipe,
@@ -166,50 +162,18 @@ export class WishlistDetailComponent implements OnInit {
     this.showItem.set(true);
   }
 
-  /**
-   * Drop of an item card (drag and drop), possibly into another section:
-   * moves the item there, then saves the new global order.
-   */
-  protected onDrop(event: CdkDragDrop<string | null, string | null, WishlistsOwnerItem>, target: WishlistsOwnerItem[]): void {
-    const item = event.item.data;
-    const toSection = event.container.data ?? null;
-    const sameSection = event.previousContainer === event.container;
-    if (sameSection && event.previousIndex === event.currentIndex) {
+  /** Moves an item before / after its neighbour within the same section. */
+  protected moveItem(group: WishlistsOwnerItem[], index: number, delta: number): void {
+    const item = group[index];
+    const neighbour = group[index + delta];
+    if (!item || !neighbour) {
       return;
     }
-    // New order: every item except the dragged one, then insert it before
-    // the item that now sits at currentIndex in the target section.
-    const rest = this.items().filter((it) => it.id !== item.id);
-    const targetRest = target.filter((it) => it.id !== item.id);
-    const before = targetRest[event.currentIndex];
-    let at = before ? rest.findIndex((it) => it.id === before.id) : -1;
-    if (at < 0) {
-      const last = targetRest[targetRest.length - 1];
-      at = last ? rest.findIndex((it) => it.id === last.id) + 1 : rest.length;
-    }
-    rest.splice(at, 0, item);
-    const ids = rest.map((it) => it.id!);
-    // Optimistic update so the card does not jump back while saving.
-    this.detail.update((d) => (d ? { ...d, items: rest.map((it) => (it.id === item.id ? { ...it, sectionId: toSection ?? undefined } : it)) } : d));
-
-    const move: Observable<unknown> = sameSection
-      ? of(null)
-      : this.api.updateWishlistItem(this.id(), item.id!, {
-          label: item.label,
-          link: item.link,
-          linkTitle: item.linkTitle,
-          linkSite: item.linkSite,
-          note: item.note,
-          priceCents: item.priceCents,
-          currency: item.currency,
-          priority: item.priority,
-          quantity: item.quantity,
-          groupGift: item.groupGift,
-          tags: item.tags,
-          purchased: !!item.purchasedAt,
-          sectionId: toSection ?? undefined,
-        });
-    this.apply(move.pipe(switchMap(() => this.api.reorderWishlistItems(this.id(), { itemIds: ids }))));
+    const ids = this.itemIds().slice();
+    const a = ids.indexOf(item.id!);
+    const b = ids.indexOf(neighbour.id!);
+    [ids[a], ids[b]] = [ids[b], ids[a]];
+    this.apply(this.api.reorderWishlistItems(this.id(), { itemIds: ids }));
   }
 
   protected removeItem(item: WishlistsOwnerItem): void {
@@ -254,7 +218,7 @@ export class WishlistDetailComponent implements OnInit {
   }
 
   protected moveSection(section: WishlistsSection, delta: number): void {
-    const ids = this.sectionIds();
+    const ids = this.sectionIds().slice();
     const a = ids.indexOf(section.id!);
     const b = a + delta;
     if (b < 0 || b >= ids.length) {
