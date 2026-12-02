@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { PurchasesPaymentSplit } from './purchasesPaymentSplit';
 
 
 export interface PurchasesConvertSuggestionInput { 
@@ -29,6 +30,10 @@ export interface PurchasesConvertSuggestionInput {
     nextOccurrenceAt?: string;
     note?: string;
     paymentMethodIds?: Array<string>;
+    /**
+     * PaymentSplits: default payment breakdown of each generated occurrence (replaced on update; empty = none).
+     */
+    paymentSplits?: Array<PurchasesPaymentSplit>;
     planLabel?: string;
     platformId?: string;
     purchaseIds?: Array<string>;

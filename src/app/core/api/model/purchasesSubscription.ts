@@ -9,6 +9,7 @@
  */
 import { PurchasesSharedReference } from './purchasesSharedReference';
 import { PurchasesReference } from './purchasesReference';
+import { PurchasesPaymentSplit } from './purchasesPaymentSplit';
 import { PurchasesSubscriptionVersion } from './purchasesSubscriptionVersion';
 
 
@@ -41,6 +42,10 @@ export interface PurchasesSubscription {
     note?: string;
     pausedAt?: string;
     paymentMethods?: Array<PurchasesSharedReference>;
+    /**
+     * PaymentSplits is the default payment breakdown applied to each generated occurrence (amounts in the subscription currency, 0 = remaining amount).
+     */
+    paymentSplits?: Array<PurchasesPaymentSplit>;
     platformId?: string;
     priceChangePercent?: number;
     remindDaysBefore?: number;
