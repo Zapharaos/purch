@@ -148,8 +148,12 @@
       <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
         <h2 class="text-sm font-semibold m-0">{{ 'purchases.detail.financials' | translate }}</h2>
         <dl class="flex flex-col gap-2 text-sm">
+          @if (shippingTotal()) {
+            <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.itemsSubtotal' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="itemsSubtotal()" [currency]="currency()" [baseCents]="fxBase(itemsSubtotal())" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
+            <div class="flex justify-between"><dt class="text-surface-500"><i class="pi pi-truck !text-xs mr-1"></i>{{ 'purchases.detail.shipping' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="shippingTotal()" [currency]="currency()" [baseCents]="fxBase(shippingTotal())" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
+          }
           <div class="flex justify-between items-center gap-2">
-            <dt class="text-surface-500">{{ 'purchases.detail.price' | translate }}</dt>
+            <dt class="text-surface-500" [title]="'purchases.detail.priceComputedHint' | translate">{{ 'purchases.detail.price' | translate }}</dt>
             <dd class="m-0 font-medium flex items-center gap-1 text-right">
               @if (baseEditing()) {
                 <p-inputnumber [(ngModel)]="baseAmount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [suffix]="' ' + p.baseCurrency" [inputStyleClass]="'w-28 !py-1.5 !text-sm'" [ariaLabel]="'purchases.fx.priceIn' | translate: { currency: p.baseCurrency }" />
@@ -202,9 +206,13 @@
               <div class="flex flex-col gap-1 flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                   <span class="truncate">@if (it.link) {<a [href]="it.link" target="_blank" rel="noopener noreferrer" [title]="it.link" class="hover:text-primary-500 hover:underline underline-offset-2">{{ it.label || linkHost(it.link) || '—' }}<i class="pi pi-arrow-up-right !text-[9px] ml-1 text-surface-400"></i></a>} @else {{{ it.label || '—' }}} <span class="text-surface-400">×{{ it.quantity ?? 1 }}</span>@if (it.link && it.label && linkHost(it.link)) {<span class="text-xs text-surface-400 ml-1.5">{{ linkHost(it.link) }}</span>}</span>
+                  <span class="flex items-center gap-1">
+                  <button type="button" class="text-surface-400 hover:text-primary-500 px-1" (click)="fileInNotebook(it.id ?? null)" [title]="'notebooks.purchase.fileItem' | translate" [attr.aria-label]="'notebooks.purchase.fileItem' | translate"><i class="pi pi-book !text-xs"></i></button>
                   <span class="font-medium"><app-fx-money [cents]="it.unitPriceCents" [currency]="currency()" [baseCents]="fxBase(it.unitPriceCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
+                  </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 text-xs text-surface-500">
+                  @if (itemShipping(it.id); as sh) { <span><i class="pi pi-truck text-[10px]"></i> {{ 'purchases.items.shipping' | translate }} <app-fx-money [cents]="sh" [currency]="currency()" [baseCents]="fxBase(sh)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span> }
                   @if (it.brandId) {
                     <span class="inline-flex items-center gap-1"><app-reference-logo size="xs" kind="brand" [refId]="it.brandId" [name]="refName('brand', it.brandId)" [hasLogo]="brandRef(it.brandId)?.hasLogo" [version]="brandRef(it.brandId)?.updatedAt" />{{ refName('brand', it.brandId) }}</span>
                   }
@@ -235,7 +243,7 @@
     <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-semibold m-0">{{ 'notebooks.purchase.title' | translate }}</h2>
-        <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-book" [label]="'notebooks.purchase.add' | translate" (onClick)="showFileDialog.set(true)" />
+        <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-book" [label]="'notebooks.purchase.add' | translate" (onClick)="fileInNotebook()" />
       </div>
       @if (notebookEntries().length) {
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
@@ -267,8 +275,8 @@
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
           @for (adj of p.adjustments; track adj.id) {
             <div class="flex items-center justify-between py-2 first:pt-0">
-              <span>{{ adj.label || vocab.label('vocab.adjustmentType.', adj.type) }}</span>
-              <span class="font-medium"><app-fx-money [cents]="adj.amountCents" [currency]="currency()" [baseCents]="fxBase(adj.amountCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
+              <span>{{ adj.label || vocab.label('vocab.adjustmentType.', adj.type) }}@if (adj.percent != null && adj.amountCents == null) {<span class="text-surface-400"> · {{ adj.percent }} %</span>}@if (adj.itemId) {<span class="text-xs px-2 py-0.5 ml-1.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-500">{{ itemLabel(adj.itemId) || ('notebooks.purchase.item' | translate) }}</span>}</span>
+              <span class="font-medium">@if (adj.type === 'discount' || adj.type === 'gift_card') {−}<app-fx-money [cents]="adjCents(adj)" [currency]="currency()" [baseCents]="fxBase(adjCents(adj))" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
             </div>
           }
         </div>
@@ -509,7 +517,7 @@
       }
     </section>
   </div>
-  <app-notebook-file-dialog [(visible)]="showFileDialog" [purchaseId]="p.id ?? null" (filed)="loadNotebookEntries()" />
+  <app-notebook-file-dialog [(visible)]="showFileDialog" [purchaseId]="p.id ?? null" [itemId]="fileItemId()" (filed)="loadNotebookEntries()" />
 } @else {
   <div class="py-16 text-center text-surface-500">{{ 'errors.purchase-not-found' | translate }}</div>
 }

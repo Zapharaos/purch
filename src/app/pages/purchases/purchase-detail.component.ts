@@ -42,6 +42,7 @@ import { VocabService } from '@shared/vocab/vocab.service';
 import { daysUntil, fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
 import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
+import { adjustmentCents, itemSubtotal, shippingCents } from '@shared/purchases/adjustments';
 
 @Component({
   selector: 'app-purchase-detail',
@@ -141,6 +142,28 @@ export class PurchaseDetailComponent implements OnInit {
   /** Where this purchase (or one of its items) is filed. */
   protected readonly notebookEntries = signal<NotebooksPurchaseEntry[]>([]);
   protected readonly showFileDialog = signal(false);
+  /** Item preselected in the notebook dialog (per-item "file" action). */
+  protected readonly fileItemId = signal<string | null>(null);
+  protected fileInNotebook(itemId: string | null = null): void {
+    this.fileItemId.set(itemId);
+    this.showFileDialog.set(true);
+  }
+  /** Σ(qty × unit) of the items. */
+  protected readonly itemsSubtotal = computed(() => (this.purchase()?.items ?? []).reduce((n, it) => n + itemSubtotal(it), 0));
+  /** Total shipping (purchase-level + per item). */
+  protected readonly shippingTotal = computed(() => {
+    const p = this.purchase();
+    return p ? shippingCents(p.items ?? [], p.adjustments ?? []) : 0;
+  });
+  /** Shipping attached to one item. */
+  protected itemShipping(itemId?: string): number {
+    const p = this.purchase();
+    return p && itemId ? shippingCents(p.items ?? [], p.adjustments ?? [], itemId) : 0;
+  }
+  /** Resolved cents value of an adjustment (fixed or percent). */
+  protected adjCents(adj: { itemId?: string; amountCents?: number; percent?: number }): number {
+    return adjustmentCents(adj, this.purchase()?.items ?? []);
+  }
   protected readonly notebookDefaultColor = NOTEBOOK_DEFAULT_COLOR;
   protected readonly loading = signal(true);
   protected statusModel = '';

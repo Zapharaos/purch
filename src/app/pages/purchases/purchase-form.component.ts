@@ -1,5 +1,6 @@
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -23,6 +24,7 @@ import {
   PaymentsReimbursement,
   PaymentsService,
   PurchasesAttachment,
+  PurchasesPurchaseAdjustmentInput,
   PurchasesPurchaseInput,
   PurchasesPurchaseItem,
   PurchasesPurchaseItemInput,
@@ -38,6 +40,7 @@ import { apiErrorMessage } from '@core/i18n/error-message';
 import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { unitToCents } from '@shared/money/money';
+import { breakdownTotals, PriceAdjustment, PriceItem } from '@shared/purchases/adjustments';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { triggerBlobDownload } from '@shared/utils/download';
@@ -259,7 +262,131 @@ export class PurchaseFormComponent implements OnInit {
     link: new FormControl('', { nonNullable: true }),
     note: new FormControl('', { nonNullable: true }),
     items: new FormArray<FormGroup>([]),
+    adjustments: new FormArray<FormGroup>([]),
   });
+
+  get adjustments(): FormArray<FormGroup> {
+    return this.form.controls.adjustments;
+  }
+
+  // ── Breakdown: price & retail are derived from the items + adjustments ─────
+  /** Bumped on every form change so the computed views below refresh. */
+  private readonly formTick = signal(0);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Item rows that will be saved (a label is required). */
+  private savedRows(): FormGroup[] {
+    return this.items.controls.filter((g) => (g.controls['label'].value as string)?.trim());
+  }
+
+  /** True when the price comes from the items (the header amounts are read-only). */
+  protected readonly hasItems = computed(() => {
+    this.formTick();
+    return this.savedRows().length > 0;
+  });
+
+  /** Live price / retail, as the backend will compute them on save. */
+  protected readonly derivedTotals = computed(() => {
+    this.formTick();
+    const rows = this.savedRows();
+    const items: PriceItem[] = rows.map((g, i) => ({
+      id: String(i),
+      quantity: (g.controls['quantity'].value as number | null) ?? 1,
+      unitPriceCents: unitToCents(g.controls['unitPrice'].value as number | null) ?? 0,
+      retailUnitPriceCents: unitToCents(g.controls['retailUnitPrice'].value as number | null) ?? 0,
+    }));
+    const adjustments: PriceAdjustment[] = [];
+    for (const a of this.adjustments.controls) {
+      const target = a.controls['item'].value as FormGroup | null;
+      const idx = target ? rows.indexOf(target) : -1;
+      if (target && idx < 0) {
+        continue;
+      }
+      const percent = a.controls['percent'].value as number | null;
+      adjustments.push({
+        itemId: target ? String(idx) : null,
+        type: a.controls['type'].value as string,
+        amountCents: percent != null ? null : (unitToCents(a.controls['amount'].value as number | null) ?? 0),
+        percent,
+        taxIncluded: a.controls['taxIncluded'].value as boolean,
+      });
+    }
+    return {
+      ...breakdownTotals(items, adjustments),
+      missingRetail: rows.some((g) => g.controls['retailUnitPrice'].value == null),
+    };
+  });
+
+  /** "Whole order" + the item rows, for an adjustment's target. */
+  protected readonly targetOptions = computed(() => {
+    this.formTick();
+    return [
+      { label: this.translate.instant('purchases.adjustments.wholeOrder'), value: null as FormGroup | null },
+      ...this.items.controls.map((g, i) => ({
+        label:
+          (g.controls['label'].value as string)?.trim() ||
+          this.translate.instant('purchases.adjustments.itemN', { n: i + 1 }),
+        value: g as FormGroup | null,
+      })),
+    ];
+  });
+
+  protected readonly adjustmentTypeOptions = computed(() =>
+    ['shipping', 'discount', 'tax', 'gift_card'].map((t) => ({
+      value: t,
+      label: this.translate.instant('vocab.adjustmentType.' + t),
+    })),
+  );
+
+  private newAdjustment(a: Partial<PurchasesPurchaseAdjustmentInput> = {}, item: FormGroup | null = null): FormGroup {
+    return new FormGroup({
+      type: new FormControl(a.type ?? 'shipping', { nonNullable: true }),
+      label: new FormControl(a.label ?? '', { nonNullable: true }),
+      amount: new FormControl<number | null>(a.amountCents != null ? a.amountCents / 100 : null),
+      // Percent adjustments (imports, API) are kept as such.
+      percent: new FormControl<number | null>(a.amountCents == null && a.percent != null ? a.percent : null),
+      taxIncluded: new FormControl(a.taxIncluded ?? false, { nonNullable: true }),
+      item: new FormControl<FormGroup | null>(item),
+    });
+  }
+
+  /** Adds a shipping (or other) line, for the whole order or one item. */
+  protected addAdjustment(type = 'shipping', item: FormGroup | null = null): void {
+    this.adjustments.push(this.newAdjustment({ type }, item));
+  }
+
+  protected removeAdjustment(i: number): void {
+    this.adjustments.removeAt(i);
+  }
+
+  /** Adjustments attached to one item row (shown on the row). */
+  protected itemAdjustmentCount(g: FormGroup): number {
+    this.formTick();
+    return this.adjustments.controls.filter((a) => a.controls['item'].value === g).length;
+  }
+
+  /** Adjustment payloads; itemIndex points into the saved item rows. */
+  private adjustmentInputs(): PurchasesPurchaseAdjustmentInput[] {
+    const rows = this.savedRows();
+    const out: PurchasesPurchaseAdjustmentInput[] = [];
+    for (const a of this.adjustments.controls) {
+      const target = a.controls['item'].value as FormGroup | null;
+      const idx = target ? rows.indexOf(target) : -1;
+      if (target && idx < 0) {
+        continue; // its item is not saved
+      }
+      const percent = a.controls['percent'].value as number | null;
+      out.push({
+        type: a.controls['type'].value as string,
+        label: this.clean(a.controls['label'].value as string),
+        amountCents: percent != null ? undefined : (unitToCents(a.controls['amount'].value as number | null) ?? 0),
+        percent: percent ?? undefined,
+        taxIncluded: (a.controls['taxIncluded'].value as boolean) || undefined,
+        itemIndex: idx >= 0 ? idx : undefined,
+      });
+    }
+    return out;
+  }
 
   get items(): FormArray<FormGroup> {
     return this.form.controls.items;
@@ -270,6 +397,20 @@ export class PurchaseFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // Keep the header price / retail in sync with the breakdown when there are items.
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.formTick.update((n) => n + 1);
+      if (this.hasItems()) {
+        const t = this.derivedTotals();
+        const c = this.form.controls;
+        if (c.priceCents.value !== t.price / 100) {
+          c.priceCents.setValue(t.price / 100, { emitEvent: false });
+        }
+        if (c.retailPriceCents.value !== t.retail / 100) {
+          c.retailPriceCents.setValue(t.retail / 100, { emitEvent: false });
+        }
+      }
+    });
     this.refs.load();
     this.accountStore.load();
     const id = this.id();
@@ -409,6 +550,12 @@ export class PurchaseFormComponent implements OnInit {
       return n;
     });
     this.items.removeAt(i);
+    // Its own adjustments (e.g. its shipping) go with it.
+    for (let k = this.adjustments.length - 1; k >= 0; k--) {
+      if (this.adjustments.at(k).controls['item'].value === g) {
+        this.adjustments.removeAt(k);
+      }
+    }
   }
 
   // ── Per-item details & pictures ─────────────────────────────────────────────
@@ -811,6 +958,8 @@ export class PurchaseFormComponent implements OnInit {
       priceCents: unitToCents(v.priceCents),
       retailPriceCents: unitToCents(v.retailPriceCents),
       items: items.length ? items : undefined,
+      // Without items the shorthand single item is created: item-scoped lines are dropped.
+      adjustments: this.adjustments.length ? this.adjustmentInputs() : undefined,
     };
   }
 
@@ -830,6 +979,8 @@ export class PurchaseFormComponent implements OnInit {
       returnDeadline: clearable(v.returnDeadline),
       warrantyUntil: clearable(v.warrantyUntil),
       items: items.length ? items : undefined,
+      // The breakdown is replaced as a unit (all adjustments are loaded in the form).
+      adjustments: items.length ? this.adjustmentInputs() : undefined,
     };
   }
 
@@ -878,6 +1029,12 @@ export class PurchaseFormComponent implements OnInit {
     for (const it of p.items ?? []) {
       this.items.push(this.newItem(it));
     }
+    this.adjustments.clear();
+    for (const a of p.adjustments ?? []) {
+      const idx = (p.items ?? []).findIndex((it) => it.id === a.itemId);
+      this.adjustments.push(this.newAdjustment(a, a.itemId && idx >= 0 ? this.items.at(idx) : null));
+    }
+    this.formTick.update((n) => n + 1);
   }
 
   private toast(key: string): void {

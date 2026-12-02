@@ -758,7 +758,10 @@
       "returnDeadline": "Return deadline",
       "warrantyUntil": "Warranty until",
       "subscription": "Subscription",
-      "subscriptionLink": "View subscription"
+      "subscriptionLink": "View subscription",
+      "itemsSubtotal": "Items subtotal",
+      "shipping": "Shipping",
+      "priceComputedHint": "Computed from the items: Σ(qty × unit price) + shipping + added tax − discounts"
     },
     "items": {
       "title": "Items",
@@ -786,7 +789,8 @@
       "imagesStagedHint": "Photos will be uploaded on save.",
       "overrides": "{{count}} own detail(s)",
       "refunds": "Refunds",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "shipping": "Shipping"
     },
     "adjustments": {
       "title": "Adjustments",
@@ -796,7 +800,16 @@
       "percent": "Percent",
       "taxIncluded": "Tax included",
       "add": "Add adjustment",
-      "empty": "No adjustments."
+      "empty": "No adjustments.",
+      "wholeOrder": "Whole order",
+      "itemN": "Item {{n}}",
+      "addItemShipping": "Add shipping to this item",
+      "shippingShort": "Shipping",
+      "addShipping": "Shipping",
+      "addDiscount": "Discount",
+      "target": "Applies to",
+      "formEmpty": "No shipping or discount. Add some for the whole order or on an item.",
+      "computedTotal": "Computed price:"
     },
     "refunds": {
       "title": "Refunds",
@@ -884,7 +897,10 @@
         "dateDefault": "Purchase date",
         "manageOnDetail": "Manage existing payments on the detail page →",
         "stagedHint": "Saved with the purchase."
-      }
+      },
+      "priceFromItemsHint": "Computed from the items and adjustments (shipping, discounts…).",
+      "retailFromItemsHint": "Computed from the items' retail prices.",
+      "retailFromItemsMissingHint": "Computed from the items' retail prices (an item without a retail price counts as 0)."
     },
     "created": "Purchase created.",
     "updated": "Purchase updated.",
@@ -1647,13 +1663,16 @@
       "chooseSubscription": "Choose a subscription",
       "noSubscription": "No subscription yet.",
       "subscriptionHint": "All its charges, past and future, count in the notebook. Its monthly cost is shown apart while it is active.",
-      "alreadySubscription": "This subscription is already filed in this notebook."
+      "alreadySubscription": "This subscription is already filed in this notebook.",
+      "inclShipping": "incl. shipping {{amount}}",
+      "itemsHint": "Each filed item counts its price, its own shipping and its share of the order-level costs."
     },
     "purchase": {
       "title": "Notebooks",
       "add": "File in a notebook",
       "empty": "This purchase is not filed in any notebook.",
-      "item": "item"
+      "item": "item",
+      "fileItem": "File this item in a notebook"
     },
     "status": {
       "in_use": "In use",

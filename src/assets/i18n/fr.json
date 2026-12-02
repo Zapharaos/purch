@@ -758,7 +758,10 @@
       "returnDeadline": "Retour possible jusqu’au",
       "warrantyUntil": "Garantie jusqu’au",
       "subscription": "Abonnement",
-      "subscriptionLink": "Voir l'abonnement"
+      "subscriptionLink": "Voir l'abonnement",
+      "itemsSubtotal": "Sous-total articles",
+      "shipping": "Frais de port",
+      "priceComputedHint": "Calculé depuis les articles : Σ(qté × prix unitaire) + frais de port + taxes ajoutées − remises"
     },
     "items": {
       "title": "Articles",
@@ -786,7 +789,8 @@
       "imagesStagedHint": "Les photos seront envoyées à l'enregistrement.",
       "overrides": "{{count}} détail(s) propre(s)",
       "refunds": "Remboursements",
-      "refunded": "Remboursé"
+      "refunded": "Remboursé",
+      "shipping": "Port"
     },
     "adjustments": {
       "title": "Ajustements",
@@ -796,7 +800,16 @@
       "percent": "Pourcentage",
       "taxIncluded": "Taxe incluse",
       "add": "Ajouter un ajustement",
-      "empty": "Aucun ajustement."
+      "empty": "Aucun ajustement.",
+      "wholeOrder": "Toute la commande",
+      "itemN": "Article {{n}}",
+      "addItemShipping": "Ajouter des frais de port à cet article",
+      "shippingShort": "Port",
+      "addShipping": "Frais de port",
+      "addDiscount": "Remise",
+      "target": "Appliqué à",
+      "formEmpty": "Aucun frais de port ni remise. Ajoutez-en pour toute la commande ou sur un article.",
+      "computedTotal": "Prix calculé :"
     },
     "refunds": {
       "title": "Remboursements",
@@ -884,7 +897,10 @@
         "dateDefault": "Date d'achat",
         "manageOnDetail": "Gérer les paiements existants sur la fiche →",
         "stagedHint": "Enregistré avec l'achat."
-      }
+      },
+      "priceFromItemsHint": "Calculé depuis les articles et les ajustements (frais de port, remises…).",
+      "retailFromItemsHint": "Calculé depuis les prix retail des articles.",
+      "retailFromItemsMissingHint": "Calculé depuis les prix retail des articles (un article sans prix retail compte pour 0)."
     },
     "created": "Achat créé.",
     "updated": "Achat mis à jour.",
@@ -1647,13 +1663,16 @@
       "chooseSubscription": "Choisir un abonnement",
       "noSubscription": "Aucun abonnement pour l’instant.",
       "subscriptionHint": "Tous ses prélèvements, passés et à venir, comptent dans le carnet. Son coût mensuel apparaît à part tant qu’il est actif.",
-      "alreadySubscription": "Cet abonnement est déjà rangé dans ce carnet."
+      "alreadySubscription": "Cet abonnement est déjà rangé dans ce carnet.",
+      "inclShipping": "dont port {{amount}}",
+      "itemsHint": "Chaque article rangé compte pour son prix, ses propres frais de port et sa part des frais communs à la commande."
     },
     "purchase": {
       "title": "Carnets",
       "add": "Ranger dans un carnet",
       "empty": "Cet achat n’est rangé dans aucun carnet.",
-      "item": "article"
+      "item": "article",
+      "fileItem": "Ranger cet article dans un carnet"
     },
     "status": {
       "in_use": "En service",
