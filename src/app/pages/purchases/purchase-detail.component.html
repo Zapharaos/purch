@@ -5,7 +5,7 @@
     <!-- Header -->
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div class="flex flex-col gap-2 min-w-0">
-        <a routerLink="/app/purchases" class="back-link"><span class="back-link-icon"><i class="pi pi-chevron-left"></i></span>{{ 'common.back' | translate }}
+        <a routerLink="/app/purchases" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit"><i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
         </a>
         <div class="flex items-center gap-3 flex-wrap">
           <app-purchase-logo size="md" [brandId]="p.brandId" [platformId]="p.platformId" [label]="p.label" />
@@ -53,22 +53,20 @@
               <p-tag [value]="vocab.label('vocab.cashbackStatus.', p.cashbackStatus)" [severity]="vocab.cashbackStatusSeverity(p.cashbackStatus)" />
             </dd>
           </div>
-          @if (refName('brand', p.brandId); as v) {
+          @for (r of logoRefs(p); track r.kind) {
             <div>
-              <dt class="text-xs text-surface-500">{{ 'purchases.detail.brand' | translate }}</dt>
-              <dd class="m-0">{{ v }}</dd>
+              <dt class="text-xs text-surface-500">{{ r.key | translate }}</dt>
+              <dd class="m-0 flex items-center gap-1.5 min-w-0"><app-reference-logo size="xs" [kind]="r.kind" [refId]="r.ref.id" [name]="r.ref.name" [hasLogo]="r.ref.hasLogo" [version]="r.ref.updatedAt" /><span class="truncate">{{ r.ref.name }}</span></dd>
             </div>
           }
-          @if (refName('platform', p.platformId); as v) {
+          @if (p.paymentMethods?.length) {
             <div>
-              <dt class="text-xs text-surface-500">{{ 'purchases.detail.platform' | translate }}</dt>
-              <dd class="m-0">{{ v }}</dd>
-            </div>
-          }
-          @if (refName('broker', p.brokerId); as v) {
-            <div>
-              <dt class="text-xs text-surface-500">{{ 'purchases.detail.broker' | translate }}</dt>
-              <dd class="m-0">{{ v }}</dd>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.paymentMethods' | translate }}</dt>
+              <dd class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+                @for (m of methodRefs(p); track m.id) {
+                  <span class="inline-flex items-center gap-1.5"><app-reference-logo size="xs" kind="payment_method" [refId]="m.id" [name]="m.name" [hasLogo]="$any(m).hasLogo" [version]="$any(m).updatedAt" />{{ m.name }}</span>
+                }
+              </dd>
             </div>
           }
           @if (refName('category', p.categoryId); as v) {
@@ -122,20 +120,11 @@
             }
           </div>
         }
-        @if (p.paymentMethods?.length) {
-          <div class="text-sm">
-            <span class="text-xs text-surface-500">{{ 'purchases.detail.paymentMethods' | translate }}: </span>
-            {{ paymentMethodsLabel(p) }}
-          </div>
-        }
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           @if (p.link) {
             <a [href]="p.link" target="_blank" rel="noopener noreferrer" [title]="p.link" class="text-surface-500 hover:text-primary-500 hover:underline underline-offset-2 inline-flex items-center gap-1 w-fit">
               {{ linkHost(p.link) || ('purchases.detail.link' | translate) }}<i class="pi pi-arrow-up-right !text-[9px]"></i>
             </a>
-          }
-          @if (!p.refundedAt && !refundedAtEditing()) {
-            <button type="button" class="text-surface-500 hover:text-primary-500 inline-flex items-center gap-1" (click)="editRefundedAt()"><i class="pi pi-plus !text-[9px]"></i>{{ 'purchases.detail.setRefundedAt' | translate }}</button>
           }
         </div>
         @if (p.note) {
@@ -380,9 +369,6 @@
           }
           <span class="flex-1"></span><p-button size="small" [text]="true" [icon]="openForm() === 'reimb' ? 'pi pi-times' : 'pi pi-plus'" [label]="(openForm() === 'reimb' ? 'common.cancel' : 'common.add') | translate" (onClick)="toggleForm('reimb')" />
         </div>
-        @if (!reimbursements().length) {
-          <p class="text-xs text-surface-500 m-0 -mt-1">{{ 'purchases.reimbursements.hint' | translate }}</p>
-        }
         @if (reimbursements().length) {
           <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
             @for (rb of reimbursements(); track rb.id) {

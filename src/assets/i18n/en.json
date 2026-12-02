@@ -669,7 +669,9 @@
       "edit": "Enter the actual amount",
       "reset": "Revert to the estimate",
       "saved": "Amount updated",
-      "occurrenceHint": "Optional: amount actually charged (bank statement). Empty = estimate at the day's rate."
+      "occurrenceHint": "Optional: amount actually charged (bank statement). Empty = estimate at the day's rate.",
+      "rate": "Rate {{from}} → {{to}}",
+      "rateHint": "Typing a rate fills in the real amount."
     },
     "title": "Purchases",
     "subtitle": "Track your orders, cashback, refunds and resales.",

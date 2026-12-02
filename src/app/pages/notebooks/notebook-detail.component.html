@@ -5,7 +5,7 @@
     <!-- Header -->
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div class="flex flex-col gap-2 min-w-0">
-        <a routerLink="/app/notebooks" class="back-link"><span class="back-link-icon"><i class="pi pi-chevron-left"></i></span>{{ 'notebooks.title' | translate }}
+        <a routerLink="/app/notebooks" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit"><i class="pi pi-arrow-left text-xs"></i> {{ 'notebooks.title' | translate }}
         </a>
         <div class="flex items-center gap-3 min-w-0">
           <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" [style.background]="(n.color || defaultColor) + '22'">

@@ -334,6 +334,27 @@ export class PurchaseDetailComponent implements OnInit {
     return list.find((r) => r.id === id)?.name ?? '';
   }
 
+  /** Shared references shown with their logo in the overview (brand, platform, broker). */
+  protected logoRefs(p: PurchasesPurchaseWithRelations) {
+    const out: { key: string; kind: 'brand' | 'platform' | 'broker'; ref: { id?: string; name?: string; hasLogo?: boolean; updatedAt?: string } }[] = [];
+    const add = (kind: 'brand' | 'platform' | 'broker', id: string | undefined, list: { id?: string; name?: string; hasLogo?: boolean; updatedAt?: string }[]) => {
+      const ref = id ? list.find((r) => r.id === id) : undefined;
+      if (ref) {
+        out.push({ key: 'purchases.detail.' + kind, kind, ref });
+      }
+    };
+    add('brand', p.brandId, this.refs.brands());
+    add('platform', p.platformId, this.refs.platforms());
+    add('broker', p.brokerId, this.refs.brokers());
+    return out;
+  }
+
+  /** Payment methods of the purchase, with their catalogue entry (logo). */
+  protected methodRefs(p: PurchasesPurchaseWithRelations) {
+    const all = this.refs.paymentMethods();
+    return (p.paymentMethods ?? []).map((m) => all.find((r) => r.id === m.id) ?? m);
+  }
+
   // ── Status ────────────────────────────────────────────────────────────────
   protected changeStatus(status: string): void {
     if (!status || status === this.purchase()?.status) {

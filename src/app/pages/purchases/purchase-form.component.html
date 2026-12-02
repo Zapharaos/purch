@@ -1,7 +1,7 @@
 <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-6">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex flex-col gap-2">
-      <a routerLink="/app/purchases" class="back-link"><span class="back-link-icon"><i class="pi pi-chevron-left"></i></span>{{ 'common.back' | translate }}
+      <a [routerLink]="id() ? ['/app/purchases', id()] : '/app/purchases'" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit"><i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
       </a>
       <h1 class="text-xl font-semibold tracking-tight m-0">
         {{ (isEdit ? 'purchases.form.editTitle' : 'purchases.form.createTitle') | translate }}
@@ -70,6 +70,19 @@
       }
     </div>
 
+    @if (isForeign()) {
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.fx.priceIn' | translate: { currency: baseCurrency() } }}</label>
+        <p-inputnumber formControlName="baseAmount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [suffix]="' ' + baseCurrency()" [placeholder]="baseEstimateCents() != null ? '≈ ' + (baseEstimateCents() | money: baseCurrency()) : ''" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        <span class="text-[11px] text-surface-400">{{ 'purchases.fx.occurrenceHint' | translate }}</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.fx.rate' | translate: { from: form.controls.currency.value.toUpperCase(), to: baseCurrency() } }}</label>
+        <p-inputnumber [ngModel]="fxRate()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="setRate($event)" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="6" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        <span class="text-[11px] text-surface-400">{{ 'purchases.fx.rateHint' | translate }}</span>
+      </div>
+    }
+
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.purchasedAt' | translate }}</label>
       <p-datepicker formControlName="purchasedAt" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
@@ -77,6 +90,10 @@
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.expectedRefundAt' | translate }}</label>
       <p-datepicker formControlName="expectedRefundAt" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.detail.refundedAt' | translate }}</label>
+      <p-datepicker formControlName="refundedAt" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
     </div>
 
     <!-- After-sales deadlines (quick fill counted from the purchase date) -->
@@ -299,9 +316,11 @@
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
     <!-- Payment: card + instalments -->
     <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-6 flex flex-col gap-3">
-      <div class="flex flex-col gap-1">
+      <div class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-semibold m-0">{{ 'purchases.form.payment.title' | translate }}</h2>
-        <p class="text-xs text-surface-500 m-0">{{ 'purchases.form.payment.hint' | translate }}</p>
+        @if (existingPayments().length) {
+          <p-button type="button" size="small" [text]="true" [icon]="addPaymentOpen() ? 'pi pi-times' : 'pi pi-plus'" [label]="(addPaymentOpen() ? 'common.cancel' : 'common.add') | translate" (onClick)="addPaymentOpen.set(!addPaymentOpen())" />
+        }
       </div>
       @if (existingPayments().length) {
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
@@ -311,13 +330,14 @@
               <span class="font-medium">{{ pm.amountCents | money: form.controls.currency.value }}</span>
               @if ((pm.installmentCount ?? 1) > 1) { <span class="text-xs text-surface-500">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span> }
               <span class="text-xs text-surface-400">{{ pm.dueDate | localDate: 'mediumDate' }}</span>
-              <span class="text-xs text-surface-500 truncate">{{ accountName(pm.accountId) }}</span>
+              @if (pm.accountId) { <span class="text-xs text-surface-500 truncate inline-flex items-center gap-1"><app-account-logo size="w-4 h-4" [account]="accountStore.logoOwner(accountOf(pm.accountId))" />{{ accountName(pm.accountId) }}</span> }
             </div>
           }
         </div>
         <a [routerLink]="['/app/purchases', id()]" class="text-xs text-primary-500 hover:underline w-fit">{{ 'purchases.form.payment.manageOnDetail' | translate }}</a>
       }
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      @if (!existingPayments().length || addPaymentOpen()) {
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" [class.rounded-lg]="addPaymentOpen()" [class.bg-surface-50]="addPaymentOpen()" [class.dark:bg-surface-900/60]="addPaymentOpen()" [class.p-3]="addPaymentOpen()">
         <div class="flex flex-col gap-1.5 sm:col-span-2">
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.account' | translate }}</label>
           <p-select size="small" [options]="accountOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payAccount" [ngModelOptions]="{ standalone: true }" [showClear]="true" [placeholder]="'common.none' | translate" [emptyMessage]="'purchases.payments.noAccounts' | translate" styleClass="w-full">
@@ -350,14 +370,12 @@
       @if (installmentPreview(); as each) {
         <p class="text-xs text-surface-500 m-0">{{ 'purchases.payments.preview' | translate: { count: payInstallments } }} {{ each | money: form.controls.currency.value }}</p>
       }
+      }
     </section>
 
     <!-- Owed to me -->
     <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-6 flex flex-col gap-3">
-      <div class="flex flex-col gap-1">
-        <h2 class="text-sm font-semibold m-0">{{ 'purchases.reimbursements.title' | translate }}</h2>
-        <p class="text-xs text-surface-500 m-0">{{ 'purchases.reimbursements.hint' | translate }}</p>
-      </div>
+      <h2 class="text-sm font-semibold m-0">{{ 'purchases.reimbursements.title' | translate }}</h2>
       @if (existingReimbursements().length || stagedReimbursements().length) {
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
           @for (rb of existingReimbursements(); track rb.id) {
@@ -378,11 +396,22 @@
           }
         </div>
       }
-      <div class="flex flex-wrap items-end gap-2">
-        <input pInputText pSize="small" [(ngModel)]="reimbDebtor" [ngModelOptions]="{ standalone: true }" [placeholder]="'purchases.reimbursements.debtor' | translate" class="flex-1 min-w-[8rem]" (keydown.enter)="$event.preventDefault(); stageReimbursement()" />
-        <p-inputnumber [(ngModel)]="reimbAmount" [ngModelOptions]="{ standalone: true }" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.reimbursements.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
-        <p-datepicker [(ngModel)]="reimbExpected" [ngModelOptions]="{ standalone: true }" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="'purchases.reimbursements.expectedAt' | translate" styleClass="w-36" [inputStyleClass]="'!py-1.5 !text-sm'" />
-        <p-button type="button" size="small" icon="pi pi-plus" [outlined]="true" [label]="'purchases.reimbursements.add' | translate" (onClick)="stageReimbursement()" [disabled]="reimbAmount == null || !reimbDebtor.trim()" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.reimbursements.debtor' | translate }}</label>
+          <input pInputText pSize="small" [(ngModel)]="reimbDebtor" [ngModelOptions]="{ standalone: true }" class="w-full" (keydown.enter)="$event.preventDefault(); stageReimbursement()" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.reimbursements.amount' | translate }}</label>
+          <p-inputnumber [(ngModel)]="reimbAmount" [ngModelOptions]="{ standalone: true }" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.reimbursements.expectedAt' | translate }}</label>
+          <p-datepicker [(ngModel)]="reimbExpected" [ngModelOptions]="{ standalone: true }" [dateFormat]="dateFormat.pickerFormat()" appendTo="body" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        </div>
+        <div class="flex items-end justify-end">
+          <p-button type="button" size="small" icon="pi pi-plus" [outlined]="true" [label]="'purchases.reimbursements.add' | translate" (onClick)="stageReimbursement()" [disabled]="reimbAmount == null || !reimbDebtor.trim()" />
+        </div>
       </div>
       @if (stagedReimbursements().length) {
         <p class="text-xs text-surface-500 m-0">{{ 'purchases.form.payment.stagedHint' | translate }}</p>
@@ -451,7 +480,7 @@
   </section>
 
   <div class="flex justify-end gap-2">
-    <p-button type="button" severity="secondary" [text]="true" [label]="'common.cancel' | translate" routerLink="/app/purchases" />
+    <p-button type="button" severity="secondary" [text]="true" [label]="'common.cancel' | translate" [routerLink]="id() ? ['/app/purchases', id()] : '/app/purchases'" />
     <p-button type="submit" icon="pi pi-check" [label]="'common.save' | translate" [loading]="saving()" [disabled]="form.invalid" />
   </div>
 </form>

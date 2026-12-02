@@ -224,19 +224,8 @@ html.dark body {
   }
 }
 
-/* Discreet "back" link of detail/form pages: a quiet label behind a small
-   chevron badge that lifts on hover. */
+/* Quiet chip linking a record to its parent (e.g. a purchase to its subscription). */
 @layer tailwind-utilities {
-  .back-link {
-    @apply inline-flex w-fit items-center gap-2 rounded-full py-0.5 pl-0.5 pr-2.5 text-xs font-medium tracking-wide text-surface-500 no-underline transition-colors duration-150 hover:text-surface-900 dark:hover:text-surface-0;
-  }
-  .back-link > .back-link-icon {
-    @apply grid h-6 w-6 place-items-center rounded-full border border-surface-200 bg-surface-0 text-[0.6rem] shadow-sm transition-all duration-150 dark:border-surface-700 dark:bg-surface-900;
-  }
-  .back-link:hover > .back-link-icon {
-    @apply -translate-x-0.5 border-surface-300 dark:border-surface-600;
-  }
-  /* Quiet chip linking a record to its parent (e.g. a purchase to its subscription). */
   .parent-chip {
     @apply inline-flex w-fit items-center gap-1.5 rounded-md border border-surface-200 bg-surface-50 px-2 py-0.5 text-xs font-medium text-surface-700 no-underline transition-colors duration-150 hover:border-primary-400 hover:text-primary-600 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-200 dark:hover:border-primary-500 dark:hover:text-primary-400;
   }
