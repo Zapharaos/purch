@@ -146,7 +146,9 @@ export class PurchaseFormComponent implements OnInit {
 
   protected accountName(id?: string): string {
     const all = this.accountStore.accounts();
-    return accountLabel(all.find((a) => a.id === id), all);
+    const acc = all.find((a) => a.id === id);
+    const label = accountLabel(acc, all);
+    return acc?.archived ? `${label} (${this.translate.instant('paymentAccounts.archivedSuffix')})` : label;
   }
 
   /** Per-instalment amount preview, based on the typed amount or the price. */
