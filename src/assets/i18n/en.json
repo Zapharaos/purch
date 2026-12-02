@@ -801,7 +801,8 @@
       "overrides": "{{count}} own detail(s)",
       "refunds": "Refunds",
       "refunded": "Refunded",
-      "shipping": "Shipping"
+      "shipping": "Shipping",
+      "lastItem": "A purchase keeps at least one item"
     },
     "adjustments": {
       "title": "Adjustments",

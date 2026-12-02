@@ -190,9 +190,18 @@
               @if (item.controls['id'].value; as itemId) {
                 <button type="button" class="text-surface-400 hover:text-primary-500 px-1" (click)="fileItemInNotebook(itemId)" [title]="'notebooks.purchase.fileItem' | translate" [attr.aria-label]="'notebooks.purchase.fileItem' | translate"><i class="pi pi-book"></i></button>
               }
-              <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="removeItem(i)"><i class="pi pi-trash"></i></button>
+              <button type="button" class="text-surface-400 hover:text-red-500 px-1 disabled:opacity-30 disabled:hover:text-surface-400 disabled:cursor-not-allowed" (click)="removeItem(i)" [disabled]="isEdit && items.length === 1" [title]="(isEdit && items.length === 1 ? 'purchases.items.lastItem' : 'common.remove') | translate"><i class="pi pi-trash"></i></button>
             </div>
 
+            @if (itemNotebooks(item.controls['id'].value); as entries) {
+              @if (entries.length) {
+                <div class="flex flex-wrap items-center gap-1.5 text-xs -mt-1">
+                  @for (e of entries; track e.id) {
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-surface-200 dark:border-surface-700"><app-notebook-cover size="w-3.5 h-3.5" rounded="" iconClass="!text-[10px]" [notebookId]="e.notebookId" />{{ e.notebookName }}@if (e.sectionName) {<span class="text-surface-400"> › {{ e.sectionName }}</span>}</span>
+                  }
+                </div>
+              }
+            }
             @if (openItems().has(item)) {
               <div class="rounded-lg bg-surface-50 dark:bg-surface-900/50 border border-surface-200 dark:border-surface-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div class="flex flex-col gap-1.5">
@@ -489,6 +498,17 @@
     }
     <p-multiselect size="small" appendTo="body" [options]="notebookOptions()" optionLabel="name" optionValue="id" [(ngModel)]="notebookPick" [ngModelOptions]="{ standalone: true }" [placeholder]="'purchases.form.notebooksPlaceholder' | translate" [emptyMessage]="'common.empty' | translate" display="chip" styleClass="w-full">
       <ng-template #item let-o><span class="flex items-center gap-2"><app-notebook-cover size="w-4 h-4" rounded="" iconClass="!text-xs" [notebook]="o" />{{ o.name }}</span></ng-template>
+      <ng-template #selecteditems let-ids>
+        @if (ids?.length) {
+          <span class="flex flex-wrap gap-1">
+            @for (nid of ids; track nid) {
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-surface-100 dark:bg-surface-800"><app-notebook-cover size="w-3.5 h-3.5" rounded="" iconClass="!text-[10px]" [notebookId]="nid" />{{ notebookName(nid) }}</span>
+            }
+          </span>
+        } @else {
+          <span class="text-surface-400">{{ 'purchases.form.notebooksPlaceholder' | translate }}</span>
+        }
+      </ng-template>
     </p-multiselect>
   </section>
 

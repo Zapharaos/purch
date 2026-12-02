@@ -290,6 +290,10 @@ export class PurchaseDetailComponent implements OnInit {
   }
 
   // ── Notebooks ─────────────────────────────────────────────────────────────
+  protected itemNotebooks(itemId?: string): NotebooksPurchaseEntry[] {
+    return itemId ? this.notebookEntries().filter((e) => e.itemId === itemId) : [];
+  }
+
   protected loadNotebookEntries(): void {
     this.notebooksApi.getPurchaseNotebooks(this.id()).subscribe({
       next: (list) => this.notebookEntries.set(list ?? []),

@@ -40,6 +40,7 @@ import {
   PurchasesSharedReference,
   ReferencesService,
   NotebooksDetail,
+  NotebooksPurchaseEntry,
 } from '@core/api';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
@@ -293,7 +294,26 @@ export class PurchaseFormComponent implements OnInit {
     this.showItemFileDialog = true;
   }
 
+  /** Notebook entries of the purchase (edit mode), shown under their item. */
+  protected readonly notebookEntries = signal<NotebooksPurchaseEntry[]>([]);
+
+  protected itemNotebooks(itemId: string | null): NotebooksPurchaseEntry[] {
+    return itemId ? this.notebookEntries().filter((e) => e.itemId === itemId) : [];
+  }
+
+  protected notebookName(id: string): string {
+    return this.notebookStore.notebooks().find((n) => n.id === id)?.name ?? '';
+  }
+
+  private loadNotebookEntries(id: string): void {
+    this.notebooksApi.getPurchaseNotebooks(id).subscribe({ next: (l) => this.notebookEntries.set(l ?? []), error: () => {} });
+  }
+
   protected onItemFiled(nb: NotebooksDetail): void {
+    const pid = this.id();
+    if (pid) {
+      this.loadNotebookEntries(pid);
+    }
     if (!this.currentNotebooks().some((n) => n.id === nb.id)) {
       this.currentNotebooks.update((l) => [...l, { id: nb.id, name: nb.name, color: nb.color }]);
     }
@@ -679,6 +699,7 @@ export class PurchaseFormComponent implements OnInit {
         this.existingResales.set(p.resales ?? []);
       });
       this.payApi.listPurchasePayments(id).subscribe({ next: (l) => this.existingPayments.set(l ?? []), error: () => {} });
+      this.loadNotebookEntries(id);
       this.payApi.listPurchaseReimbursements(id).subscribe({ next: (l) => this.existingReimbursements.set(l ?? []), error: () => {} });
     }
   }

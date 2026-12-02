@@ -801,7 +801,8 @@
       "overrides": "{{count}} détail(s) propre(s)",
       "refunds": "Remboursements",
       "refunded": "Remboursé",
-      "shipping": "Port"
+      "shipping": "Port",
+      "lastItem": "Un achat garde au moins un article"
     },
     "adjustments": {
       "title": "Ajustements",
