@@ -20,6 +20,7 @@ import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
 import {
@@ -55,6 +56,7 @@ const VIEW_KEY = 'purch.notebook.view';
   imports: [
     FormDetailSkeletonComponent,
     FormsModule,
+    FxMoneyComponent,
     LocalDatePipe,
     MoneyPipe,
     NotebookFileDialogComponent,
@@ -89,6 +91,8 @@ export class NotebookDetailComponent implements OnInit {
   protected readonly editingSection = signal<string | null>(null);
   protected editingName = '';
   protected newSection = '';
+  /** Whole-purchase entries whose items are unfolded. */
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
 
   protected readonly defaultColor = NOTEBOOK_DEFAULT_COLOR;
   protected readonly statusTone = ENTRY_STATUS_TONE;
@@ -238,6 +242,24 @@ export class NotebookDetailComponent implements OnInit {
   /** Where an entry leads: its subscription or its purchase. */
   protected entryLink(e: NotebooksEntryDetail): string[] {
     return e.subscriptionId ? ['/app/subscriptions', e.subscriptionId] : ['/app/purchases', e.purchaseId ?? ''];
+  }
+
+  protected toggleItems(e: NotebooksEntryDetail): void {
+    if (!e.id) {
+      return;
+    }
+    const next = new Set(this.expanded());
+    if (!next.delete(e.id)) {
+      next.add(e.id);
+    }
+    this.expanded.set(next);
+  }
+  protected isExpanded(e: NotebooksEntryDetail): boolean {
+    return !!e.id && this.expanded().has(e.id);
+  }
+  /** Cashback plus refunds: what came back on the price paid. */
+  protected savings(a?: NotebooksAmounts | null): number {
+    return (a?.cashbackCents ?? 0) + (a?.refundedCents ?? 0);
   }
 
   protected statusOf(e: NotebooksEntryDetail): EntryStatus {

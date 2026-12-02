@@ -46,6 +46,7 @@ export * from './mcptokensMCPToken';
 export * from './notebooksAmounts';
 export * from './notebooksDetail';
 export * from './notebooksEntryDetail';
+export * from './notebooksEntryItem';
 export * from './notebooksEntryInput';
 export * from './notebooksEntryPatch';
 export * from './notebooksEntryResale';
