@@ -1,3 +1,5 @@
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
+import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { DateFormatService } from '@core/i18n/date-format.service';
@@ -28,6 +30,7 @@ import { ExportFormat, PurchaseFacade, PurchaseQuery } from '@core/purchases';
 import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
@@ -36,12 +39,25 @@ import { downloadResponse } from '@shared/utils/download';
 import { toCalendarDate, today } from '@shared/utils/calendar-date';
 
 const PAGE_SIZE = 20;
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+const PAGE_SIZE_KEY = 'purch.purchases.pageSize';
+
+function readPageSize(): number {
+  try {
+    const v = Number(localStorage.getItem(PAGE_SIZE_KEY));
+    return PAGE_SIZE_OPTIONS.includes(v) ? v : PAGE_SIZE;
+  } catch {
+    return PAGE_SIZE;
+  }
+}
 
 import { PurchaseImportDialogComponent } from './purchase-import-dialog.component';
 
 @Component({
   selector: 'app-purchases-list',
   imports: [
+    NotebookCoverComponent,
+    PurchaseLogoComponent,
     ReferenceLogoComponent,
     ListSkeletonComponent,
     PurchaseImportDialogComponent,
@@ -50,7 +66,7 @@ import { PurchaseImportDialogComponent } from './purchase-import-dialog.componen
     ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
-    MoneyPipe,
+    MoneyPipe, FxMoneyComponent,
     ButtonModule,
     Checkbox,
     DatePicker,
@@ -79,7 +95,8 @@ export class PurchasesListComponent implements OnInit {
   protected readonly notebookStore = inject(NotebookStore);
   protected readonly notebookDefaultColor = NOTEBOOK_DEFAULT_COLOR;
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  protected readonly pageSize = signal(readPageSize());
   protected readonly purchases = signal<PurchasesPurchaseWithRelations[]>([]);
   protected readonly stats = signal<PurchasesStats | null>(null);
   protected readonly total = signal(0);
@@ -192,7 +209,17 @@ export class PurchasesListComponent implements OnInit {
   }
 
   protected onPage(e: PaginatorState): void {
-    this.offset.set(e.first ?? 0);
+    if (e.rows && e.rows !== this.pageSize()) {
+      this.pageSize.set(e.rows);
+      try {
+        localStorage.setItem(PAGE_SIZE_KEY, String(e.rows));
+      } catch {
+        /* storage unavailable */
+      }
+      this.offset.set(0);
+    } else {
+      this.offset.set(e.first ?? 0);
+    }
     this.load();
   }
 
@@ -202,6 +229,9 @@ export class PurchasesListComponent implements OnInit {
     }
   }
 
+  protected brandOf(id?: string) {
+    return id ? this.refs.brands().find((b) => b.id === id) : undefined;
+  }
   protected brandName(id?: string): string {
     return this.refs.brands().find((b) => b.id === id)?.name ?? '';
   }
@@ -217,8 +247,10 @@ export class PurchasesListComponent implements OnInit {
   protected currencyStats(): (PurchasesCurrencyStats & { converted?: boolean })[] {
     const s = this.stats();
     const byCurrency = s?.byCurrency ?? [];
-    if (byCurrency.length > 1 && s?.base && !s.base.missingCount) {
-      const { convertedCount, missingCount: _missing, ...totals } = s.base;
+    // Base currency as soon as one currency differs from it (even a single foreign one).
+    const base = s?.base;
+    if (base && !base.missingCount && byCurrency.some((c) => c.currency !== base.currency)) {
+      const { convertedCount, missingCount: _missing, ...totals } = base;
       return [{ ...totals, count: convertedCount, converted: true }];
     }
     return byCurrency;
@@ -275,7 +307,7 @@ export class PurchasesListComponent implements OnInit {
       returnDeadlineFrom: this.returnOpen ? toCalendarDate(today()) : undefined,
       sortBy,
       sortDir,
-      limit: paginated ? this.pageSize : undefined,
+      limit: paginated ? this.pageSize() : undefined,
       offset: paginated ? this.offset() : undefined,
     };
   }

@@ -1,0 +1,35 @@
+<p-dialog
+  [visible]="!!source()"
+  (visibleChange)="visibleChange($event)"
+  [modal]="true"
+  [dismissableMask]="true"
+  [maximizable]="true"
+  [draggable]="false"
+  [style]="{ width: 'min(64rem, 96vw)' }"
+  [breakpoints]="{ '640px': '100vw' }"
+  [header]="source()?.fileName ?? ''">
+  <div class="flex flex-col gap-3 h-[75vh]">
+    <div class="flex-1 min-h-0 flex items-center justify-center rounded-lg bg-surface-100 dark:bg-surface-800 overflow-hidden">
+      @if (loading()) {
+        <i class="pi pi-spin pi-spinner text-2xl text-surface-400"></i>
+      } @else if (failed()) {
+        <span class="text-sm text-red-600 dark:text-red-400">{{ 'viewer.loadError' | translate }}</span>
+      } @else if (kind() === 'pdf' && inline() && frameUrl(); as src) {
+        <iframe [src]="src" [title]="source()?.fileName ?? ''" class="w-full h-full border-0 bg-white"></iframe>
+      } @else if (kind() === 'image' && url(); as src) {
+        <img [src]="src" [alt]="source()?.fileName ?? ''" class="max-w-full max-h-full object-contain" />
+      } @else if (url()) {
+        <div class="flex flex-col items-center gap-2 p-6 text-center">
+          <i class="pi pi-file text-3xl text-surface-400"></i>
+          <span class="text-sm text-surface-500">{{ 'viewer.noPreview' | translate }}</span>
+        </div>
+      }
+    </div>
+    <div class="flex justify-end gap-2">
+      @if (url()) {
+        <p-button size="small" severity="secondary" [text]="true" icon="pi pi-external-link" [label]="'viewer.openInNewTab' | translate" (onClick)="openInNewTab()" />
+      }
+      <p-button size="small" icon="pi pi-download" [label]="'common.download' | translate" [disabled]="!url()" (onClick)="download()" />
+    </div>
+  </div>
+</p-dialog>

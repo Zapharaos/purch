@@ -25,7 +25,7 @@ export interface NotebooksPurchaseEntry {
     sectionId?: string;
     sectionName?: string;
     /**
-     * Status is one of in_use, replaced, sold, lost.
+     * Status is one of in_use, replaced, sold, lost, returned, refunded.
      */
     status?: NotebooksPurchaseEntry.StatusEnum;
     subscriptionId?: string;
@@ -35,7 +35,9 @@ export namespace NotebooksPurchaseEntry {
         InUse: 'in_use',
         Replaced: 'replaced',
         Sold: 'sold',
-        Lost: 'lost'
+        Lost: 'lost',
+        Returned: 'returned',
+        Refunded: 'refunded'
     } as const;
     export type StatusEnum = typeof StatusEnum[keyof typeof StatusEnum];
 }

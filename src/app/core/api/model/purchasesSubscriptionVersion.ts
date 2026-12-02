@@ -10,6 +10,10 @@
 
 
 export interface PurchasesSubscriptionVersion { 
+    /**
+     * AmountBaseEstimateCents is AmountCents in the user\'s base currency at today\'s rate (foreign-currency subscriptions only).
+     */
+    amountBaseEstimateCents?: number;
     amountCents?: number;
     cashbackCents?: number;
     createdAt?: string;

@@ -1,0 +1,11 @@
+@if (src(); as s) {
+  @if (isSvg()) {
+    <span class="shrink-0 block" [class]="size()" [style.background]="color()" [style.mask]="mask()" [style.-webkit-mask]="mask()" role="img"></span>
+  } @else {
+    <img [src]="s" alt="" class="object-cover shrink-0 block" [class]="size() + ' ' + rounded()" />
+  }
+} @else {
+  <span class="flex items-center justify-center shrink-0" [class]="size() + ' ' + rounded()" [style.background]="rounded() ? color() + '22' : null">
+    <i class="pi pi-book" [class]="iconClass()" [style.color]="color()"></i>
+  </span>
+}

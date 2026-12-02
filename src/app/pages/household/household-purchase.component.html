@@ -5,8 +5,7 @@
   @let p = d.purchase!;
   <div class="flex flex-col gap-6">
     <header class="flex flex-col gap-2 min-w-0">
-      <a [routerLink]="['/app/household']" [queryParams]="{ id: householdId() }" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit">
-        <i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
+      <a [routerLink]="['/app/household']" [queryParams]="{ id: householdId() }" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit"><i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
       </a>
       <div class="flex items-center gap-3 flex-wrap">
         <h1 class="text-xl font-semibold tracking-tight m-0">{{ s.label || '—' }}</h1>
@@ -110,3 +109,5 @@
 } @else {
   <p class="text-sm text-surface-500">{{ 'household.notShared' | translate }}</p>
 }
+
+<app-document-viewer [(source)]="viewer" />

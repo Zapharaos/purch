@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 
 import { PaymentsAccount } from '@core/api';
-import { PaymentAccountStore } from '@shared/payments/payment-account-store.service';
+import { accountKindIcon, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 
 /**
  * Logo tile of a bank or card. The logo is fetched with auth through the store
@@ -20,6 +20,7 @@ export class AccountLogoComponent {
   readonly size = input('w-8 h-8');
 
   protected readonly src = signal<string | null>(null);
+  protected readonly kindIcon = accountKindIcon;
 
   constructor() {
     effect((onCleanup) => {

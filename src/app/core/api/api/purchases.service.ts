@@ -29,6 +29,8 @@ import { PurchaseimportResult } from '../model/purchaseimportResult';
 // @ts-ignore
 import { PurchasesAttachment } from '../model/purchasesAttachment';
 // @ts-ignore
+import { PurchasesAttachmentPatch } from '../model/purchasesAttachmentPatch';
+// @ts-ignore
 import { PurchasesBreakdown } from '../model/purchasesBreakdown';
 // @ts-ignore
 import { PurchasesConcentration } from '../model/purchasesConcentration';
@@ -4199,6 +4201,83 @@ export class PurchasesService extends BaseService {
     }
 
     /**
+     * Change the type or label of a purchase attachment
+     * @endpoint patch /api/v1/user/purchases/{id}/attachments/{attachmentId}
+     * @param id purchase id
+     * @param attachmentId attachment id
+     * @param body patch
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public patchAttachment(id: string, attachmentId: string, body: PurchasesAttachmentPatch, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesAttachment>;
+    public patchAttachment(id: string, attachmentId: string, body: PurchasesAttachmentPatch, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesAttachment>>;
+    public patchAttachment(id: string, attachmentId: string, body: PurchasesAttachmentPatch, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesAttachment>>;
+    public patchAttachment(id: string, attachmentId: string, body: PurchasesAttachmentPatch, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling patchAttachment.');
+        }
+        if (attachmentId === null || attachmentId === undefined) {
+            throw new Error('Required parameter attachmentId was null or undefined when calling patchAttachment.');
+        }
+        if (body === null || body === undefined) {
+            throw new Error('Required parameter body was null or undefined when calling patchAttachment.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/purchases/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/attachments/${this.configuration.encodeParam({name: "attachmentId", value: attachmentId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<PurchasesAttachment>('patch', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: body,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * Partially update a purchase
      * Updates only the provided fields of a purchase (including status and category/tag links).
      * @endpoint patch /api/v1/user/purchases/{id}
@@ -4505,15 +4584,16 @@ export class PurchasesService extends BaseService {
      * @param id purchase id
      * @param file file to upload
      * @param type attachment type
+     * @param label free label of the document
      * @param itemId item of the purchase the file belongs to (e.g. its picture)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public uploadAttachment(id: string, file: Blob, type?: string, itemId?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesAttachment>;
-    public uploadAttachment(id: string, file: Blob, type?: string, itemId?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesAttachment>>;
-    public uploadAttachment(id: string, file: Blob, type?: string, itemId?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesAttachment>>;
-    public uploadAttachment(id: string, file: Blob, type?: string, itemId?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public uploadAttachment(id: string, file: Blob, type?: string, label?: string, itemId?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesAttachment>;
+    public uploadAttachment(id: string, file: Blob, type?: string, label?: string, itemId?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesAttachment>>;
+    public uploadAttachment(id: string, file: Blob, type?: string, label?: string, itemId?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesAttachment>>;
+    public uploadAttachment(id: string, file: Blob, type?: string, label?: string, itemId?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling uploadAttachment.');
         }
@@ -4558,6 +4638,9 @@ export class PurchasesService extends BaseService {
 
         if (type !== undefined) {
             localVarFormParams = localVarFormParams.append('type', <any>type) as any || localVarFormParams;
+        }
+        if (label !== undefined) {
+            localVarFormParams = localVarFormParams.append('label', <any>label) as any || localVarFormParams;
         }
         if (itemId !== undefined) {
             localVarFormParams = localVarFormParams.append('itemId', <any>itemId) as any || localVarFormParams;

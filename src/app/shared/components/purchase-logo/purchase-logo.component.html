@@ -1,0 +1,8 @@
+@let l = logo();
+<app-reference-logo
+  [size]="size()"
+  [kind]="l.kind"
+  [refId]="l.ref?.id"
+  [name]="l.ref?.name || label()"
+  [hasLogo]="l.ref?.hasLogo"
+  [version]="l.ref?.updatedAt" />

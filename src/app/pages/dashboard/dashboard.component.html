@@ -112,7 +112,7 @@
               <ul class="flex flex-col divide-y divide-surface-100 dark:divide-surface-800/60 m-0 p-0 list-none">
                 @for (p of g.items; track p.id) {
                   <li>
-                    <button type="button" (click)="openPurchase(p)" class="w-full flex items-center gap-3 py-2 text-left hover:text-primary-500 transition-colors">
+                    <a [routerLink]="['/app/purchases', p.id]" class="no-underline text-inherit w-full flex items-center gap-3 py-2 text-left hover:text-primary-500 transition-colors">
                       <span class="flex flex-col min-w-0 flex-1">
                         <span class="text-sm truncate">{{ p.label }}</span>
                         <span class="text-xs text-surface-500">
@@ -141,10 +141,10 @@
                         } @else if (g.key === 'overdueRefunds') {
                           {{ (p.priceCents ?? 0) - (p.refundedCents ?? 0) | money: p.currency }}
                         } @else {
-                          {{ p.priceCents | money: p.currency }}
+                          <app-fx-money [cents]="p.priceCents" [currency]="p.currency" [baseCents]="p.priceBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" [hideOriginal]="true" />
                         }
                       </span>
-                    </button>
+                    </a>
                   </li>
                 }
               </ul>
@@ -187,7 +187,7 @@
                 <span class="text-sm truncate">{{ s.label }}</span>
                 <span class="text-xs text-surface-500">{{ s.nextOccurrenceAt | localDate }}</span>
               </span>
-              <span class="text-sm font-medium whitespace-nowrap">{{ s.amountCents | money: s.currency }}</span>
+              <span class="text-sm font-medium whitespace-nowrap"><app-fx-money [cents]="s.amountCents" [currency]="s.currency" [baseCents]="s.amountBaseEstimateCents" [baseCurrency]="s.baseCurrency" [hideOriginal]="true" /></span>
             </div>
           } @empty {
             <p class="text-sm text-surface-500 m-0">{{ 'dashboard.subscriptions.none' | translate }}</p>
@@ -205,14 +205,14 @@
       <ul class="flex flex-col divide-y divide-surface-100 dark:divide-surface-800/60 m-0 p-0 list-none">
         @for (p of data()?.recentPurchases ?? []; track p.id) {
           <li>
-            <button type="button" (click)="openPurchase(p)" class="w-full flex items-center gap-3 py-2 text-left hover:text-primary-500 transition-colors">
+            <a [routerLink]="['/app/purchases', p.id]" class="no-underline text-inherit w-full flex items-center gap-3 py-2 text-left hover:text-primary-500 transition-colors">
               <span class="flex flex-col min-w-0 flex-1">
                 <span class="text-sm truncate">{{ p.label }}</span>
                 <span class="text-xs text-surface-500">{{ p.purchasedAt | localDate }}</span>
               </span>
               <p-tag [value]="vocab.label('vocab.status.', p.status)" [severity]="vocab.statusSeverity(p.status)" />
-              <span class="text-sm font-medium whitespace-nowrap w-24 text-right">{{ p.priceCents | money: p.currency }}</span>
-            </button>
+              <span class="text-sm font-medium whitespace-nowrap w-24 text-right"><app-fx-money [cents]="p.priceCents" [currency]="p.currency" [baseCents]="p.priceBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" [hideOriginal]="true" /></span>
+            </a>
           </li>
         }
       </ul>

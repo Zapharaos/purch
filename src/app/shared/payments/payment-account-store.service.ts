@@ -50,16 +50,61 @@ export class PaymentAccountStore {
   }
 }
 
-/** "Boursorama · Visa ••1234" style label for an account. */
+/** PrimeIcons class of an account kind. */
+export function accountKindIcon(kind: string | undefined): string {
+  switch (kind) {
+    case 'bank':
+      return 'pi-building-columns';
+    case 'current':
+      return 'pi-wallet';
+    case 'wallet':
+      return 'pi-mobile';
+    default:
+      return 'pi-credit-card';
+  }
+}
+
+/** Payment channels (backend payments.Channel*), '' = unspecified. */
+export const PAYMENT_CHANNELS = ['card', 'direct_debit', 'transfer', 'wallet', 'cash', 'other'] as const;
+
+/** Default channel of a payment made with an account of the given kind. */
+export function defaultChannel(kind: string | undefined): string {
+  switch (kind) {
+    case 'card':
+      return 'card';
+    case 'current':
+      return 'direct_debit';
+    case 'wallet':
+      return 'wallet';
+    case 'bank':
+      return 'transfer';
+    default:
+      return '';
+  }
+}
+
+/** "Boursorama · Visa ••1234" style label for an account (IBAN tail for a current account). */
 export function accountLabel(a: PaymentsAccount | undefined, all: PaymentsAccount[]): string {
   if (!a) {
     return '';
   }
   const name = a.name ?? '';
-  if (a.kind === 'bank') {
+  if (a.kind === 'bank' || a.kind === 'wallet') {
     return name;
   }
   const bank = a.parentId ? all.find((b) => b.id === a.parentId)?.name : '';
   const card = a.last4 ? `${name} ••${a.last4}` : name;
   return bank ? `${bank} · ${card}` : card;
+}
+
+/**
+ * Payment label prefixed by its channel: "Prélèvement · Banque Test ••1234",
+ * "Solde · PayPal". `channelLabel` is the translated channel ('' to omit).
+ */
+export function paymentLabel(channelLabel: string, a: PaymentsAccount | undefined, all: PaymentsAccount[]): string {
+  const acc = accountLabel(a, all);
+  if (!channelLabel) {
+    return acc;
+  }
+  return acc ? `${channelLabel} · ${acc}` : channelLabel;
 }

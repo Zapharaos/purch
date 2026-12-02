@@ -228,3 +228,10 @@ html.dark body {
 .wl-action {
   @apply px-3 py-1.5 rounded-md bg-transparent border-0 cursor-pointer font-medium text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 hover:text-primary-500 disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent;
 }
+
+/* Quiet chip linking a record to its parent (e.g. a purchase to its subscription). */
+@layer tailwind-utilities {
+  .parent-chip {
+    @apply inline-flex w-fit items-center gap-1.5 rounded-md border border-surface-200 bg-surface-50 px-2 py-0.5 text-xs font-medium text-surface-700 no-underline transition-colors duration-150 hover:border-primary-400 hover:text-primary-600 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-200 dark:hover:border-primary-500 dark:hover:text-primary-400;
+  }
+}

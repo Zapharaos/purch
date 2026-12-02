@@ -28,7 +28,9 @@ export namespace NotebooksEntryInput {
         InUse: 'in_use',
         Replaced: 'replaced',
         Sold: 'sold',
-        Lost: 'lost'
+        Lost: 'lost',
+        Returned: 'returned',
+        Refunded: 'refunded'
     } as const;
     export type StatusEnum = typeof StatusEnum[keyof typeof StatusEnum];
 }

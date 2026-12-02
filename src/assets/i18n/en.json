@@ -280,6 +280,7 @@
     "notebook-entry-status-invalid": "Invalid status.",
     "payment-not-found": "Payment not found",
     "payment-account-invalid": "Invalid bank or card",
+    "payment-account-in-use": "This account is used by payments: archive it instead",
     "payment-account-name-required": "Name required",
     "payment-amount-invalid": "Amount must be positive",
     "payment-installments-invalid": "Invalid number of instalments (1 to 48)",
@@ -287,6 +288,8 @@
     "reimbursement-not-found": "Not found",
     "notebook-subscription-not-found": "Subscription not found.",
     "notebook-entry-target-invalid": "Choose a purchase or a subscription, not both.",
+    "payment-channel-invalid": "Invalid payment method",
+    "subscription-payment-splits-invalid": "Invalid payment breakdown (a single \"remaining\" line)",
     "wishlist-not-found": "Wishlist not found.",
     "wishlist-item-not-found": "Item not found.",
     "wishlist-name-required": "Name is required.",
@@ -689,7 +692,24 @@
       "broker": "Cashbacker"
     }
   },
+  "fx": {
+    "estimateTip": "Estimated at the exchange rate — paid {{amount}}",
+    "actualTip": "Actual amount — paid {{amount}}",
+    "paidIn": "paid {{amount}}",
+    "paidInCurrency": "Paid in {{currency}}",
+    "amountsIn": "amounts shown in {{currency}} (≈ = estimate)"
+  },
   "purchases": {
+    "fx": {
+      "priceIn": "Price in {{currency}}",
+      "estimateHint": "Estimated from the day's exchange rate — replace it with the amount actually charged.",
+      "edit": "Enter the actual amount",
+      "reset": "Revert to the estimate",
+      "saved": "Amount updated",
+      "occurrenceHint": "Optional: amount actually charged (bank statement). Empty = estimate at the day's rate.",
+      "rate": "Rate {{from}} → {{to}}",
+      "rateHint": "Typing a rate fills in the real amount."
+    },
     "title": "Purchases",
     "subtitle": "Track your orders, cashback, refunds and resales.",
     "create": "New purchase",
@@ -761,6 +781,9 @@
       "purchasedAt": "Purchased on",
       "expectedRefundAt": "Expected refund",
       "refundedAt": "Refunded on",
+      "editRefundedAt": "Edit refund date",
+      "setRefundedAt": "Set refund date",
+      "refundedAtSaved": "Refund date saved",
       "brand": "Brand",
       "platform": "Platform",
       "broker": "Cashbacker",
@@ -772,7 +795,21 @@
       "changeStatus": "Change status",
       "statusUpdated": "Status updated.",
       "returnDeadline": "Return deadline",
-      "warrantyUntil": "Warranty until"
+      "warrantyUntil": "Warranty until",
+      "subscription": "Subscription",
+      "subscriptionLink": "View subscription",
+      "itemsSubtotal": "Items subtotal",
+      "shipping": "Shipping",
+      "priceComputedHint": "Computed from the items: Σ(qty × unit price) + shipping + added tax − discounts",
+      "groupOrder": "Order",
+      "groupMerchant": "Merchant",
+      "groupFollowUp": "Follow-up",
+      "addMore": "Add:",
+      "section": {
+        "reimb": "Someone owes me",
+        "refund": "Refund",
+        "resale": "Resale"
+      }
     },
     "items": {
       "title": "Items",
@@ -800,7 +837,9 @@
       "imagesStagedHint": "Photos will be uploaded on save.",
       "overrides": "{{count}} own detail(s)",
       "refunds": "Refunds",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "shipping": "Shipping",
+      "lastItem": "A purchase keeps at least one item"
     },
     "adjustments": {
       "title": "Adjustments",
@@ -810,7 +849,16 @@
       "percent": "Percent",
       "taxIncluded": "Tax included",
       "add": "Add adjustment",
-      "empty": "No adjustments."
+      "empty": "No adjustments.",
+      "wholeOrder": "Whole order",
+      "itemN": "Item {{n}}",
+      "addItemShipping": "Add shipping to this item",
+      "shippingShort": "Shipping",
+      "addShipping": "Shipping",
+      "addDiscount": "Discount",
+      "target": "Applies to",
+      "formEmpty": "No shipping or discount. Add some for the whole order or on an item.",
+      "computedTotal": "Computed price:"
     },
     "refunds": {
       "title": "Refunds",
@@ -823,7 +871,9 @@
       "deleted": "Refund deleted.",
       "deleteConfirm": "Delete this refund?",
       "deleteConfirmHeader": "Delete refund",
-      "wholeOrder": "Whole order"
+      "wholeOrder": "Whole order",
+      "item": "Item",
+      "expectedOn": "expected on {{date}}"
     },
     "resales": {
       "title": "Resales",
@@ -845,12 +895,25 @@
     "attachments": {
       "title": "Attachments",
       "add": "Add file",
-      "empty": "No attachments.",
+      "empty": "No file.",
       "stagedHint": "Will be uploaded when you save.",
       "uploaded": "File uploaded.",
       "deleted": "File deleted.",
       "deleteConfirm": "Delete this attachment?",
-      "deleteConfirmHeader": "Delete attachment"
+      "deleteConfirmHeader": "Delete attachment",
+      "count": "{{count}} files",
+      "labelPlaceholder": "Label…",
+      "type": {
+        "invoice": "Invoice",
+        "receipt": "Receipt",
+        "delivery_note": "Delivery note",
+        "payment_proof": "Payment proof",
+        "cashback_proof": "Cashback proof",
+        "warranty": "Warranty",
+        "dispute": "Dispute",
+        "image": "Image",
+        "other": "Other"
+      }
     },
     "export": {
       "label": "Export",
@@ -897,8 +960,26 @@
         "amountDefault": "Purchase price",
         "dateDefault": "Purchase date",
         "manageOnDetail": "Manage existing payments on the detail page →",
-        "stagedHint": "Saved with the purchase."
-      }
+        "stagedHint": "Saved with the purchase.",
+        "savedWithPurchase": "Saved with the purchase."
+      },
+      "priceFromItemsHint": "Computed from the items and adjustments (shipping, discounts…).",
+      "retailFromItemsHint": "Computed from the items' retail prices.",
+      "retailFromItemsMissingHint": "Computed from the items' retail prices (an item without a retail price counts as 0).",
+      "notebooksPlaceholder": "File in one or more notebooks…",
+      "block": {
+        "essentials": "Essentials",
+        "where": "Where & how",
+        "cashback": "Cashback",
+        "classify": "Classification",
+        "after": "Return & warranty",
+        "more": "More details"
+      },
+      "summary": {
+        "return": "return until {{date}}",
+        "warranty": "warranty until {{date}}"
+      },
+      "labelPlaceholder": "E.g. Bluetooth headset, weekly groceries…"
     },
     "created": "Purchase created.",
     "updated": "Purchase updated.",
@@ -915,6 +996,12 @@
       "warrantyExpired": "Expired"
     },
     "payments": {
+      "updated": "Payment updated",
+      "edit": "Edit amount and date",
+      "save": "Save",
+      "cancelEdit": "Cancel",
+      "dueDate": "Due date",
+      "total": "Total",
       "title": "Payments",
       "empty": "No detailed payments. Record how the purchase was paid (card, PayPal, pay in instalments…).",
       "paidTotal": "Paid",
@@ -942,7 +1029,14 @@
       "deleted": "Payment deleted",
       "deleteConfirmHeader": "Delete payment",
       "deleteConfirm": "Delete this payment?",
-      "deletePlanConfirm": "This payment belongs to an instalment plan: all its instalments will be deleted. Continue?"
+      "deletePlanConfirm": "This payment belongs to an instalment plan: all its instalments will be deleted. Continue?",
+      "autoGenerated": "Subscription default breakdown (recomputed until edited)",
+      "debitedIn": "Debited in {{currency}}",
+      "basePaid": "Paid in {{currency}}",
+      "baseRemaining": "left",
+      "fxGap": "FX gap",
+      "fxGapHint": "Difference between what the payments really cost and the purchase price in your currency (rate, bank fees).",
+      "none": "No payment."
     },
     "reimbursements": {
       "title": "Owed to me",
@@ -963,7 +1057,8 @@
       "markedReceived": "Marked as received",
       "markedPending": "Back to pending",
       "deleteConfirmHeader": "Delete",
-      "deleteConfirm": "Delete this debt?"
+      "deleteConfirm": "Delete this debt?",
+      "none": "Nobody owes you anything on this purchase."
     }
   },
   "subscriptions": {
@@ -1014,7 +1109,34 @@
       "previewTitle": "Past occurrences",
       "preview": "{{ count }} purchase(s) will be created, total {{ total }}",
       "previewNone": "No past occurrence to generate.",
-      "generatePast": "Generate past purchases"
+      "generatePast": "Generate past purchases",
+      "paymentSplits": "Payment breakdown",
+      "paymentSplitsHint": "Applied to each generated occurrence; editable afterwards per occurrence. Leave the amount empty for \"the rest\".",
+      "remainingAmount": "Rest",
+      "paymentSplitsOneRemaining": "Only one line can take the remaining amount.",
+      "addPaymentSplit": "Add a payment",
+      "block": {
+        "essentials": "Essentials",
+        "period": "Period & reminder",
+        "where": "Where & how",
+        "share": "Sharing & cashback",
+        "classify": "Classification",
+        "more": "More details"
+      },
+      "sentence": {
+        "every": "every",
+        "from": "starting"
+      },
+      "remind": {
+        "before": "Remind me",
+        "after": "days before each renewal (0 = never)"
+      },
+      "summary": {
+        "trial": "trial until {{date}}",
+        "end": "ends {{date}}",
+        "remind": "reminder {{days}} d before",
+        "share": "my share {{percent}} %"
+      }
     },
     "created": "Subscription created.",
     "updated": "Subscription updated.",
@@ -1080,7 +1202,9 @@
       "noPurchases": "No linked purchase yet.",
       "locked": "Locked",
       "lockedHint": "Manually edited: never overwritten",
-      "cancelReason": "Cancellation reason"
+      "cancelReason": "Cancellation reason",
+      "allYears": "All",
+      "showMore": "Show more ({{count}} left)"
     },
     "version": {
       "createTitle": "New version",
@@ -1126,7 +1250,24 @@
       "list": "Subscriptions",
       "overview": "Overview",
       "suggestions": "Detected"
-    }
+    },
+    "occurrence": {
+      "edit": "Edit occurrence",
+      "title": "Edit occurrence",
+      "hint": "The edited occurrence is locked: subscription price changes will not overwrite it.",
+      "saved": "Occurrence updated"
+    },
+    "deleteKeepPurchases": "Keep the purchases already generated",
+    "deleteWithPurchases": "Also delete the generated purchases",
+    "deletedWithPurchases": "Subscription and generated purchases deleted.",
+    "filter": {
+      "label": "Status",
+      "active": "Active",
+      "paused": "Paused",
+      "cancelled": "Cancelled",
+      "all": "All"
+    },
+    "emptyFiltered": "No subscriptions with this status."
   },
   "references": {
     "title": "References",
@@ -1571,7 +1712,8 @@
       "savingsShort": "incl. {{amount}} of cashback and refunds",
       "recurring": "Recurring · {{count}} active subscription(s)",
       "perMonth": "/ month",
-      "perYear": "/ year"
+      "perYear": "/ year",
+      "retail": "Retail price: {{amount}}"
     },
     "budget": {
       "label": "Budget",
@@ -1584,7 +1726,10 @@
       "namePlaceholder": "e.g. My PC",
       "description": "Description",
       "budget": "Budget",
-      "archived": "Archive this notebook"
+      "archived": "Archive this notebook",
+      "image": "Image",
+      "imageAdd": "Add an image",
+      "imageReplace": "Replace"
     },
     "sections": {
       "add": "Add section",
@@ -1631,19 +1776,24 @@
       "chooseSubscription": "Choose a subscription",
       "noSubscription": "No subscription yet.",
       "subscriptionHint": "All its charges, past and future, count in the notebook. Its monthly cost is shown apart while it is active.",
-      "alreadySubscription": "This subscription is already filed in this notebook."
+      "alreadySubscription": "This subscription is already filed in this notebook.",
+      "inclShipping": "incl. shipping {{amount}}",
+      "itemsHint": "Each filed item counts its price, its own shipping and its share of the order-level costs."
     },
     "purchase": {
       "title": "Notebooks",
       "add": "File in a notebook",
       "empty": "This purchase is not filed in any notebook.",
-      "item": "item"
+      "item": "item",
+      "fileItem": "File this item in a notebook"
     },
     "status": {
       "in_use": "In use",
       "replaced": "Replaced",
       "sold": "Sold / given",
-      "lost": "Lost / broken"
+      "lost": "Lost / broken",
+      "returned": "Returned",
+      "refunded": "Refunded"
     },
     "filters": {
       "all": "All",
@@ -1664,7 +1814,16 @@
       "sale": "Sale",
       "salePrice": "Sale price",
       "net": "Net",
-      "link": "Open link"
+      "link": "Open link",
+      "retail": "Retail price",
+      "paid": "Paid",
+      "cashback": "Cashback / refunds",
+      "finalCost": "Final cost",
+      "qty": "Qty",
+      "unitPrice": "Unit price",
+      "showItems": "Show items",
+      "hideItems": "Hide items",
+      "itemCount": "{{count}} item(s)"
     },
     "subscriptionCount": "{{count}} subscription(s)",
     "every": {
@@ -1684,12 +1843,15 @@
       "week": "{{count}} weeks",
       "month": "{{count}} months",
       "year": "{{count}} years"
-    }
+    },
+    "searchPlaceholder": "Search this notebook…"
   },
   "paymentAccounts": {
     "kind": {
       "bank": "Bank",
-      "card": "Card"
+      "card": "Card",
+      "current": "Current account",
+      "wallet": "E-wallet"
     },
     "name": "Name",
     "namePlaceholderBank": "e.g. Revolut",
@@ -1715,17 +1877,47 @@
     "addCard": "Add a card to this bank",
     "editing": "Editing",
     "archived": "Archived",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "archivedSection": "Archived ({{count}})",
+    "archivedToast": "Account archived",
+    "unarchivedToast": "Account unarchived",
+    "addStandaloneCard": "Add a card without bank",
+    "inUseHeader": "Account in use",
+    "inUseMessage": "\"{{name}}\" is used by payments and cannot be deleted. Archive it? It will still show on existing payments but will no longer be offered.",
+    "archivedSuffix": "archived",
     "noCards": "No cards",
     "empty": "No banks or cards yet.",
     "created": "Added",
     "updated": "Updated",
     "deleted": "Deleted",
     "deleteConfirmHeader": "Delete",
-    "deleteConfirm": "Delete \"{{name}}\"? Linked payments will lose this link.",
+    "deleteConfirm": "Delete \"{{name}}\"?",
     "uploadLogo": "Add a logo",
     "replaceLogo": "Replace logo",
     "removeLogo": "Remove logo",
-    "logoUploaded": "Logo saved"
+    "logoUploaded": "Logo saved",
+    "namePlaceholderCurrent": "e.g. Joint account",
+    "namePlaceholderWallet": "e.g. PayPal",
+    "ibanLast4": "IBAN end",
+    "ibanLast4Hint": "Only the last 4 characters of the IBAN are stored",
+    "wallets": "E-wallets"
+  },
+  "viewer": {
+    "loadError": "Could not load the document.",
+    "noPreview": "No preview available for this file type.",
+    "openInNewTab": "Open in a new tab"
+  },
+  "payments": {
+    "channelLabel": "Method",
+    "channel": {
+      "card": "Card",
+      "direct_debit": "Direct debit",
+      "transfer": "Transfer",
+      "wallet": "Balance",
+      "cash": "Cash",
+      "other": "Other"
+    }
   },
   "wishlists": {
     "title": "Wishlists",

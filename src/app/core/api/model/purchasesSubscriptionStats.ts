@@ -13,8 +13,13 @@ import { PurchasesSubscriptionStatPurchase } from './purchasesSubscriptionStatPu
 
 
 export interface PurchasesSubscriptionStats { 
+    /**
+     * Base-currency figures, set only for a foreign-currency subscription with FX on: occurrences use their own (manual or estimated) base price, monthly/yearly costs today\'s rate. Cumulative[].BaseCents follows the same rule.
+     */
+    baseCurrency?: string;
     cumulative?: Array<PurchasesSubscriptionStatPoint>;
     currency?: string;
+    monthlyCostBaseCents?: number;
     monthlyCostCents?: number;
     nextOccurrenceAt?: string;
     occurrenceCount?: number;
@@ -23,8 +28,11 @@ export interface PurchasesSubscriptionStats {
     purchases?: Array<PurchasesSubscriptionStatPurchase>;
     sinceDays?: number;
     startAt?: string;
+    totalCashbackBaseCents?: number;
     totalCashbackCents?: number;
+    totalSpentBaseCents?: number;
     totalSpentCents?: number;
+    yearlyCostBaseCents?: number;
     yearlyCostCents?: number;
 }
 

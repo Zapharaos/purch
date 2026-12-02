@@ -18,8 +18,10 @@ import {
 } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
 import {
@@ -53,8 +55,10 @@ const VIEW_KEY = 'purch.notebook.view';
 @Component({
   selector: 'app-notebook-detail',
   imports: [
+    NotebookCoverComponent,
     FormDetailSkeletonComponent,
     FormsModule,
+    FxMoneyComponent,
     LocalDatePipe,
     MoneyPipe,
     NotebookFileDialogComponent,
@@ -84,11 +88,15 @@ export class NotebookDetailComponent implements OnInit {
   protected readonly showEdit = signal(false);
   protected readonly showFile = signal(false);
   protected readonly filter = signal<EntryFilter>('all');
+  /** Free-text search over labels, purchase, items, note and buyers. */
+  protected readonly search = signal('');
   protected readonly view = signal<ViewMode>(readView());
   /** Section currently renamed inline. */
   protected readonly editingSection = signal<string | null>(null);
   protected editingName = '';
   protected newSection = '';
+  /** Whole-purchase entries whose items are unfolded. */
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
 
   protected readonly defaultColor = NOTEBOOK_DEFAULT_COLOR;
   protected readonly statusTone = ENTRY_STATUS_TONE;
@@ -108,9 +116,16 @@ export class NotebookDetailComponent implements OnInit {
     return { all: entries.length, current, history: entries.length - current };
   });
 
-  /** Entries matching the status filter. */
+  /** Entries matching the status filter and the search. */
   protected readonly visible = computed(() => {
-    const entries = this.notebook()?.entries ?? [];
+    const q = this.search().trim().toLocaleLowerCase();
+    const all = this.notebook()?.entries ?? [];
+    const entries = q
+      ? all.filter((e) =>
+          [e.label, e.purchaseLabel, e.note, ...(e.items ?? []).map((it) => it.label), ...(e.resales ?? []).map((r) => r.buyer)]
+            .some((t) => !!t && t.toLocaleLowerCase().includes(q)),
+        )
+      : all;
     switch (this.filter()) {
       case 'current':
         return entries.filter((e) => isCurrent(e));
@@ -137,7 +152,7 @@ export class NotebookDetailComponent implements OnInit {
       groups.push({ section: null, entries: loose, subtotal: sumAmounts(loose) });
     }
     // Filtered views only show the sections that have matching parts.
-    if (this.filter() !== 'all') {
+    if (this.filter() !== 'all' || this.search().trim()) {
       const shown = groups.filter((g) => g.entries.length);
       return shown.length ? shown : [{ section: null, entries: [], subtotal: null }];
     }
@@ -238,6 +253,24 @@ export class NotebookDetailComponent implements OnInit {
   /** Where an entry leads: its subscription or its purchase. */
   protected entryLink(e: NotebooksEntryDetail): string[] {
     return e.subscriptionId ? ['/app/subscriptions', e.subscriptionId] : ['/app/purchases', e.purchaseId ?? ''];
+  }
+
+  protected toggleItems(e: NotebooksEntryDetail): void {
+    if (!e.id) {
+      return;
+    }
+    const next = new Set(this.expanded());
+    if (!next.delete(e.id)) {
+      next.add(e.id);
+    }
+    this.expanded.set(next);
+  }
+  protected isExpanded(e: NotebooksEntryDetail): boolean {
+    return !!e.id && this.expanded().has(e.id);
+  }
+  /** Cashback plus refunds: what came back on the price paid. */
+  protected savings(a?: NotebooksAmounts | null): number {
+    return (a?.cashbackCents ?? 0) + (a?.refundedCents ?? 0);
   }
 
   protected statusOf(e: NotebooksEntryDetail): EntryStatus {

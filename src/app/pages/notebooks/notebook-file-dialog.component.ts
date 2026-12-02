@@ -1,3 +1,4 @@
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -26,6 +27,7 @@ import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
 import { ENTRY_STATUSES, EntryStatus } from '@shared/notebooks/notebook-totals';
+import { itemSubtotal, shippingCents } from '@shared/purchases/adjustments';
 
 type FileMode = 'whole' | 'items';
 type FileKind = 'purchase' | 'subscription';
@@ -40,6 +42,7 @@ type FileKind = 'purchase' | 'subscription';
 @Component({
   selector: 'app-notebook-file-dialog',
   imports: [
+    NotebookCoverComponent,
     FormsModule,
     ReactiveFormsModule,
     TranslatePipe,
@@ -71,6 +74,8 @@ export class NotebookFileDialogComponent {
   readonly purchaseId = input<string | null>(null);
   /** Fixed subscription (subscription page). */
   readonly subscriptionId = input<string | null>(null);
+  /** Item preselected with the fixed purchase (per-item action). */
+  readonly itemId = input<string | null>(null);
   readonly filed = output<NotebooksDetail>();
 
   protected readonly selectedNotebookId = signal<string | null>(null);
@@ -220,6 +225,28 @@ export class NotebookFileDialogComponent {
     this.purchase.set(p);
     this.selectedItems.set([]);
     this.pickMode();
+    this.preselectItem();
+  }
+
+  /** Item subtotal plus its own shipping (purchase-level adjustments are shared in the notebook). */
+  protected itemAmount(id?: string): number {
+    const p = this.purchase();
+    const it = p?.items?.find((x) => x.id === id);
+    return it ? itemSubtotal(it) + this.itemShipping(id) : 0;
+  }
+  protected itemShipping(id?: string): number {
+    const p = this.purchase();
+    return p && id ? shippingCents(p.items ?? [], p.adjustments ?? [], id) : 0;
+  }
+
+  /** Selects the host's item (item mode) when it belongs to the purchase and is not filed yet. */
+  private preselectItem(): void {
+    const id = this.itemId();
+    const p = this.purchase();
+    if (id && p?.id === this.purchaseId() && (p.items ?? []).some((it) => it.id === id) && !this.isItemFiled(id)) {
+      this.mode.set('items');
+      this.selectedItems.set([id]);
+    }
   }
 
   /** Item by item when some items are already filed, whole otherwise. */
@@ -303,7 +330,14 @@ export class NotebookFileDialogComponent {
       next: (d) => {
         if (this.selectedNotebookId() === id) {
           this.notebook.set(d);
+          const keep = this.selectedItems().filter((x) => !this.isItemFiled(x));
           this.pickMode();
+          if (keep.length) {
+            this.mode.set('items');
+            this.selectedItems.set(keep);
+          } else {
+            this.preselectItem();
+          }
         }
       },
       error: (err: ApiError) => this.error(err),

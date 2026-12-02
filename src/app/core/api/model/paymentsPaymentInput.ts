@@ -12,6 +12,11 @@
 export interface PaymentsPaymentInput { 
     accountId?: string;
     amountCents?: number;
+    /**
+     * BaseAmountCents: real amount in the base currency (single payment only).
+     */
+    baseAmountCents?: number;
+    channel?: string;
     dueDate?: string;
     installments?: number;
     intervalDays?: number;

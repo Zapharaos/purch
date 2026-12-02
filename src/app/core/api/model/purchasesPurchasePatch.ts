@@ -31,6 +31,10 @@ export interface PurchasesPurchasePatch {
     orderNumber?: string;
     paymentMethodIds?: Array<string>;
     platformId?: string;
+    /**
+     * PriceBaseCents sets the actual price in the user\'s base currency (manual, never overwritten by FX re-projection); an explicit null reverts to the estimate.
+     */
+    priceBaseCents?: number;
     purchasedAt?: string;
     refundedAt?: string;
     returnDeadline?: string;

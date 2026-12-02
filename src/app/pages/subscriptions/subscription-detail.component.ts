@@ -1,3 +1,4 @@
+import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -7,6 +8,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { RadioButton } from 'primeng/radiobutton';
 import { UIChart } from 'primeng/chart';
 import { Checkbox } from 'primeng/checkbox';
 import { DatePicker } from 'primeng/datepicker';
@@ -20,7 +23,10 @@ import { Textarea } from 'primeng/textarea';
 import {
   NotebooksPurchaseEntry,
   NotebooksService,
+  PurchasesService,
   PurchasesSubscription,
+  PurchasesPurchaseWithRelations,
+  PurchasesSubscriptionStatPurchase,
   PurchasesSubscriptionStats,
   PurchasesSubscriptionVersion,
   PurchasesSubscriptionVersionInput,
@@ -34,6 +40,7 @@ import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { centsToUnit as toUnit, formatMoney, localeForLang, unitToCents } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
 import { VocabService } from '@shared/vocab/vocab.service';
 
@@ -48,6 +55,7 @@ import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
 @Component({
   selector: 'app-subscription-detail',
   imports: [
+    PurchaseLogoComponent,
     RouterLink,
     NgTemplateOutlet,
     FormsModule,
@@ -55,11 +63,14 @@ import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
     TranslatePipe,
     LocalDatePipe,
     MoneyPipe,
+    FxMoneyComponent,
     NotebookFileDialogComponent,
     ButtonModule,
     UIChart,
     Checkbox,
+    ConfirmDialog,
     DatePicker,
+    RadioButton,
     Dialog,
     InputNumber,
     InputText,
@@ -74,6 +85,7 @@ import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
 export class SubscriptionDetailComponent implements OnInit {
   private readonly api = inject(SubscriptionsService);
   private readonly notebooksApi = inject(NotebooksService);
+  private readonly purchasesApi = inject(PurchasesService);
   protected readonly dateFormat = inject(DateFormatService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -90,6 +102,34 @@ export class SubscriptionDetailComponent implements OnInit {
 
   protected readonly sub = signal<PurchasesSubscription | null>(null);
   protected readonly stats = signal<PurchasesSubscriptionStats | null>(null);
+
+  // Linked purchases: newest first, filtered by year, revealed page by page.
+  private static readonly PURCHASES_PAGE = 12;
+  protected readonly purchaseYear = signal<number | null>(null);
+  protected readonly purchaseLimit = signal(SubscriptionDetailComponent.PURCHASES_PAGE);
+  private readonly sortedPurchases = computed(() =>
+    [...(this.stats()?.purchases ?? [])].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')),
+  );
+  protected readonly purchaseYears = computed(() => [
+    ...new Set(this.sortedPurchases().map((p) => Number((p.date ?? '').slice(0, 4))).filter((y) => y > 0)),
+  ]);
+  /** 0 stands for "All years" (a null value would read as no selection). */
+  protected readonly purchaseYearOptions = computed(() => [0, ...this.purchaseYears()]);
+  private readonly yearPurchases = computed(() => {
+    const y = this.purchaseYear();
+    return y == null ? this.sortedPurchases() : this.sortedPurchases().filter((p) => (p.date ?? '').startsWith(String(y)));
+  });
+  protected readonly visiblePurchases = computed(() => this.yearPurchases().slice(0, this.purchaseLimit()));
+  protected readonly hiddenPurchaseCount = computed(() => this.yearPurchases().length - this.visiblePurchases().length);
+
+  protected selectPurchaseYear(y: number | null): void {
+    this.purchaseYear.set(y);
+    this.purchaseLimit.set(SubscriptionDetailComponent.PURCHASES_PAGE);
+  }
+
+  protected showMorePurchases(): void {
+    this.purchaseLimit.update((n) => n + SubscriptionDetailComponent.PURCHASES_PAGE);
+  }
   protected readonly loading = signal(true);
 
   protected readonly status = computed(() => subscriptionStatus(this.sub()));
@@ -102,6 +142,19 @@ export class SubscriptionDetailComponent implements OnInit {
 
   // Cancel dialog
   protected readonly cancelOpen = signal(false);
+
+  // Single occurrence edit (out-of-plan charge, shifted date): the purchase gets
+  // locked server-side so later version changes never overwrite it.
+  protected readonly occurrenceEditing = signal<PurchasesSubscriptionStatPurchase | null>(null);
+  protected readonly occurrenceSaving = signal(false);
+  protected readonly occurrenceForm = new FormGroup({
+    date: new FormControl<Date | null>(null, Validators.required),
+    amount: new FormControl<number | null>(null, Validators.required),
+    // Optional actual amount in the user's base currency (empty = keep the FX estimate).
+    baseAmount: new FormControl<number | null>(null),
+  });
+  /** The occurrence's purchase, loaded on open (base-currency projection). */
+  protected readonly occurrencePurchase = signal<PurchasesPurchaseWithRelations | null>(null);
   protected cancelReason = '';
 
   // Version dialog
@@ -111,6 +164,8 @@ export class SubscriptionDetailComponent implements OnInit {
   protected readonly previewing = signal(false);
   protected readonly savingVersion = signal(false);
   protected applyToExisting = true;
+  /** Delete dialog choice: also soft-delete the generated purchases. */
+  protected deletePurchases = false;
   protected readonly versionForm = new FormGroup({
     effectiveFrom: new FormControl<Date | null>(new Date(), { validators: [Validators.required] }),
     planLabel: new FormControl('', { nonNullable: true }),
@@ -130,6 +185,9 @@ export class SubscriptionDetailComponent implements OnInit {
     return readChartPalette();
   });
 
+  /** Base currency the charts are drawn in (foreign-currency subscription), else ''. */
+  protected readonly chartBase = computed(() => this.stats()?.baseCurrency ?? '');
+
   protected readonly cumulativeData = computed(() => {
     const pts = this.stats()?.cumulative ?? [];
     const p = this.palette();
@@ -138,7 +196,7 @@ export class SubscriptionDetailComponent implements OnInit {
       datasets: [
         {
           label: this.translate.instant('subscriptions.detail.cumulative'),
-          data: pts.map((x) => (x.cents ?? 0) / 100),
+          data: pts.map((x) => ((this.chartBase() ? x.baseCents : x.cents) ?? 0) / 100),
           borderColor: p.primary,
           backgroundColor: p.fill,
           fill: true,
@@ -162,7 +220,7 @@ export class SubscriptionDetailComponent implements OnInit {
       datasets: [
         {
           label: this.translate.instant('subscriptions.detail.priceHistory'),
-          data: pts.map((x) => (x.amountCents ?? 0) / 100),
+          data: pts.map((x) => ((this.chartBase() ? x.amountBaseCents : x.amountCents) ?? 0) / 100),
           planLabels: pts.map((x) => x.planLabel ?? ''),
           borderColor: p.primary,
           backgroundColor: p.primary,
@@ -175,7 +233,7 @@ export class SubscriptionDetailComponent implements OnInit {
 
   protected readonly lineOptions = computed(() => {
     const p = this.palette();
-    const cur = this.currency();
+    const cur = this.chartBase() || this.currency();
     return {
       maintainAspectRatio: false,
       animation: false as const,
@@ -273,7 +331,9 @@ export class SubscriptionDetailComponent implements OnInit {
     if (!id) {
       return;
     }
+    this.deletePurchases = false;
     this.confirmation.confirm({
+      key: 'subscriptionDelete',
       header: this.translate.instant('subscriptions.deleteConfirmHeader'),
       message: this.translate.instant('subscriptions.deleteConfirm'),
       icon: 'pi pi-exclamation-triangle',
@@ -281,9 +341,9 @@ export class SubscriptionDetailComponent implements OnInit {
       acceptLabel: this.translate.instant('common.delete'),
       rejectLabel: this.translate.instant('common.cancel'),
       accept: () =>
-        this.api.deleteSubscription(id).subscribe({
+        this.api.deleteSubscription(id, this.deletePurchases).subscribe({
           next: () => {
-            this.actions.ok('subscriptions.deleted');
+            this.actions.ok(this.deletePurchases ? 'subscriptions.deletedWithPurchases' : 'subscriptions.deleted');
             void this.router.navigate(['/app/subscriptions']);
           },
           error: (err: ApiError) => this.actions.error(err),
@@ -302,6 +362,79 @@ export class SubscriptionDetailComponent implements OnInit {
   }
   protected edit(): void {
     void this.router.navigate(['/app/subscriptions', this.id(), 'edit']);
+  }
+
+  // ── Occurrences ──────────────────────────────────────────────────────────
+  protected openOccurrence(p: PurchasesSubscriptionStatPurchase): void {
+    this.occurrenceForm.reset({ date: fromCalendarDate(p.date), amount: toUnit(p.amountCents), baseAmount: null });
+    this.occurrencePurchase.set(null);
+    this.occurrenceEditing.set(p);
+    if (p.id) {
+      this.purchasesApi.getPurchase(p.id).subscribe({
+        next: (purchase) => {
+          this.occurrencePurchase.set(purchase);
+          if (purchase.priceBaseManual) {
+            this.occurrenceForm.controls.baseAmount.setValue(toUnit(purchase.priceBaseCents) ?? null);
+          }
+        },
+        error: () => this.occurrencePurchase.set(null),
+      });
+    }
+  }
+
+  /** priceBaseCents patch for the occurrence: a value sets it, clearing a manual value reverts to the estimate. */
+  private occurrenceBasePatch(purchase: PurchasesPurchaseWithRelations, baseAmount: number | null): { priceBaseCents?: number } {
+    if (baseAmount != null) {
+      return { priceBaseCents: unitToCents(baseAmount) ?? 0 };
+    }
+    // The generated type has no null; an explicit null reverts to the estimate.
+    return purchase.priceBaseManual ? { priceBaseCents: null as unknown as number } : {};
+  }
+
+  protected saveOccurrence(): void {
+    const occ = this.occurrenceEditing();
+    if (!occ?.id || this.occurrenceForm.invalid) {
+      this.occurrenceForm.markAllAsTouched();
+      return;
+    }
+    const v = this.occurrenceForm.getRawValue();
+    const id = occ.id;
+    this.occurrenceSaving.set(true);
+    this.purchasesApi.getPurchase(id).subscribe({
+      next: (purchase) => {
+        const first = purchase.items?.[0];
+        this.purchasesApi
+          .patchPurchase(id, {
+            ...this.occurrenceBasePatch(purchase, v.baseAmount),
+            purchasedAt: toCalendarDate(v.date),
+            items: [
+              {
+                id: first?.id,
+                label: first?.label || purchase.label || this.sub()?.label || '',
+                quantity: 1,
+                unitPriceCents: unitToCents(v.amount) ?? 0,
+                retailUnitPriceCents: first?.retailUnitPriceCents,
+              },
+            ],
+          })
+          .subscribe({
+            next: () => {
+              this.occurrenceSaving.set(false);
+              this.occurrenceEditing.set(null);
+              this.actions.ok('subscriptions.occurrence.saved');
+              this.reload();
+            },
+            error: (err: ApiError) => {
+              this.occurrenceSaving.set(false);
+              this.actions.error(err);
+            },
+          });
+      },
+      error: (err: ApiError) => {
+        this.occurrenceSaving.set(false);
+        this.actions.error(err);
+      },
+    });
   }
 
   // ── Versions ─────────────────────────────────────────────────────────────

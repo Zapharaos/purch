@@ -1,10 +1,15 @@
+import { FormBlockComponent } from '@shared/components/form-block/form-block.component';
+import { isImplicitItem } from '@shared/purchases/implicit-item';
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
+import { NotebookFileDialogComponent } from '../notebooks/notebook-file-dialog.component';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin, map, Observable, of } from 'rxjs';
+import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
@@ -21,10 +26,14 @@ import {
   HouseholdsService,
   PaymentsPayment,
   PaymentsReimbursement,
+  NotebooksService,
   PaymentsService,
   PurchasesAttachment,
+  PurchasesPurchaseAdjustmentInput,
   PurchasesPurchaseInput,
   PurchasesPurchaseItem,
+  PurchasesPurchaseRefund,
+  PurchasesPurchaseResale,
   PurchasesPurchaseItemInput,
   PurchasesPurchasePatch,
   PurchasesPurchaseWithRelations,
@@ -32,12 +41,18 @@ import {
   PurchasesService,
   PurchasesSharedReference,
   ReferencesService,
+  NotebooksDetail,
+  NotebooksPurchaseEntry,
 } from '@core/api';
+import { MultiSelectModule } from 'primeng/multiselect';
+import { NotebookStore } from '@shared/notebooks/notebook-store.service';
+import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { unitToCents } from '@shared/money/money';
+import { breakdownTotals, PriceAdjustment, PriceItem } from '@shared/purchases/adjustments';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { triggerBlobDownload } from '@shared/utils/download';
@@ -52,6 +67,20 @@ interface StagedReimbursement {
   debtor: string;
   amount: number;
   expectedAt: Date | null;
+}
+
+/** A refund typed in the form, created after the purchase is saved. */
+interface StagedRefund {
+  amount: number;
+  date: Date | null;
+  note: string;
+}
+
+/** A resale typed in the form, created after the purchase is saved. */
+interface StagedResale {
+  amount: number;
+  date: Date | null;
+  buyer: string;
 }
 
 /** Per-item fields that override the order's value when set. */
@@ -83,6 +112,10 @@ interface ResolvedRefs {
 @Component({
   selector: 'app-purchase-form',
   imports: [
+    FormBlockComponent,
+    NotebookCoverComponent,
+    NotebookFileDialogComponent,
+    MultiSelectModule,
     AccountLogoComponent,
     ReactiveFormsModule,
     FormsModule,
@@ -144,9 +177,219 @@ export class PurchaseFormComponent implements OnInit {
   protected reimbAmount: number | null = null;
   protected reimbExpected: Date | null = null;
 
+  /** Inline "add" panels (payment / owed), folded by default like on the detail page. */
+  protected readonly addPaymentOpen = signal(false);
+  protected readonly addReimbOpen = signal(false);
+
+  // Refunds / resales: existing ones (edit mode) + staged ones created on save.
+  protected readonly existingRefunds = signal<PurchasesPurchaseRefund[]>([]);
+  protected readonly existingResales = signal<PurchasesPurchaseResale[]>([]);
+  protected readonly stagedRefunds = signal<StagedRefund[]>([]);
+  protected readonly stagedResales = signal<StagedResale[]>([]);
+  protected readonly addRefundOpen = signal(false);
+  protected readonly addResaleOpen = signal(false);
+  /** Sections opened from the "Add" bar even though still empty. */
+  protected readonly openedSections = signal<Set<string>>(new Set());
+  protected refundAmount: number | null = null;
+  protected refundDate: Date | null = null;
+  protected refundNote = '';
+  protected resaleAmount: number | null = null;
+  protected resaleDate: Date | null = null;
+  protected resaleBuyer = '';
+
+  /** Owed / refunds / resales are mostly empty: only shown when used or opened. */
+  protected showSection(s: 'owed' | 'refunds' | 'resales'): boolean {
+    if (this.openedSections().has(s)) {
+      return true;
+    }
+    switch (s) {
+      case 'owed':
+        return this.existingReimbursements().length + this.stagedReimbursements().length > 0;
+      case 'refunds':
+        return this.existingRefunds().length + this.stagedRefunds().length > 0 || !!this.form.controls.expectedRefundAt.value;
+      case 'resales':
+        return this.existingResales().length + this.stagedResales().length > 0;
+    }
+  }
+
+  protected hiddenSections(): ('owed' | 'refunds' | 'resales')[] {
+    return (['owed', 'refunds', 'resales'] as const).filter((s) => !this.showSection(s));
+  }
+
+  protected sectionLabel(s: 'owed' | 'refunds' | 'resales'): string {
+    return 'purchases.detail.section.' + { owed: 'reimb', refunds: 'refund', resales: 'resale' }[s];
+  }
+
+  protected openSection(s: 'owed' | 'refunds' | 'resales'): void {
+    this.openedSections.update((set) => new Set(set).add(s));
+    ({ owed: this.addReimbOpen, refunds: this.addRefundOpen, resales: this.addResaleOpen })[s].set(true);
+  }
+
+  protected stageRefund(): void {
+    if (this.refundAmount == null || this.refundAmount <= 0) {
+      return;
+    }
+    this.stagedRefunds.update((l) => [...l, { amount: this.refundAmount!, date: this.refundDate, note: this.refundNote.trim() }]);
+    this.refundAmount = null;
+    this.refundDate = null;
+    this.refundNote = '';
+    this.addRefundOpen.set(false);
+  }
+
+  protected unstageRefund(i: number): void {
+    this.stagedRefunds.update((l) => l.filter((_, j) => j !== i));
+  }
+
+  protected stageResale(): void {
+    if (this.resaleAmount == null || this.resaleAmount <= 0) {
+      return;
+    }
+    this.stagedResales.update((l) => [...l, { amount: this.resaleAmount!, date: this.resaleDate, buyer: this.resaleBuyer.trim() }]);
+    this.resaleAmount = null;
+    this.resaleDate = null;
+    this.resaleBuyer = '';
+    this.addResaleOpen.set(false);
+  }
+
+  protected unstageResale(i: number): void {
+    this.stagedResales.update((l) => l.filter((_, j) => j !== i));
+  }
+  /** Real amount debited in the base currency for the new payment (foreign purchase). */
+  protected payBase: number | null = null;
+
+  /** Opens the payment panel pre-filled with what is left to pay and the purchase date. */
+  protected togglePayment(): void {
+    const open = !this.addPaymentOpen();
+    this.addPaymentOpen.set(open);
+    if (!open) {
+      this.payAccount = null;
+      this.payAmount = null;
+      this.payFirstDue = null;
+      this.payInstallments = 1;
+      this.payBase = null;
+      return;
+    }
+    const paid = this.existingPayments().reduce((sum, p) => sum + (p.amountCents ?? 0), 0);
+    const left = this.priceCentsNow() - paid;
+    this.payAmount = left > 0 ? left / 100 : null;
+    this.payFirstDue = this.existingPayments().length ? null : this.form.controls.purchasedAt.value;
+  }
+
+  // ── Notebooks to file the purchase in on save ───────────────────────────────
+  protected readonly notebookStore = inject(NotebookStore);
+  private readonly notebooksApi = inject(NotebooksService);
+  /** Notebooks the purchase is already in (edit mode). */
+  protected readonly currentNotebooks = signal<{ id?: string; name?: string; color?: string }[]>([]);
+  /** Notebooks picked in the form (added on save). */
+  protected notebookPick: string[] = [];
+  protected readonly notebookOptions = computed(() => {
+    const already = new Set(this.currentNotebooks().map((n) => n.id));
+    return this.notebookStore.active().filter((n) => !already.has(n.id));
+  });
+  protected readonly notebookDefaultColor = NOTEBOOK_DEFAULT_COLOR;
+
+  // ── Folded form blocks: opened when they hold something ─────────────────────
+  protected readonly cashbackOpen = signal(false);
+  protected readonly afterOpen = signal(false);
+  protected readonly moreOpen = signal(false);
+  /** The loaded purchase had real articles (removing them all sends []). */
+  private hadItems = false;
+
+  /** Opens the folded blocks that already hold values (after load / prefill). */
+  private syncBlocks(): void {
+    const v = this.form.getRawValue();
+    if (this.brokerName || v.cashbackCents != null || (v.cashbackStatus && v.cashbackStatus !== 'none')) {
+      this.cashbackOpen.set(true);
+    }
+    if (v.returnDeadline || v.warrantyUntil) {
+      this.afterOpen.set(true);
+    }
+    if (v.note || (v.retailPriceCents != null && !this.hasItems())) {
+      this.moreOpen.set(true);
+    }
+  }
+
+  private shortDate(d: Date | null): string {
+    return d ? d.toLocaleDateString(this.translate.currentLang || undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  }
+
+  protected cashbackSummary(): string {
+    const v = this.form.getRawValue();
+    const parts = [this.brokerName];
+    if (v.cashbackCents != null) {
+      parts.push(`${v.cashbackCents.toFixed(2)} ${v.currency}`);
+    }
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  protected afterSummary(): string {
+    const v = this.form.getRawValue();
+    const parts: string[] = [];
+    if (v.returnDeadline) {
+      parts.push(this.translate.instant('purchases.form.summary.return', { date: this.shortDate(v.returnDeadline) }));
+    }
+    if (v.warrantyUntil) {
+      parts.push(this.translate.instant('purchases.form.summary.warranty', { date: this.shortDate(v.warrantyUntil) }));
+    }
+    return parts.join(' · ');
+  }
+
+  protected moreSummary(): string {
+    const v = this.form.getRawValue();
+    return v.note ? v.note.split('\n')[0].slice(0, 60) : '';
+  }
+
+  /** File one saved item in a notebook (same dialog as the detail page). */
+  protected showItemFileDialog = false;
+  protected readonly fileItemId = signal<string | null>(null);
+
+  protected fileItemInNotebook(itemId: string): void {
+    this.fileItemId.set(itemId);
+    this.showItemFileDialog = true;
+  }
+
+  /** Notebook entries of the purchase (edit mode), shown under their item. */
+  protected readonly notebookEntries = signal<NotebooksPurchaseEntry[]>([]);
+
+  protected itemNotebooks(itemId: string | null): NotebooksPurchaseEntry[] {
+    return itemId ? this.notebookEntries().filter((e) => e.itemId === itemId) : [];
+  }
+
+  protected notebookName(id: string): string {
+    return this.notebookStore.notebooks().find((n) => n.id === id)?.name ?? '';
+  }
+
+  private loadNotebookEntries(id: string): void {
+    this.notebooksApi.getPurchaseNotebooks(id).subscribe({ next: (l) => this.notebookEntries.set(l ?? []), error: () => {} });
+  }
+
+  protected onItemFiled(nb: NotebooksDetail): void {
+    const pid = this.id();
+    if (pid) {
+      this.loadNotebookEntries(pid);
+    }
+    if (!this.currentNotebooks().some((n) => n.id === nb.id)) {
+      this.currentNotebooks.update((l) => [...l, { id: nb.id, name: nb.name, color: nb.color }]);
+    }
+  }
+
+  private fileInNotebooks(purchaseId: string): Observable<unknown> {
+    const calls = this.notebookPick.map((nb) => this.notebooksApi.addNotebookEntries(nb, { purchaseId }));
+    if (!calls.length) {
+      return of(null);
+    }
+    return forkJoin(calls).pipe(map(() => this.notebookStore.refresh()));
+  }
+
+  protected accountOf(id?: string) {
+    return this.accountStore.accounts().find((a) => a.id === id);
+  }
+
   protected accountName(id?: string): string {
     const all = this.accountStore.accounts();
-    return accountLabel(all.find((a) => a.id === id), all);
+    const acc = all.find((a) => a.id === id);
+    const label = accountLabel(acc, all);
+    return acc?.archived ? `${label} (${this.translate.instant('paymentAccounts.archivedSuffix')})` : label;
   }
 
   /** Per-instalment amount preview, based on the typed amount or the price. */
@@ -167,6 +410,7 @@ export class PurchaseFormComponent implements OnInit {
     this.reimbDebtor = '';
     this.reimbAmount = null;
     this.reimbExpected = null;
+    this.addReimbOpen.set(false);
   }
 
   protected unstageReimbursement(i: number): void {
@@ -175,7 +419,7 @@ export class PurchaseFormComponent implements OnInit {
 
   /** True when the payment block will create something on save. */
   protected hasPendingPayment(): boolean {
-    return !!this.payAccount || this.payInstallments > 1 || this.payAmount != null;
+    return this.addPaymentOpen() && this.payAmount != null && this.payAmount > 0;
   }
 
   /** Creates the staged payment + reimbursements on the saved purchase. */
@@ -192,6 +436,7 @@ export class PurchaseFormComponent implements OnInit {
           dueDate: toCalendarDate(this.payFirstDue ?? this.form.controls.purchasedAt.value),
           installments: plan ? this.payInstallments : undefined,
           intervalDays: plan ? this.payInterval : undefined,
+          baseAmountCents: !plan && this.isForeign() && this.payBase != null ? Math.round(this.payBase * 100) : undefined,
         }),
       );
     }
@@ -204,7 +449,26 @@ export class PurchaseFormComponent implements OnInit {
         }),
       );
     }
-    return calls.length ? forkJoin(calls) : of(null);
+    for (const r of this.stagedRefunds()) {
+      calls.push(
+        this.api.addRefund(purchaseId, {
+          amountCents: Math.round(r.amount * 100),
+          refundedAt: toCalendarDate(r.date),
+          note: r.note || undefined,
+        }),
+      );
+    }
+    for (const r of this.stagedResales()) {
+      calls.push(
+        this.api.addResale(purchaseId, {
+          amountCents: Math.round(r.amount * 100),
+          soldAt: toCalendarDate(r.date),
+          buyer: r.buyer || undefined,
+        }),
+      );
+    }
+    calls.push(this.fileInNotebooks(purchaseId));
+    return forkJoin(calls);
   }
   protected readonly vocab = inject(VocabService);
   protected readonly refs = inject(ReferenceStore);
@@ -254,10 +518,178 @@ export class PurchaseFormComponent implements OnInit {
     expectedRefundAt: new FormControl<Date | null>(null),
     returnDeadline: new FormControl<Date | null>(null),
     warrantyUntil: new FormControl<Date | null>(null),
+    refundedAt: new FormControl<Date | null>(null),
+    /** Real amount in the base currency (bank statement); empty = day-rate estimate. */
+    baseAmount: new FormControl<number | null>(null),
     link: new FormControl('', { nonNullable: true }),
     note: new FormControl('', { nonNullable: true }),
     items: new FormArray<FormGroup>([]),
+    adjustments: new FormArray<FormGroup>([]),
   });
+
+  // ── Foreign currency: real amount in the base currency / exchange rate ─────
+  /** Base currency of the purchase (the user's, for a new one). */
+  private readonly loadedBase = signal<string | null>(null);
+  /** Day-rate estimate of the base amount of the loaded purchase (cents). */
+  protected readonly baseEstimateCents = signal<number | null>(null);
+  /** The loaded purchase had a manual base amount. */
+  private baseWasManual = false;
+  protected readonly baseCurrency = computed(
+    () => this.loadedBase() || this.auth.currentUser()?.baseCurrency || 'EUR',
+  );
+  /** Paid in another currency than the base one. */
+  protected readonly isForeign = computed(() => {
+    this.formTick();
+    const cur = (this.form.controls.currency.value || '').trim().toUpperCase();
+    return !!cur && cur !== this.baseCurrency().toUpperCase();
+  });
+  /** Price in the purchase currency (cents): from the items when there are some. */
+  private priceCentsNow(): number {
+    return this.hasItems() ? this.derivedTotals().price : (unitToCents(this.form.controls.priceCents.value) ?? 0);
+  }
+  /** Effective rate (base per unit of purchase currency) of the real amount, if set. */
+  protected readonly fxRate = computed(() => {
+    this.formTick();
+    const base = this.form.controls.baseAmount.value;
+    const price = this.priceCentsNow();
+    return base != null && price > 0 ? Math.round((base * 100 * 10000) / price) / 10000 : null;
+  });
+  /** Sets the real amount from an exchange rate typed by the user. */
+  protected setRate(rate: number | null): void {
+    const price = this.priceCentsNow();
+    this.form.controls.baseAmount.setValue(rate != null && rate > 0 && price > 0 ? Math.round(price * rate) / 100 : null);
+  }
+  /** Value to send for the base amount: cents, null to revert to the estimate, undefined = untouched. */
+  private basePriceToSend(): number | null | undefined {
+    const v = this.form.controls.baseAmount.value;
+    if (this.isForeign() && v != null) {
+      return unitToCents(v) ?? 0;
+    }
+    return this.baseWasManual ? null : undefined;
+  }
+
+  get adjustments(): FormArray<FormGroup> {
+    return this.form.controls.adjustments;
+  }
+
+  // ── Breakdown: price & retail are derived from the items + adjustments ─────
+  /** Bumped on every form change so the computed views below refresh. */
+  private readonly formTick = signal(0);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Item rows that will be saved (a label is required). */
+  private savedRows(): FormGroup[] {
+    return this.items.controls.filter((g) => (g.controls['label'].value as string)?.trim());
+  }
+
+  /** True when the price comes from the items (the header amounts are read-only). */
+  protected readonly hasItems = computed(() => {
+    this.formTick();
+    return this.savedRows().length > 0;
+  });
+
+  /** Live price / retail, as the backend will compute them on save. */
+  protected readonly derivedTotals = computed(() => {
+    this.formTick();
+    const rows = this.savedRows();
+    const items: PriceItem[] = rows.map((g, i) => ({
+      id: String(i),
+      quantity: (g.controls['quantity'].value as number | null) ?? 1,
+      unitPriceCents: unitToCents(g.controls['unitPrice'].value as number | null) ?? 0,
+      retailUnitPriceCents: unitToCents(g.controls['retailUnitPrice'].value as number | null) ?? 0,
+    }));
+    const adjustments: PriceAdjustment[] = [];
+    for (const a of this.adjustments.controls) {
+      const target = a.controls['item'].value as FormGroup | null;
+      const idx = target ? rows.indexOf(target) : -1;
+      if (target && idx < 0) {
+        continue;
+      }
+      const percent = a.controls['percent'].value as number | null;
+      adjustments.push({
+        itemId: target ? String(idx) : null,
+        type: a.controls['type'].value as string,
+        amountCents: percent != null ? null : (unitToCents(a.controls['amount'].value as number | null) ?? 0),
+        percent,
+        taxIncluded: a.controls['taxIncluded'].value as boolean,
+      });
+    }
+    return {
+      ...breakdownTotals(items, adjustments),
+      missingRetail: rows.some((g) => g.controls['retailUnitPrice'].value == null),
+    };
+  });
+
+  /** "Whole order" + the item rows, for an adjustment's target. */
+  protected readonly targetOptions = computed(() => {
+    this.formTick();
+    return [
+      { label: this.translate.instant('purchases.adjustments.wholeOrder'), value: null as FormGroup | null },
+      ...this.items.controls.map((g, i) => ({
+        label:
+          (g.controls['label'].value as string)?.trim() ||
+          this.translate.instant('purchases.adjustments.itemN', { n: i + 1 }),
+        value: g as FormGroup | null,
+      })),
+    ];
+  });
+
+  protected readonly adjustmentTypeOptions = computed(() =>
+    ['shipping', 'discount', 'tax', 'gift_card'].map((t) => ({
+      value: t,
+      label: this.translate.instant('vocab.adjustmentType.' + t),
+    })),
+  );
+
+  private newAdjustment(a: Partial<PurchasesPurchaseAdjustmentInput> = {}, item: FormGroup | null = null): FormGroup {
+    return new FormGroup({
+      type: new FormControl(a.type ?? 'shipping', { nonNullable: true }),
+      label: new FormControl(a.label ?? '', { nonNullable: true }),
+      amount: new FormControl<number | null>(a.amountCents != null ? a.amountCents / 100 : null),
+      // Percent adjustments (imports, API) are kept as such.
+      percent: new FormControl<number | null>(a.amountCents == null && a.percent != null ? a.percent : null),
+      taxIncluded: new FormControl(a.taxIncluded ?? false, { nonNullable: true }),
+      item: new FormControl<FormGroup | null>(item),
+    });
+  }
+
+  /** Adds a shipping (or other) line, for the whole order or one item. */
+  protected addAdjustment(type = 'shipping', item: FormGroup | null = null): void {
+    this.adjustments.push(this.newAdjustment({ type }, item));
+  }
+
+  protected removeAdjustment(i: number): void {
+    this.adjustments.removeAt(i);
+  }
+
+  /** Adjustments attached to one item row (shown on the row). */
+  protected itemAdjustmentCount(g: FormGroup): number {
+    this.formTick();
+    return this.adjustments.controls.filter((a) => a.controls['item'].value === g).length;
+  }
+
+  /** Adjustment payloads; itemIndex points into the saved item rows. */
+  private adjustmentInputs(): PurchasesPurchaseAdjustmentInput[] {
+    const rows = this.savedRows();
+    const out: PurchasesPurchaseAdjustmentInput[] = [];
+    for (const a of this.adjustments.controls) {
+      const target = a.controls['item'].value as FormGroup | null;
+      const idx = target ? rows.indexOf(target) : -1;
+      if (target && idx < 0) {
+        continue; // its item is not saved
+      }
+      const percent = a.controls['percent'].value as number | null;
+      out.push({
+        type: a.controls['type'].value as string,
+        label: this.clean(a.controls['label'].value as string),
+        amountCents: percent != null ? undefined : (unitToCents(a.controls['amount'].value as number | null) ?? 0),
+        percent: percent ?? undefined,
+        taxIncluded: (a.controls['taxIncluded'].value as boolean) || undefined,
+        itemIndex: idx >= 0 ? idx : undefined,
+      });
+    }
+    return out;
+  }
 
   get items(): FormArray<FormGroup> {
     return this.form.controls.items;
@@ -268,6 +700,21 @@ export class PurchaseFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.notebookStore.load();
+    // Keep the header price / retail in sync with the breakdown when there are items.
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.formTick.update((n) => n + 1);
+      if (this.hasItems()) {
+        const t = this.derivedTotals();
+        const c = this.form.controls;
+        if (c.priceCents.value !== t.price / 100) {
+          c.priceCents.setValue(t.price / 100, { emitEvent: false });
+        }
+        if (c.retailPriceCents.value !== t.retail / 100) {
+          c.retailPriceCents.setValue(t.retail / 100, { emitEvent: false });
+        }
+      }
+    });
     this.refs.load();
     this.accountStore.load();
     const id = this.id();
@@ -302,8 +749,12 @@ export class PurchaseFormComponent implements OnInit {
         this.brokerName = this.sharedById(brokers, p.brokerId);
         this.paymentMethodNames = (p.paymentMethods ?? []).map((m) => m.name ?? '').filter(Boolean);
         this.attachments.set(attachments);
+        this.existingRefunds.set(p.refunds ?? []);
+        this.existingResales.set(p.resales ?? []);
+        this.syncBlocks();
       });
       this.payApi.listPurchasePayments(id).subscribe({ next: (l) => this.existingPayments.set(l ?? []), error: () => {} });
+      this.loadNotebookEntries(id);
       this.payApi.listPurchaseReimbursements(id).subscribe({ next: (l) => this.existingReimbursements.set(l ?? []), error: () => {} });
     }
   }
@@ -352,6 +803,7 @@ export class PurchaseFormComponent implements OnInit {
     if (s.paymentMethod && s.paymentMethod.length <= 30 && !/d{4}/.test(s.paymentMethod)) {
       this.paymentMethodNames = [s.paymentMethod];
     }
+    this.syncBlocks();
     this.form.markAsDirty();
   }
 
@@ -407,6 +859,12 @@ export class PurchaseFormComponent implements OnInit {
       return n;
     });
     this.items.removeAt(i);
+    // Its own adjustments (e.g. its shipping) go with it.
+    for (let k = this.adjustments.length - 1; k >= 0; k--) {
+      if (this.adjustments.at(k).controls['item'].value === g) {
+        this.adjustments.removeAt(k);
+      }
+    }
   }
 
   // ── Per-item details & pictures ─────────────────────────────────────────────
@@ -464,7 +922,7 @@ export class PurchaseFormComponent implements OnInit {
     const purchaseId = this.id();
     const itemId = g.controls['id'].value as string | null;
     if (purchaseId && itemId) {
-      forkJoin(files.map((f) => this.api.uploadAttachment(purchaseId, f, 'image', itemId))).subscribe({
+      forkJoin(files.map((f) => this.api.uploadAttachment(purchaseId, f, 'image', undefined, itemId))).subscribe({
         next: (added) => this.attachments.update((l) => [...l, ...added]),
         error: (err: ApiError) => this.error(err),
       });
@@ -486,7 +944,7 @@ export class PurchaseFormComponent implements OnInit {
       const itemId = saved[i]?.id;
       if (p.id && itemId) {
         for (const f of this.itemStaged(g)) {
-          calls.push(this.api.uploadAttachment(p.id, f, 'image', itemId));
+          calls.push(this.api.uploadAttachment(p.id, f, 'image', undefined, itemId));
         }
       }
     });
@@ -632,7 +1090,15 @@ export class PurchaseFormComponent implements OnInit {
     const id = this.id();
     const req = id
       ? this.api.patchPurchase(id, this.buildPatch(ids))
-      : this.api.createPurchase(this.buildInput(ids));
+      : this.api.createPurchase(this.buildInput(ids)).pipe(
+          // The real base amount can only be set once the purchase exists.
+          switchMap((created) => {
+            const base = this.basePriceToSend();
+            return base != null && created.id
+              ? this.api.patchPurchase(created.id, { priceBaseCents: base })
+              : of(created);
+          }),
+        );
     req.subscribe({
       next: (p) => {
         this.refs.load(true); // any newly-created refs are now in the catalogue
@@ -809,6 +1275,8 @@ export class PurchaseFormComponent implements OnInit {
       priceCents: unitToCents(v.priceCents),
       retailPriceCents: unitToCents(v.retailPriceCents),
       items: items.length ? items : undefined,
+      // Without items the shorthand single item is created: item-scoped lines are dropped.
+      adjustments: this.adjustments.length ? this.adjustmentInputs() : undefined,
     };
   }
 
@@ -824,10 +1292,21 @@ export class PurchaseFormComponent implements OnInit {
     const clearable = (d: Date | null) => (toCalendarDate(d) ?? null) as string | undefined;
     return {
       ...this.commonFields(ids),
+      // Same for references emptied in a combobox (null clears, omitted keeps).
+      categoryId: (ids.categoryId ?? null) as string | undefined,
+      brandId: (ids.brandId ?? null) as string | undefined,
+      platformId: (ids.platformId ?? null) as string | undefined,
+      brokerId: (ids.brokerId ?? null) as string | undefined,
       expectedRefundAt: clearable(v.expectedRefundAt),
       returnDeadline: clearable(v.returnDeadline),
       warrantyUntil: clearable(v.warrantyUntil),
-      items: items.length ? items : undefined,
+      refundedAt: clearable(v.refundedAt),
+      // An explicit null reverts to the estimate (the generated type has no null).
+      priceBaseCents: this.basePriceToSend() as number | undefined,
+      // [] removes every article (back to the implicit item); omitted = unchanged.
+      items: items.length ? items : this.hadItems ? [] : undefined,
+      // The breakdown is replaced as a unit (all adjustments are loaded in the form).
+      adjustments: items.length ? this.adjustmentInputs() : undefined,
     };
   }
 
@@ -856,6 +1335,10 @@ export class PurchaseFormComponent implements OnInit {
   }
 
   private patchFrom(p: PurchasesPurchaseWithRelations): void {
+    this.loadedBase.set(p.baseCurrency ?? null);
+    this.currentNotebooks.set(p.notebooks ?? []);
+    this.baseWasManual = !!p.priceBaseManual;
+    this.baseEstimateCents.set(p.priceBaseManual ? null : (p.priceBaseCents ?? null));
     this.form.patchValue({
       label: p.label ?? '',
       orderNumber: p.orderNumber ?? '',
@@ -869,13 +1352,24 @@ export class PurchaseFormComponent implements OnInit {
       expectedRefundAt: fromCalendarDate(p.expectedRefundAt),
       returnDeadline: fromCalendarDate(p.returnDeadline),
       warrantyUntil: fromCalendarDate(p.warrantyUntil),
+      refundedAt: fromCalendarDate(p.refundedAt),
+      baseAmount: p.priceBaseManual && p.priceBaseCents != null ? p.priceBaseCents / 100 : null,
       link: p.link ?? '',
       note: p.note ?? '',
     });
     this.items.clear();
-    for (const it of p.items ?? []) {
+    // A purchase "without articles" only has its implicit item: show no rows.
+    const real = (p.items ?? []).filter((it) => !isImplicitItem(p, it));
+    for (const it of real) {
       this.items.push(this.newItem(it));
     }
+    this.hadItems = real.length > 0;
+    this.adjustments.clear();
+    for (const a of p.adjustments ?? []) {
+      const idx = (p.items ?? []).findIndex((it) => it.id === a.itemId);
+      this.adjustments.push(this.newAdjustment(a, a.itemId && idx >= 0 ? this.items.at(idx) : null));
+    }
+    this.formTick.update((n) => n + 1);
   }
 
   private toast(key: string): void {

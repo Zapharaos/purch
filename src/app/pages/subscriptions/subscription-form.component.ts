@@ -1,3 +1,4 @@
+import { FormBlockComponent } from '@shared/components/form-block/form-block.component';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -32,6 +33,20 @@ import { ReferenceStore } from '@shared/references/reference-store.service';
 import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
+import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
+import {
+  accountLabel,
+  defaultChannel,
+  PAYMENT_CHANNELS,
+  PaymentAccountStore,
+} from '@shared/payments/payment-account-store.service';
+
+/** One editable line of the default payment breakdown (amount null = remaining). */
+interface SplitRow {
+  accountId: string | null;
+  channel: string | null;
+  amount: number | null;
+}
 
 interface ResolvedRefs {
   categoryId?: string;
@@ -45,6 +60,7 @@ interface ResolvedRefs {
 @Component({
   selector: 'app-subscription-form',
   imports: [
+    FormBlockComponent,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
@@ -58,6 +74,7 @@ interface ResolvedRefs {
     Textarea,
     ComboboxComponent,
     MoneyPipe,
+    AccountLogoComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './subscription-form.component.html',
@@ -74,6 +91,25 @@ export class SubscriptionFormComponent implements OnInit {
   protected readonly refs = inject(ReferenceStore);
 
   readonly id = input<string>();
+  protected readonly accountStore = inject(PaymentAccountStore);
+
+  /** Default payment breakdown applied to each generated occurrence. */
+  protected readonly splits = signal<SplitRow[]>([]);
+  protected readonly accountOptions = computed(() => {
+    const all = this.accountStore.accounts();
+    return all
+      // Archived accounts are only kept when an existing split still uses them.
+      .filter((a) => a.kind !== 'bank' && (!a.archived || this.splits().some((r) => r.accountId === a.id)))
+      .map((a) => ({
+        label: a.archived ? `${accountLabel(a, all)} (${this.translate.instant('paymentAccounts.archivedSuffix')})` : accountLabel(a, all),
+        value: a.id,
+        account: a,
+      }))
+      .sort((x, y) => x.label.localeCompare(y.label));
+  });
+  protected readonly channelOptions = computed(() =>
+    PAYMENT_CHANNELS.map((c) => ({ label: this.translate.instant('payments.channel.' + c), value: c })),
+  );
 
   protected readonly saving = signal(false);
   /** Preview of the past occurrences a create with a past startAt would generate. */
@@ -86,6 +122,60 @@ export class SubscriptionFormComponent implements OnInit {
   protected brandName = '';
   protected platformName = '';
   protected brokerName = '';
+
+  // ── Folded form blocks: opened when they hold something ─────────────────────
+  protected readonly periodOpen = signal(false);
+  protected readonly shareOpen = signal(false);
+  protected readonly moreOpen = signal(false);
+
+  private syncBlocks(): void {
+    const v = this.form.getRawValue();
+    if (v.trialEndAt || v.endAt) {
+      this.periodOpen.set(true);
+    }
+    if (this.brokerName || v.cashbackCents != null || (v.sharePercent ?? 100) !== 100) {
+      this.shareOpen.set(true);
+    }
+    if (v.note || v.link || v.retailPriceCents != null) {
+      this.moreOpen.set(true);
+    }
+  }
+
+  private shortDate(d: Date | null | undefined): string {
+    return d ? d.toLocaleDateString(this.translate.currentLang || undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  }
+
+  protected periodSummary(): string {
+    const v = this.form.getRawValue();
+    const parts: string[] = [];
+    if (v.trialEndAt) {
+      parts.push(this.translate.instant('subscriptions.form.summary.trial', { date: this.shortDate(v.trialEndAt) }));
+    }
+    if (v.endAt) {
+      parts.push(this.translate.instant('subscriptions.form.summary.end', { date: this.shortDate(v.endAt) }));
+    }
+    if (v.remindDaysBefore) {
+      parts.push(this.translate.instant('subscriptions.form.summary.remind', { days: v.remindDaysBefore }));
+    }
+    return parts.join(' · ');
+  }
+
+  protected shareSummary(): string {
+    const v = this.form.getRawValue();
+    const parts: string[] = [];
+    if ((v.sharePercent ?? 100) !== 100) {
+      parts.push(this.translate.instant('subscriptions.form.summary.share', { percent: v.sharePercent }));
+    }
+    if (this.brokerName) {
+      parts.push(this.brokerName);
+    }
+    return parts.join(' · ');
+  }
+
+  protected moreSummary(): string {
+    const v = this.form.getRawValue();
+    return v.note ? v.note.split('\n')[0].slice(0, 60) : '';
+  }
   protected paymentMethodNames: string[] = [];
 
   protected readonly categoryOptions = computed(() => this.privNames(this.refs.categories()));
@@ -123,8 +213,29 @@ export class SubscriptionFormComponent implements OnInit {
     return !!this.id();
   }
 
+  protected addSplit(): void {
+    const hasRemaining = this.splits().some((r) => r.amount == null);
+    this.splits.update((l) => [...l, { accountId: null, channel: null, amount: hasRemaining ? 0 : null }]);
+  }
+
+  protected removeSplit(i: number): void {
+    this.splits.update((l) => l.filter((_, j) => j !== i));
+  }
+
+  protected updateSplit(i: number, patch: Partial<SplitRow>): void {
+    if (patch.accountId !== undefined) {
+      const kind = this.accountStore.accounts().find((a) => a.id === patch.accountId)?.kind;
+      patch = { ...patch, channel: defaultChannel(kind) || null };
+    }
+    this.splits.update((l) => l.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  }
+
+  /** At most one "remaining amount" line. */
+  protected readonly splitsInvalid = computed(() => this.splits().filter((r) => r.amount == null || r.amount <= 0).length > 1);
+
   ngOnInit(): void {
     this.refs.load();
+    this.accountStore.load();
     const id = this.id();
     if (id) {
       forkJoin({
@@ -141,6 +252,7 @@ export class SubscriptionFormComponent implements OnInit {
         this.platformName = this.sharedById(platforms, s.platformId);
         this.brokerName = this.sharedById(brokers, s.brokerId);
         this.paymentMethodNames = (s.paymentMethods ?? []).map((m) => m.name ?? '').filter(Boolean);
+        this.syncBlocks();
       });
     } else {
       this.form.valueChanges
@@ -303,12 +415,24 @@ export class SubscriptionFormComponent implements OnInit {
       brokerId: ids.brokerId,
       tagIds: ids.tagIds,
       paymentMethodIds: ids.paymentMethodIds,
+      paymentSplits: this.splits().map((r) => ({
+        accountId: r.accountId ?? undefined,
+        channel: r.channel ?? '',
+        amountCents: r.amount != null && r.amount > 0 ? Math.round(r.amount * 100) : 0,
+      })),
       link: clean(v.link),
       note: clean(v.note),
     };
   }
 
   private patchFrom(s: PurchasesSubscription): void {
+    this.splits.set(
+      (s.paymentSplits ?? []).map((p) => ({
+        accountId: p.accountId ?? null,
+        channel: p.channel || null,
+        amount: p.amountCents ? p.amountCents / 100 : null,
+      })),
+    );
     this.form.patchValue({
       label: s.label ?? '',
       amountCents: s.amountCents != null ? s.amountCents / 100 : null,

@@ -280,6 +280,7 @@
     "notebook-entry-status-invalid": "État invalide.",
     "payment-not-found": "Paiement introuvable",
     "payment-account-invalid": "Banque ou carte invalide",
+    "payment-account-in-use": "Ce compte est utilisé par des paiements : archivez-le plutôt",
     "payment-account-name-required": "Nom requis",
     "payment-amount-invalid": "Le montant doit être positif",
     "payment-installments-invalid": "Nombre d'échéances invalide (1 à 48)",
@@ -287,6 +288,8 @@
     "reimbursement-not-found": "Introuvable",
     "notebook-subscription-not-found": "Abonnement introuvable.",
     "notebook-entry-target-invalid": "Choisissez un achat ou un abonnement, pas les deux.",
+    "payment-channel-invalid": "Mode de paiement invalide",
+    "subscription-payment-splits-invalid": "Répartition des paiements invalide (une seule ligne « reste »)",
     "wishlist-not-found": "Wishlist introuvable.",
     "wishlist-item-not-found": "Article introuvable.",
     "wishlist-name-required": "Le nom est obligatoire.",
@@ -689,7 +692,24 @@
       "broker": "Cashbacker"
     }
   },
+  "fx": {
+    "estimateTip": "Estimation au taux de change — payé {{amount}}",
+    "actualTip": "Montant réel — payé {{amount}}",
+    "paidIn": "payé {{amount}}",
+    "paidInCurrency": "Payé en {{currency}}",
+    "amountsIn": "montants affichés en {{currency}} (≈ = estimation)"
+  },
   "purchases": {
+    "fx": {
+      "priceIn": "Prix en {{currency}}",
+      "estimateHint": "Estimation au taux de change du jour — remplacez-la par le montant réellement débité.",
+      "edit": "Saisir le montant réel",
+      "reset": "Revenir à l'estimation",
+      "saved": "Montant mis à jour",
+      "occurrenceHint": "Facultatif : montant réellement débité (relevé bancaire). Vide = estimation au taux du jour.",
+      "rate": "Taux {{from}} → {{to}}",
+      "rateHint": "Saisir un taux calcule le montant réel."
+    },
     "title": "Achats",
     "subtitle": "Suivez vos commandes, cashback, remboursements et reventes.",
     "create": "Nouvel achat",
@@ -761,6 +781,9 @@
       "purchasedAt": "Acheté le",
       "expectedRefundAt": "Remboursement attendu",
       "refundedAt": "Remboursé le",
+      "editRefundedAt": "Modifier la date de remboursement",
+      "setRefundedAt": "Indiquer la date de remboursement",
+      "refundedAtSaved": "Date de remboursement enregistrée",
       "brand": "Marque",
       "platform": "Plateforme",
       "broker": "Cashbacker",
@@ -772,7 +795,21 @@
       "changeStatus": "Changer le statut",
       "statusUpdated": "Statut mis à jour.",
       "returnDeadline": "Retour possible jusqu’au",
-      "warrantyUntil": "Garantie jusqu’au"
+      "warrantyUntil": "Garantie jusqu’au",
+      "subscription": "Abonnement",
+      "subscriptionLink": "Voir l'abonnement",
+      "itemsSubtotal": "Sous-total articles",
+      "shipping": "Frais de port",
+      "priceComputedHint": "Calculé depuis les articles : Σ(qté × prix unitaire) + frais de port + taxes ajoutées − remises",
+      "groupOrder": "Commande",
+      "groupMerchant": "Marchand",
+      "groupFollowUp": "Suivi",
+      "addMore": "Ajouter :",
+      "section": {
+        "reimb": "Quelqu'un me doit",
+        "refund": "Remboursement",
+        "resale": "Revente"
+      }
     },
     "items": {
       "title": "Articles",
@@ -800,7 +837,9 @@
       "imagesStagedHint": "Les photos seront envoyées à l'enregistrement.",
       "overrides": "{{count}} détail(s) propre(s)",
       "refunds": "Remboursements",
-      "refunded": "Remboursé"
+      "refunded": "Remboursé",
+      "shipping": "Port",
+      "lastItem": "Un achat garde au moins un article"
     },
     "adjustments": {
       "title": "Ajustements",
@@ -810,7 +849,16 @@
       "percent": "Pourcentage",
       "taxIncluded": "Taxe incluse",
       "add": "Ajouter un ajustement",
-      "empty": "Aucun ajustement."
+      "empty": "Aucun ajustement.",
+      "wholeOrder": "Toute la commande",
+      "itemN": "Article {{n}}",
+      "addItemShipping": "Ajouter des frais de port à cet article",
+      "shippingShort": "Port",
+      "addShipping": "Frais de port",
+      "addDiscount": "Remise",
+      "target": "Appliqué à",
+      "formEmpty": "Aucun frais de port ni remise. Ajoutez-en pour toute la commande ou sur un article.",
+      "computedTotal": "Prix calculé :"
     },
     "refunds": {
       "title": "Remboursements",
@@ -823,7 +871,9 @@
       "deleted": "Remboursement supprimé.",
       "deleteConfirm": "Supprimer ce remboursement ?",
       "deleteConfirmHeader": "Supprimer le remboursement",
-      "wholeOrder": "Toute la commande"
+      "wholeOrder": "Toute la commande",
+      "item": "Article",
+      "expectedOn": "attendu le {{date}}"
     },
     "resales": {
       "title": "Reventes",
@@ -845,12 +895,25 @@
     "attachments": {
       "title": "Pièces jointes",
       "add": "Ajouter un fichier",
-      "empty": "Aucune pièce jointe.",
+      "empty": "Aucun fichier.",
       "stagedHint": "Sera téléversé à l'enregistrement.",
       "uploaded": "Fichier téléversé.",
       "deleted": "Fichier supprimé.",
       "deleteConfirm": "Supprimer cette pièce jointe ?",
-      "deleteConfirmHeader": "Supprimer la pièce jointe"
+      "deleteConfirmHeader": "Supprimer la pièce jointe",
+      "count": "{{count}} fichiers",
+      "labelPlaceholder": "Libellé…",
+      "type": {
+        "invoice": "Facture",
+        "receipt": "Reçu",
+        "delivery_note": "Bon de livraison",
+        "payment_proof": "Preuve de paiement",
+        "cashback_proof": "Preuve de cashback",
+        "warranty": "Garantie",
+        "dispute": "Litige",
+        "image": "Image",
+        "other": "Autre"
+      }
     },
     "export": {
       "label": "Exporter",
@@ -897,8 +960,26 @@
         "amountDefault": "Prix de l'achat",
         "dateDefault": "Date d'achat",
         "manageOnDetail": "Gérer les paiements existants sur la fiche →",
-        "stagedHint": "Enregistré avec l'achat."
-      }
+        "stagedHint": "Enregistré avec l'achat.",
+        "savedWithPurchase": "Enregistré avec l'achat."
+      },
+      "priceFromItemsHint": "Calculé depuis les articles et les ajustements (frais de port, remises…).",
+      "retailFromItemsHint": "Calculé depuis les prix retail des articles.",
+      "retailFromItemsMissingHint": "Calculé depuis les prix retail des articles (un article sans prix retail compte pour 0).",
+      "notebooksPlaceholder": "Ranger dans un ou plusieurs carnets…",
+      "block": {
+        "essentials": "L'essentiel",
+        "where": "Où et comment",
+        "cashback": "Cashback",
+        "classify": "Classement",
+        "after": "Retour et garantie",
+        "more": "Plus de détails"
+      },
+      "summary": {
+        "return": "retour jusqu’au {{date}}",
+        "warranty": "garantie jusqu’au {{date}}"
+      },
+      "labelPlaceholder": "Ex. Casque Bluetooth, courses de la semaine…"
     },
     "created": "Achat créé.",
     "updated": "Achat mis à jour.",
@@ -915,6 +996,12 @@
       "warrantyExpired": "Expirée"
     },
     "payments": {
+      "updated": "Paiement modifié",
+      "edit": "Modifier le montant et la date",
+      "save": "Enregistrer",
+      "cancelEdit": "Annuler",
+      "dueDate": "Échéance",
+      "total": "Total",
       "title": "Paiements",
       "empty": "Aucun paiement détaillé. Ajoutez comment l'achat a été réglé (carte, PayPal, paiement en plusieurs fois…).",
       "paidTotal": "Payé",
@@ -942,7 +1029,14 @@
       "deleted": "Paiement supprimé",
       "deleteConfirmHeader": "Supprimer le paiement",
       "deleteConfirm": "Supprimer ce paiement ?",
-      "deletePlanConfirm": "Ce paiement fait partie d'un échéancier : toutes ses échéances seront supprimées. Continuer ?"
+      "deletePlanConfirm": "Ce paiement fait partie d'un échéancier : toutes ses échéances seront supprimées. Continuer ?",
+      "autoGenerated": "Répartition par défaut de l'abonnement (recalculée tant qu'elle n'est pas modifiée)",
+      "debitedIn": "Débité en {{currency}}",
+      "basePaid": "Payé en {{currency}}",
+      "baseRemaining": "reste",
+      "fxGap": "Écart de change",
+      "fxGapHint": "Différence entre ce que les paiements ont réellement coûté et le prix de l'achat dans votre devise (taux, frais bancaires).",
+      "none": "Aucun paiement."
     },
     "reimbursements": {
       "title": "On me doit",
@@ -963,7 +1057,8 @@
       "markedReceived": "Marqué comme reçu",
       "markedPending": "Remis en attente",
       "deleteConfirmHeader": "Supprimer",
-      "deleteConfirm": "Supprimer cette dette ?"
+      "deleteConfirm": "Supprimer cette dette ?",
+      "none": "Personne ne vous doit rien sur cet achat."
     }
   },
   "subscriptions": {
@@ -1014,7 +1109,34 @@
       "previewTitle": "Occurrences passées",
       "preview": "{{ count }} achat(s) seront créés, total {{ total }}",
       "previewNone": "Aucune occurrence passée à générer.",
-      "generatePast": "Générer les achats passés"
+      "generatePast": "Générer les achats passés",
+      "paymentSplits": "Répartition des paiements",
+      "paymentSplitsHint": "Appliquée à chaque échéance générée ; modifiable ensuite échéance par échéance. Laissez le montant vide pour « le reste ».",
+      "remainingAmount": "Reste",
+      "paymentSplitsOneRemaining": "Une seule ligne peut prendre le reste du montant.",
+      "addPaymentSplit": "Ajouter un paiement",
+      "block": {
+        "essentials": "L'essentiel",
+        "period": "Période et rappel",
+        "where": "Où et comment",
+        "share": "Partage et cashback",
+        "classify": "Classement",
+        "more": "Plus de détails"
+      },
+      "sentence": {
+        "every": "tous les",
+        "from": "à partir du"
+      },
+      "remind": {
+        "before": "Me prévenir",
+        "after": "jours avant chaque échéance (0 = jamais)"
+      },
+      "summary": {
+        "trial": "essai jusqu’au {{date}}",
+        "end": "fin le {{date}}",
+        "remind": "rappel {{days}} j avant",
+        "share": "ma part {{percent}} %"
+      }
     },
     "created": "Abonnement créé.",
     "updated": "Abonnement mis à jour.",
@@ -1080,7 +1202,9 @@
       "noPurchases": "Aucun achat lié pour l'instant.",
       "locked": "Verrouillé",
       "lockedHint": "Modifié manuellement : jamais écrasé",
-      "cancelReason": "Motif de résiliation"
+      "cancelReason": "Motif de résiliation",
+      "allYears": "Toutes",
+      "showMore": "Afficher plus ({{count}} restants)"
     },
     "version": {
       "createTitle": "Nouvelle version",
@@ -1126,7 +1250,24 @@
       "list": "Abonnements",
       "overview": "Vue d'ensemble",
       "suggestions": "Détectés"
-    }
+    },
+    "occurrence": {
+      "edit": "Modifier l'échéance",
+      "title": "Modifier l'échéance",
+      "hint": "L'échéance modifiée est verrouillée : les changements de tarif de l'abonnement ne l'écraseront pas.",
+      "saved": "Échéance mise à jour"
+    },
+    "deleteKeepPurchases": "Conserver les achats déjà générés",
+    "deleteWithPurchases": "Supprimer aussi les achats générés",
+    "deletedWithPurchases": "Abonnement et achats générés supprimés.",
+    "filter": {
+      "label": "Statut",
+      "active": "Actifs",
+      "paused": "En pause",
+      "cancelled": "Résiliés",
+      "all": "Tous"
+    },
+    "emptyFiltered": "Aucun abonnement pour ce statut."
   },
   "references": {
     "title": "Références",
@@ -1571,7 +1712,8 @@
       "savingsShort": "dont {{amount}} de cashback et remboursements",
       "recurring": "Récurrent · {{count}} abonnement(s) actif(s)",
       "perMonth": "/ mois",
-      "perYear": "/ an"
+      "perYear": "/ an",
+      "retail": "Prix public : {{amount}}"
     },
     "budget": {
       "label": "Budget",
@@ -1584,7 +1726,10 @@
       "namePlaceholder": "ex. Mon PC",
       "description": "Description",
       "budget": "Budget",
-      "archived": "Archiver ce carnet"
+      "archived": "Archiver ce carnet",
+      "image": "Image",
+      "imageAdd": "Ajouter une image",
+      "imageReplace": "Remplacer"
     },
     "sections": {
       "add": "Ajouter une section",
@@ -1631,19 +1776,24 @@
       "chooseSubscription": "Choisir un abonnement",
       "noSubscription": "Aucun abonnement pour l’instant.",
       "subscriptionHint": "Tous ses prélèvements, passés et à venir, comptent dans le carnet. Son coût mensuel apparaît à part tant qu’il est actif.",
-      "alreadySubscription": "Cet abonnement est déjà rangé dans ce carnet."
+      "alreadySubscription": "Cet abonnement est déjà rangé dans ce carnet.",
+      "inclShipping": "dont port {{amount}}",
+      "itemsHint": "Chaque article rangé compte pour son prix, ses propres frais de port et sa part des frais communs à la commande."
     },
     "purchase": {
       "title": "Carnets",
       "add": "Ranger dans un carnet",
       "empty": "Cet achat n’est rangé dans aucun carnet.",
-      "item": "article"
+      "item": "article",
+      "fileItem": "Ranger cet article dans un carnet"
     },
     "status": {
       "in_use": "En service",
       "replaced": "Remplacé",
       "sold": "Vendu / donné",
-      "lost": "Perdu / HS"
+      "lost": "Perdu / HS",
+      "returned": "Renvoyé",
+      "refunded": "Remboursé"
     },
     "filters": {
       "all": "Tout",
@@ -1664,7 +1814,16 @@
       "sale": "Vente",
       "salePrice": "Prix vente",
       "net": "Net",
-      "link": "Ouvrir le lien"
+      "link": "Ouvrir le lien",
+      "retail": "Prix public",
+      "paid": "Payé",
+      "cashback": "Cashback / remb.",
+      "finalCost": "Coût réel",
+      "qty": "Qté",
+      "unitPrice": "Prix unitaire",
+      "showItems": "Afficher les articles",
+      "hideItems": "Masquer les articles",
+      "itemCount": "{{count}} article(s)"
     },
     "subscriptionCount": "{{count}} abonnement(s)",
     "every": {
@@ -1684,12 +1843,15 @@
       "week": "{{count}} semaines",
       "month": "{{count}} mois",
       "year": "{{count}} ans"
-    }
+    },
+    "searchPlaceholder": "Rechercher dans le carnet…"
   },
   "paymentAccounts": {
     "kind": {
       "bank": "Banque",
-      "card": "Carte"
+      "card": "Carte",
+      "current": "Compte courant",
+      "wallet": "Portefeuille"
     },
     "name": "Nom",
     "namePlaceholderBank": "ex. Boursorama",
@@ -1715,17 +1877,47 @@
     "addCard": "Ajouter une carte à cette banque",
     "editing": "Modification en cours",
     "archived": "Archivée",
+    "archive": "Archiver",
+    "unarchive": "Désarchiver",
+    "archivedSection": "Archivées ({{count}})",
+    "archivedToast": "Compte archivé",
+    "unarchivedToast": "Compte désarchivé",
+    "addStandaloneCard": "Ajouter une carte sans banque",
+    "inUseHeader": "Compte utilisé",
+    "inUseMessage": "« {{name}} » est utilisé par des paiements et ne peut pas être supprimé. L'archiver ? Il restera affiché sur les paiements existants mais ne sera plus proposé.",
+    "archivedSuffix": "archivée",
     "noCards": "Aucune carte",
     "empty": "Aucune banque ni carte pour le moment.",
     "created": "Ajouté",
     "updated": "Mis à jour",
     "deleted": "Supprimé",
     "deleteConfirmHeader": "Supprimer",
-    "deleteConfirm": "Supprimer « {{name}} » ? Les paiements associés perdront ce lien.",
+    "deleteConfirm": "Supprimer « {{name}} » ?",
     "uploadLogo": "Ajouter un logo",
     "replaceLogo": "Remplacer le logo",
     "removeLogo": "Retirer le logo",
-    "logoUploaded": "Logo enregistré"
+    "logoUploaded": "Logo enregistré",
+    "namePlaceholderCurrent": "ex. Compte joint",
+    "namePlaceholderWallet": "ex. PayPal",
+    "ibanLast4": "Fin IBAN",
+    "ibanLast4Hint": "Seuls les 4 derniers caractères de l'IBAN sont enregistrés",
+    "wallets": "Portefeuilles électroniques"
+  },
+  "viewer": {
+    "loadError": "Impossible de charger le document.",
+    "noPreview": "Aperçu indisponible pour ce type de fichier.",
+    "openInNewTab": "Ouvrir dans un nouvel onglet"
+  },
+  "payments": {
+    "channelLabel": "Mode",
+    "channel": {
+      "card": "Carte",
+      "direct_debit": "Prélèvement",
+      "transfer": "Virement",
+      "wallet": "Solde",
+      "cash": "Espèces",
+      "other": "Autre"
+    }
   },
   "wishlists": {
     "title": "Wishlists",

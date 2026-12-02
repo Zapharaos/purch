@@ -10,6 +10,7 @@
 
 
 export interface PurchasesSubscriptionStatPoint { 
+    baseCents?: number;
     cents?: number;
     date?: string;
 }

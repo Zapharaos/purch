@@ -8,12 +8,13 @@ import { ThemeService } from '@core/theme/theme.service';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { formatMoney, localeForLang } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 
 import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
 
 @Component({
   selector: 'app-subscriptions-overview',
-  imports: [RouterLink, TranslatePipe, LocalDatePipe, MoneyPipe, UIChart],
+  imports: [RouterLink, TranslatePipe, LocalDatePipe, MoneyPipe, FxMoneyComponent, UIChart],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './subscriptions-overview.component.html',
   styles: [CHART_HOST_STYLES],
