@@ -10,7 +10,7 @@ import (
 
 const (
 	accountCols       = `id, user_id, kind, parent_id, name, network, card_type, last4, color, archived, created_at, updated_at, logo_storage_key, logo_mime_type`
-	paymentCols       = `id, purchase_id, user_id, account_id, method_id, amount_cents, due_date, paid, plan_id, installment_index, installment_count, note, channel, auto_generated, created_at`
+	paymentCols       = `id, purchase_id, user_id, account_id, method_id, amount_cents, base_amount_cents, due_date, paid, plan_id, installment_index, installment_count, note, channel, auto_generated, created_at`
 	reimbursementCols = `id, purchase_id, user_id, debtor, amount_cents, expected_at, received_at, note, created_at`
 )
 
@@ -186,9 +186,9 @@ func (r *PostgresRepository) CreatePayments(userID, purchaseID uuid.UUID, rows [
 		return err
 	}
 	for _, p := range rows {
-		if _, err := tx.Exec(`INSERT INTO purchase_payments (id, purchase_id, user_id, account_id, method_id, amount_cents, due_date, paid, plan_id, installment_index, installment_count, note, channel)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-			p.ID, purchaseID, userID, p.AccountID, p.MethodID, p.AmountCents, p.DueDate, p.Paid, p.PlanID, p.InstallmentIndex, p.InstallmentCount, p.Note, p.Channel); err != nil {
+		if _, err := tx.Exec(`INSERT INTO purchase_payments (id, purchase_id, user_id, account_id, method_id, amount_cents, due_date, paid, plan_id, installment_index, installment_count, note, channel, base_amount_cents)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+			p.ID, purchaseID, userID, p.AccountID, p.MethodID, p.AmountCents, p.DueDate, p.Paid, p.PlanID, p.InstallmentIndex, p.InstallmentCount, p.Note, p.Channel, p.BaseAmountCents); err != nil {
 			return err
 		}
 	}
@@ -221,8 +221,9 @@ func (r *PostgresRepository) PatchPayment(userID, id uuid.UUID, patch PaymentPat
 	res, err := tx.Exec(`UPDATE purchase_payments SET paid=COALESCE($3, paid), due_date=COALESCE($4::date, due_date),
 		amount_cents=COALESCE($5, amount_cents),
 		account_id=CASE WHEN $7 THEN NULL ELSE COALESCE($6, account_id) END,
-		channel=COALESCE($8, channel)
-		WHERE id=$1 AND user_id=$2`, id, userID, patch.Paid, due, patch.AmountCents, patch.AccountID, patch.ClearAccount, patch.Channel)
+		channel=COALESCE($8, channel),
+		base_amount_cents=CASE WHEN $10 THEN NULL ELSE COALESCE($9, base_amount_cents) END
+		WHERE id=$1 AND user_id=$2`, id, userID, patch.Paid, due, patch.AmountCents, patch.AccountID, patch.ClearAccount, patch.Channel, patch.BaseAmountCents, patch.ClearBaseAmount)
 	if err := affected(res, err, ErrNotFound); err != nil {
 		return err
 	}

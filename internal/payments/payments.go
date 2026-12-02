@@ -15,16 +15,16 @@ import (
 )
 
 var (
-	ErrNotFound              = errors.New("payment-not-found")
-	ErrPurchaseNotFound      = errors.New("purchase-not-found")
-	ErrAccountInvalid        = errors.New("payment-account-invalid")
-	ErrAccountNameRequired   = errors.New("payment-account-name-required")
-	ErrAmountInvalid         = errors.New("payment-amount-invalid")
-	ErrInstallmentsInvalid   = errors.New("payment-installments-invalid")
-	ErrChannelInvalid        = errors.New("payment-channel-invalid")
+	ErrNotFound            = errors.New("payment-not-found")
+	ErrPurchaseNotFound    = errors.New("purchase-not-found")
+	ErrAccountInvalid      = errors.New("payment-account-invalid")
+	ErrAccountNameRequired = errors.New("payment-account-name-required")
+	ErrAmountInvalid       = errors.New("payment-amount-invalid")
+	ErrInstallmentsInvalid = errors.New("payment-installments-invalid")
+	ErrChannelInvalid      = errors.New("payment-channel-invalid")
 	// ErrAccountInUse: the account is referenced by payments or subscription
 	// splits; archive it instead of deleting it.
-	ErrAccountInUse = errors.New("payment-account-in-use")
+	ErrAccountInUse          = errors.New("payment-account-in-use")
 	ErrDebtorRequired        = errors.New("reimbursement-debtor-required")
 	ErrReimbursementNotFound = errors.New("reimbursement-not-found")
 )
@@ -124,12 +124,15 @@ func (in *AccountInput) Normalize() error {
 
 // Payment is one debit of a purchase. Instalments of one plan share PlanID.
 type Payment struct {
-	ID               uuid.UUID  `json:"id" db:"id"`
-	PurchaseID       uuid.UUID  `json:"purchaseId" db:"purchase_id"`
-	UserID           uuid.UUID  `json:"userId" db:"user_id"`
-	AccountID        *uuid.UUID `json:"accountId,omitempty" db:"account_id"`
-	MethodID         *uuid.UUID `json:"methodId,omitempty" db:"method_id"`
-	AmountCents      int64      `json:"amountCents" db:"amount_cents"`
+	ID          uuid.UUID  `json:"id" db:"id"`
+	PurchaseID  uuid.UUID  `json:"purchaseId" db:"purchase_id"`
+	UserID      uuid.UUID  `json:"userId" db:"user_id"`
+	AccountID   *uuid.UUID `json:"accountId,omitempty" db:"account_id"`
+	MethodID    *uuid.UUID `json:"methodId,omitempty" db:"method_id"`
+	AmountCents int64      `json:"amountCents" db:"amount_cents"`
+	// BaseAmountCents: what the payment really cost in the base currency (bank
+	// statement) for a foreign-currency purchase; nil = unknown (estimated).
+	BaseAmountCents  *int64     `json:"baseAmountCents,omitempty" db:"base_amount_cents"`
 	DueDate          utils.Date `json:"dueDate" db:"due_date" swaggertype:"string" format:"date"`
 	Paid             bool       `json:"paid" db:"paid"`
 	PlanID           *uuid.UUID `json:"planId,omitempty" db:"plan_id"`
@@ -150,15 +153,17 @@ type Payment struct {
 // ones every IntervalDays (or every month when IntervalDays is 0). Instalments
 // already past are marked paid when FirstPaid is true or their date is past.
 type PaymentInput struct {
-	AccountID    *uuid.UUID `json:"accountId"`
-	MethodID     *uuid.UUID `json:"methodId"`
-	AmountCents  int64      `json:"amountCents"`
-	DueDate      utils.Date `json:"dueDate" swaggertype:"string" format:"date"`
-	Paid         *bool      `json:"paid"`
-	Installments int        `json:"installments"`
-	IntervalDays int        `json:"intervalDays"`
-	Note         string     `json:"note"`
-	Channel      string     `json:"channel"`
+	AccountID   *uuid.UUID `json:"accountId"`
+	MethodID    *uuid.UUID `json:"methodId"`
+	AmountCents int64      `json:"amountCents"`
+	// BaseAmountCents: real amount in the base currency (single payment only).
+	BaseAmountCents *int64     `json:"baseAmountCents"`
+	DueDate         utils.Date `json:"dueDate" swaggertype:"string" format:"date"`
+	Paid            *bool      `json:"paid"`
+	Installments    int        `json:"installments"`
+	IntervalDays    int        `json:"intervalDays"`
+	Note            string     `json:"note"`
+	Channel         string     `json:"channel"`
 }
 
 // PaymentPatch edits one payment (or one instalment of a plan) individually:
@@ -173,6 +178,10 @@ type PaymentPatch struct {
 	Paid        *bool       `json:"paid"`
 	DueDate     *utils.Date `json:"dueDate" swaggertype:"string" format:"date"`
 	AmountCents *int64      `json:"amountCents"`
+	// BaseAmountCents sets the real base-currency amount; ClearBaseAmount
+	// reverts it to the estimate.
+	BaseAmountCents *int64 `json:"baseAmountCents"`
+	ClearBaseAmount bool   `json:"clearBaseAmount"`
 	// AccountID / Channel re-assign the payment (split across accounts).
 	AccountID *uuid.UUID `json:"accountId"`
 	// ClearAccount detaches the payment from any account.
@@ -191,6 +200,9 @@ func (p PaymentPatch) Validate() error {
 	if p.Channel != nil && !ValidChannel(*p.Channel) {
 		return ErrChannelInvalid
 	}
+	if p.BaseAmountCents != nil && (*p.BaseAmountCents <= 0 || *p.BaseAmountCents > MaxAmountCents) {
+		return ErrAmountInvalid
+	}
 	return nil
 }
 
@@ -201,6 +213,9 @@ func (in PaymentInput) BuildPayments(userID, purchaseID uuid.UUID, today utils.D
 	}
 	if !ValidChannel(in.Channel) {
 		return nil, ErrChannelInvalid
+	}
+	if in.BaseAmountCents != nil && (*in.BaseAmountCents <= 0 || *in.BaseAmountCents > MaxAmountCents) {
+		return nil, ErrAmountInvalid
 	}
 	n := in.Installments
 	if n == 0 {
@@ -249,6 +264,9 @@ func (in PaymentInput) BuildPayments(userID, purchaseID uuid.UUID, today utils.D
 			PlanID: planID, InstallmentIndex: i + 1, InstallmentCount: n, Note: note,
 			Channel: in.Channel,
 		}
+	}
+	if n == 1 {
+		out[0].BaseAmountCents = in.BaseAmountCents
 	}
 	return out, nil
 }
