@@ -1,5 +1,6 @@
 @let it = item();
-<article class="px-4 py-4 flex items-start gap-4 transition-opacity" [class.opacity-50]="unavailable()">
+<article class="flex flex-col">
+<div class="px-4 py-4 flex items-start gap-4 transition-opacity" [class.opacity-50]="unavailable()">
   <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl overflow-hidden bg-surface-100 dark:bg-surface-800 flex items-center justify-center">
     @if (it.hasImage) {
       <app-wishlist-image [source]="source()" kind="item" [refId]="it.id" [alt]="it.label ?? ''" />
@@ -79,4 +80,6 @@
       <ng-content select="[cardMenu]" />
     </div>
   </div>
+</div>
+<ng-content select="[cardFooter]" />
 </article>

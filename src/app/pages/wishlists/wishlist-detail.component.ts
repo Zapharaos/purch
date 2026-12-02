@@ -176,14 +176,6 @@ export class WishlistDetailComponent implements OnInit {
     this.apply(this.api.reorderWishlistItems(this.id(), { itemIds: ids }));
   }
 
-  /** A click on an item row opens its edit dialog (not on its links / buttons). */
-  protected onRowClick(event: Event, item: WishlistsOwnerItem): void {
-    if ((event.target as HTMLElement).closest('a, button, input')) {
-      return;
-    }
-    this.editItem(item);
-  }
-
   protected openPurchase(item: WishlistsOwnerItem): void {
     void this.router.navigate(['/app/purchases', item.purchaseId]);
   }
