@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"errors"
+	_ "golang.org/x/image/webp"
 	"image"
 	// Register the raster decoders so DecodeConfig can validate uploaded bytes.
 	_ "image/gif"
@@ -28,7 +29,7 @@ import (
 var ErrStorageUnavailable = errors.New("storage backend not configured")
 
 // defaultMaxLogoKB caps an uploaded logo when storage.max_logo_kb is unset.
-const defaultMaxLogoKB = 512
+const defaultMaxLogoKB = 2048
 
 // maxLogoBytes returns the configured per-logo upload limit in bytes.
 func maxLogoBytes() int64 {
@@ -152,6 +153,8 @@ func detectLogoType(data []byte) (mimeType, ext string, err error) {
 		return "image/jpeg", ".jpg", nil
 	case "gif":
 		return "image/gif", ".gif", nil
+	case "webp":
+		return "image/webp", ".webp", nil
 	default:
 		return "", "", purchases.ErrLogoUnsupportedType
 	}
@@ -166,7 +169,7 @@ func isSVG(data []byte) bool {
 	if len(trimmed) == 0 || trimmed[0] != '<' {
 		return false
 	}
-	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec := xml.NewDecoder(bytes.NewReader(trimmed))
 	for {
 		tok, err := dec.Token()
 		if err != nil {
