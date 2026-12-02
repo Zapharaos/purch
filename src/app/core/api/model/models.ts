@@ -89,6 +89,7 @@ export * from './purchasesGenerateResult';
 export * from './purchasesListResult';
 export * from './purchasesNotebookRef';
 export * from './purchasesOccurrence';
+export * from './purchasesPaymentSplit';
 export * from './purchasesPurchaseAdjustment';
 export * from './purchasesPurchaseAdjustmentInput';
 export * from './purchasesPurchaseInput';

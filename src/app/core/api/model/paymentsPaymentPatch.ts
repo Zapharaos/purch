@@ -10,7 +10,16 @@
 
 
 export interface PaymentsPaymentPatch { 
+    /**
+     * AccountID / Channel re-assign the payment (split across accounts).
+     */
+    accountId?: string;
     amountCents?: number;
+    channel?: string;
+    /**
+     * ClearAccount detaches the payment from any account.
+     */
+    clearAccount?: boolean;
     dueDate?: string;
     paid?: boolean;
 }

@@ -32,6 +32,20 @@ import { ReferenceStore } from '@shared/references/reference-store.service';
 import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
+import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
+import {
+  accountLabel,
+  defaultChannel,
+  PAYMENT_CHANNELS,
+  PaymentAccountStore,
+} from '@shared/payments/payment-account-store.service';
+
+/** One editable line of the default payment breakdown (amount null = remaining). */
+interface SplitRow {
+  accountId: string | null;
+  channel: string | null;
+  amount: number | null;
+}
 
 interface ResolvedRefs {
   categoryId?: string;
@@ -58,6 +72,7 @@ interface ResolvedRefs {
     Textarea,
     ComboboxComponent,
     MoneyPipe,
+    AccountLogoComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './subscription-form.component.html',
@@ -74,6 +89,20 @@ export class SubscriptionFormComponent implements OnInit {
   protected readonly refs = inject(ReferenceStore);
 
   readonly id = input<string>();
+  protected readonly accountStore = inject(PaymentAccountStore);
+
+  /** Default payment breakdown applied to each generated occurrence. */
+  protected readonly splits = signal<SplitRow[]>([]);
+  protected readonly accountOptions = computed(() => {
+    const all = this.accountStore.accounts();
+    return all
+      .filter((a) => !a.archived && a.kind !== 'bank')
+      .map((a) => ({ label: accountLabel(a, all), value: a.id, account: a }))
+      .sort((x, y) => x.label.localeCompare(y.label));
+  });
+  protected readonly channelOptions = computed(() =>
+    PAYMENT_CHANNELS.map((c) => ({ label: this.translate.instant('payments.channel.' + c), value: c })),
+  );
 
   protected readonly saving = signal(false);
   /** Preview of the past occurrences a create with a past startAt would generate. */
@@ -123,8 +152,29 @@ export class SubscriptionFormComponent implements OnInit {
     return !!this.id();
   }
 
+  protected addSplit(): void {
+    const hasRemaining = this.splits().some((r) => r.amount == null);
+    this.splits.update((l) => [...l, { accountId: null, channel: null, amount: hasRemaining ? 0 : null }]);
+  }
+
+  protected removeSplit(i: number): void {
+    this.splits.update((l) => l.filter((_, j) => j !== i));
+  }
+
+  protected updateSplit(i: number, patch: Partial<SplitRow>): void {
+    if (patch.accountId !== undefined) {
+      const kind = this.accountStore.accounts().find((a) => a.id === patch.accountId)?.kind;
+      patch = { ...patch, channel: defaultChannel(kind) || null };
+    }
+    this.splits.update((l) => l.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  }
+
+  /** At most one "remaining amount" line. */
+  protected readonly splitsInvalid = computed(() => this.splits().filter((r) => r.amount == null || r.amount <= 0).length > 1);
+
   ngOnInit(): void {
     this.refs.load();
+    this.accountStore.load();
     const id = this.id();
     if (id) {
       forkJoin({
@@ -303,12 +353,24 @@ export class SubscriptionFormComponent implements OnInit {
       brokerId: ids.brokerId,
       tagIds: ids.tagIds,
       paymentMethodIds: ids.paymentMethodIds,
+      paymentSplits: this.splits().map((r) => ({
+        accountId: r.accountId ?? undefined,
+        channel: r.channel ?? '',
+        amountCents: r.amount != null && r.amount > 0 ? Math.round(r.amount * 100) : 0,
+      })),
       link: clean(v.link),
       note: clean(v.note),
     };
   }
 
   private patchFrom(s: PurchasesSubscription): void {
+    this.splits.set(
+      (s.paymentSplits ?? []).map((p) => ({
+        accountId: p.accountId ?? null,
+        channel: p.channel || null,
+        amount: p.amountCents ? p.amountCents / 100 : null,
+      })),
+    );
     this.form.patchValue({
       label: s.label ?? '',
       amountCents: s.amountCents != null ? s.amountCents / 100 : null,

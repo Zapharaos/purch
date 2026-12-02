@@ -15,7 +15,14 @@ import { AccountLogoComponent } from '@shared/components/account-logo/account-lo
 import { PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 
 type PaymentAccount = PaymentsAccount;
-type PaymentAccountKind = 'bank' | 'card';
+type PaymentAccountKind = 'bank' | 'card' | 'current' | 'wallet';
+
+const KINDS: { kind: PaymentAccountKind; icon: string }[] = [
+  { kind: 'bank', icon: 'pi-building-columns' },
+  { kind: 'card', icon: 'pi-credit-card' },
+  { kind: 'current', icon: 'pi-wallet' },
+  { kind: 'wallet', icon: 'pi-mobile' },
+];
 type AccountForm = Required<Pick<PaymentsAccountInput, 'kind' | 'name' | 'network' | 'cardType' | 'last4' | 'color' | 'archived'>> &
   Pick<PaymentsAccountInput, 'parentId'>;
 
@@ -39,11 +46,13 @@ export class PaymentAccountsComponent implements OnInit {
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
 
+  protected readonly kinds = KINDS;
   protected readonly banks = computed(() => this.store.accounts().filter((a) => a.kind === 'bank'));
   /** Cards grouped under their bank; cards without bank in a trailing group. */
   protected readonly groups = computed(() => {
     const all = this.store.accounts();
-    const cards = all.filter((a) => a.kind === 'card');
+    // Cards and current accounts both hang under their bank.
+    const cards = all.filter((a) => a.kind === 'card' || a.kind === 'current');
     const groups: { bank: PaymentAccount | null; cards: PaymentAccount[] }[] = this.banks().map((b) => ({
       bank: b,
       cards: cards.filter((c) => c.parentId === b.id),
@@ -54,6 +63,14 @@ export class PaymentAccountsComponent implements OnInit {
     }
     return groups;
   });
+
+  /** E-wallets (PayPal balance…), listed apart from the banks. */
+  protected readonly wallets = computed(() => this.store.accounts().filter((a) => a.kind === 'wallet'));
+
+  /** Whether the edited kind has a parent bank / last 4 characters. */
+  protected hasBank(): boolean {
+    return this.form.kind === 'card' || this.form.kind === 'current';
+  }
 
   protected readonly bankOptions = computed(() => [
     { label: this.translate.instant('paymentAccounts.noBank'), value: null },
@@ -73,6 +90,11 @@ export class PaymentAccountsComponent implements OnInit {
 
   ngOnInit(): void {
     this.store.load(true);
+  }
+
+  protected namePlaceholder(): string {
+    const k = this.form.kind[0].toUpperCase() + this.form.kind.slice(1);
+    return 'paymentAccounts.namePlaceholder' + k;
   }
 
   private blank(kind: PaymentAccountKind, parentId?: string): AccountForm {

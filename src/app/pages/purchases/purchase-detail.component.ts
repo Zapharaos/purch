@@ -35,7 +35,7 @@ import { MoneyPipe } from '@shared/money/money.pipe';
 import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
-import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
+import { accountLabel, defaultChannel, PAYMENT_CHANNELS, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 import { triggerBlobDownload } from '@shared/utils/download';
 import { DocumentViewerComponent, ViewerSource } from '@shared/components/document-viewer/document-viewer.component';
 import { VocabService } from '@shared/vocab/vocab.service';
@@ -183,6 +183,9 @@ export class PurchaseDetailComponent implements OnInit {
   protected readonly methodOptions = computed(() =>
     this.refs.paymentMethods().map((m) => ({ label: m.name ?? '', value: m.id, ref: m })),
   );
+  protected readonly channelOptions = computed(() =>
+    PAYMENT_CHANNELS.map((c) => ({ label: this.translate.instant('payments.channel.' + c), value: c })),
+  );
   protected readonly intervalOptions = computed(() =>
     [0, 14, 30].map((d) => ({ label: this.translate.instant('purchases.payments.interval.' + d), value: d })),
   );
@@ -209,6 +212,7 @@ export class PurchaseDetailComponent implements OnInit {
   protected payDate: Date | null = null;
   protected payAccount: string | null = null;
   protected payMethod: string | null = null;
+  protected payChannel: string | null = null;
   protected payInstallments = 1;
   protected payInterval = 0;
   protected payNote = '';
@@ -472,6 +476,20 @@ export class PurchaseDetailComponent implements OnInit {
     return accountLabel(all.find((a) => a.id === id), all);
   }
 
+  /** Translated channel of a payment ('' when unspecified). */
+  protected channelName(c?: string): string {
+    return c ? this.translate.instant('payments.channel.' + c) : '';
+  }
+
+  /** Picking an account pre-selects its usual channel (card, direct debit, wallet…). */
+  protected onPayAccountChange(id: string | null): void {
+    this.payChannel = defaultChannel(this.accountOf(id ?? undefined)?.kind) || null;
+  }
+
+  protected onEditAccountChange(id: string | null): void {
+    this.editChannel = defaultChannel(this.accountOf(id ?? undefined)?.kind) || null;
+  }
+
   protected methodName(id?: string): string {
     return id ? (this.refs.paymentMethods().find((m) => m.id === id)?.name ?? '') : '';
   }
@@ -505,6 +523,7 @@ export class PurchaseDetailComponent implements OnInit {
         dueDate: toCalendarDate(this.payDate),
         accountId: this.payAccount ?? undefined,
         methodId: this.payMethod ?? undefined,
+        channel: this.payChannel ?? undefined,
         installments: plan ? this.payInstallments : undefined,
         intervalDays: plan ? this.payInterval : undefined,
         note: this.payNote.trim() || undefined,
@@ -529,9 +548,13 @@ export class PurchaseDetailComponent implements OnInit {
   protected readonly editingPaymentId = signal<string | null>(null);
   protected editAmount: number | null = null;
   protected editDate: Date | null = null;
+  protected editAccount: string | null = null;
+  protected editChannel: string | null = null;
 
   protected startEditPayment(p: PaymentsPayment): void {
     this.editAmount = (p.amountCents ?? 0) / 100;
+    this.editAccount = p.accountId ?? null;
+    this.editChannel = p.channel || null;
     this.editDate = fromCalendarDate(p.dueDate);
     this.editingPaymentId.set(p.id ?? null);
   }
@@ -548,6 +571,9 @@ export class PurchaseDetailComponent implements OnInit {
       .patchPurchasePayment(this.id(), p.id!, {
         amountCents: Math.round(this.editAmount * 100),
         dueDate: toCalendarDate(this.editDate),
+        accountId: this.editAccount ?? undefined,
+        clearAccount: !this.editAccount && !!p.accountId,
+        channel: this.editChannel ?? '',
       })
       .subscribe({
         next: () => {

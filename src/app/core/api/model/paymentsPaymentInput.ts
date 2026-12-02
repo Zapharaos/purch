@@ -12,6 +12,7 @@
 export interface PaymentsPaymentInput { 
     accountId?: string;
     amountCents?: number;
+    channel?: string;
     dueDate?: string;
     installments?: number;
     intervalDays?: number;
