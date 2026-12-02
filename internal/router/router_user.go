@@ -144,6 +144,9 @@ func (router *Router) buildNotebooks() func(r chi.Router) {
 			r.Get("/", handlers.GetNotebook)
 			r.Put("/", handlers.UpdateNotebook)
 			r.Delete("/", handlers.DeleteNotebook)
+			r.Get("/image", handlers.GetNotebookImage)
+			r.Post("/image", handlers.UploadNotebookImage)
+			r.Delete("/image", handlers.DeleteNotebookImage)
 			r.Post("/sections", handlers.CreateNotebookSection)
 			// Static route registered before the "/{sectionId}" param route.
 			r.Put("/sections/order", handlers.ReorderNotebookSections)
@@ -194,6 +197,7 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 			r.Get("/", handlers.ListAttachments)
 			r.Post("/", handlers.UploadAttachment)
 			r.Get("/{attachmentId}", handlers.DownloadAttachment)
+			r.Patch("/{attachmentId}", handlers.PatchAttachment)
 			r.Delete("/{attachmentId}", handlers.DeleteAttachment)
 		})
 

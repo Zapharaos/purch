@@ -34,7 +34,7 @@ const (
 
 var attachmentFields = []string{
 	"id", "purchase_id", "user_id", "type", "file_name", "storage_key",
-	"mime_type", "size_bytes", "created_at", "item_id",
+	"mime_type", "size_bytes", "created_at", "item_id", "label",
 }
 
 var itemFields = []string{
@@ -1408,8 +1408,8 @@ func scanKind(tx *sql.Tx, id uuid.UUID) (string, error) {
 func (r *PostgresRepository) CreateAttachment(att Attachment) error {
 	result, err := r.conn.Exec(
 		`INSERT INTO `+attachmentTable+`
-		 (id, purchase_id, user_id, type, file_name, storage_key, mime_type, size_bytes, item_id)
-		 SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9::uuid
+		 (id, purchase_id, user_id, type, file_name, storage_key, mime_type, size_bytes, item_id, label)
+		 SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9::uuid, $10
 		 WHERE EXISTS (
 		     SELECT 1 FROM `+table+`
 		     WHERE id = $2 AND user_id = $3 AND deleted_at IS NULL
@@ -1417,7 +1417,7 @@ func (r *PostgresRepository) CreateAttachment(att Attachment) error {
 		     SELECT 1 FROM `+itemTable+` WHERE id = $9::uuid AND purchase_id = $2
 		 ))`,
 		att.ID, att.PurchaseID, att.UserID, att.Type, att.FileName,
-		att.StorageKey, att.MimeType, att.SizeBytes, att.ItemID,
+		att.StorageKey, att.MimeType, att.SizeBytes, att.ItemID, att.Label,
 	)
 	if err != nil {
 		return err
@@ -1459,6 +1459,25 @@ func (r *PostgresRepository) GetAttachment(userID, id uuid.UUID) (Attachment, bo
 	}
 	defer rows.Close()
 	return dbutils.ScanFirstStruct[Attachment](rows)
+}
+
+// PatchAttachment changes the type and/or label of a document of the user.
+func (r *PostgresRepository) PatchAttachment(userID, id uuid.UUID, patch AttachmentPatch) (Attachment, error) {
+	if patch.Type != nil || patch.Label != nil {
+		res, err := r.conn.Exec(`UPDATE `+attachmentTable+` SET type = COALESCE($3, type), label = COALESCE($4, label)
+			WHERE id = $1 AND user_id = $2`, id, userID, patch.Type, patch.Label)
+		if err != nil {
+			return Attachment{}, err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return Attachment{}, ErrAttachmentNotFound
+		}
+	}
+	att, found, err := r.GetAttachment(userID, id)
+	if err == nil && !found {
+		err = ErrAttachmentNotFound
+	}
+	return att, err
 }
 
 // DeleteAttachment removes the row and returns the deleted record.

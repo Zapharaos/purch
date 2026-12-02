@@ -95,6 +95,8 @@ type Repository interface {
 	CreateAttachment(att Attachment) error
 	ListAttachments(userID, purchaseID uuid.UUID) ([]Attachment, error)
 	GetAttachment(userID, id uuid.UUID) (Attachment, bool, error)
+	// PatchAttachment changes the type / label of a document (ErrAttachmentNotFound).
+	PatchAttachment(userID, id uuid.UUID, patch AttachmentPatch) (Attachment, error)
 	// DeleteAttachment removes the metadata row and returns the deleted record so
 	// the caller can delete the underlying blob. Returns ErrAttachmentNotFound if
 	// no matching attachment exists.
