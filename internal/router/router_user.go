@@ -1,8 +1,11 @@
 package router
 
 import (
+	"time"
+
 	"github.com/Zapharaos/purch-backend/internal/handlers"
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/httprate"
 )
 
 func (router *Router) buildUser() func(r chi.Router) {
@@ -139,21 +142,33 @@ func (router *Router) buildSubscriptions() func(r chi.Router) {
 	}
 }
 
-// buildWishlists contains the wishlist CRUD plus its items and share link.
+// buildWishlists contains the wishlist CRUD plus its sections, items, images,
+// share link, link previews and purchase links.
 func (router *Router) buildWishlists() func(r chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/", handlers.ListWishlists)
 		r.Post("/", handlers.CreateWishlist)
+		// Fetches third-party pages server-side: rate-limited per IP.
+		r.With(httprate.LimitByIP(20, time.Minute)).Post("/link-preview", handlers.PreviewWishlistLink)
 		r.Route("/{id}", func(r chi.Router) {
 			r.Get("/", handlers.GetWishlist)
 			r.Put("/", handlers.UpdateWishlist)
 			r.Delete("/", handlers.DeleteWishlist)
 			r.Post("/share/regenerate", handlers.RegenerateWishlistShareToken)
+			r.Post("/sections", handlers.CreateWishlistSection)
+			// Static routes registered before the param routes.
+			r.Put("/sections/order", handlers.ReorderWishlistSections)
+			r.Put("/sections/{sectionId}", handlers.UpdateWishlistSection)
+			r.Delete("/sections/{sectionId}", handlers.DeleteWishlistSection)
 			r.Post("/items", handlers.CreateWishlistItem)
-			// Static route registered before the "/{itemId}" param route.
 			r.Put("/items/order", handlers.ReorderWishlistItems)
+			r.Post("/items/from-purchase", handlers.AddWishlistItemFromPurchase)
 			r.Put("/items/{itemId}", handlers.UpdateWishlistItem)
 			r.Delete("/items/{itemId}", handlers.DeleteWishlistItem)
+			r.Post("/items/{itemId}/purchase", handlers.PurchaseWishlistItem)
+			r.Get("/images/{kind}/{refId}", handlers.GetWishlistImage)
+			r.Post("/images/{kind}/{refId}", handlers.UploadWishlistImage)
+			r.Delete("/images/{kind}/{refId}", handlers.DeleteWishlistImage)
 		})
 	}
 }

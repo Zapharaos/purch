@@ -24,6 +24,7 @@ func (router *Router) buildPublic(auth *auth.Auth) func(r chi.Router) {
 		// Rate-limited per IP: tokens are unguessable, this only blunts abuse.
 		r.Route("/public/wishlists/{token}", func(r chi.Router) {
 			r.With(httprate.LimitByIP(60, time.Minute)).Get("/", handlers.GetPublicWishlist)
+			r.With(httprate.LimitByIP(300, time.Minute)).Get("/images/{kind}/{refId}", handlers.GetPublicWishlistImage)
 			r.With(httprate.LimitByIP(10, time.Minute)).Post("/items/{itemId}/reserve", handlers.ReserveWishlistItem)
 			r.With(httprate.LimitByIP(10, time.Minute)).Delete("/items/{itemId}/reserve", handlers.ReleaseWishlistItem)
 		})

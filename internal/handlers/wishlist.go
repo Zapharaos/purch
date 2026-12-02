@@ -1,27 +1,41 @@
 package handlers
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
+	"github.com/Zapharaos/purch-backend/internal/linkpreview"
+	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/wishlists"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"go.uber.org/zap"
 )
+
+// linkFetcher fetches pages for link previews (SSRF-protected).
+var linkFetcher = linkpreview.New(linkpreview.Options{})
 
 // wishlistError maps wishlist domain errors to HTTP responses.
 func wishlistError(w http.ResponseWriter, r *http.Request, err error, op string) {
 	switch {
 	case errors.Is(err, wishlists.ErrNotFound), errors.Is(err, wishlists.ErrItemNotFound),
-		errors.Is(err, wishlists.ErrNotReserved):
+		errors.Is(err, wishlists.ErrSectionNotFound), errors.Is(err, wishlists.ErrNotReserved),
+		errors.Is(err, wishlists.ErrImageNotFound), errors.Is(err, wishlists.ErrPurchaseNotFound):
 		render.NotFound(w, r, err)
-	case errors.Is(err, wishlists.ErrAlreadyReserved), errors.Is(err, wishlists.ErrItemNotReservable):
+	case errors.Is(err, wishlists.ErrAlreadyReserved), errors.Is(err, wishlists.ErrItemNotReservable),
+		errors.Is(err, wishlists.ErrNotEnoughLeft), errors.Is(err, wishlists.ErrWishlistEnded),
+		errors.Is(err, wishlists.ErrAlreadyPurchased):
 		render.Conflict(w, r, err)
-	case errors.Is(err, wishlists.ErrItemOrder):
+	case errors.Is(err, wishlists.ErrItemOrder), errors.Is(err, wishlists.ErrSectionOrder),
+		errors.Is(err, wishlists.ErrPreviewImage), errors.Is(err, purchases.ErrReferenceNotOwned):
 		render.BadRequest(w, r, err)
+	case errors.Is(err, wishlists.ErrImageType):
+		render.UnsupportedMediaType(w, r, err)
+	case errors.Is(err, wishlists.ErrImageTooLarge):
+		render.TooLarge(w, r, err)
 	default:
 		render.Error(w, r, err, op)
 	}
@@ -51,33 +65,37 @@ func renderWishlistDetail(w http.ResponseWriter, r *http.Request, userID, id uui
 	render.JSON(w, r, detail)
 }
 
-func decodeWishlistInput(w http.ResponseWriter, r *http.Request) (wishlists.Input, bool) {
-	var in wishlists.Input
+// decodeValid decodes a JSON body, normalizes and validates it.
+func decodeValid[T any, P interface {
+	*T
+	Normalize()
+	IsValid() (bool, error)
+}](w http.ResponseWriter, r *http.Request) (T, bool) {
+	var in T
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		render.BadRequest(w, r, errors.New("invalid body"))
 		return in, false
 	}
-	in.Normalize()
-	if ok, err := in.IsValid(); !ok {
+	P(&in).Normalize()
+	if ok, err := P(&in).IsValid(); !ok {
 		render.BadRequest(w, r, err)
 		return in, false
 	}
 	return in, true
 }
 
-func decodeWishlistItemInput(w http.ResponseWriter, r *http.Request) (wishlists.ItemInput, bool) {
-	var in wishlists.ItemInput
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		render.BadRequest(w, r, errors.New("invalid body"))
-		return in, false
+// adoptPreview attaches a link-preview image to a freshly saved item. The item
+// is already saved, so a failure only loses the image.
+func adoptPreview(userID, wishlistID, itemID uuid.UUID, previewID string) {
+	if previewID == "" {
+		return
 	}
-	in.Normalize()
-	if ok, err := in.IsValid(); !ok {
-		render.BadRequest(w, r, err)
-		return in, false
+	if err := wishlists.AdoptPreviewImage(userID, wishlistID, itemID, previewID); err != nil {
+		zap.L().Warn("wishlists: preview image not adopted", zap.Error(err))
 	}
-	return in, true
 }
+
+// ── Wishlists ────────────────────────────────────────────────────────────────
 
 // ListWishlists godoc
 //
@@ -116,7 +134,6 @@ func ListWishlists(w http.ResponseWriter, r *http.Request) {
 //	@Success		200		{object}	wishlists.Detail
 //	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401		{string}	string					"Unauthorized"
-//	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/wishlists [post]
 func CreateWishlist(w http.ResponseWriter, r *http.Request) {
 	userID, ok := GetUserIDFromContext(r)
@@ -124,7 +141,7 @@ func CreateWishlist(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	in, ok := decodeWishlistInput(w, r)
+	in, ok := decodeValid[wishlists.Input](w, r)
 	if !ok {
 		return
 	}
@@ -139,14 +156,13 @@ func CreateWishlist(w http.ResponseWriter, r *http.Request) {
 // GetWishlist godoc
 //
 //	@ID				GetWishlist
-//	@Summary		Get a wishlist with its items
-//	@Description	Owner view: reservations made by visitors are never included.
+//	@Summary		Get a wishlist with its sections and items
+//	@Description	Owner view: contributions are only included when the surprise mode is off (showReservations).
 //	@Tags			Wishlists
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			id	path		string	true	"wishlist id"
 //	@Success		200	{object}	wishlists.Detail
-//	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{object}	render.ErrorResponse	"Not Found"
 //	@Router			/api/v1/user/wishlists/{id} [get]
 func GetWishlist(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +176,7 @@ func GetWishlist(w http.ResponseWriter, r *http.Request) {
 // UpdateWishlist godoc
 //
 //	@ID				UpdateWishlist
-//	@Summary		Update a wishlist (name, description, visibility)
+//	@Summary		Update a wishlist's settings
 //	@Tags			Wishlists
 //	@Accept			json
 //	@Produce		json
@@ -176,7 +192,7 @@ func UpdateWishlist(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	in, ok := decodeWishlistInput(w, r)
+	in, ok := decodeValid[wishlists.Input](w, r)
 	if !ok {
 		return
 	}
@@ -202,10 +218,12 @@ func DeleteWishlist(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := wishlists.R().Delete(userID, id); err != nil {
+	keys, err := wishlists.R().Delete(userID, id)
+	if err != nil {
 		wishlistError(w, r, err, "DeleteWishlist")
 		return
 	}
+	wishlists.CleanupBlobs(keys...)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -232,6 +250,137 @@ func RegenerateWishlistShareToken(w http.ResponseWriter, r *http.Request) {
 	renderWishlistDetail(w, r, userID, id, "RegenerateWishlistShareToken.Get")
 }
 
+// ── Sections ─────────────────────────────────────────────────────────────────
+
+// CreateWishlistSection godoc
+//
+//	@ID				CreateWishlistSection
+//	@Summary		Add a section to a wishlist
+//	@Tags			Wishlists
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string					true	"wishlist id"
+//	@Param			body	body		wishlists.SectionInput	true	"section"
+//	@Success		200		{object}	wishlists.Detail
+//	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		404		{object}	render.ErrorResponse	"Not Found"
+//	@Router			/api/v1/user/wishlists/{id}/sections [post]
+func CreateWishlistSection(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := wishlistOwner(w, r)
+	if !ok {
+		return
+	}
+	in, ok := decodeValid[wishlists.SectionInput](w, r)
+	if !ok {
+		return
+	}
+	if _, err := wishlists.R().CreateSection(userID, id, in); err != nil {
+		wishlistError(w, r, err, "CreateWishlistSection")
+		return
+	}
+	renderWishlistDetail(w, r, userID, id, "CreateWishlistSection.Get")
+}
+
+// UpdateWishlistSection godoc
+//
+//	@ID				UpdateWishlistSection
+//	@Summary		Rename / describe a section
+//	@Tags			Wishlists
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id			path		string					true	"wishlist id"
+//	@Param			sectionId	path		string					true	"section id"
+//	@Param			body		body		wishlists.SectionInput	true	"section"
+//	@Success		200			{object}	wishlists.Detail
+//	@Failure		400			{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		404			{object}	render.ErrorResponse	"Not Found"
+//	@Router			/api/v1/user/wishlists/{id}/sections/{sectionId} [put]
+func UpdateWishlistSection(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := wishlistOwner(w, r)
+	if !ok {
+		return
+	}
+	sectionID, ok := ParseParamUUID(w, r, "sectionId")
+	if !ok {
+		return
+	}
+	in, ok := decodeValid[wishlists.SectionInput](w, r)
+	if !ok {
+		return
+	}
+	if err := wishlists.R().UpdateSection(userID, id, sectionID, in); err != nil {
+		wishlistError(w, r, err, "UpdateWishlistSection")
+		return
+	}
+	renderWishlistDetail(w, r, userID, id, "UpdateWishlistSection.Get")
+}
+
+// DeleteWishlistSection godoc
+//
+//	@ID				DeleteWishlistSection
+//	@Summary		Delete a section (its items stay, without section)
+//	@Tags			Wishlists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id			path		string	true	"wishlist id"
+//	@Param			sectionId	path		string	true	"section id"
+//	@Success		200			{object}	wishlists.Detail
+//	@Failure		404			{object}	render.ErrorResponse	"Not Found"
+//	@Router			/api/v1/user/wishlists/{id}/sections/{sectionId} [delete]
+func DeleteWishlistSection(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := wishlistOwner(w, r)
+	if !ok {
+		return
+	}
+	sectionID, ok := ParseParamUUID(w, r, "sectionId")
+	if !ok {
+		return
+	}
+	key, err := wishlists.R().DeleteSection(userID, id, sectionID)
+	if err != nil {
+		wishlistError(w, r, err, "DeleteWishlistSection")
+		return
+	}
+	if key != nil {
+		wishlists.CleanupBlobs(*key)
+	}
+	renderWishlistDetail(w, r, userID, id, "DeleteWishlistSection.Get")
+}
+
+// ReorderWishlistSections godoc
+//
+//	@ID				ReorderWishlistSections
+//	@Summary		Reorder a wishlist's sections
+//	@Tags			Wishlists
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string					true	"wishlist id"
+//	@Param			body	body		wishlists.SectionOrder	true	"full ordered list of section ids"
+//	@Success		200		{object}	wishlists.Detail
+//	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
+//	@Router			/api/v1/user/wishlists/{id}/sections/order [put]
+func ReorderWishlistSections(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := wishlistOwner(w, r)
+	if !ok {
+		return
+	}
+	var in wishlists.SectionOrder
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		render.BadRequest(w, r, errors.New("invalid body"))
+		return
+	}
+	if err := wishlists.R().ReorderSections(userID, id, in.SectionIDs); err != nil {
+		wishlistError(w, r, err, "ReorderWishlistSections")
+		return
+	}
+	renderWishlistDetail(w, r, userID, id, "ReorderWishlistSections.Get")
+}
+
+// ── Items ────────────────────────────────────────────────────────────────────
+
 // CreateWishlistItem godoc
 //
 //	@ID				CreateWishlistItem
@@ -251,14 +400,16 @@ func CreateWishlistItem(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	in, ok := decodeWishlistItemInput(w, r)
+	in, ok := decodeValid[wishlists.ItemInput](w, r)
 	if !ok {
 		return
 	}
-	if _, err := wishlists.R().CreateItem(userID, id, in); err != nil {
+	itemID, err := wishlists.R().CreateItem(userID, id, in)
+	if err != nil {
 		wishlistError(w, r, err, "CreateWishlistItem")
 		return
 	}
+	adoptPreview(userID, id, itemID, in.PreviewImageID)
 	renderWishlistDetail(w, r, userID, id, "CreateWishlistItem.Get")
 }
 
@@ -286,7 +437,7 @@ func UpdateWishlistItem(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	in, ok := decodeWishlistItemInput(w, r)
+	in, ok := decodeValid[wishlists.ItemInput](w, r)
 	if !ok {
 		return
 	}
@@ -294,6 +445,7 @@ func UpdateWishlistItem(w http.ResponseWriter, r *http.Request) {
 		wishlistError(w, r, err, "UpdateWishlistItem")
 		return
 	}
+	adoptPreview(userID, id, itemID, in.PreviewImageID)
 	renderWishlistDetail(w, r, userID, id, "UpdateWishlistItem.Get")
 }
 
@@ -318,9 +470,13 @@ func DeleteWishlistItem(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := wishlists.R().DeleteItem(userID, id, itemID); err != nil {
+	key, err := wishlists.R().DeleteItem(userID, id, itemID)
+	if err != nil {
 		wishlistError(w, r, err, "DeleteWishlistItem")
 		return
+	}
+	if key != nil {
+		wishlists.CleanupBlobs(*key)
 	}
 	renderWishlistDetail(w, r, userID, id, "DeleteWishlistItem.Get")
 }
@@ -337,7 +493,6 @@ func DeleteWishlistItem(w http.ResponseWriter, r *http.Request) {
 //	@Param			body	body		wishlists.ItemOrder	true	"full ordered list of item ids"
 //	@Success		200		{object}	wishlists.Detail
 //	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
-//	@Failure		404		{object}	render.ErrorResponse	"Not Found"
 //	@Router			/api/v1/user/wishlists/{id}/items/order [put]
 func ReorderWishlistItems(w http.ResponseWriter, r *http.Request) {
 	userID, id, ok := wishlistOwner(w, r)
@@ -356,13 +511,270 @@ func ReorderWishlistItems(w http.ResponseWriter, r *http.Request) {
 	renderWishlistDetail(w, r, userID, id, "ReorderWishlistItems.Get")
 }
 
+// PurchaseWishlistItem godoc
+//
+//	@ID				PurchaseWishlistItem
+//	@Summary		Record the purchase of a wishlist item
+//	@Description	Creates a purchase from the item (label, price × quantity, link, today) and marks the item as bought.
+//	@Tags			Wishlists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string	true	"wishlist id"
+//	@Param			itemId	path		string	true	"item id"
+//	@Success		200		{object}	wishlists.PurchaseResult
+//	@Failure		404		{object}	render.ErrorResponse	"Not Found"
+//	@Failure		409		{object}	render.ErrorResponse	"Already purchased"
+//	@Router			/api/v1/user/wishlists/{id}/items/{itemId}/purchase [post]
+func PurchaseWishlistItem(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := wishlistOwner(w, r)
+	if !ok {
+		return
+	}
+	itemID, ok := ParseParamUUID(w, r, "itemId")
+	if !ok {
+		return
+	}
+	purchaseID, err := wishlists.PurchaseItem(userID, id, itemID)
+	if err != nil {
+		wishlistError(w, r, err, "PurchaseWishlistItem")
+		return
+	}
+	detail, _, err := wishlists.LoadDetail(userID, id)
+	if err != nil {
+		wishlistError(w, r, err, "PurchaseWishlistItem.Get")
+		return
+	}
+	render.JSON(w, r, wishlists.PurchaseResult{PurchaseID: purchaseID, Detail: detail})
+}
+
+// AddWishlistItemFromPurchase godoc
+//
+//	@ID				AddWishlistItemFromPurchase
+//	@Summary		Copy one of your purchases into a wishlist
+//	@Tags			Wishlists
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string						true	"wishlist id"
+//	@Param			body	body		wishlists.FromPurchaseInput	true	"purchase"
+//	@Success		200		{object}	wishlists.Detail
+//	@Failure		404		{object}	render.ErrorResponse	"Not Found"
+//	@Router			/api/v1/user/wishlists/{id}/items/from-purchase [post]
+func AddWishlistItemFromPurchase(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := wishlistOwner(w, r)
+	if !ok {
+		return
+	}
+	var in wishlists.FromPurchaseInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.PurchaseID == uuid.Nil {
+		render.BadRequest(w, r, errors.New("invalid body"))
+		return
+	}
+	if _, err := wishlists.ItemFromPurchase(userID, id, in); err != nil {
+		wishlistError(w, r, err, "AddWishlistItemFromPurchase")
+		return
+	}
+	renderWishlistDetail(w, r, userID, id, "AddWishlistItemFromPurchase.Get")
+}
+
+// ── Images ───────────────────────────────────────────────────────────────────
+
+// imageTarget parses {kind}/{refId} (refId = the wishlist id for the cover).
+func imageTarget(w http.ResponseWriter, r *http.Request, wishlistID uuid.UUID) (wishlists.ImageTarget, bool) {
+	kind := wishlists.ImageKind(chi.URLParam(r, "kind"))
+	if kind != wishlists.ImageCover && kind != wishlists.ImageSection && kind != wishlists.ImageItem {
+		render.BadRequest(w, r, errors.New("invalid kind"))
+		return wishlists.ImageTarget{}, false
+	}
+	refID, ok := ParseParamUUID(w, r, "refId")
+	if !ok {
+		return wishlists.ImageTarget{}, false
+	}
+	return wishlists.ImageTarget{Kind: kind, WishlistID: wishlistID, RefID: refID}, true
+}
+
+func streamWishlistImage(w http.ResponseWriter, r *http.Request, ref wishlists.ImageRef, rc interface {
+	Read([]byte) (int, error)
+	Close() error
+}) {
+	defer rc.Close()
+	w.Header().Set("Cache-Control", "private, max-age=300")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+	render.StreamReader(w, r, rc, "image", ref.Mime, -1)
+}
+
+// UploadWishlistImage godoc
+//
+//	@ID				UploadWishlistImage
+//	@Summary		Upload a wishlist image (cover, section or item)
+//	@Description	kind is cover (refId = the wishlist id), section or item. Replaces the previous image.
+//	@Tags			Wishlists
+//	@Accept			mpfd
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string	true	"wishlist id"
+//	@Param			kind	path		string	true	"cover, section or item"	Enums(cover, section, item)
+//	@Param			refId	path		string	true	"wishlist, section or item id"
+//	@Param			file	formData	file	true	"image to upload"
+//	@Success		200		{object}	wishlists.Detail
+//	@Failure		404		{object}	render.ErrorResponse	"Not Found"
+//	@Failure		413		{object}	render.ErrorResponse	"Too large"
+//	@Failure		415		{object}	render.ErrorResponse	"Unsupported type"
+//	@Router			/api/v1/user/wishlists/{id}/images/{kind}/{refId} [post]
+func UploadWishlistImage(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := wishlistOwner(w, r)
+	if !ok {
+		return
+	}
+	t, ok := imageTarget(w, r, id)
+	if !ok {
+		return
+	}
+	maxBytes := wishlists.MaxImageBytes() + 1<<20
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	if err := r.ParseMultipartForm(maxBytes); err != nil {
+		render.TooLarge(w, r, errors.New("file too large or invalid multipart form"))
+		return
+	}
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		render.BadRequest(w, r, errors.New("missing file field"))
+		return
+	}
+	defer file.Close()
+	if err := wishlists.UploadImage(userID, t, file); err != nil {
+		wishlistError(w, r, err, "UploadWishlistImage")
+		return
+	}
+	renderWishlistDetail(w, r, userID, id, "UploadWishlistImage.Get")
+}
+
+// GetWishlistImage godoc
+//
+//	@ID				GetWishlistImage
+//	@Summary		Download a wishlist image
+//	@Tags			Wishlists
+//	@Produce		octet-stream
+//	@Security		Bearer
+//	@Param			id		path	string	true	"wishlist id"
+//	@Param			kind	path	string	true	"cover, section or item"	Enums(cover, section, item)
+//	@Param			refId	path	string	true	"wishlist, section or item id"
+//	@Success		200		{file}	binary	"image"
+//	@Failure		404		{object}	render.ErrorResponse	"Not Found"
+//	@Router			/api/v1/user/wishlists/{id}/images/{kind}/{refId} [get]
+func GetWishlistImage(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := wishlistOwner(w, r)
+	if !ok {
+		return
+	}
+	t, ok := imageTarget(w, r, id)
+	if !ok {
+		return
+	}
+	ref, rc, err := wishlists.OpenImage(userID, t)
+	if err != nil {
+		wishlistError(w, r, err, "GetWishlistImage")
+		return
+	}
+	streamWishlistImage(w, r, ref, rc)
+}
+
+// DeleteWishlistImage godoc
+//
+//	@ID				DeleteWishlistImage
+//	@Summary		Remove a wishlist image
+//	@Tags			Wishlists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string	true	"wishlist id"
+//	@Param			kind	path		string	true	"cover, section or item"	Enums(cover, section, item)
+//	@Param			refId	path		string	true	"wishlist, section or item id"
+//	@Success		200		{object}	wishlists.Detail
+//	@Failure		404		{object}	render.ErrorResponse	"Not Found"
+//	@Router			/api/v1/user/wishlists/{id}/images/{kind}/{refId} [delete]
+func DeleteWishlistImage(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := wishlistOwner(w, r)
+	if !ok {
+		return
+	}
+	t, ok := imageTarget(w, r, id)
+	if !ok {
+		return
+	}
+	if err := wishlists.DeleteImage(userID, t); err != nil {
+		wishlistError(w, r, err, "DeleteWishlistImage")
+		return
+	}
+	renderWishlistDetail(w, r, userID, id, "DeleteWishlistImage.Get")
+}
+
+// ── Link preview ─────────────────────────────────────────────────────────────
+
+// WishlistLinkPreviewInput is the URL to preview.
+type WishlistLinkPreviewInput struct {
+	URL string `json:"url"`
+}
+
+// WishlistLinkPreview is what was found on the page; PreviewImageID can be
+// passed back in an item payload to adopt the page's image.
+type WishlistLinkPreview struct {
+	linkpreview.Result
+	PreviewImageID string `json:"previewImageId,omitempty"`
+}
+
+// PreviewWishlistLink godoc
+//
+//	@ID				PreviewWishlistLink
+//	@Summary		Fetch a product page to prefill a wishlist item
+//	@Description	Fetches the page server-side (public addresses only) and returns its title, site, price and a stored copy of its image.
+//	@Tags			Wishlists
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			body	body		handlers.WishlistLinkPreviewInput	true	"url"
+//	@Success		200		{object}	handlers.WishlistLinkPreview
+//	@Failure		400		{object}	render.ErrorResponse	"Invalid URL"
+//	@Failure		422		{object}	render.ErrorResponse	"Page could not be fetched"
+//	@Router			/api/v1/user/wishlists/link-preview [post]
+func PreviewWishlistLink(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	var in WishlistLinkPreviewInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		render.BadRequest(w, r, errors.New("invalid body"))
+		return
+	}
+	res, err := linkFetcher.Fetch(r.Context(), in.URL)
+	if err != nil {
+		if errors.Is(err, linkpreview.ErrInvalidURL) {
+			render.BadRequest(w, r, err)
+			return
+		}
+		zap.L().Info("wishlists: link preview failed", zap.Error(err))
+		render.UnprocessableEntity(w, r, linkpreview.ErrFetch)
+		return
+	}
+	out := WishlistLinkPreview{Result: res}
+	if res.ImageURL != "" {
+		if data, err := linkFetcher.FetchImage(r.Context(), res.ImageURL); err == nil {
+			if id, err := wishlists.StorePreviewImage(userID, bytes.NewReader(data)); err == nil {
+				out.PreviewImageID = id
+			}
+		}
+	}
+	render.JSON(w, r, out)
+}
+
 // ── Public (share link, no auth) ─────────────────────────────────────────────
 
 // GetPublicWishlist godoc
 //
 //	@ID				GetPublicWishlist
 //	@Summary		View a public wishlist through its share link
-//	@Description	No authentication. 404 when the link is unknown or the wishlist is private. Items say whether they are reserved, never by whom.
+//	@Description	No authentication. 404 when the link is unknown or the wishlist is private. Items say how much is reserved, never by whom.
 //	@Tags			Public wishlists
 //	@Produce		json
 //	@Param			token	path		string	true	"share token"
@@ -382,20 +794,50 @@ func GetPublicWishlist(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, out)
 }
 
+// GetPublicWishlistImage godoc
+//
+//	@ID				GetPublicWishlistImage
+//	@Summary		Download an image of a public wishlist
+//	@Tags			Public wishlists
+//	@Produce		octet-stream
+//	@Param			token	path	string	true	"share token"
+//	@Param			kind	path	string	true	"cover, section or item"	Enums(cover, section, item)
+//	@Param			refId	path	string	true	"wishlist (any id for the cover), section or item id"
+//	@Success		200		{file}	binary	"image"
+//	@Failure		404		{object}	render.ErrorResponse	"Not Found"
+//	@Router			/api/v1/public/wishlists/{token}/images/{kind}/{refId} [get]
+func GetPublicWishlistImage(w http.ResponseWriter, r *http.Request) {
+	kind := wishlists.ImageKind(chi.URLParam(r, "kind"))
+	refID, ok := ParseParamUUID(w, r, "refId")
+	if !ok {
+		return
+	}
+	ref, rc, err := wishlists.OpenPublicImage(chi.URLParam(r, "token"), kind, refID)
+	if err != nil {
+		if errors.Is(err, wishlists.ErrImageNotFound) {
+			render.NotFound(w, r, err)
+			return
+		}
+		render.Error(w, r, err, "GetPublicWishlistImage")
+		return
+	}
+	streamWishlistImage(w, r, ref, rc)
+}
+
 // ReserveWishlistItem godoc
 //
 //	@ID				ReserveWishlistItem
-//	@Summary		Reserve an item of a public wishlist
+//	@Summary		Reserve (part of) an item of a public wishlist
 //	@Description	No authentication. Keep the returned release token to cancel the reservation.
 //	@Tags			Public wishlists
 //	@Accept			json
 //	@Produce		json
 //	@Param			token	path		string					true	"share token"
 //	@Param			itemId	path		string					true	"item id"
-//	@Param			body	body		wishlists.ReserveInput	false	"optional name"
+//	@Param			body	body		wishlists.ReserveInput	false	"name, quantity, message"
 //	@Success		200		{object}	wishlists.Reservation
 //	@Failure		404		{object}	render.ErrorResponse	"Not Found"
-//	@Failure		409		{object}	render.ErrorResponse	"Already reserved or purchased"
+//	@Failure		409		{object}	render.ErrorResponse	"Not reservable"
 //	@Router			/api/v1/public/wishlists/{token}/items/{itemId}/reserve [post]
 func ReserveWishlistItem(w http.ResponseWriter, r *http.Request) {
 	itemID, ok := ParseParamUUID(w, r, "itemId")
@@ -409,17 +851,17 @@ func ReserveWishlistItem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	in.Name = strings.TrimSpace(in.Name)
-	if len([]rune(in.Name)) > wishlists.MaxReserverLength {
-		render.BadRequest(w, r, wishlists.ErrReserverTooLong)
+	in.Normalize()
+	if ok, err := in.IsValid(); !ok {
+		render.BadRequest(w, r, err)
 		return
 	}
-	release, err := wishlists.R().Reserve(chi.URLParam(r, "token"), itemID, in.Name)
+	release, err := wishlists.R().Reserve(chi.URLParam(r, "token"), itemID, in)
 	if err != nil {
 		wishlistError(w, r, err, "ReserveWishlistItem")
 		return
 	}
-	render.JSON(w, r, wishlists.Reservation{ItemID: itemID, ReleaseToken: release})
+	render.JSON(w, r, wishlists.Reservation{ItemID: itemID, Quantity: in.Quantity, ReleaseToken: release})
 }
 
 // ReleaseWishlistItem godoc

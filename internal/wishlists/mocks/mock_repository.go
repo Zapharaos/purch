@@ -41,6 +41,21 @@ func (m *MockRepository) EXPECT() *MockRepositoryMockRecorder {
 	return m.recorder
 }
 
+// ClearImage mocks base method.
+func (m *MockRepository) ClearImage(userID uuid.UUID, t wishlists.ImageTarget) (*string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClearImage", userID, t)
+	ret0, _ := ret[0].(*string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ClearImage indicates an expected call of ClearImage.
+func (mr *MockRepositoryMockRecorder) ClearImage(userID, t any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClearImage", reflect.TypeOf((*MockRepository)(nil).ClearImage), userID, t)
+}
+
 // Create mocks base method.
 func (m *MockRepository) Create(userID uuid.UUID, in wishlists.Input) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -71,12 +86,28 @@ func (mr *MockRepositoryMockRecorder) CreateItem(userID, wishlistID, in any) *go
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateItem", reflect.TypeOf((*MockRepository)(nil).CreateItem), userID, wishlistID, in)
 }
 
+// CreateSection mocks base method.
+func (m *MockRepository) CreateSection(userID, wishlistID uuid.UUID, in wishlists.SectionInput) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateSection", userID, wishlistID, in)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateSection indicates an expected call of CreateSection.
+func (mr *MockRepositoryMockRecorder) CreateSection(userID, wishlistID, in any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSection", reflect.TypeOf((*MockRepository)(nil).CreateSection), userID, wishlistID, in)
+}
+
 // Delete mocks base method.
-func (m *MockRepository) Delete(userID, id uuid.UUID) error {
+func (m *MockRepository) Delete(userID, id uuid.UUID) ([]string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Delete", userID, id)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Delete indicates an expected call of Delete.
@@ -86,17 +117,33 @@ func (mr *MockRepositoryMockRecorder) Delete(userID, id any) *gomock.Call {
 }
 
 // DeleteItem mocks base method.
-func (m *MockRepository) DeleteItem(userID, wishlistID, itemID uuid.UUID) error {
+func (m *MockRepository) DeleteItem(userID, wishlistID, itemID uuid.UUID) (*string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DeleteItem", userID, wishlistID, itemID)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(*string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // DeleteItem indicates an expected call of DeleteItem.
 func (mr *MockRepositoryMockRecorder) DeleteItem(userID, wishlistID, itemID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteItem", reflect.TypeOf((*MockRepository)(nil).DeleteItem), userID, wishlistID, itemID)
+}
+
+// DeleteSection mocks base method.
+func (m *MockRepository) DeleteSection(userID, wishlistID, sectionID uuid.UUID) (*string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteSection", userID, wishlistID, sectionID)
+	ret0, _ := ret[0].(*string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteSection indicates an expected call of DeleteSection.
+func (mr *MockRepositoryMockRecorder) DeleteSection(userID, wishlistID, sectionID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSection", reflect.TypeOf((*MockRepository)(nil).DeleteSection), userID, wishlistID, sectionID)
 }
 
 // Get mocks base method.
@@ -115,6 +162,22 @@ func (mr *MockRepositoryMockRecorder) Get(userID, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockRepository)(nil).Get), userID, id)
 }
 
+// GetItem mocks base method.
+func (m *MockRepository) GetItem(userID, wishlistID, itemID uuid.UUID) (wishlists.Item, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetItem", userID, wishlistID, itemID)
+	ret0, _ := ret[0].(wishlists.Item)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// GetItem indicates an expected call of GetItem.
+func (mr *MockRepositoryMockRecorder) GetItem(userID, wishlistID, itemID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetItem", reflect.TypeOf((*MockRepository)(nil).GetItem), userID, wishlistID, itemID)
+}
+
 // GetPublic mocks base method.
 func (m *MockRepository) GetPublic(token string) (wishlists.PublicWishlist, bool, error) {
 	m.ctrl.T.Helper()
@@ -129,6 +192,22 @@ func (m *MockRepository) GetPublic(token string) (wishlists.PublicWishlist, bool
 func (mr *MockRepositoryMockRecorder) GetPublic(token any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPublic", reflect.TypeOf((*MockRepository)(nil).GetPublic), token)
+}
+
+// Image mocks base method.
+func (m *MockRepository) Image(userID uuid.UUID, t wishlists.ImageTarget) (wishlists.ImageRef, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Image", userID, t)
+	ret0, _ := ret[0].(wishlists.ImageRef)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Image indicates an expected call of Image.
+func (mr *MockRepositoryMockRecorder) Image(userID, t any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Image", reflect.TypeOf((*MockRepository)(nil).Image), userID, t)
 }
 
 // List mocks base method.
@@ -146,6 +225,21 @@ func (mr *MockRepositoryMockRecorder) List(userID any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockRepository)(nil).List), userID)
 }
 
+// ListContributions mocks base method.
+func (m *MockRepository) ListContributions(userID, wishlistID uuid.UUID) ([]wishlists.Contribution, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListContributions", userID, wishlistID)
+	ret0, _ := ret[0].([]wishlists.Contribution)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListContributions indicates an expected call of ListContributions.
+func (mr *MockRepositoryMockRecorder) ListContributions(userID, wishlistID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListContributions", reflect.TypeOf((*MockRepository)(nil).ListContributions), userID, wishlistID)
+}
+
 // ListItems mocks base method.
 func (m *MockRepository) ListItems(userID, wishlistID uuid.UUID) ([]wishlists.Item, error) {
 	m.ctrl.T.Helper()
@@ -159,6 +253,51 @@ func (m *MockRepository) ListItems(userID, wishlistID uuid.UUID) ([]wishlists.It
 func (mr *MockRepositoryMockRecorder) ListItems(userID, wishlistID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListItems", reflect.TypeOf((*MockRepository)(nil).ListItems), userID, wishlistID)
+}
+
+// ListSections mocks base method.
+func (m *MockRepository) ListSections(userID, wishlistID uuid.UUID) ([]wishlists.Section, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListSections", userID, wishlistID)
+	ret0, _ := ret[0].([]wishlists.Section)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListSections indicates an expected call of ListSections.
+func (mr *MockRepositoryMockRecorder) ListSections(userID, wishlistID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSections", reflect.TypeOf((*MockRepository)(nil).ListSections), userID, wishlistID)
+}
+
+// MarkPurchased mocks base method.
+func (m *MockRepository) MarkPurchased(userID, wishlistID, itemID, purchaseID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MarkPurchased", userID, wishlistID, itemID, purchaseID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// MarkPurchased indicates an expected call of MarkPurchased.
+func (mr *MockRepositoryMockRecorder) MarkPurchased(userID, wishlistID, itemID, purchaseID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkPurchased", reflect.TypeOf((*MockRepository)(nil).MarkPurchased), userID, wishlistID, itemID, purchaseID)
+}
+
+// PublicImage mocks base method.
+func (m *MockRepository) PublicImage(token string, kind wishlists.ImageKind, refID uuid.UUID) (wishlists.ImageRef, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PublicImage", token, kind, refID)
+	ret0, _ := ret[0].(wishlists.ImageRef)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// PublicImage indicates an expected call of PublicImage.
+func (mr *MockRepositoryMockRecorder) PublicImage(token, kind, refID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublicImage", reflect.TypeOf((*MockRepository)(nil).PublicImage), token, kind, refID)
 }
 
 // RegenerateToken mocks base method.
@@ -203,19 +342,48 @@ func (mr *MockRepositoryMockRecorder) ReorderItems(userID, wishlistID, itemIDs a
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReorderItems", reflect.TypeOf((*MockRepository)(nil).ReorderItems), userID, wishlistID, itemIDs)
 }
 
-// Reserve mocks base method.
-func (m *MockRepository) Reserve(token string, itemID uuid.UUID, name string) (string, error) {
+// ReorderSections mocks base method.
+func (m *MockRepository) ReorderSections(userID, wishlistID uuid.UUID, sectionIDs []uuid.UUID) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Reserve", token, itemID, name)
+	ret := m.ctrl.Call(m, "ReorderSections", userID, wishlistID, sectionIDs)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ReorderSections indicates an expected call of ReorderSections.
+func (mr *MockRepositoryMockRecorder) ReorderSections(userID, wishlistID, sectionIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReorderSections", reflect.TypeOf((*MockRepository)(nil).ReorderSections), userID, wishlistID, sectionIDs)
+}
+
+// Reserve mocks base method.
+func (m *MockRepository) Reserve(token string, itemID uuid.UUID, in wishlists.ReserveInput) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Reserve", token, itemID, in)
 	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Reserve indicates an expected call of Reserve.
-func (mr *MockRepositoryMockRecorder) Reserve(token, itemID, name any) *gomock.Call {
+func (mr *MockRepositoryMockRecorder) Reserve(token, itemID, in any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reserve", reflect.TypeOf((*MockRepository)(nil).Reserve), token, itemID, name)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reserve", reflect.TypeOf((*MockRepository)(nil).Reserve), token, itemID, in)
+}
+
+// SetImage mocks base method.
+func (m *MockRepository) SetImage(userID uuid.UUID, t wishlists.ImageTarget, ref wishlists.ImageRef) (*string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetImage", userID, t, ref)
+	ret0, _ := ret[0].(*string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetImage indicates an expected call of SetImage.
+func (mr *MockRepositoryMockRecorder) SetImage(userID, t, ref any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetImage", reflect.TypeOf((*MockRepository)(nil).SetImage), userID, t, ref)
 }
 
 // Update mocks base method.
@@ -244,4 +412,18 @@ func (m *MockRepository) UpdateItem(userID, wishlistID, itemID uuid.UUID, in wis
 func (mr *MockRepositoryMockRecorder) UpdateItem(userID, wishlistID, itemID, in any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateItem", reflect.TypeOf((*MockRepository)(nil).UpdateItem), userID, wishlistID, itemID, in)
+}
+
+// UpdateSection mocks base method.
+func (m *MockRepository) UpdateSection(userID, wishlistID, sectionID uuid.UUID, in wishlists.SectionInput) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateSection", userID, wishlistID, sectionID, in)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateSection indicates an expected call of UpdateSection.
+func (mr *MockRepositoryMockRecorder) UpdateSection(userID, wishlistID, sectionID, in any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateSection", reflect.TypeOf((*MockRepository)(nil).UpdateSection), userID, wishlistID, sectionID, in)
 }
