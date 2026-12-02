@@ -31,7 +31,6 @@ import { apiErrorMessage } from '@core/i18n/error-message';
 import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { centsToUnit, formatPercent, localeForLang, unitToCents } from '@shared/money/money';
-import { MoneyPipe } from '@shared/money/money.pipe';
 import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
@@ -56,7 +55,7 @@ import { adjustmentCents, itemSubtotal, shippingCents } from '@shared/purchases/
     FormsModule,
     RouterLink,
     TranslatePipe,
-    MoneyPipe, FxMoneyComponent,
+    FxMoneyComponent,
     ButtonModule,
     DatePicker,
     InputNumber,
