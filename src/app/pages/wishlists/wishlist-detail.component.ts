@@ -1,8 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ConfirmationService, MenuItem, MessageService } from 'primeng/api';
-import { Menu } from 'primeng/menu';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Observable } from 'rxjs';
@@ -38,7 +37,6 @@ import { WishlistSectionDialogComponent } from './wishlist-section-dialog.compon
     TranslatePipe,
     ButtonModule,
     InputText,
-    Menu,
     WishlistFormDialogComponent,
     WishlistImageComponent,
     WishlistItemCardComponent,
@@ -71,8 +69,6 @@ export class WishlistDetailComponent implements OnInit {
   protected readonly editedItem = signal<WishlistsOwnerItem | null>(null);
   protected readonly editedSection = signal<WishlistsSection | null>(null);
   protected readonly newItemSection = signal<string | null>(null);
-  protected readonly itemMenuModel = signal<MenuItem[]>([]);
-  private readonly itemMenu = viewChild<Menu>('itemMenu');
   /** Bumped after image changes so owner images are re-fetched. */
   private readonly imageVersion = signal(0);
 
@@ -188,22 +184,8 @@ export class WishlistDetailComponent implements OnInit {
     this.editItem(item);
   }
 
-  /** Opens the "⋯" menu of an item (move, edit, bought, delete). */
-  protected openItemMenu(event: Event, group: WishlistsOwnerItem[], index: number): void {
-    const it = group[index];
-    const t = (k: string) => this.translate.instant(k);
-    const items: MenuItem[] = [
-      { label: t('wishlists.items.moveUp'), icon: 'pi pi-arrow-up', disabled: index === 0, command: () => this.moveItem(group, index, -1) },
-      { label: t('wishlists.items.moveDown'), icon: 'pi pi-arrow-down', disabled: index === group.length - 1, command: () => this.moveItem(group, index, 1) },
-    ];
-    if (it.purchaseId) {
-      items.push({ label: t('wishlists.purchase.view'), icon: 'pi pi-shopping-bag', command: () => void this.router.navigate(['/app/purchases', it.purchaseId]) });
-    } else if (!it.purchasedAt) {
-      items.push({ label: t('wishlists.purchase.action'), icon: 'pi pi-shopping-bag', command: () => this.markBought(it) });
-    }
-    items.push({ separator: true }, { label: t('common.remove'), icon: 'pi pi-trash', styleClass: 'text-red-500', command: () => this.removeItem(it) });
-    this.itemMenuModel.set(items);
-    this.itemMenu()?.toggle(event);
+  protected openPurchase(item: WishlistsOwnerItem): void {
+    void this.router.navigate(['/app/purchases', item.purchaseId]);
   }
 
   protected removeItem(item: WishlistsOwnerItem): void {

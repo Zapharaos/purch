@@ -46,6 +46,10 @@ export class WishlistItemDialogComponent {
   /** Section preselected when adding from a section. */
   readonly defaultSectionId = input<string | null>(null);
   readonly saved = output<WishlistsDetail>();
+  /** Footer actions of an existing item, handled by the page. */
+  readonly remove = output<WishlistsOwnerItem>();
+  readonly bought = output<WishlistsOwnerItem>();
+  readonly viewPurchase = output<WishlistsOwnerItem>();
 
   protected readonly currencies = [...BASE_CURRENCIES];
   protected readonly priorities = [2, 1, 0].map((value) => ({ value, key: `wishlists.priority.${value}` }));
