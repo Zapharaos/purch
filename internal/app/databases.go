@@ -10,12 +10,13 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/documents"
-	"github.com/Zapharaos/purch-backend/internal/household"
-	"github.com/Zapharaos/purch-backend/internal/payments"
 	"github.com/Zapharaos/purch-backend/internal/fx"
+	"github.com/Zapharaos/purch-backend/internal/household"
 	"github.com/Zapharaos/purch-backend/internal/notebooks"
 	"github.com/Zapharaos/purch-backend/internal/notifications"
+	"github.com/Zapharaos/purch-backend/internal/payments"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
+	"github.com/Zapharaos/purch-backend/internal/wishlists"
 	"github.com/Zapharaos/purch-backend/migrations"
 	"github.com/Zapharaos/purch-backend/migrations/seeds"
 	"github.com/google/uuid"
@@ -106,6 +107,9 @@ func initPostgresRepositories() {
 
 	// Notebooks (per-project mini ledgers of purchases)
 	notebooks.ReplaceGlobals(notebooks.NewPostgresRepository(db))
+
+	// Wishlists (private or shared by link, with gift reservations)
+	wishlists.ReplaceGlobals(wishlists.NewPostgresRepository(db))
 	// Payment details (banks/cards, instalments, reimbursements owed by people)
 	payments.ReplaceGlobals(payments.NewPostgresRepository(db))
 }
