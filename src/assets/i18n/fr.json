@@ -822,7 +822,8 @@
       "deleted": "Remboursement supprimé.",
       "deleteConfirm": "Supprimer ce remboursement ?",
       "deleteConfirmHeader": "Supprimer le remboursement",
-      "wholeOrder": "Toute la commande"
+      "wholeOrder": "Toute la commande",
+      "item": "Article"
     },
     "resales": {
       "title": "Reventes",

@@ -822,7 +822,8 @@
       "deleted": "Refund deleted.",
       "deleteConfirm": "Delete this refund?",
       "deleteConfirmHeader": "Delete refund",
-      "wholeOrder": "Whole order"
+      "wholeOrder": "Whole order",
+      "item": "Item"
     },
     "resales": {
       "title": "Resales",
