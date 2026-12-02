@@ -331,10 +331,17 @@ export class PurchaseDetailComponent implements OnInit {
   protected readonly baseEditing = signal(false);
   protected baseAmount: number | null = null;
 
-  /** Date of the rate behind the estimate: the purchase date, capped at today. */
-  protected fxRateDate(p: PurchasesPurchaseWithRelations): string | undefined {
-    const today = toCalendarDate(new Date());
-    return p.purchasedAt && today && p.purchasedAt > today ? today : p.purchasedAt;
+  /**
+   * Converts an amount of this purchase into the base currency at the purchase's
+   * own rate (fx_rate: the market rate, or the rate implied by a manual base price).
+   * Null when there is nothing to convert (same currency, FX off, no rate).
+   */
+  protected fxBase(cents: number | null | undefined): number | null {
+    const p = this.purchase();
+    if (cents == null || !p?.fxRate || !p.baseCurrency || p.baseCurrency === p.currency) {
+      return null;
+    }
+    return Math.round(cents * p.fxRate);
   }
 
   protected editBasePrice(): void {
