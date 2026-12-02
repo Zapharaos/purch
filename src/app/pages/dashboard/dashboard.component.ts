@@ -186,12 +186,6 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  protected openPurchase(p: PurchasesPurchaseWithRelations): void {
-    if (p.id) {
-      void this.router.navigate(['/app/purchases', p.id]);
-    }
-  }
-
   protected openNotification(n: NotificationsNotification, link: unknown[] | null): void {
     if (n.id && !n.readAt) {
       this.notificationsApi.markNotificationRead(n.id).subscribe({ next: () => this.badge.refresh(), error: () => undefined });
