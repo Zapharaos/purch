@@ -225,7 +225,7 @@
             <td>
               <div class="flex items-center gap-2 font-medium min-w-0">
                 <app-purchase-logo size="sm" [brandId]="p.brandId" [platformId]="p.platformId" [label]="p.label" />
-                <span class="truncate">{{ p.label || '—' }}</span>
+                <a [routerLink]="['/app/purchases', p.id]" class="truncate text-inherit no-underline hover:underline" (click)="$event.stopPropagation()">{{ p.label || '—' }}</a>
               </div>
               @if (p.notebooks?.length) {
                 <div class="flex flex-wrap gap-1 mt-1">
@@ -253,8 +253,8 @@
     </div>
   }
 
-  @if (!loading() && total() > pageSize) {
-    <p-paginator [rows]="pageSize" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
+  @if (!loading() && total() > pageSizeOptions[0]) {
+    <p-paginator [rows]="pageSize()" [rowsPerPageOptions]="pageSizeOptions" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
   }
   <app-purchase-import-dialog [(visible)]="showImport" (imported)="applyFilters()" />
 </div>

@@ -37,6 +37,17 @@ import { downloadResponse } from '@shared/utils/download';
 import { toCalendarDate, today } from '@shared/utils/calendar-date';
 
 const PAGE_SIZE = 20;
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+const PAGE_SIZE_KEY = 'purch.purchases.pageSize';
+
+function readPageSize(): number {
+  try {
+    const v = Number(localStorage.getItem(PAGE_SIZE_KEY));
+    return PAGE_SIZE_OPTIONS.includes(v) ? v : PAGE_SIZE;
+  } catch {
+    return PAGE_SIZE;
+  }
+}
 
 import { PurchaseImportDialogComponent } from './purchase-import-dialog.component';
 
@@ -81,7 +92,8 @@ export class PurchasesListComponent implements OnInit {
   protected readonly notebookStore = inject(NotebookStore);
   protected readonly notebookDefaultColor = NOTEBOOK_DEFAULT_COLOR;
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  protected readonly pageSize = signal(readPageSize());
   protected readonly purchases = signal<PurchasesPurchaseWithRelations[]>([]);
   protected readonly stats = signal<PurchasesStats | null>(null);
   protected readonly total = signal(0);
@@ -194,7 +206,17 @@ export class PurchasesListComponent implements OnInit {
   }
 
   protected onPage(e: PaginatorState): void {
-    this.offset.set(e.first ?? 0);
+    if (e.rows && e.rows !== this.pageSize()) {
+      this.pageSize.set(e.rows);
+      try {
+        localStorage.setItem(PAGE_SIZE_KEY, String(e.rows));
+      } catch {
+        /* storage unavailable */
+      }
+      this.offset.set(0);
+    } else {
+      this.offset.set(e.first ?? 0);
+    }
     this.load();
   }
 
@@ -277,7 +299,7 @@ export class PurchasesListComponent implements OnInit {
       returnDeadlineFrom: this.returnOpen ? toCalendarDate(today()) : undefined,
       sortBy,
       sortDir,
-      limit: paginated ? this.pageSize : undefined,
+      limit: paginated ? this.pageSize() : undefined,
       offset: paginated ? this.offset() : undefined,
     };
   }
