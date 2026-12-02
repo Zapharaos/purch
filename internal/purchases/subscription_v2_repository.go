@@ -340,6 +340,10 @@ func (r *PostgresRepository) changeVersion(userID, subID uuid.UUID, in Subscript
 	today := Today()
 	lastGen := ls.LastGen
 	if in.Apply {
+		var splits PaymentSplits
+		if err := tx.QueryRow(`SELECT payment_splits FROM `+subscriptionTable+` WHERE id=$1`, subID).Scan(&splits); err != nil {
+			return SubscriptionVersion{}, err
+		}
 		gens, err := loadGeneratedPurchases(tx, subID)
 		if err != nil {
 			return SubscriptionVersion{}, err
@@ -384,6 +388,11 @@ func (r *PostgresRepository) changeVersion(userID, subID uuid.UUID, in Subscript
 			if err := recomputeCachedTotals(tx, a.PurchaseID); err != nil {
 				return SubscriptionVersion{}, err
 			}
+			if a.OldAmountCents != a.NewAmountCents || !sameDay(a.OldDate, a.NewDate) {
+				if err := applySubscriptionPayments(tx, userID, a.PurchaseID, splits, a.NewAmountCents, a.NewDate, true); err != nil {
+					return SubscriptionVersion{}, err
+				}
+			}
 			touched = append(touched, a.PurchaseID)
 		}
 		for _, o := range toCreate {
@@ -419,7 +428,9 @@ func (r *PostgresRepository) changeVersion(userID, subID uuid.UUID, in Subscript
 				if err != nil {
 					return result, err
 				}
-				_ = id
+				if err := applySubscriptionPayments(r.conn, userID, id, sub.PaymentSplits, o.AmountCents, o.Date, false); err != nil {
+					return result, err
+				}
 			}
 		}
 	}

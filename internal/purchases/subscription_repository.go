@@ -29,7 +29,7 @@ var subscriptionFields = []string{
 	"amount_cents", "retail_price_cents", "cashback_cents", "interval_unit", "interval_count",
 	"next_occurrence_at", "end_at", "active", "link", "note",
 	"last_generated_at", "start_at", "status", "paused_at", "cancelled_at", "cancel_reason",
-	"trial_end_at", "remind_days_before", "share_percent", "updated_at", "created_at",
+	"trial_end_at", "remind_days_before", "share_percent", "payment_splits", "updated_at", "created_at",
 }
 
 // activeOrDefault resolves the optional Active flag (defaults to true).
@@ -57,6 +57,9 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 	if err := assertUserRefExists(tx, userID, in.CategoryID, KindCategory); err != nil {
 		return uuid.Nil, err
 	}
+	if err := assertSplitAccounts(tx, userID, in.PaymentSplits); err != nil {
+		return uuid.Nil, err
+	}
 	next := in.NextOccurrenceAt
 	if in.GeneratePast {
 		next = in.StartAt
@@ -74,7 +77,7 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 			in.AmountCents, in.RetailPriceCents, in.CashbackCents, in.IntervalUnit, in.IntervalCount,
 			next, in.EndAt, status == SubStatusActive, in.Link, in.Note,
 			utils.Date{}, in.StartAt, status, pausedAt, utils.Date{}, "",
-			in.TrialEndAt, remindOrDefault(in.RemindDaysBefore), in.SharePercent, now, now).
+			in.TrialEndAt, remindOrDefault(in.RemindDaysBefore), in.SharePercent, in.PaymentSplits, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
 	}
@@ -296,6 +299,9 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 	if !found {
 		return ErrSubscriptionNotFound
 	}
+	if in.PaymentSplits == nil { // omitted: keep the current breakdown
+		in.PaymentSplits = current.PaymentSplits
+	}
 	// The legacy active flag maps onto pause/resume.
 	if in.Active != nil && *in.Active != current.Active {
 		if *in.Active {
@@ -319,6 +325,9 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 	if err := assertUserRefExists(tx, userID, in.CategoryID, KindCategory); err != nil {
 		return err
 	}
+	if err := assertSplitAccounts(tx, userID, in.PaymentSplits); err != nil {
+		return err
+	}
 	result, err := dbutils.NewTransactionStatement(tx).
 		Update(subscriptionTable).
 		Set("label", in.Label).
@@ -338,6 +347,7 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 		Set("status", current.Status).
 		Set("paused_at", current.PausedAt).
 		Set("start_at", in.StartAt).
+		Set("payment_splits", in.PaymentSplits).
 		Set("trial_end_at", in.TrialEndAt).
 		Set("remind_days_before", remindOrDefault(in.RemindDaysBefore)).
 		Set("share_percent", in.SharePercent).
@@ -529,8 +539,12 @@ func (r *PostgresRepository) generateOne(sub *Subscription) (uuid.UUID, error) {
 	id := uuid.Nil
 	if !exists {
 		var err error
-		id, err = r.Create(sub.UserID, sub.toPurchaseInput(occurrenceAt(sub.Versions, sub.TrialEndAt, occ)))
+		o := occurrenceAt(sub.Versions, sub.TrialEndAt, occ)
+		id, err = r.Create(sub.UserID, sub.toPurchaseInput(o))
 		if err != nil {
+			return uuid.Nil, err
+		}
+		if err := applySubscriptionPayments(r.conn, sub.UserID, id, sub.PaymentSplits, o.AmountCents, o.Date, false); err != nil {
 			return uuid.Nil, err
 		}
 	}
