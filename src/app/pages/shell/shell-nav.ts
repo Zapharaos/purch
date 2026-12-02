@@ -30,6 +30,7 @@ export const MAIN_GROUPS: readonly NavGroup[] = [
     items: [
       { path: '/app/purchases', icon: 'pi pi-shopping-bag', labelKey: 'nav.purchases' },
       { path: '/app/notebooks', icon: 'pi pi-book', labelKey: 'nav.notebooks' },
+      { path: '/app/wishlists', icon: 'pi pi-gift', labelKey: 'nav.wishlists' },
       {
         path: '/app/subscriptions',
         icon: 'pi pi-sync',

@@ -1,0 +1,55 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [modal]="true"
+  [style]="{ width: '32rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+  [header]="(editItem() ? 'wishlists.items.editTitle' : 'wishlists.items.addTitle') | translate">
+  <form (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+    <div class="flex flex-col gap-1.5">
+      <label for="wiLabel" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishlists.items.label' | translate }}</label>
+      <input pInputText pSize="small" id="wiLabel" name="label" [(ngModel)]="label" class="w-full" maxlength="200" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label for="wiLink" class="text-xs font-medium uppercase tracking-wide text-surface-500">
+        {{ 'wishlists.items.link' | translate }} <span class="normal-case tracking-normal text-surface-400">({{ 'common.optional' | translate }})</span>
+      </label>
+      <input pInputText pSize="small" id="wiLink" name="link" type="url" [(ngModel)]="link" placeholder="https://" class="w-full" />
+    </div>
+    <div class="grid grid-cols-[1fr_8rem] gap-3">
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">
+          {{ 'wishlists.items.price' | translate }} <span class="normal-case tracking-normal text-surface-400">({{ 'common.optional' | translate }})</span>
+        </label>
+        <p-inputnumber name="price" [(ngModel)]="price" [min]="0" [minFractionDigits]="0" [maxFractionDigits]="2" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'common.currency' | translate }}</label>
+        <p-select size="small" name="currency" appendTo="body" [options]="currencies" [(ngModel)]="currency" [filter]="true" styleClass="w-full" />
+      </div>
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishlists.items.priority' | translate }}</label>
+      <p-select size="small" name="priority" appendTo="body" [options]="priorities" optionValue="value" [(ngModel)]="priority" styleClass="w-full">
+        <ng-template #selectedItem let-p>{{ p.key | translate }}</ng-template>
+        <ng-template #item let-p>{{ p.key | translate }}</ng-template>
+      </p-select>
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label for="wiNote" class="text-xs font-medium uppercase tracking-wide text-surface-500">
+        {{ 'wishlists.items.note' | translate }} <span class="normal-case tracking-normal text-surface-400">({{ 'common.optional' | translate }})</span>
+      </label>
+      <textarea pTextarea pSize="small" id="wiNote" name="note" [(ngModel)]="note" rows="2" class="w-full" maxlength="500"></textarea>
+    </div>
+    @if (editItem()) {
+      <label class="flex items-center gap-2 text-sm">
+        <p-checkbox name="purchased" [(ngModel)]="purchased" [binary]="true" />
+        {{ 'wishlists.items.purchased' | translate }}
+      </label>
+    }
+    <div class="flex justify-end gap-2 pt-2">
+      <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="visible.set(false)" />
+      <p-button size="small" type="submit" [label]="'common.save' | translate" [loading]="saving()" [disabled]="!label.trim()" />
+    </div>
+  </form>
+</p-dialog>

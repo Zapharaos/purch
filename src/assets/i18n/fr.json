@@ -187,7 +187,8 @@
     "documents": "Documents",
     "capture": "Capture",
     "household": "Foyer",
-    "notebooks": "Carnets"
+    "notebooks": "Carnets",
+    "wishlists": "Wishlists"
   },
   "toast": {
     "success": "Succès",
@@ -285,7 +286,25 @@
     "reimbursement-debtor-required": "Indiquez qui vous doit cet argent",
     "reimbursement-not-found": "Introuvable",
     "notebook-subscription-not-found": "Abonnement introuvable.",
-    "notebook-entry-target-invalid": "Choisissez un achat ou un abonnement, pas les deux."
+    "notebook-entry-target-invalid": "Choisissez un achat ou un abonnement, pas les deux.",
+    "wishlist-not-found": "Wishlist introuvable.",
+    "wishlist-item-not-found": "Article introuvable.",
+    "wishlist-name-required": "Le nom est obligatoire.",
+    "wishlist-name-too-long": "Le nom est trop long (80 caractères max).",
+    "wishlist-description-too-long": "La description est trop longue.",
+    "wishlist-visibility-invalid": "Visibilité invalide.",
+    "wishlist-item-label-required": "Le nom de l'article est obligatoire.",
+    "wishlist-item-label-too-long": "Le nom de l'article est trop long.",
+    "wishlist-item-note-too-long": "La note est trop longue (500 caractères max).",
+    "wishlist-item-link-invalid": "Le lien doit être une adresse http(s) valide.",
+    "wishlist-item-price-negative": "Le prix ne peut pas être négatif.",
+    "wishlist-item-currency-invalid": "Devise invalide.",
+    "wishlist-item-priority-invalid": "Priorité invalide.",
+    "wishlist-item-order-invalid": "L'ordre des articles est invalide, recharge la page.",
+    "wishlist-item-already-reserved": "Quelqu'un a déjà réservé cet article.",
+    "wishlist-item-not-reserved": "Cette réservation n'existe plus.",
+    "wishlist-reserver-name-too-long": "Le nom est trop long (80 caractères max).",
+    "wishlist-item-not-reservable": "Cet article ne peut plus être réservé."
   },
   "auth": {
     "login": {
@@ -1689,5 +1708,76 @@
     "replaceLogo": "Remplacer le logo",
     "removeLogo": "Retirer le logo",
     "logoUploaded": "Logo enregistré"
+  },
+  "wishlists": {
+    "title": "Wishlists",
+    "subtitle": "Tes envies, à garder pour toi ou à partager par lien.",
+    "create": "Nouvelle wishlist",
+    "empty": "Aucune wishlist pour l'instant. Crée-en une pour noter ce qui te fait envie.",
+    "itemCount": "{{count}} article(s)",
+    "back": "Wishlists",
+    "created": "Wishlist créée.",
+    "updated": "Wishlist mise à jour.",
+    "deleted": "Wishlist supprimée.",
+    "deleteConfirm": "Supprimer cette wishlist et tous ses articles ? Le lien de partage cessera de fonctionner.",
+    "deleteConfirmHeader": "Supprimer la wishlist",
+    "form": {
+      "createTitle": "Nouvelle wishlist",
+      "editTitle": "Modifier la wishlist",
+      "namePlaceholder": "Anniversaire, Noël…",
+      "description": "Description"
+    },
+    "visibility": {
+      "public": "Publique",
+      "private": "Privée",
+      "publicHint": "Toute personne ayant le lien peut la voir et réserver un article, sans compte.",
+      "privateHint": "Visible par toi seul."
+    },
+    "share": {
+      "title": "Lien de partage",
+      "hint": "Envoie ce lien à tes proches. Tu ne verras pas ce qu'ils réservent.",
+      "copy": "Copier",
+      "copied": "Lien copié.",
+      "regenerate": "Régénérer",
+      "regenerated": "Nouveau lien généré.",
+      "regenerateConfirm": "L'ancien lien cessera de fonctionner. Continuer ?",
+      "regenerateConfirmHeader": "Régénérer le lien"
+    },
+    "items": {
+      "add": "Ajouter un article",
+      "addTitle": "Nouvel article",
+      "editTitle": "Modifier l'article",
+      "empty": "Aucun article dans cette wishlist.",
+      "label": "Article",
+      "link": "Lien",
+      "price": "Prix",
+      "note": "Note",
+      "priority": "Priorité",
+      "purchased": "Déjà acheté",
+      "openLink": "Voir",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "removeConfirm": "Retirer cet article de la wishlist ?",
+      "removeConfirmHeader": "Retirer l'article"
+    },
+    "priority": {
+      "0": "Basse",
+      "1": "Normale",
+      "2": "Haute"
+    }
+  },
+  "publicWishlist": {
+    "by": "Wishlist de {{name}}",
+    "notFound": "Cette wishlist n'existe pas ou n'est plus partagée.",
+    "empty": "Cette wishlist est vide pour le moment.",
+    "reserve": "Je réserve",
+    "reserveTitle": "Réserver cet article",
+    "yourName": "Ton nom",
+    "reserved": "Article réservé. Tu pourras annuler depuis ce navigateur.",
+    "release": "Annuler",
+    "released": "Réservation annulée.",
+    "taken": "Déjà réservé",
+    "alreadyOwned": "Déjà acheté",
+    "surpriseHint": "Les réservations restent invisibles pour la personne qui a créé la liste."
   }
 }

@@ -187,7 +187,8 @@
     "documents": "Documents",
     "capture": "Capture",
     "household": "Household",
-    "notebooks": "Notebooks"
+    "notebooks": "Notebooks",
+    "wishlists": "Wishlists"
   },
   "toast": {
     "success": "Success",
@@ -285,7 +286,25 @@
     "reimbursement-debtor-required": "Say who owes you this money",
     "reimbursement-not-found": "Not found",
     "notebook-subscription-not-found": "Subscription not found.",
-    "notebook-entry-target-invalid": "Choose a purchase or a subscription, not both."
+    "notebook-entry-target-invalid": "Choose a purchase or a subscription, not both.",
+    "wishlist-not-found": "Wishlist not found.",
+    "wishlist-item-not-found": "Item not found.",
+    "wishlist-name-required": "Name is required.",
+    "wishlist-name-too-long": "Name is too long (80 characters max).",
+    "wishlist-description-too-long": "Description is too long.",
+    "wishlist-visibility-invalid": "Invalid visibility.",
+    "wishlist-item-label-required": "Item name is required.",
+    "wishlist-item-label-too-long": "Item name is too long.",
+    "wishlist-item-note-too-long": "Note is too long (500 characters max).",
+    "wishlist-item-link-invalid": "The link must be a valid http(s) address.",
+    "wishlist-item-price-negative": "Price cannot be negative.",
+    "wishlist-item-currency-invalid": "Invalid currency.",
+    "wishlist-item-priority-invalid": "Invalid priority.",
+    "wishlist-item-order-invalid": "Invalid item order, please reload the page.",
+    "wishlist-item-already-reserved": "Someone already reserved this item.",
+    "wishlist-item-not-reserved": "This reservation no longer exists.",
+    "wishlist-reserver-name-too-long": "Name is too long (80 characters max).",
+    "wishlist-item-not-reservable": "This item can no longer be reserved."
   },
   "auth": {
     "login": {
@@ -1689,5 +1708,76 @@
     "replaceLogo": "Replace logo",
     "removeLogo": "Remove logo",
     "logoUploaded": "Logo saved"
+  },
+  "wishlists": {
+    "title": "Wishlists",
+    "subtitle": "Things you want, kept to yourself or shared by link.",
+    "create": "New wishlist",
+    "empty": "No wishlist yet. Create one to keep track of what you want.",
+    "itemCount": "{{count}} item(s)",
+    "back": "Wishlists",
+    "created": "Wishlist created.",
+    "updated": "Wishlist updated.",
+    "deleted": "Wishlist deleted.",
+    "deleteConfirm": "Delete this wishlist and all its items? The share link will stop working.",
+    "deleteConfirmHeader": "Delete wishlist",
+    "form": {
+      "createTitle": "New wishlist",
+      "editTitle": "Edit wishlist",
+      "namePlaceholder": "Birthday, Christmas…",
+      "description": "Description"
+    },
+    "visibility": {
+      "public": "Public",
+      "private": "Private",
+      "publicHint": "Anyone with the link can view it and reserve an item, no account needed.",
+      "privateHint": "Only visible to you."
+    },
+    "share": {
+      "title": "Share link",
+      "hint": "Send this link to your friends and family. You won't see what they reserve.",
+      "copy": "Copy",
+      "copied": "Link copied.",
+      "regenerate": "Regenerate",
+      "regenerated": "New link generated.",
+      "regenerateConfirm": "The old link will stop working. Continue?",
+      "regenerateConfirmHeader": "Regenerate link"
+    },
+    "items": {
+      "add": "Add item",
+      "addTitle": "New item",
+      "editTitle": "Edit item",
+      "empty": "No items in this wishlist.",
+      "label": "Item",
+      "link": "Link",
+      "price": "Price",
+      "note": "Note",
+      "priority": "Priority",
+      "purchased": "Already bought",
+      "openLink": "View",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "removeConfirm": "Remove this item from the wishlist?",
+      "removeConfirmHeader": "Remove item"
+    },
+    "priority": {
+      "0": "Low",
+      "1": "Normal",
+      "2": "High"
+    }
+  },
+  "publicWishlist": {
+    "by": "{{name}}'s wishlist",
+    "notFound": "This wishlist does not exist or is no longer shared.",
+    "empty": "This wishlist is empty for now.",
+    "reserve": "I'll get it",
+    "reserveTitle": "Reserve this item",
+    "yourName": "Your name",
+    "reserved": "Item reserved. You can cancel from this browser.",
+    "release": "Cancel",
+    "released": "Reservation cancelled.",
+    "taken": "Already reserved",
+    "alreadyOwned": "Already bought",
+    "surpriseHint": "Reservations stay hidden from the person who made the list."
   }
 }
