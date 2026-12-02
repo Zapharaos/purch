@@ -1,8 +1,8 @@
 package purchases
 
 import (
-	"math"
 	"errors"
+	"math"
 
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/internal/utils/dbutils"
@@ -82,6 +82,9 @@ type Subscription struct {
 	TrialEndAt       utils.Date `json:"trialEndAt" db:"trial_end_at" swaggertype:"string" format:"date"`
 	RemindDaysBefore int        `json:"remindDaysBefore" db:"remind_days_before"`
 	SharePercent     int        `json:"sharePercent" db:"share_percent"`
+	// PaymentSplits is the default payment breakdown applied to each generated
+	// occurrence (amounts in the subscription currency, 0 = remaining amount).
+	PaymentSplits PaymentSplits `json:"paymentSplits" db:"payment_splits"`
 	dbutils.ModelTimes
 	Tags           []Reference       `json:"tags" db:"-"`
 	PaymentMethods []SharedReference `json:"paymentMethods" db:"-"`
@@ -89,6 +92,13 @@ type Subscription struct {
 	Versions           []SubscriptionVersion `json:"versions" db:"-"`
 	CurrentPlanLabel   string                `json:"currentPlanLabel" db:"-"`
 	PriceChangePercent float64               `json:"priceChangePercent" db:"-"`
+	// Base-currency estimate for a foreign-currency subscription: AmountCents
+	// converted at today's FX rate (FxRateDate). Unset when the subscription is
+	// already in the user's base currency, FX is off, or no rate is available.
+	BaseCurrency            string     `json:"baseCurrency,omitempty" db:"-"`
+	AmountBaseEstimateCents *int64     `json:"amountBaseEstimateCents,omitempty" db:"-"`
+	FxRateDate              utils.Date `json:"fxRateDate" db:"-" swaggertype:"string" format:"date"`
+	fxRate                  float64    // today's currency->base rate (0 = no conversion)
 }
 
 // SubscriptionInput is the create/update payload.
@@ -118,6 +128,9 @@ type SubscriptionInput struct {
 	// SharePercent: the user's share of the cost, 1..100 (default 100).
 	SharePercent int    `json:"sharePercent"`
 	PlanLabel    string `json:"planLabel"`
+	// PaymentSplits: default payment breakdown of each generated occurrence
+	// (replaced on update; empty = none).
+	PaymentSplits PaymentSplits `json:"paymentSplits"`
 	// GeneratePast (create only): generate every occurrence from startAt to today.
 	GeneratePast bool `json:"generatePast"`
 }
@@ -185,6 +198,9 @@ func (in SubscriptionInput) IsValid() (bool, error) {
 	}
 	if in.AmountCents < 0 || in.RetailPriceCents < 0 || in.CashbackCents < 0 {
 		return false, ErrAmountNegative
+	}
+	if err := in.PaymentSplits.Validate(); err != nil {
+		return false, err
 	}
 	if in.SharePercent < 1 || in.SharePercent > 100 {
 		return false, ErrSharePercentInvalid
@@ -306,6 +322,11 @@ func (s Subscription) toPurchaseInput(o Occurrence) PurchaseInput {
 		SubscriptionID:   &subID,
 
 		SubscriptionOccurrence: occ,
+	}
+	// A subscription charge has no delivery workflow: once its date is reached it
+	// is simply paid; only charges generated ahead of time stay "ordered".
+	if dateNotAfter(occ, Today()) {
+		in.Status = StatusPaid
 	}
 	in.Normalize()
 	return in

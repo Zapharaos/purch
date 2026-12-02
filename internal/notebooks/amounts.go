@@ -10,11 +10,13 @@ import (
 )
 
 // Amounts is what an entry (or a group of entries) cost, in one currency.
+//   - Retail    = retail (list) price of what was bought
 //   - FinalCost = price − cashback − refunded (what was really paid)
 //   - NetCost   = FinalCost − resale proceeds (what the project still costs once
 //     parts were resold)
 type Amounts struct {
 	Currency            string `json:"currency"`
+	RetailCents         int64  `json:"retailCents"`
 	PriceCents          int64  `json:"priceCents"`
 	CashbackCents       int64  `json:"cashbackCents"`
 	RefundedCents       int64  `json:"refundedCents"`
@@ -29,6 +31,7 @@ func (a *Amounts) finalize() {
 }
 
 func (a *Amounts) add(b Amounts) {
+	a.RetailCents += b.RetailCents
 	a.PriceCents += b.PriceCents
 	a.CashbackCents += b.CashbackCents
 	a.RefundedCents += b.RefundedCents
@@ -122,6 +125,7 @@ func EntryAmounts(p purchases.PurchaseWithRelations, itemID *uuid.UUID) (Amounts
 	if itemID == nil {
 		a := Amounts{
 			Currency:            p.Currency,
+			RetailCents:         p.RetailPriceCents,
 			PriceCents:          p.PriceCents,
 			CashbackCents:       p.CashbackCents,
 			RefundedCents:       p.RefundedCents,
@@ -210,6 +214,7 @@ func itemBreakdown(p purchases.PurchaseWithRelations) []Amounts {
 	for i := range out {
 		out[i] = Amounts{
 			Currency:            p.Currency,
+			RetailCents:         int64(p.Items[i].Quantity) * p.Items[i].RetailUnitPriceCents,
 			PriceCents:          prices[i],
 			CashbackCents:       cashback[i],
 			RefundedCents:       refunds[i],
@@ -274,6 +279,11 @@ func BaseEntryAmounts(p purchases.PurchaseWithRelations, entry Amounts, base Bas
 	var ok bool
 	if out.PriceCents, ok = convert(entry.PriceCents, p.PriceCents, base.PriceBaseCents); !ok {
 		return nil
+	}
+	// Retail is informative: older purchases may lack its projection, then the
+	// price rate stands in.
+	if out.RetailCents, ok = convert(entry.RetailCents, p.RetailPriceCents, base.RetailBaseCents); !ok {
+		out.RetailCents, _ = convert(entry.RetailCents, p.PriceCents, base.PriceBaseCents)
 	}
 	if out.CashbackCents, ok = convert(entry.CashbackCents, p.CashbackCents, base.CashbackBaseCents); !ok {
 		return nil
@@ -356,9 +366,28 @@ type EntryDetail struct {
 	Amounts        Amounts       `json:"amounts"`
 	BaseAmounts    *Amounts      `json:"baseAmounts,omitempty"`
 	Resales        []EntryResale `json:"resales"`
+	// UnitPriceCents / RetailUnitPriceCents are set on an item entry.
+	UnitPriceCents       int64 `json:"unitPriceCents"`
+	RetailUnitPriceCents int64 `json:"retailUnitPriceCents"`
+	// Items lists the articles of a whole-purchase entry, with their share of
+	// its amounts (they add up to the entry's amounts).
+	Items []EntryItem `json:"items"`
 	// Subscription is set on a subscription entry: its amounts sum the purchases
 	// it generated (minus those filed directly in the notebook).
 	Subscription *EntrySubscription `json:"subscription,omitempty"`
+}
+
+// EntryItem is one article of a purchase filed whole in a notebook.
+type EntryItem struct {
+	ID                   uuid.UUID `json:"id"`
+	Label                string    `json:"label"`
+	Quantity             int       `json:"quantity"`
+	UnitPriceCents       int64     `json:"unitPriceCents"`
+	RetailUnitPriceCents int64     `json:"retailUnitPriceCents"`
+	Link                 string    `json:"link"`
+	Status               string    `json:"status"`
+	Amounts              Amounts   `json:"amounts"`
+	BaseAmounts          *Amounts  `json:"baseAmounts,omitempty"`
 }
 
 // EntrySubscription describes the subscription behind a subscription entry.
@@ -481,6 +510,10 @@ func BuildDetail(nb Notebook, sections []Section, entries []Entry,
 			continue
 		}
 
+		if excludedFromTotals(e, ed) {
+			// Refunded / returned / cancelled: listed, but costs nothing any more.
+			continue
+		}
 		total.add(ed.Amounts, ed.BaseAmounts)
 		if inUse(e) {
 			current.add(ed.Amounts, ed.BaseAmounts)
@@ -515,6 +548,20 @@ func BuildDetail(nb Notebook, sections []Section, entries []Entry,
 	return d
 }
 
+// excludedFromTotals reports whether an entry is left out of every total: the
+// entry was returned or refunded, or its purchase was refunded or cancelled.
+func excludedFromTotals(e Entry, ed EntryDetail) bool {
+	switch e.Status {
+	case StatusRefunded, StatusReturned:
+		return true
+	}
+	switch ed.PurchaseStatus {
+	case purchases.StatusRefunded, purchases.StatusCancelled:
+		return true
+	}
+	return false
+}
+
 // inUse reports whether an entry belongs to the current build.
 func inUse(e Entry) bool { return e.Status == "" || e.Status == StatusInUse }
 
@@ -546,6 +593,7 @@ func purchaseEntry(e Entry, byPurchase map[uuid.UUID]purchases.PurchaseWithRelat
 		Amounts:        amounts,
 		BaseAmounts:    BaseEntryAmounts(p, amounts, base[p.ID]),
 		Resales:        entryResales(p, e.ItemID),
+		Items:          []EntryItem{},
 	}
 	if e.ItemID != nil {
 		for _, it := range p.Items {
@@ -553,11 +601,33 @@ func purchaseEntry(e Entry, byPurchase map[uuid.UUID]purchases.PurchaseWithRelat
 				if it.Label != "" {
 					ed.Label = it.Label
 				}
+				if it.Link != "" {
+					ed.Link = it.Link
+				}
 				ed.Quantity = it.Quantity
+				ed.UnitPriceCents = it.UnitPriceCents
+				ed.RetailUnitPriceCents = it.RetailUnitPriceCents
 			}
 		}
+	} else {
+		ed.Items = entryItems(p, base[p.ID])
 	}
 	return ed, true
+}
+
+// entryItems lists a purchase's articles with their share of its amounts.
+func entryItems(p purchases.PurchaseWithRelations, base BaseAmounts) []EntryItem {
+	out := make([]EntryItem, 0, len(p.Items))
+	for i, a := range itemBreakdown(p) {
+		it := p.Items[i]
+		out = append(out, EntryItem{
+			ID: it.ID, Label: it.Label, Quantity: it.Quantity,
+			UnitPriceCents: it.UnitPriceCents, RetailUnitPriceCents: it.RetailUnitPriceCents,
+			Link: it.Link, Status: it.Status,
+			Amounts: a, BaseAmounts: BaseEntryAmounts(p, a, base),
+		})
+	}
+	return out
 }
 
 // subscriptionEntry details a subscription entry: its amounts sum the purchases
@@ -574,6 +644,7 @@ func subscriptionEntry(e Entry, sub purchases.Subscription, byPurchase map[uuid.
 		PlatformID:  sub.PlatformID,
 		Link:        sub.Link,
 		Resales:     []EntryResale{},
+		Items:       []EntryItem{},
 		Subscription: &EntrySubscription{
 			Status:           sub.Status,
 			Currency:         sub.Currency,
@@ -599,6 +670,9 @@ func subscriptionEntry(e Entry, sub purchases.Subscription, byPurchase map[uuid.
 
 	b := newTotalsBuilder()
 	for _, p := range occ {
+		if p.Status == purchases.StatusRefunded || p.Status == purchases.StatusCancelled {
+			continue
+		}
 		a, _ := EntryAmounts(p, nil)
 		b.add(a, BaseEntryAmounts(p, a, base[p.ID]))
 		ed.PurchasedAt = p.PurchasedAt

@@ -20,7 +20,7 @@ const (
 	itemTable     = "purchase_items"
 	subTable      = "purchase_subscriptions"
 
-	notebookColumns = `id, user_id, name, description, color, icon, budget_cents, currency, archived_at, updated_at, created_at`
+	notebookColumns = `id, user_id, name, description, color, icon, budget_cents, currency, archived_at, image_storage_key, image_mime_type, (image_storage_key <> '') AS has_image, updated_at, created_at`
 	sectionColumns  = `id, notebook_id, name, color, position, created_at`
 	entryColumns    = `e.id, e.notebook_id, e.purchase_id, e.subscription_id, e.item_id, e.section_id, e.note, e.status, e.position, e.created_at`
 
@@ -144,6 +144,16 @@ func (r *PostgresRepository) Update(userID, id uuid.UUID, in Input) error {
 		WHERE id = $1 AND user_id = $2`,
 		id, userID, in.Name, in.Description, in.Color, in.Icon, in.BudgetCents, in.Currency, in.Archived, utils.GetNowTZ())
 	return affected(res, err, ErrNotFound)
+}
+
+func (r *PostgresRepository) SetImage(userID, id uuid.UUID, key, mimeType string) (string, error) {
+	var prev string
+	err := r.conn.Get(&prev, `UPDATE `+notebookTable+` n SET image_storage_key = $3, image_mime_type = $4, updated_at = NOW()
+		FROM `+notebookTable+` old WHERE n.id = $1 AND n.user_id = $2 AND old.id = n.id RETURNING old.image_storage_key`, id, userID, key, mimeType)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return prev, err
 }
 
 func (r *PostgresRepository) Delete(userID, id uuid.UUID) error {
@@ -480,7 +490,7 @@ func (r *PostgresRepository) BaseAmounts(userID uuid.UUID, purchaseIDs []uuid.UU
 	if len(purchaseIDs) == 0 {
 		return out, nil
 	}
-	rows, err := r.conn.Query(`SELECT id, COALESCE(base_currency, ''), price_base_cents, cashback_base_cents,
+	rows, err := r.conn.Query(`SELECT id, COALESCE(base_currency, ''), price_base_cents, retail_base_cents, cashback_base_cents,
 			refunded_base_cents, resale_proceeds_base_cents
 		FROM `+purchaseTable+` WHERE user_id = $1 AND id = ANY($2::uuid[])`,
 		userID, pq.Array(uuidStrings(purchaseIDs)))
@@ -491,7 +501,7 @@ func (r *PostgresRepository) BaseAmounts(userID uuid.UUID, purchaseIDs []uuid.UU
 	for rows.Next() {
 		var id uuid.UUID
 		var b BaseAmounts
-		if err := rows.Scan(&id, &b.BaseCurrency, &b.PriceBaseCents, &b.CashbackBaseCents,
+		if err := rows.Scan(&id, &b.BaseCurrency, &b.PriceBaseCents, &b.RetailBaseCents, &b.CashbackBaseCents,
 			&b.RefundedBaseCents, &b.ResaleBaseCents); err != nil {
 			return nil, err
 		}

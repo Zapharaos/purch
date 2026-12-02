@@ -15,12 +15,16 @@ import (
 )
 
 var (
-	ErrNotFound              = errors.New("payment-not-found")
-	ErrPurchaseNotFound      = errors.New("purchase-not-found")
-	ErrAccountInvalid        = errors.New("payment-account-invalid")
-	ErrAccountNameRequired   = errors.New("payment-account-name-required")
-	ErrAmountInvalid         = errors.New("payment-amount-invalid")
-	ErrInstallmentsInvalid   = errors.New("payment-installments-invalid")
+	ErrNotFound            = errors.New("payment-not-found")
+	ErrPurchaseNotFound    = errors.New("purchase-not-found")
+	ErrAccountInvalid      = errors.New("payment-account-invalid")
+	ErrAccountNameRequired = errors.New("payment-account-name-required")
+	ErrAmountInvalid       = errors.New("payment-amount-invalid")
+	ErrInstallmentsInvalid = errors.New("payment-installments-invalid")
+	ErrChannelInvalid      = errors.New("payment-channel-invalid")
+	// ErrAccountInUse: the account is referenced by payments or subscription
+	// splits; archive it instead of deleting it.
+	ErrAccountInUse          = errors.New("payment-account-in-use")
 	ErrDebtorRequired        = errors.New("reimbursement-debtor-required")
 	ErrReimbursementNotFound = errors.New("reimbursement-not-found")
 )
@@ -28,11 +32,34 @@ var (
 const (
 	KindBank = "bank"
 	KindCard = "card"
+	// KindCurrent is a current account (compte courant): only the last 4
+	// characters of its IBAN are stored, never the full IBAN.
+	KindCurrent = "current"
+	// KindWallet is an e-wallet balance (PayPal, Lydia...).
+	KindWallet = "wallet"
+
+	// Payment channels: how a payment was made.
+	ChannelCard        = "card"
+	ChannelDirectDebit = "direct_debit"
+	ChannelTransfer    = "transfer"
+	ChannelWallet      = "wallet"
+	ChannelCash        = "cash"
+	ChannelOther       = "other"
 
 	MaxInstallments = 48
 )
 
-// Account is a bank or a card owned by the user. A card may point to its bank.
+// ValidChannel reports whether c is a known payment channel ("" = unspecified).
+func ValidChannel(c string) bool {
+	switch c {
+	case "", ChannelCard, ChannelDirectDebit, ChannelTransfer, ChannelWallet, ChannelCash, ChannelOther:
+		return true
+	}
+	return false
+}
+
+// Account is a bank, a card, a current account or an e-wallet owned by the
+// user. A card or a current account may point to its bank.
 type Account struct {
 	ID        uuid.UUID  `json:"id" db:"id"`
 	UserID    uuid.UUID  `json:"userId" db:"user_id"`
@@ -67,8 +94,10 @@ type AccountInput struct {
 // Normalize trims the input and validates it.
 func (in *AccountInput) Normalize() error {
 	in.Name = strings.TrimSpace(in.Name)
-	in.Last4 = strings.TrimSpace(in.Last4)
-	if in.Kind != KindBank && in.Kind != KindCard {
+	in.Last4 = strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(in.Last4), " ", ""))
+	switch in.Kind {
+	case KindBank, KindCard, KindCurrent, KindWallet:
+	default:
 		return ErrAccountInvalid
 	}
 	if in.Name == "" || len(in.Name) > 80 {
@@ -78,31 +107,44 @@ func (in *AccountInput) Normalize() error {
 		return ErrAccountInvalid
 	}
 	for _, c := range in.Last4 {
-		if c < '0' || c > '9' {
+		digit := c >= '0' && c <= '9'
+		// IBAN tails may hold letters (current accounts only).
+		if !digit && !(in.Kind == KindCurrent && c >= 'A' && c <= 'Z') {
 			return ErrAccountInvalid
 		}
 	}
-	if in.Kind == KindBank {
+	switch in.Kind {
+	case KindBank, KindWallet:
 		in.ParentID, in.Network, in.CardType, in.Last4 = nil, "", "", ""
+	case KindCurrent:
+		in.Network, in.CardType = "", ""
 	}
 	return nil
 }
 
 // Payment is one debit of a purchase. Instalments of one plan share PlanID.
 type Payment struct {
-	ID               uuid.UUID  `json:"id" db:"id"`
-	PurchaseID       uuid.UUID  `json:"purchaseId" db:"purchase_id"`
-	UserID           uuid.UUID  `json:"userId" db:"user_id"`
-	AccountID        *uuid.UUID `json:"accountId,omitempty" db:"account_id"`
-	MethodID         *uuid.UUID `json:"methodId,omitempty" db:"method_id"`
-	AmountCents      int64      `json:"amountCents" db:"amount_cents"`
+	ID          uuid.UUID  `json:"id" db:"id"`
+	PurchaseID  uuid.UUID  `json:"purchaseId" db:"purchase_id"`
+	UserID      uuid.UUID  `json:"userId" db:"user_id"`
+	AccountID   *uuid.UUID `json:"accountId,omitempty" db:"account_id"`
+	MethodID    *uuid.UUID `json:"methodId,omitempty" db:"method_id"`
+	AmountCents int64      `json:"amountCents" db:"amount_cents"`
+	// BaseAmountCents: what the payment really cost in the base currency (bank
+	// statement) for a foreign-currency purchase; nil = unknown (estimated).
+	BaseAmountCents  *int64     `json:"baseAmountCents,omitempty" db:"base_amount_cents"`
 	DueDate          utils.Date `json:"dueDate" db:"due_date" swaggertype:"string" format:"date"`
 	Paid             bool       `json:"paid" db:"paid"`
 	PlanID           *uuid.UUID `json:"planId,omitempty" db:"plan_id"`
 	InstallmentIndex int        `json:"installmentIndex" db:"installment_index"`
 	InstallmentCount int        `json:"installmentCount" db:"installment_count"`
 	Note             string     `json:"note" db:"note"`
-	CreatedAt        time.Time  `json:"createdAt" db:"created_at"`
+	// Channel: card, direct_debit, transfer, wallet, cash, other ("" = unspecified).
+	Channel string `json:"channel" db:"channel"`
+	// AutoGenerated: created from the subscription's default breakdown and not
+	// edited since (only those are recomputed when the occurrence changes).
+	AutoGenerated bool      `json:"autoGenerated" db:"auto_generated"`
+	CreatedAt     time.Time `json:"createdAt" db:"created_at"`
 }
 
 // PaymentInput creates one payment, or a plan of N instalments when
@@ -111,25 +153,68 @@ type Payment struct {
 // ones every IntervalDays (or every month when IntervalDays is 0). Instalments
 // already past are marked paid when FirstPaid is true or their date is past.
 type PaymentInput struct {
-	AccountID    *uuid.UUID `json:"accountId"`
-	MethodID     *uuid.UUID `json:"methodId"`
-	AmountCents  int64      `json:"amountCents"`
-	DueDate      utils.Date `json:"dueDate" swaggertype:"string" format:"date"`
-	Paid         *bool      `json:"paid"`
-	Installments int        `json:"installments"`
-	IntervalDays int        `json:"intervalDays"`
-	Note         string     `json:"note"`
+	AccountID   *uuid.UUID `json:"accountId"`
+	MethodID    *uuid.UUID `json:"methodId"`
+	AmountCents int64      `json:"amountCents"`
+	// BaseAmountCents: real amount in the base currency (single payment only).
+	BaseAmountCents *int64     `json:"baseAmountCents"`
+	DueDate         utils.Date `json:"dueDate" swaggertype:"string" format:"date"`
+	Paid            *bool      `json:"paid"`
+	Installments    int        `json:"installments"`
+	IntervalDays    int        `json:"intervalDays"`
+	Note            string     `json:"note"`
+	Channel         string     `json:"channel"`
 }
 
-// PaymentPatch toggles the paid flag or moves the due date of a payment.
+// PaymentPatch edits one payment (or one instalment of a plan) individually:
+// paid flag, due date and/or amount. Omitted fields are left unchanged.
+//
+// Totals: instalments are independent rows, so editing one amount changes the
+// sum of the plan (e.g. to include fees) without touching the other
+// instalments nor the purchase price. The payments total is always the sum of
+// the rows; its difference with the purchase price is shown as uncovered /
+// over-covered by the UI.
 type PaymentPatch struct {
-	Paid    *bool       `json:"paid"`
-	DueDate *utils.Date `json:"dueDate" swaggertype:"string" format:"date"`
+	Paid        *bool       `json:"paid"`
+	DueDate     *utils.Date `json:"dueDate" swaggertype:"string" format:"date"`
+	AmountCents *int64      `json:"amountCents"`
+	// BaseAmountCents sets the real base-currency amount; ClearBaseAmount
+	// reverts it to the estimate.
+	BaseAmountCents *int64 `json:"baseAmountCents"`
+	ClearBaseAmount bool   `json:"clearBaseAmount"`
+	// AccountID / Channel re-assign the payment (split across accounts).
+	AccountID *uuid.UUID `json:"accountId"`
+	// ClearAccount detaches the payment from any account.
+	ClearAccount bool    `json:"clearAccount"`
+	Channel      *string `json:"channel"`
+}
+
+// MaxAmountCents bounds a single payment amount (sanity check).
+const MaxAmountCents = int64(1_000_000_000_00)
+
+// Validate checks the patch values.
+func (p PaymentPatch) Validate() error {
+	if p.AmountCents != nil && (*p.AmountCents <= 0 || *p.AmountCents > MaxAmountCents) {
+		return ErrAmountInvalid
+	}
+	if p.Channel != nil && !ValidChannel(*p.Channel) {
+		return ErrChannelInvalid
+	}
+	if p.BaseAmountCents != nil && (*p.BaseAmountCents <= 0 || *p.BaseAmountCents > MaxAmountCents) {
+		return ErrAmountInvalid
+	}
+	return nil
 }
 
 // BuildPayments validates the input and expands it into payment rows.
 func (in PaymentInput) BuildPayments(userID, purchaseID uuid.UUID, today utils.Date) ([]Payment, error) {
 	if in.AmountCents <= 0 {
+		return nil, ErrAmountInvalid
+	}
+	if !ValidChannel(in.Channel) {
+		return nil, ErrChannelInvalid
+	}
+	if in.BaseAmountCents != nil && (*in.BaseAmountCents <= 0 || *in.BaseAmountCents > MaxAmountCents) {
 		return nil, ErrAmountInvalid
 	}
 	n := in.Installments
@@ -177,7 +262,11 @@ func (in PaymentInput) BuildPayments(userID, purchaseID uuid.UUID, today utils.D
 			AccountID: in.AccountID, MethodID: in.MethodID,
 			AmountCents: amount, DueDate: utils.Date{Time: due}, Paid: paid,
 			PlanID: planID, InstallmentIndex: i + 1, InstallmentCount: n, Note: note,
+			Channel: in.Channel,
 		}
+	}
+	if n == 1 {
+		out[0].BaseAmountCents = in.BaseAmountCents
 	}
 	return out, nil
 }

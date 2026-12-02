@@ -303,7 +303,7 @@ func toolSubscriptionDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in s
 	if err != nil {
 		return nil, deleteOutput{}, fmt.Errorf("invalid id %q", in.ID)
 	}
-	if err := purchases.R().DeleteSubscription(user.ID, id); err != nil {
+	if err := purchases.R().DeleteSubscription(user.ID, id, false); err != nil {
 		if errors.Is(err, purchases.ErrSubscriptionNotFound) {
 			return nil, deleteOutput{}, errors.New("subscription not found")
 		}

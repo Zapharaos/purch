@@ -39,12 +39,14 @@ const (
 	StatusReplaced = "replaced" // swapped out, still owned
 	StatusSold     = "sold"     // sold or given away
 	StatusLost     = "lost"     // broken, lost or thrown away
+	StatusReturned = "returned" // sent back to the seller
+	StatusRefunded = "refunded" // refunded by the seller
 )
 
 // IsValidStatus reports whether s is a known entry status.
 func IsValidStatus(s string) bool {
 	switch s {
-	case StatusInUse, StatusReplaced, StatusSold, StatusLost:
+	case StatusInUse, StatusReplaced, StatusSold, StatusLost, StatusReturned, StatusRefunded:
 		return true
 	}
 	return false
@@ -86,6 +88,10 @@ type Notebook struct {
 	BudgetCents *int64     `json:"budgetCents,omitempty" db:"budget_cents"`
 	Currency    string     `json:"currency" db:"currency"`
 	ArchivedAt  *time.Time `json:"archivedAt,omitempty" db:"archived_at"`
+	// Cover image (never exposed: served by GET /notebooks/{id}/image).
+	ImageStorageKey string `json:"-" db:"image_storage_key"`
+	ImageMimeType   string `json:"-" db:"image_mime_type"`
+	HasImage        bool   `json:"hasImage" db:"has_image"`
 	dbutils.ModelTimes
 }
 
@@ -110,8 +116,8 @@ type Entry struct {
 	ItemID         *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
 	SectionID      *uuid.UUID `json:"sectionId,omitempty" db:"section_id"`
 	Note           string     `json:"note" db:"note"`
-	// Status is one of in_use, replaced, sold, lost.
-	Status    string    `json:"status" db:"status" enums:"in_use,replaced,sold,lost"`
+	// Status is one of in_use, replaced, sold, lost, returned, refunded.
+	Status    string    `json:"status" db:"status" enums:"in_use,replaced,sold,lost,returned,refunded"`
 	Position  int       `json:"position" db:"position"`
 	CreatedAt time.Time `json:"createdAt" db:"created_at"`
 }
@@ -206,7 +212,7 @@ type EntryInput struct {
 	SectionID      *uuid.UUID  `json:"sectionId"`
 	Note           string      `json:"note"`
 	// Status of the new entries (default in_use).
-	Status string `json:"status" enums:"in_use,replaced,sold,lost"`
+	Status string `json:"status" enums:"in_use,replaced,sold,lost,returned,refunded"`
 }
 
 // IsValid checks an entry payload.
@@ -234,7 +240,7 @@ func (in EntryInput) IsValid() (bool, error) {
 type EntryPatch struct {
 	SectionID utils.Optional[*uuid.UUID] `json:"sectionId" swaggertype:"string" format:"uuid"`
 	Note      utils.Optional[string]     `json:"note" swaggertype:"string"`
-	Status    utils.Optional[string]     `json:"status" swaggertype:"string" enums:"in_use,replaced,sold,lost"`
+	Status    utils.Optional[string]     `json:"status" swaggertype:"string" enums:"in_use,replaced,sold,lost,returned,refunded"`
 }
 
 // IsValid checks an entry patch.
@@ -258,6 +264,7 @@ type SectionOrder struct {
 type BaseAmounts struct {
 	BaseCurrency      string
 	PriceBaseCents    *int64
+	RetailBaseCents   *int64
 	CashbackBaseCents *int64
 	RefundedBaseCents *int64
 	ResaleBaseCents   *int64
@@ -271,6 +278,9 @@ type Repository interface {
 	Create(userID uuid.UUID, in Input) (uuid.UUID, error)
 	Update(userID, id uuid.UUID, in Input) error
 	Delete(userID, id uuid.UUID) error
+	// SetImage records (or clears, with key "") the cover image and returns the
+	// previous storage key. ErrNotFound when the notebook is not the user's.
+	SetImage(userID, id uuid.UUID, key, mimeType string) (string, error)
 
 	ListSections(userID, notebookID uuid.UUID) ([]Section, error)
 	CreateSection(userID, notebookID uuid.UUID, in SectionInput) (uuid.UUID, error)

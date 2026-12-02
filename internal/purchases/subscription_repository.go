@@ -2,6 +2,7 @@ package purchases
 
 import (
 	"context"
+	"github.com/Zapharaos/purch-backend/internal/fx"
 	"math"
 	"sort"
 
@@ -28,7 +29,7 @@ var subscriptionFields = []string{
 	"amount_cents", "retail_price_cents", "cashback_cents", "interval_unit", "interval_count",
 	"next_occurrence_at", "end_at", "active", "link", "note",
 	"last_generated_at", "start_at", "status", "paused_at", "cancelled_at", "cancel_reason",
-	"trial_end_at", "remind_days_before", "share_percent", "updated_at", "created_at",
+	"trial_end_at", "remind_days_before", "share_percent", "payment_splits", "updated_at", "created_at",
 }
 
 // activeOrDefault resolves the optional Active flag (defaults to true).
@@ -56,6 +57,9 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 	if err := assertUserRefExists(tx, userID, in.CategoryID, KindCategory); err != nil {
 		return uuid.Nil, err
 	}
+	if err := assertSplitAccounts(tx, userID, in.PaymentSplits); err != nil {
+		return uuid.Nil, err
+	}
 	next := in.NextOccurrenceAt
 	if in.GeneratePast {
 		next = in.StartAt
@@ -73,7 +77,7 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 			in.AmountCents, in.RetailPriceCents, in.CashbackCents, in.IntervalUnit, in.IntervalCount,
 			next, in.EndAt, status == SubStatusActive, in.Link, in.Note,
 			utils.Date{}, in.StartAt, status, pausedAt, utils.Date{}, "",
-			in.TrialEndAt, remindOrDefault(in.RemindDaysBefore), in.SharePercent, now, now).
+			in.TrialEndAt, remindOrDefault(in.RemindDaysBefore), in.SharePercent, in.PaymentSplits, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
 	}
@@ -130,6 +134,7 @@ func (r *PostgresRepository) GetSubscription(userID, id uuid.UUID) (Subscription
 	if err := r.loadSubRelations(list); err != nil {
 		return Subscription{}, false, err
 	}
+	r.fillSubscriptionFX(userID, list)
 	return list[0], true, nil
 }
 
@@ -152,7 +157,58 @@ func (r *PostgresRepository) ListSubscriptions(userID uuid.UUID) ([]Subscription
 	if err := r.loadSubRelations(subs); err != nil {
 		return nil, err
 	}
+	r.fillSubscriptionFX(userID, subs)
 	return subs, nil
+}
+
+// fillSubscriptionFX sets the base-currency estimate (today's rate) on every
+// foreign-currency subscription. Best-effort: FX off or a missing rate simply
+// leaves the estimate unset. Rates are resolved once per currency.
+func (r *PostgresRepository) fillSubscriptionFX(userID uuid.UUID, subs []Subscription) {
+	if len(subs) == 0 {
+		return
+	}
+	rateOf := r.todayRates(userID)
+	today := Today()
+	for i := range subs {
+		base, rate, ok := rateOf(subs[i].Currency)
+		if !ok {
+			continue
+		}
+		est := fx.ConvertCents(subs[i].AmountCents, rate)
+		subs[i].BaseCurrency = base
+		subs[i].AmountBaseEstimateCents = &est
+		subs[i].FxRateDate = today
+		subs[i].fxRate = rate
+		for j := range subs[i].Versions {
+			v := fx.ConvertCents(subs[i].Versions[j].AmountCents, rate)
+			subs[i].Versions[j].AmountBaseEstimateCents = &v
+		}
+	}
+}
+
+// todayRates returns a resolver giving, for a currency, the user's base currency
+// and today's currency->base rate. ok is false when FX is off, the currency is
+// already the base one, or no rate is available. Rates are memoized per call.
+func (r *PostgresRepository) todayRates(userID uuid.UUID) func(currency string) (string, float64, bool) {
+	if !fxEnabled() {
+		return func(string) (string, float64, bool) { return "", 0, false }
+	}
+	base := r.baseCurrencyFor(userID)
+	today := Today()
+	rates := map[string]fxConversion{}
+	return func(currency string) (string, float64, bool) {
+		cur := fx.NormalizeCurrency(currency)
+		if cur == "" || cur == base {
+			return base, 1, false
+		}
+		conv, seen := rates[cur]
+		if !seen {
+			conv = resolveConversion(today, cur, base)
+			rates[cur] = conv
+		}
+		return base, conv.rate, conv.ok
+	}
 }
 
 // SubscriptionCommitment projects the user's active subscriptions into a monthly
@@ -178,6 +234,7 @@ func (r *PostgresRepository) SubscriptionCommitment(userID uuid.UUID) (Subscript
 		amount, cashback float64
 	}
 	perCur := map[string]*acc{}
+	rateOf := r.todayRates(userID)
 	for rows.Next() {
 		var currency, unit string
 		var amount, cashback int64
@@ -192,6 +249,10 @@ func (r *PostgresRepository) SubscriptionCommitment(userID uuid.UUID) (Subscript
 		}
 		// Only the user's share of a household subscription counts.
 		f := monthlyFactor(unit, intervalCount) * float64(share) / 100
+		// Foreign-currency subscriptions count in the base currency (today's rate).
+		if base, rate, ok := rateOf(currency); ok {
+			currency, f = base, f*rate
+		}
 		a := perCur[currency]
 		if a == nil {
 			a = &acc{}
@@ -238,6 +299,9 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 	if !found {
 		return ErrSubscriptionNotFound
 	}
+	if in.PaymentSplits == nil { // omitted: keep the current breakdown
+		in.PaymentSplits = current.PaymentSplits
+	}
 	// The legacy active flag maps onto pause/resume.
 	if in.Active != nil && *in.Active != current.Active {
 		if *in.Active {
@@ -261,6 +325,9 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 	if err := assertUserRefExists(tx, userID, in.CategoryID, KindCategory); err != nil {
 		return err
 	}
+	if err := assertSplitAccounts(tx, userID, in.PaymentSplits); err != nil {
+		return err
+	}
 	result, err := dbutils.NewTransactionStatement(tx).
 		Update(subscriptionTable).
 		Set("label", in.Label).
@@ -280,6 +347,7 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 		Set("status", current.Status).
 		Set("paused_at", current.PausedAt).
 		Set("start_at", in.StartAt).
+		Set("payment_splits", in.PaymentSplits).
 		Set("trial_end_at", in.TrialEndAt).
 		Set("remind_days_before", remindOrDefault(in.RemindDaysBefore)).
 		Set("share_percent", in.SharePercent).
@@ -319,20 +387,30 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 	return tx.Commit()
 }
 
-// DeleteSubscription removes a subscription. Generated purchases keep their data
-// (subscription_id is set to NULL by the FK).
-func (r *PostgresRepository) DeleteSubscription(userID, id uuid.UUID) error {
-	result, err := dbutils.NewStatement(r.conn).
-		Delete(subscriptionTable).
-		Where(sq.Eq{"id": id, "user_id": userID}).
-		Exec()
+// DeleteSubscription removes a subscription. By default generated purchases keep
+// their data (subscription_id is set to NULL by the FK). With deletePurchases,
+// its generated purchases are soft-deleted (deleted_at) in the same transaction.
+func (r *PostgresRepository) DeleteSubscription(userID, id uuid.UUID, deletePurchases bool) error {
+	tx, err := r.conn.Beginx()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if deletePurchases {
+		if _, err := tx.Exec(`UPDATE purchases SET deleted_at = now(), updated_at = now()
+			WHERE subscription_id = $1 AND user_id = $2 AND deleted_at IS NULL
+			AND EXISTS (SELECT 1 FROM purchase_subscriptions WHERE id = $1 AND user_id = $2)`, id, userID); err != nil {
+			return err
+		}
+	}
+	result, err := tx.Exec(`DELETE FROM purchase_subscriptions WHERE id = $1 AND user_id = $2`, id, userID)
 	if err != nil {
 		return err
 	}
 	if err := dbutils.CheckRowAffected(result, 1); err != nil {
 		return ErrSubscriptionNotFound
 	}
-	return nil
+	return tx.Commit()
 }
 
 // ListDueSubscriptions returns active subscriptions whose next occurrence is due
@@ -461,8 +539,12 @@ func (r *PostgresRepository) generateOne(sub *Subscription) (uuid.UUID, error) {
 	id := uuid.Nil
 	if !exists {
 		var err error
-		id, err = r.Create(sub.UserID, sub.toPurchaseInput(occurrenceAt(sub.Versions, sub.TrialEndAt, occ)))
+		o := occurrenceAt(sub.Versions, sub.TrialEndAt, occ)
+		id, err = r.Create(sub.UserID, sub.toPurchaseInput(o))
 		if err != nil {
+			return uuid.Nil, err
+		}
+		if err := applySubscriptionPayments(r.conn, sub.UserID, id, sub.PaymentSplits, o.AmountCents, o.Date, false); err != nil {
 			return uuid.Nil, err
 		}
 	}

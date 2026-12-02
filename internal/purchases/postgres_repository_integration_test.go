@@ -143,3 +143,35 @@ func TestPatchWarrantyAndReturnDeadline(t *testing.T) {
 		t.Fatalf("got warranty=%v deadline=%v", p.WarrantyUntil, p.ReturnDeadline)
 	}
 }
+
+// Removing every article (empty item list) falls back to the implicit single
+// item named after the purchase, at the same goods total; order lines are kept.
+func TestPatchEmptyItemsFallsBackToImplicitItem(t *testing.T) {
+	db, repo := setupDB(t)
+	user := newTestUser(t, db)
+
+	id, err := repo.Create(user, PurchaseInput{
+		Label: "Order", Currency: "EUR", Status: StatusPaid, CashbackStatus: CashbackNone,
+		PurchasedAt: utils.NewDate(2026, 10, 2),
+		Items: []PurchaseItemInput{
+			{Label: "CPU", Quantity: 2, UnitPriceCents: 15000, Link: "https://example.test/cpu"},
+		},
+		Adjustments: []PurchaseAdjustmentInput{{Type: AdjustmentShipping, AmountCents: amount(990)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Patch(user, id, PurchasePatch{Items: utils.Optional[[]PurchaseItemInput]{Present: true, Value: []PurchaseItemInput{}}}); err != nil {
+		t.Fatal(err)
+	}
+	p, _, err := repo.Get(user, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Items) != 1 || p.Items[0].Label != "Order" || p.Items[0].Quantity != 1 || p.Items[0].UnitPriceCents != 30000 || p.Items[0].Link != "" {
+		t.Fatalf("implicit item: %+v", p.Items)
+	}
+	if p.PriceCents != 30990 || len(p.Adjustments) != 1 {
+		t.Fatalf("price=%d adjustments=%d", p.PriceCents, len(p.Adjustments))
+	}
+}

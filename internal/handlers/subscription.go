@@ -47,7 +47,7 @@ func CreateSubscription(w http.ResponseWriter, r *http.Request) {
 
 	id, err := purchases.R().CreateSubscription(userID, input)
 	if err != nil {
-		if errors.Is(err, purchases.ErrReferenceNotOwned) {
+		if errors.Is(err, purchases.ErrReferenceNotOwned) || errors.Is(err, purchases.ErrPaymentSplitsInvalid) {
 			render.BadRequest(w, r, err)
 			return
 		}
@@ -189,7 +189,7 @@ func UpdateSubscription(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, purchases.ErrSubscriptionNotFound):
 			w.WriteHeader(http.StatusNotFound)
-		case errors.Is(err, purchases.ErrReferenceNotOwned):
+		case errors.Is(err, purchases.ErrReferenceNotOwned), errors.Is(err, purchases.ErrPaymentSplitsInvalid):
 			render.BadRequest(w, r, err)
 		default:
 			render.Error(w, r, err, "Update subscription")
@@ -203,10 +203,11 @@ func UpdateSubscription(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				DeleteSubscription
 //	@Summary		Delete a subscription
-//	@Description	Deletes a subscription. Already-generated purchases are kept (their link is cleared).
+//	@Description	Deletes a subscription. By default already-generated purchases are kept (their link is cleared); with deletePurchases=true they are soft-deleted in the same transaction.
 //	@Tags			Subscriptions
 //	@Security		Bearer
-//	@Param			id	path	string	true	"subscription id"	format(uuid)
+//	@Param			id				path	string	true	"subscription id"	format(uuid)
+//	@Param			deletePurchases	query	bool	false	"also delete the generated purchases"
 //	@Success		204
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
@@ -222,7 +223,7 @@ func DeleteSubscription(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := purchases.R().DeleteSubscription(userID, id); err != nil {
+	if err := purchases.R().DeleteSubscription(userID, id, r.URL.Query().Get("deletePurchases") == "true"); err != nil {
 		if errors.Is(err, purchases.ErrSubscriptionNotFound) {
 			w.WriteHeader(http.StatusNotFound)
 			return

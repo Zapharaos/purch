@@ -21,9 +21,13 @@ func paymentError(w http.ResponseWriter, r *http.Request, err error, msg string)
 		errors.Is(err, payments.ErrPurchaseNotFound):
 		w.WriteHeader(http.StatusNotFound)
 	case errors.Is(err, payments.ErrAccountInvalid), errors.Is(err, payments.ErrAccountNameRequired),
-		errors.Is(err, payments.ErrAmountInvalid), errors.Is(err, payments.ErrInstallmentsInvalid),
+		errors.Is(err, payments.ErrAmountInvalid), errors.Is(err, payments.ErrInstallmentsInvalid), errors.Is(err, payments.ErrChannelInvalid),
 		errors.Is(err, payments.ErrDebtorRequired):
 		render.BadRequest(w, r, err)
+	case errors.Is(err, payments.ErrAccountInUse):
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(render.ErrorResponse{Title: "Conflict", Message: err.Error()})
 	default:
 		render.Error(w, r, err, msg)
 	}
@@ -141,11 +145,12 @@ func UpdatePaymentAccount(w http.ResponseWriter, r *http.Request) {
 // DeletePaymentAccount godoc
 //
 //	@ID			DeletePaymentAccount
-//	@Summary	Delete a bank or a card (payments keep their amount, lose the link)
+//	@Summary	Delete a bank or a card (409 payment-account-in-use when payments reference it: archive instead)
 //	@Tags		Payments
 //	@Security	Bearer
 //	@Param		id	path	string	true	"account id"	format(uuid)
 //	@Success	204
+//	@Failure	409	{object}	render.ErrorResponse
 //	@Router		/api/v1/user/payment-accounts/{id} [delete]
 func DeletePaymentAccount(w http.ResponseWriter, r *http.Request) {
 	userID, ok := GetUserIDFromContext(r)
@@ -244,7 +249,8 @@ func AddPurchasePayment(w http.ResponseWriter, r *http.Request) {
 // PatchPurchasePayment godoc
 //
 //	@ID			PatchPurchasePayment
-//	@Summary	Mark a payment paid/unpaid or move its due date
+//	@Summary		Edit one payment / instalment: paid flag, due date and/or amount
+//	@Description	Each instalment is edited individually; the plan total becomes the sum of its instalments (purchase price unchanged). amountCents must be > 0.
 //	@Tags		Payments
 //	@Accept		json
 //	@Security	Bearer
@@ -265,6 +271,10 @@ func PatchPurchasePayment(w http.ResponseWriter, r *http.Request) {
 	}
 	var in payments.PaymentPatch
 	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if err := in.Validate(); err != nil {
+		paymentError(w, r, err, "Patch payment")
 		return
 	}
 	if err := payments.R().PatchPayment(userID, id, in); err != nil {

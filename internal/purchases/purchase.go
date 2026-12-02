@@ -182,6 +182,21 @@ type Purchase struct {
 	// version changes never overwrite it afterwards.
 	SubscriptionLocked bool `json:"subscriptionLocked" db:"subscription_locked"`
 
+	// Base-currency projection (read-only except PriceBaseCents via Patch).
+	// BaseCurrency is the user's analytics currency; PriceBaseCents the price in it,
+	// estimated from FxRate on purchasedAt unless PriceBaseManual (entered by the
+	// user, e.g. from the bank statement). Nil when FX is off or the rate is missing.
+	BaseCurrency            *string  `json:"baseCurrency,omitempty" db:"base_currency"`
+	PriceBaseCents          *int64   `json:"priceBaseCents,omitempty" db:"price_base_cents"`
+	FxRate                  *float64 `json:"fxRate,omitempty" db:"fx_rate"`
+	PriceBaseManual         bool     `json:"priceBaseManual" db:"price_base_manual"`
+	CashbackBaseCents       *int64   `json:"cashbackBaseCents,omitempty" db:"cashback_base_cents"`
+	RefundedBaseCents       *int64   `json:"refundedBaseCents,omitempty" db:"refunded_base_cents"`
+	ResaleProceedsBaseCents *int64   `json:"resaleProceedsBaseCents,omitempty" db:"resale_proceeds_base_cents"`
+	// FinalCostBaseCents = price - cashback - refunded, in the base currency
+	// (derived; nil when the base price is unknown).
+	FinalCostBaseCents *int64 `json:"finalCostBaseCents,omitempty" db:"-"`
+
 	dbutils.ModelTimes
 
 	// Derived, read-only fields (not stored). Populated by fillComputed.
@@ -210,6 +225,10 @@ func (p *Purchase) fillComputed() {
 	// purchase is unsold or sold below its net cost.
 	p.RealizedMarginCents = p.ResaleProceedsCents - p.FinalCostCents
 	p.RealizedROI = pct(p.RealizedMarginCents, p.FinalCostCents)
+	if p.PriceBaseCents != nil {
+		v := *p.PriceBaseCents - derefOr(p.CashbackBaseCents) - derefOr(p.RefundedBaseCents)
+		p.FinalCostBaseCents = &v
+	}
 }
 
 // pct returns num/den as a percentage rounded to 2 decimals, guarding div-by-zero.
@@ -365,11 +384,11 @@ type PurchaseResale struct {
 	CommissionCents int64      `json:"commissionCents" db:"commission_cents"`
 	FeesCents       int64      `json:"feesCents" db:"fees_cents"`
 	// Buyer is who bought (or received) the item, or the platform it was sold on.
-	Buyer string `json:"buyer" db:"buyer"`
-	SoldAt          utils.Date `json:"soldAt" db:"sold_at" swaggertype:"string" format:"date"`
-	Note            string     `json:"note" db:"note"`
-	Position        int        `json:"position" db:"position"`
-	CreatedAt       time.Time  `json:"createdAt" db:"created_at"`
+	Buyer     string     `json:"buyer" db:"buyer"`
+	SoldAt    utils.Date `json:"soldAt" db:"sold_at" swaggertype:"string" format:"date"`
+	Note      string     `json:"note" db:"note"`
+	Position  int        `json:"position" db:"position"`
+	CreatedAt time.Time  `json:"createdAt" db:"created_at"`
 
 	// NetProceedsCents = Amount − Commission − Fees. Derived at read time.
 	NetProceedsCents int64 `json:"netProceedsCents" db:"-"`
@@ -636,6 +655,10 @@ type PurchasePatch struct {
 	Link        utils.Optional[string] `json:"link" swaggertype:"string"`
 	Note        utils.Optional[string] `json:"note" swaggertype:"string"`
 
+	// PriceBaseCents sets the actual price in the user's base currency (manual,
+	// never overwritten by FX re-projection); an explicit null reverts to the estimate.
+	PriceBaseCents utils.Optional[*int64] `json:"priceBaseCents" swaggertype:"integer"`
+
 	// Items replace the purchase's items (an item sent with its id is updated in
 	// place). Adjustments, when present, replace all adjustments; their ItemIndex
 	// references Items in the same payload, so Items must be present too (and
@@ -664,14 +687,19 @@ func (p PurchasePatch) IsValid() (bool, error) {
 	if p.CashbackCents.Present && p.CashbackCents.Value < 0 {
 		return false, ErrAmountNegative
 	}
+	if p.PriceBaseCents.Present && p.PriceBaseCents.Value != nil && *p.PriceBaseCents.Value < 0 {
+		return false, ErrAmountNegative
+	}
 	// The breakdown is replaced as a unit: adjustments reference items by index in
 	// the same payload, so they cannot be sent without items.
 	if p.Adjustments.Present && !p.Items.Present {
 		return false, ErrAdjustmentItemIndex
 	}
 	if p.Items.Present {
-		if len(p.Items.Value) == 0 {
-			return false, ErrItemQuantityInvalid
+		// An empty list removes every item: the purchase falls back to its
+		// implicit single item (see implicitItem), keeping the goods total.
+		if len(p.Items.Value) == 0 && p.Adjustments.Present && len(p.Adjustments.Value) > 0 {
+			return false, ErrAdjustmentItemIndex
 		}
 		var adj []PurchaseAdjustmentInput
 		if p.Adjustments.Present {
@@ -842,4 +870,12 @@ type ListResult struct {
 	Total  int64                   `json:"total"`
 	Limit  uint64                  `json:"limit"`
 	Offset uint64                  `json:"offset"`
+}
+
+// derefOr returns *v, or 0 when nil.
+func derefOr(v *int64) int64 {
+	if v == nil {
+		return 0
+	}
+	return *v
 }

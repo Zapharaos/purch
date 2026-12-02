@@ -10,7 +10,7 @@ import (
 
 const (
 	accountCols       = `id, user_id, kind, parent_id, name, network, card_type, last4, color, archived, created_at, updated_at, logo_storage_key, logo_mime_type`
-	paymentCols       = `id, purchase_id, user_id, account_id, method_id, amount_cents, due_date, paid, plan_id, installment_index, installment_count, note, created_at`
+	paymentCols       = `id, purchase_id, user_id, account_id, method_id, amount_cents, base_amount_cents, due_date, paid, plan_id, installment_index, installment_count, note, channel, auto_generated, created_at`
 	reimbursementCols = `id, purchase_id, user_id, debtor, amount_cents, expected_at, received_at, note, created_at`
 )
 
@@ -144,6 +144,15 @@ func (r *PostgresRepository) UpdateAccount(userID, id uuid.UUID, in AccountInput
 }
 
 func (r *PostgresRepository) DeleteAccount(userID, id uuid.UUID) error {
+	var used bool
+	if err := r.db.Get(&used, `SELECT EXISTS (SELECT 1 FROM purchase_payments WHERE user_id=$1 AND account_id=$2)
+		OR EXISTS (SELECT 1 FROM purchase_subscriptions WHERE user_id=$1 AND payment_splits @> jsonb_build_array(jsonb_build_object('accountId', $2::text)))`,
+		userID, id); err != nil {
+		return err
+	}
+	if used {
+		return ErrAccountInUse
+	}
 	res, err := r.db.Exec(`DELETE FROM payment_accounts WHERE id=$1 AND user_id=$2`, id, userID)
 	return affected(res, err, ErrNotFound)
 }
@@ -171,10 +180,15 @@ func (r *PostgresRepository) CreatePayments(userID, purchaseID uuid.UUID, rows [
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	// A manual payment means the user took over the breakdown of this purchase:
+	// the subscription's auto-generated ones are no longer recomputed.
+	if _, err := tx.Exec(`UPDATE purchase_payments SET auto_generated=false WHERE purchase_id=$1 AND user_id=$2 AND auto_generated`, purchaseID, userID); err != nil {
+		return err
+	}
 	for _, p := range rows {
-		if _, err := tx.Exec(`INSERT INTO purchase_payments (id, purchase_id, user_id, account_id, method_id, amount_cents, due_date, paid, plan_id, installment_index, installment_count, note)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-			p.ID, purchaseID, userID, p.AccountID, p.MethodID, p.AmountCents, p.DueDate, p.Paid, p.PlanID, p.InstallmentIndex, p.InstallmentCount, p.Note); err != nil {
+		if _, err := tx.Exec(`INSERT INTO purchase_payments (id, purchase_id, user_id, account_id, method_id, amount_cents, due_date, paid, plan_id, installment_index, installment_count, note, channel, base_amount_cents)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+			p.ID, purchaseID, userID, p.AccountID, p.MethodID, p.AmountCents, p.DueDate, p.Paid, p.PlanID, p.InstallmentIndex, p.InstallmentCount, p.Note, p.Channel, p.BaseAmountCents); err != nil {
 			return err
 		}
 	}
@@ -182,22 +196,66 @@ func (r *PostgresRepository) CreatePayments(userID, purchaseID uuid.UUID, rows [
 }
 
 func (r *PostgresRepository) PatchPayment(userID, id uuid.UUID, patch PaymentPatch) error {
+	if err := patch.Validate(); err != nil {
+		return err
+	}
+	if err := r.checkAccount(userID, patch.AccountID); err != nil {
+		return err
+	}
 	var due interface{}
 	if patch.DueDate != nil && !patch.DueDate.IsZero() {
 		due = *patch.DueDate
 	}
-	res, err := r.db.Exec(`UPDATE purchase_payments SET paid=COALESCE($3, paid), due_date=COALESCE($4::date, due_date)
-		WHERE id=$1 AND user_id=$2`, id, userID, patch.Paid, due)
-	return affected(res, err, ErrNotFound)
+	tx, err := r.db.Beginx()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	// Editing the amount / account / channel of one payment takes over the whole
+	// breakdown of the purchase (toggling paid or the date does not).
+	if patch.AmountCents != nil || patch.AccountID != nil || patch.ClearAccount || patch.Channel != nil {
+		if err := takeOver(tx, userID, id); err != nil {
+			return err
+		}
+	}
+	res, err := tx.Exec(`UPDATE purchase_payments SET paid=COALESCE($3, paid), due_date=COALESCE($4::date, due_date),
+		amount_cents=COALESCE($5, amount_cents),
+		account_id=CASE WHEN $7 THEN NULL ELSE COALESCE($6, account_id) END,
+		channel=COALESCE($8, channel),
+		base_amount_cents=CASE WHEN $10 THEN NULL ELSE COALESCE($9, base_amount_cents) END
+		WHERE id=$1 AND user_id=$2`, id, userID, patch.Paid, due, patch.AmountCents, patch.AccountID, patch.ClearAccount, patch.Channel, patch.BaseAmountCents, patch.ClearBaseAmount)
+	if err := affected(res, err, ErrNotFound); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// takeOver flags every payment of the purchase of payment id as user-managed.
+func takeOver(tx *sqlx.Tx, userID, id uuid.UUID) error {
+	_, err := tx.Exec(`UPDATE purchase_payments SET auto_generated=false
+		WHERE user_id=$2 AND auto_generated AND purchase_id=(SELECT purchase_id FROM purchase_payments WHERE id=$1 AND user_id=$2)`, id, userID)
+	return err
 }
 
 func (r *PostgresRepository) DeletePayment(userID, id uuid.UUID, wholePlan bool) error {
+	tx, err := r.db.Beginx()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	// Deleting one payment takes over the breakdown of the purchase.
+	if err := takeOver(tx, userID, id); err != nil {
+		return err
+	}
 	q := `DELETE FROM purchase_payments WHERE id=$1 AND user_id=$2`
 	if wholePlan {
 		q = `DELETE FROM purchase_payments WHERE user_id=$2 AND (id=$1 OR plan_id=(SELECT plan_id FROM purchase_payments WHERE id=$1 AND user_id=$2))`
 	}
-	res, err := r.db.Exec(q, id, userID)
-	return affected(res, err, ErrNotFound)
+	res, err := tx.Exec(q, id, userID)
+	if err := affected(res, err, ErrNotFound); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ── Reimbursements ───────────────────────────────────────────────────────────

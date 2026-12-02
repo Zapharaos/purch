@@ -29,6 +29,9 @@ type SubscriptionVersion struct {
 	IntervalCount    int        `json:"intervalCount" db:"interval_count"`
 	Note             string     `json:"note" db:"note"`
 	dbutils.ModelTimes
+	// AmountBaseEstimateCents is AmountCents in the user's base currency at today's
+	// rate (foreign-currency subscriptions only).
+	AmountBaseEstimateCents *int64 `json:"amountBaseEstimateCents,omitempty" db:"-"`
 }
 
 // SubscriptionVersionInput is the create/update payload of a version.
@@ -169,6 +172,15 @@ func sortVersions(vs []SubscriptionVersion) {
 	sort.SliceStable(vs, func(i, j int) bool {
 		return !dateNotAfter(vs[j].EffectiveFrom, vs[i].EffectiveFrom)
 	})
+}
+
+// scheduleStart is where the occurrence walk begins: the subscription start, or the
+// first version's effective date when that is earlier. versions must be sorted.
+func scheduleStart(start utils.Date, versions []SubscriptionVersion) utils.Date {
+	if len(versions) > 0 && !versions[0].EffectiveFrom.IsZero() && (start.IsZero() || !dateNotAfter(start, versions[0].EffectiveFrom)) {
+		return dayOf(versions[0].EffectiveFrom)
+	}
+	return start
 }
 
 // VersionAt returns the version in force at d: the latest with effectiveFrom <= d,

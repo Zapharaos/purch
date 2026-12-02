@@ -351,17 +351,17 @@ func (mr *MockRepositoryMockRecorder) DeleteSharedReference(id any) *gomock.Call
 }
 
 // DeleteSubscription mocks base method.
-func (m *MockRepository) DeleteSubscription(userID, id uuid.UUID) error {
+func (m *MockRepository) DeleteSubscription(userID, id uuid.UUID, deletePurchases bool) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteSubscription", userID, id)
+	ret := m.ctrl.Call(m, "DeleteSubscription", userID, id, deletePurchases)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // DeleteSubscription indicates an expected call of DeleteSubscription.
-func (mr *MockRepositoryMockRecorder) DeleteSubscription(userID, id any) *gomock.Call {
+func (mr *MockRepositoryMockRecorder) DeleteSubscription(userID, id, deletePurchases any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSubscription", reflect.TypeOf((*MockRepository)(nil).DeleteSubscription), userID, id)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSubscription", reflect.TypeOf((*MockRepository)(nil).DeleteSubscription), userID, id, deletePurchases)
 }
 
 // DeleteSubscriptionVersion mocks base method.
@@ -682,6 +682,21 @@ func (mr *MockRepositoryMockRecorder) Patch(userID, id, patch any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Patch", reflect.TypeOf((*MockRepository)(nil).Patch), userID, id, patch)
 }
 
+// PatchAttachment mocks base method.
+func (m *MockRepository) PatchAttachment(userID, id uuid.UUID, patch purchases.AttachmentPatch) (purchases.Attachment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PatchAttachment", userID, id, patch)
+	ret0, _ := ret[0].(purchases.Attachment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PatchAttachment indicates an expected call of PatchAttachment.
+func (mr *MockRepositoryMockRecorder) PatchAttachment(userID, id, patch any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PatchAttachment", reflect.TypeOf((*MockRepository)(nil).PatchAttachment), userID, id, patch)
+}
+
 // PauseSubscription mocks base method.
 func (m *MockRepository) PauseSubscription(userID, id uuid.UUID, date utils.Date) error {
 	m.ctrl.T.Helper()
@@ -709,6 +724,21 @@ func (m *MockRepository) PreviewSubscriptionVersion(userID, subID uuid.UUID, in 
 func (mr *MockRepositoryMockRecorder) PreviewSubscriptionVersion(userID, subID, in any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewSubscriptionVersion", reflect.TypeOf((*MockRepository)(nil).PreviewSubscriptionVersion), userID, subID, in)
+}
+
+// RefreshFXEstimates mocks base method.
+func (m *MockRepository) RefreshFXEstimates() (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RefreshFXEstimates")
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RefreshFXEstimates indicates an expected call of RefreshFXEstimates.
+func (mr *MockRepositoryMockRecorder) RefreshFXEstimates() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RefreshFXEstimates", reflect.TypeOf((*MockRepository)(nil).RefreshFXEstimates))
 }
 
 // ReprojectUser mocks base method.

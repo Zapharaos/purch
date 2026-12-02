@@ -34,7 +34,7 @@ const (
 
 var attachmentFields = []string{
 	"id", "purchase_id", "user_id", "type", "file_name", "storage_key",
-	"mime_type", "size_bytes", "created_at", "item_id",
+	"mime_type", "size_bytes", "created_at", "item_id", "label",
 }
 
 var itemFields = []string{
@@ -68,6 +68,12 @@ var purchaseFields = []string{
 	"return_deadline", "warranty_until",
 	"order_number", "link", "note", "subscription_id", "subscription_occurrence", "subscription_locked", "updated_at", "created_at",
 }
+
+// purchaseReadFields extends purchaseFields with the (read-only) base-currency
+// projection columns, maintained by the FX snapshot rather than by Create/Patch.
+var purchaseReadFields = append(append([]string{}, purchaseFields...),
+	"base_currency", "price_base_cents", "fx_rate", "price_base_manual",
+	"cashback_base_cents", "refunded_base_cents", "resale_proceeds_base_cents")
 
 var refFields = []string{"id", "user_id", "kind", "name", "color", "updated_at", "created_at"}
 
@@ -199,7 +205,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input PurchaseInput) (uuid
 // Get returns a single non-deleted purchase owned by the user, with its relations.
 func (r *PostgresRepository) Get(userID, id uuid.UUID) (PurchaseWithRelations, bool, error) {
 	rows, err := dbutils.NewStatement(r.conn).
-		Select(purchaseFields...).
+		Select(purchaseReadFields...).
 		From(table).
 		Where(sq.Eq{"id": id, "user_id": userID, "deleted_at": nil}).
 		Query()
@@ -244,7 +250,7 @@ func (r *PostgresRepository) List(userID uuid.UUID, filter ListFilter) ([]Purcha
 	countRows.Close()
 
 	rows, err := dbutils.NewStatement(r.conn).
-		Select(purchaseFields...).
+		Select(purchaseReadFields...).
 		From(table).
 		Where(conds).
 		OrderBy(filter.orderBy()).
@@ -276,7 +282,7 @@ func (r *PostgresRepository) ListForExport(userID uuid.UUID, filter ListFilter) 
 	conds := filter.conditions(userID)
 
 	rows, err := dbutils.NewStatement(r.conn).
-		Select(purchaseFields...).
+		Select(purchaseReadFields...).
 		From(table).
 		Where(conds).
 		OrderBy(filter.orderBy()).
@@ -450,6 +456,15 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	if patch.Note.Present {
 		ub = ub.Set("note", patch.Note.Value)
 	}
+	// A base-currency price entered by the user becomes the "actual" value; null
+	// reverts to the FX estimate (re-projected after commit).
+	if patch.PriceBaseCents.Present {
+		if patch.PriceBaseCents.Value != nil {
+			ub = ub.Set("price_base_cents", *patch.PriceBaseCents.Value).Set("price_base_manual", true)
+		} else {
+			ub = ub.Set("price_base_manual", false)
+		}
+	}
 
 	// Convenience: moving to "refunded" without an explicit timestamp stamps now.
 	if patch.Status.Present && patch.Status.Value == StatusRefunded && !patch.RefundedAt.Present {
@@ -460,9 +475,9 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	// even when only links change, so RowsAffected reflects existence.
 	ub = ub.Set("updated_at", utils.GetNowTZ())
 
-	// A manual edit of a subscription-generated purchase's amounts locks it so a
+	// A manual edit of a subscription-generated purchase's amounts or date locks it so a
 	// later price/version change never overwrites the user's figures.
-	if patch.Items.Present {
+	if patch.Items.Present || patch.PurchasedAt.Present {
 		ub = ub.Set("subscription_locked", sq.Expr("subscription_locked OR subscription_id IS NOT NULL"))
 	}
 
@@ -484,7 +499,13 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	// of removed items, which cascade with them. Then the cached price/retail
 	// totals are recomputed.
 	if patch.Items.Present {
-		itemIDs, err := setItems(tx, id, userID, patch.Items.Value)
+		items := patch.Items.Value
+		if len(items) == 0 {
+			if items, err = implicitItem(tx, id); err != nil {
+				return err
+			}
+		}
+		itemIDs, err := setItems(tx, id, userID, items)
 		if err != nil {
 			return err
 		}
@@ -518,8 +539,8 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	// and a new item breakdown changes price/retail. Refunds/resales are re-projected
 	// too (their currency basis follows the purchase). Best-effort: the write is
 	// already committed, so a projection failure is logged, not surfaced.
-	if fxEnabled() && (patch.Currency.Present || patch.PurchasedAt.Present ||
-		patch.CashbackCents.Present || patch.Items.Present) {
+	if patch.PriceBaseCents.Present || (fxEnabled() && (patch.Currency.Present || patch.PurchasedAt.Present ||
+		patch.CashbackCents.Present || patch.Items.Present)) {
 		if err := r.reprojectPurchase(id); err != nil {
 			zap.L().Warn("fx: failed to re-project purchase after patch",
 				zap.String("purchase_id", id.String()), zap.Error(err))
@@ -573,7 +594,7 @@ func baseScanTargets(bc *baseContribution) []interface{} {
 
 // Stats returns aggregated financial totals over the filtered set.
 func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, error) {
-	conds := filter.conditions(userID)
+	conds := filter.aggregateConditions(userID)
 	cols := append([]string{
 		"currency",
 		"count(*)",
@@ -658,7 +679,7 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 		return Breakdown{}, ErrBreakdownDimensionInvalid
 	}
 
-	conds := filter.conditions(userID)
+	conds := filter.aggregateConditions(userID)
 	cols := append([]string{
 		keyExpr + " AS bkey",
 		"currency",
@@ -777,7 +798,7 @@ func amountTierCase() string {
 // distribution profile of purchase amounts (per currency). Returned as a Breakdown
 // with Dimension "amountRange"; bucket keys are the tier labels, in ascending order.
 func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter) (Breakdown, error) {
-	conds := filter.conditions(userID)
+	conds := filter.aggregateConditions(userID)
 	cols := append([]string{
 		amountTierCase() + " AS tier",
 		"currency",
@@ -1393,8 +1414,8 @@ func scanKind(tx *sql.Tx, id uuid.UUID) (string, error) {
 func (r *PostgresRepository) CreateAttachment(att Attachment) error {
 	result, err := r.conn.Exec(
 		`INSERT INTO `+attachmentTable+`
-		 (id, purchase_id, user_id, type, file_name, storage_key, mime_type, size_bytes, item_id)
-		 SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9::uuid
+		 (id, purchase_id, user_id, type, file_name, storage_key, mime_type, size_bytes, item_id, label)
+		 SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9::uuid, $10
 		 WHERE EXISTS (
 		     SELECT 1 FROM `+table+`
 		     WHERE id = $2 AND user_id = $3 AND deleted_at IS NULL
@@ -1402,7 +1423,7 @@ func (r *PostgresRepository) CreateAttachment(att Attachment) error {
 		     SELECT 1 FROM `+itemTable+` WHERE id = $9::uuid AND purchase_id = $2
 		 ))`,
 		att.ID, att.PurchaseID, att.UserID, att.Type, att.FileName,
-		att.StorageKey, att.MimeType, att.SizeBytes, att.ItemID,
+		att.StorageKey, att.MimeType, att.SizeBytes, att.ItemID, att.Label,
 	)
 	if err != nil {
 		return err
@@ -1444,6 +1465,25 @@ func (r *PostgresRepository) GetAttachment(userID, id uuid.UUID) (Attachment, bo
 	}
 	defer rows.Close()
 	return dbutils.ScanFirstStruct[Attachment](rows)
+}
+
+// PatchAttachment changes the type and/or label of a document of the user.
+func (r *PostgresRepository) PatchAttachment(userID, id uuid.UUID, patch AttachmentPatch) (Attachment, error) {
+	if patch.Type != nil || patch.Label != nil {
+		res, err := r.conn.Exec(`UPDATE `+attachmentTable+` SET type = COALESCE($3, type), label = COALESCE($4, label)
+			WHERE id = $1 AND user_id = $2`, id, userID, patch.Type, patch.Label)
+		if err != nil {
+			return Attachment{}, err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return Attachment{}, ErrAttachmentNotFound
+		}
+	}
+	att, found, err := r.GetAttachment(userID, id)
+	if err == nil && !found {
+		err = ErrAttachmentNotFound
+	}
+	return att, err
 }
 
 // DeleteAttachment removes the row and returns the deleted record.
@@ -2230,6 +2270,20 @@ func setAdjustments(tx *sql.Tx, purchaseID, userID uuid.UUID, adjustments []Purc
 // recomputeCachedTotals reloads a purchase's items and adjustments and refreshes
 // the cached price_cents / retail_price_cents columns, keeping Stats/filters/sort
 // working on plain indexed columns.
+// implicitItem is the single item a purchase without articles keeps: named
+// after the purchase and priced at the current goods total, so removing the
+// last article does not change what the purchase cost.
+func implicitItem(tx *sql.Tx, purchaseID uuid.UUID) ([]PurchaseItemInput, error) {
+	var it PurchaseItemInput
+	err := tx.QueryRow(
+		`SELECT p.label,
+		        COALESCE((SELECT SUM(quantity * unit_price_cents) FROM `+itemTable+` WHERE purchase_id = p.id), 0),
+		        COALESCE((SELECT SUM(quantity * retail_unit_price_cents) FROM `+itemTable+` WHERE purchase_id = p.id), 0)
+		 FROM `+table+` p WHERE p.id = $1`, purchaseID).Scan(&it.Label, &it.UnitPriceCents, &it.RetailUnitPriceCents)
+	it.Quantity = 1
+	return []PurchaseItemInput{it}, err
+}
+
 func recomputeCachedTotals(tx *sql.Tx, purchaseID uuid.UUID) error {
 	itemRows, err := tx.Query(
 		`SELECT id, quantity, unit_price_cents, retail_unit_price_cents

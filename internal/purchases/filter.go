@@ -62,6 +62,9 @@ type ListFilter struct {
 	WarrantyUntilFrom  *utils.Date
 	WarrantyUntilTo    *utils.Date
 	Search             string
+	// ExcludeSubscriptions drops purchases generated from a subscription (no
+	// delivery workflow: they never belong to the "awaiting delivery" list).
+	ExcludeSubscriptions bool
 
 	Limit   uint64
 	Offset  uint64
@@ -128,6 +131,9 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	}
 	if f.MaxPrice != nil {
 		conds = append(conds, sq.LtOrEq{"price_cents": *f.MaxPrice})
+	}
+	if f.ExcludeSubscriptions {
+		conds = append(conds, sq.Eq{"subscription_id": nil})
 	}
 	if f.Refunded != nil {
 		if *f.Refunded {
@@ -264,6 +270,21 @@ func appendDateRange(conds sq.And, column string, from, to *utils.Date) sq.And {
 	}
 	if to != nil && !to.IsZero() {
 		conds = append(conds, sq.LtOrEq{column: *to})
+	}
+	return conds
+}
+
+// excludedFromTotals are the statuses of purchases that cost nothing any more
+// (refunded or cancelled): they are left out of aggregates (stats, breakdowns)
+// unless the filter asks for them explicitly.
+var excludedFromTotals = []string{StatusRefunded, StatusCancelled}
+
+// aggregateConditions are the list conditions plus, when no status is filtered,
+// the exclusion of refunded / cancelled purchases.
+func (f ListFilter) aggregateConditions(userID uuid.UUID) sq.And {
+	conds := f.conditions(userID)
+	if len(f.Statuses) == 0 {
+		conds = append(conds, sq.NotEq{"status": excludedFromTotals})
 	}
 	return conds
 }

@@ -430,3 +430,68 @@ func TestEntryInputTarget(t *testing.T) {
 		t.Fatalf("subscription: %v", err)
 	}
 }
+
+func TestWholeEntryListsItemsWithRetail(t *testing.T) {
+	p, cpu, ram := pcOrder()
+	p.RetailPriceCents = 450
+	p.Items[0].RetailUnitPriceCents = 350
+	p.Items[0].Link = "https://shop/cpu"
+	p.Items[1].RetailUnitPriceCents = 50
+	nb := Notebook{ID: uuid.New(), Name: "PC", Currency: "EUR"}
+	entries := []Entry{{ID: uuid.New(), PurchaseID: &p.ID, Status: StatusSold}}
+	base := map[uuid.UUID]BaseAmounts{p.ID: {BaseCurrency: "EUR", PriceBaseCents: i64(390),
+		CashbackBaseCents: i64(40), RefundedBaseCents: i64(80)}}
+	d := BuildDetail(nb, nil, entries, map[uuid.UUID]purchases.PurchaseWithRelations{p.ID: p}, base, nil)
+	if len(d.Entries) != 1 {
+		t.Fatalf("entries = %d", len(d.Entries))
+	}
+	e := d.Entries[0]
+	if e.Amounts.RetailCents != 450 || d.Totals.ByCurrency[0].RetailCents != 450 {
+		t.Fatalf("retail = %d / total %d", e.Amounts.RetailCents, d.Totals.ByCurrency[0].RetailCents)
+	}
+	// Missing retail projection falls back to the price rate (1:1 here).
+	if e.BaseAmounts == nil || e.BaseAmounts.RetailCents != 450 {
+		t.Fatalf("base = %+v", e.BaseAmounts)
+	}
+	if len(e.Items) != 2 || e.Items[0].ID != cpu || e.Items[1].ID != ram {
+		t.Fatalf("items = %+v", e.Items)
+	}
+	if e.Items[0].Link != "https://shop/cpu" || e.Items[0].Amounts.RetailCents != 350 || e.Items[1].Amounts.RetailCents != 100 {
+		t.Fatalf("item details = %+v", e.Items)
+	}
+	if e.Items[0].Amounts.PriceCents+e.Items[1].Amounts.PriceCents != 390 {
+		t.Fatalf("items do not add up")
+	}
+	// A returned part is not in the current build.
+	if d.Current.EntryCount != 0 {
+		t.Fatalf("current = %d", d.Current.EntryCount)
+	}
+	if !IsValidStatus(StatusReturned) || !IsValidStatus(StatusRefunded) {
+		t.Fatal("return statuses invalid")
+	}
+}
+
+func TestRefundedEntriesLeftOutOfTotals(t *testing.T) {
+	kept, _, _ := pcOrder()
+	refundedEntry, _, _ := pcOrder()
+	refundedEntry.ID = uuid.New()
+	refundedPurchase, _, _ := pcOrder()
+	refundedPurchase.ID = uuid.New()
+	refundedPurchase.Status = purchases.StatusRefunded
+	nb := Notebook{ID: uuid.New(), Name: "PC", Currency: "EUR"}
+	entries := []Entry{
+		{ID: uuid.New(), PurchaseID: &kept.ID},
+		{ID: uuid.New(), PurchaseID: &refundedEntry.ID, Status: StatusRefunded},
+		{ID: uuid.New(), PurchaseID: &refundedPurchase.ID},
+	}
+	byPurchase := map[uuid.UUID]purchases.PurchaseWithRelations{
+		kept.ID: kept, refundedEntry.ID: refundedEntry, refundedPurchase.ID: refundedPurchase,
+	}
+	d := BuildDetail(nb, nil, entries, byPurchase, nil, nil)
+	if len(d.Entries) != 3 {
+		t.Fatalf("entries = %d, all must stay listed", len(d.Entries))
+	}
+	if d.Totals.EntryCount != 1 || d.Totals.ByCurrency[0].PriceCents != kept.PriceCents {
+		t.Fatalf("totals = %+v, want only the kept purchase", d.Totals)
+	}
+}

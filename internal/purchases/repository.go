@@ -95,6 +95,8 @@ type Repository interface {
 	CreateAttachment(att Attachment) error
 	ListAttachments(userID, purchaseID uuid.UUID) ([]Attachment, error)
 	GetAttachment(userID, id uuid.UUID) (Attachment, bool, error)
+	// PatchAttachment changes the type / label of a document (ErrAttachmentNotFound).
+	PatchAttachment(userID, id uuid.UUID, patch AttachmentPatch) (Attachment, error)
 	// DeleteAttachment removes the metadata row and returns the deleted record so
 	// the caller can delete the underlying blob. Returns ErrAttachmentNotFound if
 	// no matching attachment exists.
@@ -138,7 +140,7 @@ type Repository interface {
 	GetSubscription(userID, id uuid.UUID) (Subscription, bool, error)
 	ListSubscriptions(userID uuid.UUID) ([]Subscription, error)
 	UpdateSubscription(userID, id uuid.UUID, in SubscriptionInput) error
-	DeleteSubscription(userID, id uuid.UUID) error
+	DeleteSubscription(userID, id uuid.UUID, deletePurchases bool) error
 	// GenerateDueSubscriptions creates purchases for all due occurrences across all
 	// users (called by the background job). Returns the number of purchases created.
 	GenerateDueSubscriptions() (int, error)
@@ -177,6 +179,10 @@ type Repository interface {
 	// (base_currency IS NULL), converting each amount at the historical rate of its own
 	// event date. Returns the number processed. Used by the startup backfill.
 	BackfillFX(limit int) (int, error)
+	// RefreshFXEstimates re-projects recent (or rate-missing) purchases whose base
+	// price is still an estimate, so a future-dated occurrence estimated at today's
+	// rate gets its own day's rate once published. Manual values are never touched.
+	RefreshFXEstimates() (int, error)
 }
 
 var (
