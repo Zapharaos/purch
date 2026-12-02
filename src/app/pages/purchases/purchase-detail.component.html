@@ -47,12 +47,14 @@
               <dd class="m-0">{{ p.orderNumber }}</dd>
             </div>
           }
+          @if (p.cashbackStatus && p.cashbackStatus !== 'none') {
           <div>
             <dt class="text-xs text-surface-500">{{ 'vocab.field.cashbackStatus' | translate }}</dt>
             <dd class="m-0">
               <p-tag [value]="vocab.label('vocab.cashbackStatus.', p.cashbackStatus)" [severity]="vocab.cashbackStatusSeverity(p.cashbackStatus)" />
             </dd>
           </div>
+          }
           @for (r of logoRefs(p); track r.kind) {
             <div>
               <dt class="text-xs text-surface-500">{{ r.key | translate }}</dt>
@@ -278,9 +280,9 @@
           <h2 class="text-sm font-semibold m-0">{{ 'purchases.payments.title' | translate }}</h2>
           @if (payments().length) {
             <span class="text-xs text-surface-500">
-              {{ 'purchases.payments.paidTotal' | translate }} <app-fx-money [cents]="paymentSummary().paid" [currency]="currency()" [baseCents]="fxBase(paymentSummary().paid)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" />
+              {{ 'purchases.payments.paidTotal' | translate }} <app-fx-money [cents]="paymentSummary().paid" [currency]="currency()" [baseCents]="baseSummary()?.paid ?? fxBase(paymentSummary().paid)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="baseSummary() ? !baseSummary()!.actual : !purchase()?.priceBaseManual" />
               @if (paymentSummary().scheduled) { · {{ 'purchases.payments.scheduledTotal' | translate }} <app-fx-money [cents]="paymentSummary().scheduled" [currency]="currency()" [baseCents]="fxBase(paymentSummary().scheduled)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /> }
-              · {{ 'purchases.payments.total' | translate }} <app-fx-money [cents]="paymentSummary().total" [currency]="currency()" [baseCents]="fxBase(paymentSummary().total)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" />
+              · {{ 'purchases.payments.total' | translate }} <app-fx-money [cents]="paymentSummary().total" [currency]="currency()" [baseCents]="baseSummary()?.total ?? fxBase(paymentSummary().total)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="baseSummary() ? !baseSummary()!.actual : !purchase()?.priceBaseManual" />
             </span>
           }
           <span class="flex-1"></span><p-button size="small" [text]="true" [icon]="openForm() === 'pay' ? 'pi pi-times' : 'pi pi-plus'" [label]="(openForm() === 'pay' ? 'common.cancel' : 'common.add') | translate" (onClick)="toggleForm('pay')" />
@@ -298,6 +300,9 @@
                       <span class="text-[11px] px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span>
                     }
                     <p-inputnumber [(ngModel)]="editAmount" [suffix]="' ' + (currency() ?? '')" [min]="0.01" [minFractionDigits]="0" [maxFractionDigits]="2" [placeholder]="'purchases.payments.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+                    @if (isForeign()) {
+                      <p-inputnumber [(ngModel)]="editBase" [suffix]="' ' + (purchase()?.baseCurrency ?? '')" [min]="0.01" [minFractionDigits]="0" [maxFractionDigits]="2" [placeholder]="'purchases.payments.debitedIn' | translate: { currency: purchase()?.baseCurrency }" [title]="'purchases.payments.debitedIn' | translate: { currency: purchase()?.baseCurrency }" styleClass="w-32" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+                    }
                     <p-datepicker [(ngModel)]="editDate" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="'purchases.payments.dueDate' | translate" styleClass="w-36" [inputStyleClass]="'!py-1.5 !text-sm'" appendTo="body" />
                     <p-select size="small" [options]="accountOptions()" optionLabel="label" optionValue="value" [(ngModel)]="editAccount" (ngModelChange)="onEditAccountChange($event)" [showClear]="true" [placeholder]="'purchases.payments.account' | translate" styleClass="w-48" appendTo="body"><ng-template #item let-o><span class="flex items-center gap-2"><app-account-logo size="w-5 h-5" [account]="o.account" />{{ o.label }}</span></ng-template><ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-account-logo size="w-4 h-4" [account]="o.account" />{{ o.label }}</span></ng-template></p-select>
                     <p-select size="small" [options]="channelOptions()" optionLabel="label" optionValue="value" [(ngModel)]="editChannel" [showClear]="true" [placeholder]="'payments.channelLabel' | translate" styleClass="w-36" appendTo="body" />
@@ -306,7 +311,7 @@
                   </div>
                 } @else {
                   <div class="min-w-0 flex-1">
-                    <span class="font-medium"><app-fx-money [cents]="pm.amountCents" [currency]="currency()" [baseCents]="fxBase(pm.amountCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
+                    <span class="font-medium"><app-fx-money [cents]="pm.amountCents" [currency]="currency()" [baseCents]="payBaseCents(pm)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="pm.baseAmountCents == null" /></span>
                     @if ((pm.installmentCount ?? 1) > 1) {
                       <span class="text-[11px] ml-1 px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span>
                     }
@@ -328,6 +333,17 @@
               </div>
             }
           </div>
+          @if (baseSummary(); as bs) {
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-surface-500">
+              <span>{{ 'purchases.payments.basePaid' | translate: { currency: bs.currency } }} <span class="font-medium text-surface-700 dark:text-surface-200">@if (!bs.actual) {≈ }{{ bs.paid | money: bs.currency }}</span></span>
+              @if (bs.remaining > 0) { <span>· {{ 'purchases.payments.baseRemaining' | translate }} <span class="font-medium text-amber-600 dark:text-amber-400">{{ bs.remaining | money: bs.currency }}</span></span> }
+              @if (bs.gap !== 0 && bs.actual) {
+                <span class="px-1.5 py-0.5 rounded-full" [class]="bs.gap > 0 ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-green-500/10 text-green-600 dark:text-green-400'" [title]="'purchases.payments.fxGapHint' | translate">
+                  {{ 'purchases.payments.fxGap' | translate }} {{ bs.gap > 0 ? '+' : '−' }}{{ (bs.gap > 0 ? bs.gap : -bs.gap) | money: bs.currency }}
+                </span>
+              }
+            </div>
+          }
           @if (paymentSummary().uncovered !== 0) {
             <p class="text-xs m-0" [class]="paymentSummary().uncovered > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-surface-500'">
               {{ (paymentSummary().uncovered > 0 ? 'purchases.payments.uncovered' : 'purchases.payments.overCovered') | translate }}
@@ -343,6 +359,7 @@
               <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.account' | translate }}</span><p-select size="small" appendTo="body" [options]="accountOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payAccount" (ngModelChange)="onPayAccountChange($event)" [showClear]="true" [filter]="true" [emptyMessage]="'purchases.payments.noAccounts' | translate" styleClass="w-full"><ng-template #item let-o><span class="flex items-center gap-2"><app-account-logo size="w-5 h-5" [account]="o.account" />{{ o.label }}</span></ng-template><ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-account-logo size="w-4 h-4" [account]="o.account" />{{ o.label }}</span></ng-template></p-select></label>
               <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.method' | translate }}</span><p-select size="small" appendTo="body" [options]="methodOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payMethod" [showClear]="true" [filter]="true" styleClass="w-full"><ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="payment_method" [refId]="o.ref.id" [name]="o.label" [hasLogo]="o.ref.hasLogo" [version]="o.ref.updatedAt" />{{ o.label }}</span></ng-template><ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-reference-logo size="xs" kind="payment_method" [refId]="o.ref.id" [name]="o.label" [hasLogo]="o.ref.hasLogo" [version]="o.ref.updatedAt" />{{ o.label }}</span></ng-template></p-select></label>
               <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'payments.channelLabel' | translate }}</span><p-select size="small" appendTo="body" [options]="channelOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payChannel" [showClear]="true" styleClass="w-full" /></label>
+              @if (isForeign() && payInstallments <= 1) { <label class="flex flex-col gap-1 min-w-0"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.debitedIn' | translate: { currency: purchase()?.baseCurrency } }}</span><p-inputnumber [(ngModel)]="payBase" [suffix]="' ' + (purchase()?.baseCurrency ?? '')" [min]="0" [minFractionDigits]="0" [maxFractionDigits]="2" [placeholder]="payAmount != null && fxBase(payAmount * 100) != null ? '≈ ' + (fxBase(payAmount * 100) | money: purchase()?.baseCurrency) : ''" [inputStyleClass]="'w-full !py-1.5 !text-sm'" styleClass="w-full" /></label> }
               <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.installments' | translate }}</span><div class="flex gap-2"><p-inputnumber [(ngModel)]="payInstallments" [min]="1" [max]="48" [showButtons]="true" [prefix]="'×'" styleClass="w-24 shrink-0" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />@if (payInstallments > 1) { <p-select size="small" appendTo="body" [options]="intervalOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payInterval" styleClass="flex-1 min-w-0" /> }</div></label>
               <label class="flex flex-col gap-1 min-w-0 col-span-2"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'common.note' | translate }}</span><input pInputText pSize="small" [(ngModel)]="payNote" class="w-full" /></label>
             </div>

@@ -22,6 +22,7 @@ import {
   HouseholdsService,
   PaymentsPayment,
   PaymentsReimbursement,
+  NotebooksService,
   PaymentsService,
   PurchasesAttachment,
   PurchasesPurchaseAdjustmentInput,
@@ -35,6 +36,9 @@ import {
   PurchasesSharedReference,
   ReferencesService,
 } from '@core/api';
+import { MultiSelectModule } from 'primeng/multiselect';
+import { NotebookStore } from '@shared/notebooks/notebook-store.service';
+import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
@@ -86,6 +90,7 @@ interface ResolvedRefs {
 @Component({
   selector: 'app-purchase-form',
   imports: [
+    MultiSelectModule,
     AccountLogoComponent,
     ReactiveFormsModule,
     FormsModule,
@@ -147,8 +152,50 @@ export class PurchaseFormComponent implements OnInit {
   protected reimbAmount: number | null = null;
   protected reimbExpected: Date | null = null;
 
-  /** The "add a payment" fields of an already-paid purchase are folded by default. */
+  /** Inline "add" panels (payment / owed), folded by default like on the detail page. */
   protected readonly addPaymentOpen = signal(false);
+  protected readonly addReimbOpen = signal(false);
+  /** Real amount debited in the base currency for the new payment (foreign purchase). */
+  protected payBase: number | null = null;
+
+  /** Opens the payment panel pre-filled with what is left to pay and the purchase date. */
+  protected togglePayment(): void {
+    const open = !this.addPaymentOpen();
+    this.addPaymentOpen.set(open);
+    if (!open) {
+      this.payAccount = null;
+      this.payAmount = null;
+      this.payFirstDue = null;
+      this.payInstallments = 1;
+      this.payBase = null;
+      return;
+    }
+    const paid = this.existingPayments().reduce((sum, p) => sum + (p.amountCents ?? 0), 0);
+    const left = this.priceCentsNow() - paid;
+    this.payAmount = left > 0 ? left / 100 : null;
+    this.payFirstDue = this.existingPayments().length ? null : this.form.controls.purchasedAt.value;
+  }
+
+  // ── Notebooks to file the purchase in on save ───────────────────────────────
+  protected readonly notebookStore = inject(NotebookStore);
+  private readonly notebooksApi = inject(NotebooksService);
+  /** Notebooks the purchase is already in (edit mode). */
+  protected readonly currentNotebooks = signal<{ id?: string; name?: string; color?: string }[]>([]);
+  /** Notebooks picked in the form (added on save). */
+  protected notebookPick: string[] = [];
+  protected readonly notebookOptions = computed(() => {
+    const already = new Set(this.currentNotebooks().map((n) => n.id));
+    return this.notebookStore.active().filter((n) => !already.has(n.id));
+  });
+  protected readonly notebookDefaultColor = NOTEBOOK_DEFAULT_COLOR;
+
+  private fileInNotebooks(purchaseId: string): Observable<unknown> {
+    const calls = this.notebookPick.map((nb) => this.notebooksApi.addNotebookEntries(nb, { purchaseId }));
+    if (!calls.length) {
+      return of(null);
+    }
+    return forkJoin(calls).pipe(map(() => this.notebookStore.refresh()));
+  }
 
   protected accountOf(id?: string) {
     return this.accountStore.accounts().find((a) => a.id === id);
@@ -179,6 +226,7 @@ export class PurchaseFormComponent implements OnInit {
     this.reimbDebtor = '';
     this.reimbAmount = null;
     this.reimbExpected = null;
+    this.addReimbOpen.set(false);
   }
 
   protected unstageReimbursement(i: number): void {
@@ -187,7 +235,7 @@ export class PurchaseFormComponent implements OnInit {
 
   /** True when the payment block will create something on save. */
   protected hasPendingPayment(): boolean {
-    return !!this.payAccount || this.payInstallments > 1 || this.payAmount != null;
+    return this.addPaymentOpen() && this.payAmount != null && this.payAmount > 0;
   }
 
   /** Creates the staged payment + reimbursements on the saved purchase. */
@@ -204,6 +252,7 @@ export class PurchaseFormComponent implements OnInit {
           dueDate: toCalendarDate(this.payFirstDue ?? this.form.controls.purchasedAt.value),
           installments: plan ? this.payInstallments : undefined,
           intervalDays: plan ? this.payInterval : undefined,
+          baseAmountCents: !plan && this.isForeign() && this.payBase != null ? Math.round(this.payBase * 100) : undefined,
         }),
       );
     }
@@ -216,7 +265,8 @@ export class PurchaseFormComponent implements OnInit {
         }),
       );
     }
-    return calls.length ? forkJoin(calls) : of(null);
+    calls.push(this.fileInNotebooks(purchaseId));
+    return forkJoin(calls);
   }
   protected readonly vocab = inject(VocabService);
   protected readonly refs = inject(ReferenceStore);
@@ -448,6 +498,7 @@ export class PurchaseFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.notebookStore.load();
     // Keep the header price / retail in sync with the breakdown when there are items.
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.formTick.update((n) => n + 1);
@@ -1072,6 +1123,7 @@ export class PurchaseFormComponent implements OnInit {
 
   private patchFrom(p: PurchasesPurchaseWithRelations): void {
     this.loadedBase.set(p.baseCurrency ?? null);
+    this.currentNotebooks.set(p.notebooks ?? []);
     this.baseWasManual = !!p.priceBaseManual;
     this.baseEstimateCents.set(p.priceBaseManual ? null : (p.priceBaseCents ?? null));
     this.form.patchValue({

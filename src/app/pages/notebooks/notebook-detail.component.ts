@@ -86,6 +86,8 @@ export class NotebookDetailComponent implements OnInit {
   protected readonly showEdit = signal(false);
   protected readonly showFile = signal(false);
   protected readonly filter = signal<EntryFilter>('all');
+  /** Free-text search over labels, purchase, items, note and buyers. */
+  protected readonly search = signal('');
   protected readonly view = signal<ViewMode>(readView());
   /** Section currently renamed inline. */
   protected readonly editingSection = signal<string | null>(null);
@@ -112,9 +114,16 @@ export class NotebookDetailComponent implements OnInit {
     return { all: entries.length, current, history: entries.length - current };
   });
 
-  /** Entries matching the status filter. */
+  /** Entries matching the status filter and the search. */
   protected readonly visible = computed(() => {
-    const entries = this.notebook()?.entries ?? [];
+    const q = this.search().trim().toLocaleLowerCase();
+    const all = this.notebook()?.entries ?? [];
+    const entries = q
+      ? all.filter((e) =>
+          [e.label, e.purchaseLabel, e.note, ...(e.items ?? []).map((it) => it.label), ...(e.resales ?? []).map((r) => r.buyer)]
+            .some((t) => !!t && t.toLocaleLowerCase().includes(q)),
+        )
+      : all;
     switch (this.filter()) {
       case 'current':
         return entries.filter((e) => isCurrent(e));
@@ -141,7 +150,7 @@ export class NotebookDetailComponent implements OnInit {
       groups.push({ section: null, entries: loose, subtotal: sumAmounts(loose) });
     }
     // Filtered views only show the sections that have matching parts.
-    if (this.filter() !== 'all') {
+    if (this.filter() !== 'all' || this.search().trim()) {
       const shown = groups.filter((g) => g.entries.length);
       return shown.length ? shown : [{ section: null, entries: [], subtotal: null }];
     }

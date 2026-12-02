@@ -15,11 +15,16 @@ export interface PaymentsPaymentPatch {
      */
     accountId?: string;
     amountCents?: number;
+    /**
+     * BaseAmountCents sets the real base-currency amount; ClearBaseAmount reverts it to the estimate.
+     */
+    baseAmountCents?: number;
     channel?: string;
     /**
      * ClearAccount detaches the payment from any account.
      */
     clearAccount?: boolean;
+    clearBaseAmount?: boolean;
     dueDate?: string;
     paid?: boolean;
 }
