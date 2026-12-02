@@ -1,4 +1,4 @@
-import { ApplicationConfig, isDevMode, provideZonelessChangeDetection } from '@angular/core';
+import { ApplicationConfig, inject, isDevMode, provideAppInitializer, provideZonelessChangeDetection } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import localeEn from '@angular/common/locales/en';
@@ -14,6 +14,7 @@ import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { provideApi } from '@core/api';
 import { authInterceptor, LocalStorageTokenStorage, TokenStorage } from '@core/auth';
 import { AppPreset } from '@core/theme/app-preset';
+import { SwUpdateService } from '@core/pwa/sw-update.service';
 import { DEFAULT_LANGUAGE } from '@core/i18n/language.service';
 import { environment } from '@environments/environment';
 
@@ -62,6 +63,8 @@ export const appConfig: ApplicationConfig = {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',
     }),
+    // Apply new deployments instead of serving the cached version to new tabs.
+    provideAppInitializer(() => inject(SwUpdateService).init()),
 
     MessageService,
     ConfirmationService,
