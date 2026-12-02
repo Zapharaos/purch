@@ -1103,7 +1103,18 @@
       "title": "Modifier l'échéance",
       "hint": "L'échéance modifiée est verrouillée : les changements de tarif de l'abonnement ne l'écraseront pas.",
       "saved": "Échéance mise à jour"
-    }
+    },
+    "deleteKeepPurchases": "Conserver les achats déjà générés",
+    "deleteWithPurchases": "Supprimer aussi les achats générés",
+    "deletedWithPurchases": "Abonnement et achats générés supprimés.",
+    "filter": {
+      "label": "Statut",
+      "active": "Actifs",
+      "paused": "En pause",
+      "cancelled": "Résiliés",
+      "all": "Tous"
+    },
+    "emptyFiltered": "Aucun abonnement pour ce statut."
   },
   "references": {
     "title": "Références",

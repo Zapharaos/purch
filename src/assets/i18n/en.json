@@ -1103,7 +1103,18 @@
       "title": "Edit occurrence",
       "hint": "The edited occurrence is locked: subscription price changes will not overwrite it.",
       "saved": "Occurrence updated"
-    }
+    },
+    "deleteKeepPurchases": "Keep the purchases already generated",
+    "deleteWithPurchases": "Also delete the generated purchases",
+    "deletedWithPurchases": "Subscription and generated purchases deleted.",
+    "filter": {
+      "label": "Status",
+      "active": "Active",
+      "paused": "Paused",
+      "cancelled": "Cancelled",
+      "all": "All"
+    },
+    "emptyFiltered": "No subscriptions with this status."
   },
   "references": {
     "title": "References",

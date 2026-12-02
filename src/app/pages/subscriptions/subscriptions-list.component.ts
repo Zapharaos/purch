@@ -1,8 +1,12 @@
 import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 
 import {
@@ -18,12 +22,15 @@ import {
   intervalKey,
   statusSeverity,
   SubscriptionActionsService,
+  SubscriptionStatus,
   subscriptionStatus,
 } from './subscription-actions.service';
 import { SubscriptionSuggestionsComponent } from './subscription-suggestions.component';
 import { SubscriptionsOverviewComponent } from './subscriptions-overview.component';
 
 type SubscriptionTab = 'list' | 'overview' | 'suggestions';
+type StatusFilter = SubscriptionStatus | 'all';
+const STATUS_FILTERS: StatusFilter[] = ['active', 'paused', 'cancelled', 'all'];
 
 @Component({
   selector: 'app-subscriptions-list',
@@ -32,9 +39,11 @@ type SubscriptionTab = 'list' | 'overview' | 'suggestions';
     StatCardsSkeletonComponent,
     LocalDatePipe,
     RouterLink,
+    FormsModule,
     TranslatePipe,
     MoneyPipe,
     ButtonModule,
+    SelectButton,
     Tag,
     SubscriptionsOverviewComponent,
     SubscriptionSuggestionsComponent,
@@ -45,7 +54,7 @@ type SubscriptionTab = 'list' | 'overview' | 'suggestions';
 export class SubscriptionsListComponent implements OnInit {
   private readonly api = inject(SubscriptionsService);
   private readonly router = inject(Router);
-  private readonly translate = inject(TranslateService);
+  private readonly route = inject(ActivatedRoute);
   protected readonly actions = inject(SubscriptionActionsService);
 
   protected readonly subscriptions = signal<PurchasesSubscription[]>([]);
@@ -53,6 +62,17 @@ export class SubscriptionsListComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly tab = signal<SubscriptionTab>('list');
   protected readonly tabs: SubscriptionTab[] = ['list', 'overview', 'suggestions'];
+
+  /** Status filter, kept in the `status` query param (default: active). */
+  protected readonly statusFilter = toSignal(
+    this.route.queryParamMap.pipe(map((q) => this.parseFilter(q.get('status')))),
+    { initialValue: this.parseFilter(this.route.snapshot.queryParamMap.get('status')) },
+  );
+  protected readonly statusFilters = STATUS_FILTERS;
+  protected readonly filtered = computed(() => {
+    const f = this.statusFilter();
+    return f === 'all' ? this.subscriptions() : this.subscriptions().filter((s) => subscriptionStatus(s) === f);
+  });
 
   protected readonly status = subscriptionStatus;
   protected readonly severity = statusSeverity;
@@ -77,9 +97,16 @@ export class SubscriptionsListComponent implements OnInit {
     });
   }
 
-  protected open(s: PurchasesSubscription): void {
-    if (s.id) {
-      void this.router.navigate(['/app/subscriptions', s.id]);
-    }
+  protected setFilter(f: StatusFilter | null): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { status: !f || f === 'active' ? null : f },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  private parseFilter(v: string | null): StatusFilter {
+    return STATUS_FILTERS.includes(v as StatusFilter) ? (v as StatusFilter) : 'active';
   }
 }

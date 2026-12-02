@@ -357,3 +357,20 @@
 </p-dialog>
 
 <app-notebook-file-dialog [(visible)]="showFileDialog" [subscriptionId]="id()" (filed)="loadNotebookEntries()" />
+
+<!-- Delete confirmation: keep or delete the generated purchases -->
+<p-confirmdialog key="subscriptionDelete">
+  <ng-template #message let-message>
+    <div class="flex flex-col gap-3 text-sm">
+      <p class="m-0">{{ message.message }}</p>
+      <label class="flex items-center gap-2 cursor-pointer">
+        <p-radiobutton size="small" name="deletePurchases" [value]="false" [(ngModel)]="deletePurchases" />
+        {{ 'subscriptions.deleteKeepPurchases' | translate }}
+      </label>
+      <label class="flex items-center gap-2 cursor-pointer">
+        <p-radiobutton size="small" name="deletePurchases" [value]="true" [(ngModel)]="deletePurchases" />
+        {{ 'subscriptions.deleteWithPurchases' | translate }}
+      </label>
+    </div>
+  </ng-template>
+</p-confirmdialog>

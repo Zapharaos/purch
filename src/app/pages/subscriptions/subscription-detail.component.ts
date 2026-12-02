@@ -8,6 +8,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { RadioButton } from 'primeng/radiobutton';
 import { UIChart } from 'primeng/chart';
 import { Checkbox } from 'primeng/checkbox';
 import { DatePicker } from 'primeng/datepicker';
@@ -63,7 +65,9 @@ import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
     ButtonModule,
     UIChart,
     Checkbox,
+    ConfirmDialog,
     DatePicker,
+    RadioButton,
     Dialog,
     InputNumber,
     InputText,
@@ -125,6 +129,8 @@ export class SubscriptionDetailComponent implements OnInit {
   protected readonly previewing = signal(false);
   protected readonly savingVersion = signal(false);
   protected applyToExisting = true;
+  /** Delete dialog choice: also soft-delete the generated purchases. */
+  protected deletePurchases = false;
   protected readonly versionForm = new FormGroup({
     effectiveFrom: new FormControl<Date | null>(new Date(), { validators: [Validators.required] }),
     planLabel: new FormControl('', { nonNullable: true }),
@@ -287,7 +293,9 @@ export class SubscriptionDetailComponent implements OnInit {
     if (!id) {
       return;
     }
+    this.deletePurchases = false;
     this.confirmation.confirm({
+      key: 'subscriptionDelete',
       header: this.translate.instant('subscriptions.deleteConfirmHeader'),
       message: this.translate.instant('subscriptions.deleteConfirm'),
       icon: 'pi pi-exclamation-triangle',
@@ -295,9 +303,9 @@ export class SubscriptionDetailComponent implements OnInit {
       acceptLabel: this.translate.instant('common.delete'),
       rejectLabel: this.translate.instant('common.cancel'),
       accept: () =>
-        this.api.deleteSubscription(id).subscribe({
+        this.api.deleteSubscription(id, this.deletePurchases).subscribe({
           next: () => {
-            this.actions.ok('subscriptions.deleted');
+            this.actions.ok(this.deletePurchases ? 'subscriptions.deletedWithPurchases' : 'subscriptions.deleted');
             void this.router.navigate(['/app/subscriptions']);
           },
           error: (err: ApiError) => this.actions.error(err),
