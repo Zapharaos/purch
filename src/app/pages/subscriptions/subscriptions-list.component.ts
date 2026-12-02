@@ -17,6 +17,7 @@ import {
 import { StatCardsSkeletonComponent } from '@shared/components/stat-cards-skeleton/stat-cards-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 
 import {
   intervalKey,
@@ -41,7 +42,7 @@ const STATUS_FILTERS: StatusFilter[] = ['active', 'paused', 'cancelled', 'all'];
     RouterLink,
     FormsModule,
     TranslatePipe,
-    MoneyPipe,
+    MoneyPipe, FxMoneyComponent,
     ButtonModule,
     SelectButton,
     Tag,

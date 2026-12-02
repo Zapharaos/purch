@@ -124,7 +124,7 @@
       <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
         <h2 class="text-sm font-semibold m-0">{{ 'purchases.detail.financials' | translate }}</h2>
         <dl class="flex flex-col gap-2 text-sm">
-          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.price' | translate }}</dt><dd class="m-0 font-medium">{{ p.priceCents | money: currency() }}</dd></div>
+          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.price' | translate }}</dt><dd class="m-0 font-medium"><app-fx-money [cents]="p.priceCents" [currency]="currency()" [baseCents]="p.priceBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
           @if (p.baseCurrency && p.baseCurrency !== p.currency) {
             <div class="flex justify-between items-center gap-2">
               <dt class="text-surface-500">{{ 'purchases.fx.priceIn' | translate: { currency: p.baseCurrency } }}</dt>
@@ -153,10 +153,10 @@
               </dd>
             </div>
           }
-          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.cashback' | translate }}</dt><dd class="m-0">{{ p.cashbackCents | money: currency() }}</dd></div>
-          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.refunded' | translate }}</dt><dd class="m-0">{{ p.refundedCents | money: currency() }}</dd></div>
-          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.resaleProceeds' | translate }}</dt><dd class="m-0">{{ p.resaleProceedsCents | money: currency() }}</dd></div>
-          <div class="flex justify-between border-t border-surface-200 dark:border-surface-800 pt-2"><dt class="text-surface-700 dark:text-surface-200 font-medium">{{ 'purchases.detail.finalCost' | translate }}</dt><dd class="m-0 font-semibold">{{ p.finalCostCents | money: currency() }}</dd></div>
+          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.cashback' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="p.cashbackCents" [currency]="currency()" [baseCents]="p.cashbackBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
+          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.refunded' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="p.refundedCents" [currency]="currency()" [baseCents]="p.refundedBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
+          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.resaleProceeds' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="p.resaleProceedsCents" [currency]="currency()" [baseCents]="p.resaleProceedsBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
+          <div class="flex justify-between border-t border-surface-200 dark:border-surface-800 pt-2"><dt class="text-surface-700 dark:text-surface-200 font-medium">{{ 'purchases.detail.finalCost' | translate }}</dt><dd class="m-0 font-semibold"><app-fx-money [cents]="p.finalCostCents" [currency]="currency()" [baseCents]="p.finalCostBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
           @if (p.retailPriceCents) {
             <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.retailPrice' | translate }}</dt><dd class="m-0">{{ p.retailPriceCents | money: currency() }}</dd></div>
             <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.margin' | translate }}</dt><dd class="m-0">{{ p.marginCents | money: currency() }}<span class="text-surface-400"> · {{ percent(p.roi) }}</span></dd></div>

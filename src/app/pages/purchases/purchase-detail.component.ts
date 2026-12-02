@@ -32,6 +32,7 @@ import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skel
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { centsToUnit, formatPercent, localeForLang, unitToCents } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
 import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
@@ -54,7 +55,7 @@ import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
     FormsModule,
     RouterLink,
     TranslatePipe,
-    MoneyPipe,
+    MoneyPipe, FxMoneyComponent,
     ButtonModule,
     DatePicker,
     InputNumber,

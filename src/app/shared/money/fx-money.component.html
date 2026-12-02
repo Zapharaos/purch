@@ -1,0 +1,12 @@
+@if (converted()) {
+  <span [title]="(estimate() ? 'fx.estimateTip' : 'fx.actualTip') | translate: { amount: (cents() | money: currency()) }">@if (estimate()) {<span class="opacity-60">≈ </span>}{{ baseCents() | money: baseCurrency() }}</span>
+  @if (!hideOriginal()) {
+    @if (stacked()) {
+      <span class="block text-xs font-normal text-surface-400">{{ 'fx.paidIn' | translate: { amount: (cents() | money: currency()) } }}</span>
+    } @else {
+      <span class="text-xs font-normal text-surface-400"> · {{ cents() | money: currency() }}</span>
+    }
+  }
+} @else {
+  {{ cents() | money: currency() }}
+}

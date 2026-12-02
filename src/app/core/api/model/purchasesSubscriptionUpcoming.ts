@@ -10,7 +10,12 @@
 
 
 export interface PurchasesSubscriptionUpcoming { 
+    /**
+     * AmountBaseCents / BaseCurrency: the amount at today\'s rate (foreign currency only).
+     */
+    amountBaseCents?: number;
     amountCents?: number;
+    baseCurrency?: string;
     currency?: string;
     date?: string;
     label?: string;

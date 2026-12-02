@@ -40,6 +40,7 @@ import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { centsToUnit as toUnit, formatMoney, localeForLang, unitToCents } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
 import { VocabService } from '@shared/vocab/vocab.service';
 
@@ -62,6 +63,7 @@ import { CHART_HOST_STYLES, readChartPalette } from './subscription-chart';
     TranslatePipe,
     LocalDatePipe,
     MoneyPipe,
+    FxMoneyComponent,
     NotebookFileDialogComponent,
     ButtonModule,
     UIChart,
@@ -155,6 +157,9 @@ export class SubscriptionDetailComponent implements OnInit {
     return readChartPalette();
   });
 
+  /** Base currency the charts are drawn in (foreign-currency subscription), else ''. */
+  protected readonly chartBase = computed(() => this.stats()?.baseCurrency ?? '');
+
   protected readonly cumulativeData = computed(() => {
     const pts = this.stats()?.cumulative ?? [];
     const p = this.palette();
@@ -163,7 +168,7 @@ export class SubscriptionDetailComponent implements OnInit {
       datasets: [
         {
           label: this.translate.instant('subscriptions.detail.cumulative'),
-          data: pts.map((x) => (x.cents ?? 0) / 100),
+          data: pts.map((x) => ((this.chartBase() ? x.baseCents : x.cents) ?? 0) / 100),
           borderColor: p.primary,
           backgroundColor: p.fill,
           fill: true,
@@ -187,7 +192,7 @@ export class SubscriptionDetailComponent implements OnInit {
       datasets: [
         {
           label: this.translate.instant('subscriptions.detail.priceHistory'),
-          data: pts.map((x) => (x.amountCents ?? 0) / 100),
+          data: pts.map((x) => ((this.chartBase() ? x.amountBaseCents : x.amountCents) ?? 0) / 100),
           planLabels: pts.map((x) => x.planLabel ?? ''),
           borderColor: p.primary,
           backgroundColor: p.primary,
@@ -200,7 +205,7 @@ export class SubscriptionDetailComponent implements OnInit {
 
   protected readonly lineOptions = computed(() => {
     const p = this.palette();
-    const cur = this.currency();
+    const cur = this.chartBase() || this.currency();
     return {
       maintainAspectRatio: false,
       animation: false as const,

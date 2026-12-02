@@ -24,6 +24,7 @@ export interface PurchasesPurchaseWithRelations {
     baseCurrency?: string;
     brandId?: string;
     brokerId?: string;
+    cashbackBaseCents?: number;
     cashbackCents?: number;
     cashbackRate?: number;
     cashbackStatus?: string;
@@ -34,6 +35,10 @@ export interface PurchasesPurchaseWithRelations {
     createdAt?: string;
     currency?: string;
     expectedRefundAt?: string;
+    /**
+     * FinalCostBaseCents = price - cashback - refunded, in the base currency (derived; nil when the base price is unknown).
+     */
+    finalCostBaseCents?: number;
     /**
      * Derived, read-only fields (not stored). Populated by fillComputed.
      */
@@ -62,8 +67,10 @@ export interface PurchasesPurchaseWithRelations {
     realizedMarginCents?: number;
     realizedRoi?: number;
     refundedAt?: string;
+    refundedBaseCents?: number;
     refundedCents?: number;
     refunds?: Array<PurchasesPurchaseRefund>;
+    resaleProceedsBaseCents?: number;
     /**
      * ResaleProceedsCents is the cached sum of net resale proceeds (Σ amount − commission − fees) over the purchase\'s resales.
      */

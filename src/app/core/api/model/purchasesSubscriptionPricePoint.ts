@@ -10,6 +10,10 @@
 
 
 export interface PurchasesSubscriptionPricePoint { 
+    /**
+     * AmountBaseCents: AmountCents at today\'s rate (foreign currency only).
+     */
+    amountBaseCents?: number;
     amountCents?: number;
     date?: string;
     planLabel?: string;

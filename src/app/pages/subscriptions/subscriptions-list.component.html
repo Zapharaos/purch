@@ -82,7 +82,7 @@
                   <p-tag [value]="'subscriptions.status.' + st | translate" [severity]="severity(st)" />
                 </div>
                 <div class="flex items-baseline gap-2 flex-wrap">
-                  <span class="text-2xl font-semibold">{{ s.amountCents | money: s.currency }}</span>
+                  <span class="text-2xl font-semibold"><app-fx-money [cents]="s.amountCents" [currency]="s.currency" [baseCents]="s.amountBaseEstimateCents" [baseCurrency]="s.baseCurrency" /></span>
                   @if (s.priceChangePercent) {
                     <span
                       class="text-xs font-medium"

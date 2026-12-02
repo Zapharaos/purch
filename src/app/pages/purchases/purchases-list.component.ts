@@ -29,6 +29,7 @@ import { ExportFormat, PurchaseFacade, PurchaseQuery } from '@core/purchases';
 import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
@@ -63,7 +64,7 @@ import { PurchaseImportDialogComponent } from './purchase-import-dialog.componen
     ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
-    MoneyPipe,
+    MoneyPipe, FxMoneyComponent,
     ButtonModule,
     Checkbox,
     DatePicker,
@@ -241,8 +242,10 @@ export class PurchasesListComponent implements OnInit {
   protected currencyStats(): (PurchasesCurrencyStats & { converted?: boolean })[] {
     const s = this.stats();
     const byCurrency = s?.byCurrency ?? [];
-    if (byCurrency.length > 1 && s?.base && !s.base.missingCount) {
-      const { convertedCount, missingCount: _missing, ...totals } = s.base;
+    // Base currency as soon as one currency differs from it (even a single foreign one).
+    const base = s?.base;
+    if (base && !base.missingCount && byCurrency.some((c) => c.currency !== base.currency)) {
+      const { convertedCount, missingCount: _missing, ...totals } = base;
       return [{ ...totals, count: convertedCount, converted: true }];
     }
     return byCurrency;

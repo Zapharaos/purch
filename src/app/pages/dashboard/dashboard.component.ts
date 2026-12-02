@@ -25,6 +25,7 @@ import { StatCardsSkeletonComponent } from '@shared/components/stat-cards-skelet
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { formatPercent, localeForLang } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { VocabService } from '@shared/vocab/vocab.service';
 
 type Totals = Pick<PurchasesCurrencyStats, 'count' | 'totalSpentCents' | 'totalCashbackCents' | 'currency'>;
@@ -56,7 +57,7 @@ interface ActionGroup {
     ListSkeletonComponent,
     StatCardsSkeletonComponent,
     LocalDatePipe,
-    MoneyPipe,
+    MoneyPipe, FxMoneyComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.component.html',

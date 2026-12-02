@@ -652,6 +652,13 @@
       "broker": "Cashbacker"
     }
   },
+  "fx": {
+    "estimateTip": "Estimated at the exchange rate — paid {{amount}}",
+    "actualTip": "Actual amount — paid {{amount}}",
+    "paidIn": "paid {{amount}}",
+    "paidInCurrency": "Paid in {{currency}}",
+    "amountsIn": "amounts shown in {{currency}} (≈ = estimate)"
+  },
   "purchases": {
     "fx": {
       "priceIn": "Price in {{currency}}",
