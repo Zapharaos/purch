@@ -273,3 +273,18 @@ func appendDateRange(conds sq.And, column string, from, to *utils.Date) sq.And {
 	}
 	return conds
 }
+
+// excludedFromTotals are the statuses of purchases that cost nothing any more
+// (refunded or cancelled): they are left out of aggregates (stats, breakdowns)
+// unless the filter asks for them explicitly.
+var excludedFromTotals = []string{StatusRefunded, StatusCancelled}
+
+// aggregateConditions are the list conditions plus, when no status is filtered,
+// the exclusion of refunded / cancelled purchases.
+func (f ListFilter) aggregateConditions(userID uuid.UUID) sq.And {
+	conds := f.conditions(userID)
+	if len(f.Statuses) == 0 {
+		conds = append(conds, sq.NotEq{"status": excludedFromTotals})
+	}
+	return conds
+}

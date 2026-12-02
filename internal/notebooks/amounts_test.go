@@ -438,7 +438,7 @@ func TestWholeEntryListsItemsWithRetail(t *testing.T) {
 	p.Items[0].Link = "https://shop/cpu"
 	p.Items[1].RetailUnitPriceCents = 50
 	nb := Notebook{ID: uuid.New(), Name: "PC", Currency: "EUR"}
-	entries := []Entry{{ID: uuid.New(), PurchaseID: &p.ID, Status: StatusReturned}}
+	entries := []Entry{{ID: uuid.New(), PurchaseID: &p.ID, Status: StatusSold}}
 	base := map[uuid.UUID]BaseAmounts{p.ID: {BaseCurrency: "EUR", PriceBaseCents: i64(390),
 		CashbackBaseCents: i64(40), RefundedBaseCents: i64(80)}}
 	d := BuildDetail(nb, nil, entries, map[uuid.UUID]purchases.PurchaseWithRelations{p.ID: p}, base, nil)
@@ -468,5 +468,30 @@ func TestWholeEntryListsItemsWithRetail(t *testing.T) {
 	}
 	if !IsValidStatus(StatusReturned) || !IsValidStatus(StatusRefunded) {
 		t.Fatal("return statuses invalid")
+	}
+}
+
+func TestRefundedEntriesLeftOutOfTotals(t *testing.T) {
+	kept, _, _ := pcOrder()
+	refundedEntry, _, _ := pcOrder()
+	refundedEntry.ID = uuid.New()
+	refundedPurchase, _, _ := pcOrder()
+	refundedPurchase.ID = uuid.New()
+	refundedPurchase.Status = purchases.StatusRefunded
+	nb := Notebook{ID: uuid.New(), Name: "PC", Currency: "EUR"}
+	entries := []Entry{
+		{ID: uuid.New(), PurchaseID: &kept.ID},
+		{ID: uuid.New(), PurchaseID: &refundedEntry.ID, Status: StatusRefunded},
+		{ID: uuid.New(), PurchaseID: &refundedPurchase.ID},
+	}
+	byPurchase := map[uuid.UUID]purchases.PurchaseWithRelations{
+		kept.ID: kept, refundedEntry.ID: refundedEntry, refundedPurchase.ID: refundedPurchase,
+	}
+	d := BuildDetail(nb, nil, entries, byPurchase, nil, nil)
+	if len(d.Entries) != 3 {
+		t.Fatalf("entries = %d, all must stay listed", len(d.Entries))
+	}
+	if d.Totals.EntryCount != 1 || d.Totals.ByCurrency[0].PriceCents != kept.PriceCents {
+		t.Fatalf("totals = %+v, want only the kept purchase", d.Totals)
 	}
 }
