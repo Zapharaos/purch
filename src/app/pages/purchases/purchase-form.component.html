@@ -187,6 +187,9 @@
                   <span class="min-w-4 h-4 px-1 rounded-full bg-primary-500 text-white text-[10px] leading-4 text-center">{{ n }}</span>
                 }
               </button>
+              @if (item.controls['id'].value; as itemId) {
+                <button type="button" class="text-surface-400 hover:text-primary-500 px-1" (click)="fileItemInNotebook(itemId)" [title]="'notebooks.purchase.fileItem' | translate" [attr.aria-label]="'notebooks.purchase.fileItem' | translate"><i class="pi pi-book"></i></button>
+              }
               <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="removeItem(i)"><i class="pi pi-trash"></i></button>
             </div>
 
@@ -460,10 +463,12 @@
       }
 
       @if (hiddenSections().length) {
-        <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 px-4 py-3 flex flex-wrap items-center gap-2 text-sm">
-          <span class="text-surface-500 text-xs">{{ 'purchases.detail.addMore' | translate }}</span>
+        <div class="rounded-xl border border-dashed border-surface-200 dark:border-surface-800 px-5 py-3 flex flex-wrap items-center gap-2 text-xs text-surface-500">
+          <span>{{ 'purchases.detail.addMore' | translate }}</span>
           @for (sec of hiddenSections(); track sec) {
-            <p-button type="button" size="small" [text]="true" icon="pi pi-plus" [label]="sectionLabel(sec) | translate" (onClick)="openSection(sec)" />
+            <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-surface-200 dark:border-surface-700 hover:border-primary-400 hover:text-primary-500" (click)="openSection(sec)">
+              <i class="pi pi-plus !text-[9px]"></i>{{ sectionLabel(sec) | translate }}
+            </button>
           }
         </div>
       }
@@ -477,13 +482,13 @@
       <div class="flex flex-wrap gap-1.5">
         @for (nb of currentNotebooks(); track nb.id) {
           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-surface-200 dark:border-surface-700">
-            <i class="pi pi-book text-[10px]" [style.color]="nb.color || notebookDefaultColor"></i>{{ nb.name }}
+            <app-notebook-cover size="w-3.5 h-3.5" rounded="" iconClass="!text-[10px]" [notebookId]="nb.id" />{{ nb.name }}
           </span>
         }
       </div>
     }
     <p-multiselect size="small" appendTo="body" [options]="notebookOptions()" optionLabel="name" optionValue="id" [(ngModel)]="notebookPick" [ngModelOptions]="{ standalone: true }" [placeholder]="'purchases.form.notebooksPlaceholder' | translate" [emptyMessage]="'common.empty' | translate" display="chip" styleClass="w-full">
-      <ng-template #item let-o><span class="flex items-center gap-2"><i class="pi pi-book text-xs" [style.color]="o.color || notebookDefaultColor"></i>{{ o.name }}</span></ng-template>
+      <ng-template #item let-o><span class="flex items-center gap-2"><app-notebook-cover size="w-4 h-4" rounded="" iconClass="!text-xs" [notebook]="o" />{{ o.name }}</span></ng-template>
     </p-multiselect>
   </section>
 
@@ -552,3 +557,7 @@
     <p-button type="submit" icon="pi pi-check" [label]="'common.save' | translate" [loading]="saving()" [disabled]="form.invalid" />
   </div>
 </form>
+
+@if (id(); as pid) {
+  <app-notebook-file-dialog [(visible)]="showItemFileDialog" [purchaseId]="pid" [itemId]="fileItemId()" (filed)="onItemFiled($event)" />
+}

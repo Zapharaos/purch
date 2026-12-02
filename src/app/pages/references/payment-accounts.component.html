@@ -152,7 +152,7 @@
 <ng-template #logoActions let-a>
   <label class="text-surface-400 hover:text-primary-500 px-1 cursor-pointer" [title]="(a.hasLogo ? 'paymentAccounts.replaceLogo' : 'paymentAccounts.uploadLogo') | translate">
     <i class="pi pi-image"></i>
-    <input type="file" accept="image/svg+xml,image/png,image/jpeg,image/gif" class="hidden" (change)="onLogoSelected($event, a)" />
+    <input type="file" accept="image/svg+xml,image/png,image/jpeg,image/gif,image/webp" class="hidden" (change)="onLogoSelected($event, a)" />
   </label>
   @if (a.hasLogo) {
     <button type="button" class="text-surface-400 hover:text-red-500 px-1" [title]="'paymentAccounts.removeLogo' | translate" (click)="removeLogo(a)"><i class="pi pi-eraser"></i></button>

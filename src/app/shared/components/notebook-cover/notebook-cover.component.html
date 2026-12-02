@@ -1,7 +1,11 @@
 @if (src(); as s) {
-  <img [src]="s" alt="" class="rounded-lg object-cover shrink-0 block" [class]="size()" />
+  @if (isSvg()) {
+    <span class="shrink-0 block" [class]="size()" [style.background]="color()" [style.mask]="mask()" [style.-webkit-mask]="mask()" role="img"></span>
+  } @else {
+    <img [src]="s" alt="" class="object-cover shrink-0 block" [class]="size() + ' ' + rounded()" />
+  }
 } @else {
-  <span class="rounded-lg flex items-center justify-center shrink-0" [class]="size()" [style.background]="(notebook()?.color || defaultColor) + '22'">
-    <i class="pi pi-book text-sm" [style.color]="notebook()?.color || defaultColor"></i>
+  <span class="flex items-center justify-center shrink-0" [class]="size() + ' ' + rounded()" [style.background]="rounded() ? color() + '22' : null">
+    <i class="pi pi-book" [class]="iconClass()" [style.color]="color()"></i>
   </span>
 }
