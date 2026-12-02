@@ -38,7 +38,8 @@ export function headlineAmounts(t: NotebooksTotals | undefined | null): Notebook
  * Sums entry amounts client-side (filtered views). Uses the base projection when
  * entries mix currencies and all have one; null when they cannot be summed.
  */
-export function sumAmounts(entries: NotebooksEntryDetail[]): NotebooksAmounts | null {
+export function sumAmounts(all: NotebooksEntryDetail[]): NotebooksAmounts | null {
+  const entries = all.filter((e) => !excludedFromTotals(e));
   if (!entries.length) {
     return null;
   }
@@ -71,6 +72,11 @@ export function sumAmounts(entries: NotebooksEntryDetail[]): NotebooksAmounts | 
     out.netCostCents! += a?.netCostCents ?? 0;
   }
   return out;
+}
+
+/** Refunded / returned entries and refunded / cancelled purchases cost nothing (as on the server). */
+export function excludedFromTotals(e: NotebooksEntryDetail): boolean {
+  return e.status === 'refunded' || e.status === 'returned' || e.purchaseStatus === 'refunded' || e.purchaseStatus === 'cancelled';
 }
 
 /** Share of the budget already spent, 0–100+ (null without budget or spend). */
