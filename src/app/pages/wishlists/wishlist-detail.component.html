@@ -184,7 +184,13 @@
               <app-wishlist-item-card
                 [item]="it"
                 [source]="source()"
-                [hideAvailability]="!d.showReservations">
+                [hideAvailability]="!d.showReservations"
+                class="cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-800/40 transition-colors"
+                role="button"
+                tabindex="0"
+                [title]="'common.edit' | translate"
+                (click)="onRowClick($event, it)"
+                (keydown.enter)="onRowClick($event, it)">
                 <p-button cardMenu size="small" [text]="true" severity="secondary" icon="pi pi-ellipsis-v" [ariaLabel]="'common.actions' | translate" (onClick)="openItemMenu($event, g.items, i)" />
 
                 @if (d.showReservations && it.contributions?.length) {

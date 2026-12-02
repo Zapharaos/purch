@@ -180,12 +180,19 @@ export class WishlistDetailComponent implements OnInit {
     this.apply(this.api.reorderWishlistItems(this.id(), { itemIds: ids }));
   }
 
+  /** A click on an item row opens its edit dialog (not on its links / buttons). */
+  protected onRowClick(event: Event, item: WishlistsOwnerItem): void {
+    if ((event.target as HTMLElement).closest('a, button, input')) {
+      return;
+    }
+    this.editItem(item);
+  }
+
   /** Opens the "⋯" menu of an item (move, edit, bought, delete). */
   protected openItemMenu(event: Event, group: WishlistsOwnerItem[], index: number): void {
     const it = group[index];
     const t = (k: string) => this.translate.instant(k);
     const items: MenuItem[] = [
-      { label: t('common.edit'), icon: 'pi pi-pencil', command: () => this.editItem(it) },
       { label: t('wishlists.items.moveUp'), icon: 'pi pi-arrow-up', disabled: index === 0, command: () => this.moveItem(group, index, -1) },
       { label: t('wishlists.items.moveDown'), icon: 'pi pi-arrow-down', disabled: index === group.length - 1, command: () => this.moveItem(group, index, 1) },
     ];
