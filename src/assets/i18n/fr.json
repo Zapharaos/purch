@@ -1582,7 +1582,8 @@
       "savingsShort": "dont {{amount}} de cashback et remboursements",
       "recurring": "Récurrent · {{count}} abonnement(s) actif(s)",
       "perMonth": "/ mois",
-      "perYear": "/ an"
+      "perYear": "/ an",
+      "retail": "Prix public : {{amount}}"
     },
     "budget": {
       "label": "Budget",
@@ -1654,7 +1655,9 @@
       "in_use": "En service",
       "replaced": "Remplacé",
       "sold": "Vendu / donné",
-      "lost": "Perdu / HS"
+      "lost": "Perdu / HS",
+      "returned": "Renvoyé",
+      "refunded": "Remboursé"
     },
     "filters": {
       "all": "Tout",
@@ -1675,7 +1678,16 @@
       "sale": "Vente",
       "salePrice": "Prix vente",
       "net": "Net",
-      "link": "Ouvrir le lien"
+      "link": "Ouvrir le lien",
+      "retail": "Prix public",
+      "paid": "Payé",
+      "cashback": "Cashback / remb.",
+      "finalCost": "Coût réel",
+      "qty": "Qté",
+      "unitPrice": "Prix unitaire",
+      "showItems": "Afficher les articles",
+      "hideItems": "Masquer les articles",
+      "itemCount": "{{count}} article(s)"
     },
     "subscriptionCount": "{{count}} abonnement(s)",
     "every": {

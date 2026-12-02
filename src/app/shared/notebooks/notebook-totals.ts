@@ -4,8 +4,8 @@ import { NotebooksAmounts, NotebooksEntryDetail, NotebooksTotals } from '@core/a
 export const NOTEBOOK_DEFAULT_COLOR = '#10b981';
 
 /** Status of a notebook entry: in the current build, or in the project history. */
-export type EntryStatus = 'in_use' | 'replaced' | 'sold' | 'lost';
-export const ENTRY_STATUSES: readonly EntryStatus[] = ['in_use', 'replaced', 'sold', 'lost'];
+export type EntryStatus = 'in_use' | 'replaced' | 'sold' | 'lost' | 'returned' | 'refunded';
+export const ENTRY_STATUSES: readonly EntryStatus[] = ['in_use', 'replaced', 'sold', 'lost', 'returned', 'refunded'];
 
 /** Badge classes per status. */
 export const ENTRY_STATUS_TONE: Record<EntryStatus, string> = {
@@ -13,6 +13,8 @@ export const ENTRY_STATUS_TONE: Record<EntryStatus, string> = {
   replaced: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
   sold: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
   lost: 'bg-red-500/10 text-red-600 dark:text-red-400',
+  returned: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+  refunded: 'bg-teal-500/10 text-teal-600 dark:text-teal-400',
 };
 
 /**
@@ -54,6 +56,7 @@ export function sumAmounts(entries: NotebooksEntryDetail[]): NotebooksAmounts | 
   }
   const out: NotebooksAmounts = {
     currency: source[0]?.currency,
+    retailCents: 0,
     priceCents: 0,
     cashbackCents: 0,
     refundedCents: 0,
@@ -62,6 +65,7 @@ export function sumAmounts(entries: NotebooksEntryDetail[]): NotebooksAmounts | 
     netCostCents: 0,
   };
   for (const a of source) {
+    out.retailCents! += a?.retailCents ?? 0;
     out.priceCents! += a?.priceCents ?? 0;
     out.cashbackCents! += a?.cashbackCents ?? 0;
     out.refundedCents! += a?.refundedCents ?? 0;
