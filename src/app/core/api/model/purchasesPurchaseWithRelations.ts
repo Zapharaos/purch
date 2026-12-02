@@ -18,6 +18,10 @@ import { PurchasesNotebookRef } from './purchasesNotebookRef';
 
 export interface PurchasesPurchaseWithRelations { 
     adjustments?: Array<PurchasesPurchaseAdjustment>;
+    /**
+     * Base-currency projection (read-only except PriceBaseCents via Patch). BaseCurrency is the user\'s analytics currency; PriceBaseCents the price in it, estimated from FxRate on purchasedAt unless PriceBaseManual (entered by the user, e.g. from the bank statement). Nil when FX is off or the rate is missing.
+     */
+    baseCurrency?: string;
     brandId?: string;
     brokerId?: string;
     cashbackCents?: number;
@@ -34,6 +38,7 @@ export interface PurchasesPurchaseWithRelations {
      * Derived, read-only fields (not stored). Populated by fillComputed.
      */
     finalCostCents?: number;
+    fxRate?: number;
     id?: string;
     items?: Array<PurchasesPurchaseItem>;
     label?: string;
@@ -47,6 +52,8 @@ export interface PurchasesPurchaseWithRelations {
     orderNumber?: string;
     paymentMethods?: Array<PurchasesSharedReference>;
     platformId?: string;
+    priceBaseCents?: number;
+    priceBaseManual?: boolean;
     priceCents?: number;
     purchasedAt?: string;
     /**

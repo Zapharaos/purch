@@ -20,6 +20,11 @@
           @if (s.currentPlanLabel) { · {{ s.currentPlanLabel }} }
           @if (s.sharePercent && s.sharePercent < 100) { · {{ s.sharePercent }} % }
         </div>
+        @if (s.amountBaseEstimateCents != null && s.baseCurrency) {
+          <div class="text-xs text-surface-500" [title]="'purchases.fx.estimateHint' | translate">
+            ≈ {{ s.amountBaseEstimateCents | money: s.baseCurrency }} {{ 'purchases.fx.estimateAt' | translate: { date: (s.fxRateDate | localDate: 'shortDate') } }}
+          </div>
+        }
         @if (status() === 'cancelled' && s.cancelReason) {
           <div class="text-xs text-surface-500">{{ 'subscriptions.detail.cancelReason' | translate }}: {{ s.cancelReason }}</div>
         }
@@ -198,6 +203,15 @@
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'common.amount' | translate }}</label>
       <p-inputnumber formControlName="amount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
     </div>
+    @if (occurrencePurchase(); as op) {
+      @if (op.baseCurrency && op.baseCurrency !== op.currency) {
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.fx.priceIn' | translate: { currency: op.baseCurrency } }}</label>
+          <p-inputnumber formControlName="baseAmount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="op.priceBaseCents != null && !op.priceBaseManual ? '≈ ' + (op.priceBaseCents | money: op.baseCurrency) : ''" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+          <div class="text-xs text-surface-500">{{ 'purchases.fx.occurrenceHint' | translate }}</div>
+        </div>
+      }
+    }
     <div class="text-xs text-surface-500">{{ 'subscriptions.occurrence.hint' | translate }}</div>
   </form>
   <ng-template #footer>

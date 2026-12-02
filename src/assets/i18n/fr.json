@@ -653,6 +653,17 @@
     }
   },
   "purchases": {
+    "fx": {
+      "priceIn": "Prix en {{currency}}",
+      "estimateAt": "(estimation au taux du {{date}})",
+      "estimateHint": "Estimation au taux de change du jour — remplacez-la par le montant réellement débité.",
+      "actualHint": "Montant réel saisi manuellement",
+      "unavailable": "Taux indisponible",
+      "edit": "Saisir le montant réel",
+      "reset": "Revenir à l'estimation",
+      "saved": "Montant mis à jour",
+      "occurrenceHint": "Facultatif : montant réellement débité (relevé bancaire). Vide = estimation au taux du jour."
+    },
     "title": "Achats",
     "subtitle": "Suivez vos commandes, cashback, remboursements et reventes.",
     "create": "Nouvel achat",

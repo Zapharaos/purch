@@ -25,6 +25,7 @@ import {
   NotebooksService,
   PurchasesService,
   PurchasesSubscription,
+  PurchasesPurchaseWithRelations,
   PurchasesSubscriptionStatPurchase,
   PurchasesSubscriptionStats,
   PurchasesSubscriptionVersion,
@@ -119,7 +120,11 @@ export class SubscriptionDetailComponent implements OnInit {
   protected readonly occurrenceForm = new FormGroup({
     date: new FormControl<Date | null>(null, Validators.required),
     amount: new FormControl<number | null>(null, Validators.required),
+    // Optional actual amount in the user's base currency (empty = keep the FX estimate).
+    baseAmount: new FormControl<number | null>(null),
   });
+  /** The occurrence's purchase, loaded on open (base-currency projection). */
+  protected readonly occurrencePurchase = signal<PurchasesPurchaseWithRelations | null>(null);
   protected cancelReason = '';
 
   // Version dialog
@@ -328,8 +333,29 @@ export class SubscriptionDetailComponent implements OnInit {
 
   // ── Occurrences ──────────────────────────────────────────────────────────
   protected openOccurrence(p: PurchasesSubscriptionStatPurchase): void {
-    this.occurrenceForm.reset({ date: fromCalendarDate(p.date), amount: toUnit(p.amountCents) });
+    this.occurrenceForm.reset({ date: fromCalendarDate(p.date), amount: toUnit(p.amountCents), baseAmount: null });
+    this.occurrencePurchase.set(null);
     this.occurrenceEditing.set(p);
+    if (p.id) {
+      this.purchasesApi.getPurchase(p.id).subscribe({
+        next: (purchase) => {
+          this.occurrencePurchase.set(purchase);
+          if (purchase.priceBaseManual) {
+            this.occurrenceForm.controls.baseAmount.setValue(toUnit(purchase.priceBaseCents) ?? null);
+          }
+        },
+        error: () => this.occurrencePurchase.set(null),
+      });
+    }
+  }
+
+  /** priceBaseCents patch for the occurrence: a value sets it, clearing a manual value reverts to the estimate. */
+  private occurrenceBasePatch(purchase: PurchasesPurchaseWithRelations, baseAmount: number | null): { priceBaseCents?: number } {
+    if (baseAmount != null) {
+      return { priceBaseCents: unitToCents(baseAmount) ?? 0 };
+    }
+    // The generated type has no null; an explicit null reverts to the estimate.
+    return purchase.priceBaseManual ? { priceBaseCents: null as unknown as number } : {};
   }
 
   protected saveOccurrence(): void {
@@ -346,6 +372,7 @@ export class SubscriptionDetailComponent implements OnInit {
         const first = purchase.items?.[0];
         this.purchasesApi
           .patchPurchase(id, {
+            ...this.occurrenceBasePatch(purchase, v.baseAmount),
             purchasedAt: toCalendarDate(v.date),
             items: [
               {
