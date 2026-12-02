@@ -18,22 +18,20 @@ export const ENTRY_STATUS_TONE: Record<EntryStatus, string> = {
 };
 
 /**
- * The amounts to headline for a set of entries: the base-currency total when
- * every entry has one (several currencies converted), the single currency
- * otherwise. Null when several currencies cannot be summed (see `byCurrency`).
+ * The amounts to headline for a set of entries: the base-currency total whenever
+ * every entry has one (amounts are shown in the base currency everywhere, even
+ * for a single foreign currency), else the single currency. Null when several
+ * currencies cannot be summed (see `byCurrency`).
  */
 export function headlineAmounts(t: NotebooksTotals | undefined | null): NotebooksAmounts | null {
   if (!t) {
     return null;
   }
-  const byCurrency = t.byCurrency ?? [];
-  if (byCurrency.length === 1) {
-    return byCurrency[0];
-  }
-  if (byCurrency.length > 1 && t.base && !t.baseMissing) {
+  if (t.base && !t.baseMissing) {
     return t.base;
   }
-  return null;
+  const byCurrency = t.byCurrency ?? [];
+  return byCurrency.length === 1 ? byCurrency[0] : null;
 }
 
 /**
@@ -44,15 +42,14 @@ export function sumAmounts(entries: NotebooksEntryDetail[]): NotebooksAmounts | 
   if (!entries.length) {
     return null;
   }
-  const currencies = new Set(entries.map((e) => e.amounts?.currency));
-  let source: (NotebooksAmounts | undefined)[];
-  if (currencies.size === 1) {
-    source = entries.map((e) => e.amounts);
-  } else {
-    source = entries.map((e) => e.baseAmounts);
-    if (source.some((a) => !a) || new Set(source.map((a) => a!.currency)).size !== 1) {
+  // Base-currency projection first (like the rest of the app); fall back to the
+  // raw amounts only when some entry has no projection but all share a currency.
+  let source: (NotebooksAmounts | undefined)[] = entries.map((e) => e.baseAmounts);
+  if (source.some((a) => !a) || new Set(source.map((a) => a!.currency)).size !== 1) {
+    if (new Set(entries.map((e) => e.amounts?.currency)).size !== 1) {
       return null;
     }
+    source = entries.map((e) => e.amounts);
   }
   const out: NotebooksAmounts = {
     currency: source[0]?.currency,
