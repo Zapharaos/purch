@@ -32,6 +32,10 @@ export interface WishlistsPublicItem {
     purchaseId?: string;
     purchasedAt?: string;
     quantity?: number;
+    /**
+     * ReservedBy lists the names left by those who reserved the item. Only filled when the owner turned the surprise mode off (anyone holding the link, the owner included, can read it).
+     */
+    reservedBy?: Array<string>;
     reservedQty?: number;
     sectionId?: string;
     tags?: Array<string>;

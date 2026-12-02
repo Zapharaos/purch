@@ -20,6 +20,10 @@ export interface WishlistsPublicWishlist {
     name?: string;
     ownerName?: string;
     sections?: Array<WishlistsSection>;
+    /**
+     * ShowReservations mirrors the owner\'s setting: when true, items carry the names of who reserved them.
+     */
+    showReservations?: boolean;
     tags?: Array<string>;
     themeColor?: string;
 }

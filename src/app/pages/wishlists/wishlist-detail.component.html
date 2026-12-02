@@ -187,14 +187,14 @@
                 [hideAvailability]="!d.showReservations">
                 <div cardFooter class="mx-4 border-t border-surface-200 dark:border-surface-800 py-1.5 flex items-center gap-1 text-sm">
                   <button type="button" class="wl-action" (click)="editItem(it)">{{ 'common.edit' | translate }}</button>
+                  <button type="button" class="wl-action" [disabled]="first" [attr.aria-label]="'wishlists.items.moveUp' | translate" (click)="moveItem(g.items, i, -1)"><i class="pi pi-arrow-up text-xs"></i></button>
+                  <button type="button" class="wl-action" [disabled]="last" [attr.aria-label]="'wishlists.items.moveDown' | translate" (click)="moveItem(g.items, i, 1)"><i class="pi pi-arrow-down text-xs"></i></button>
+                  <span class="flex-1"></span>
                   @if (it.purchaseId) {
                     <button type="button" class="wl-action" (click)="openPurchase(it)">{{ 'wishlists.purchase.view' | translate }}</button>
                   } @else if (!it.purchasedAt) {
                     <button type="button" class="wl-action" (click)="markBought(it)">{{ 'wishlists.purchase.action' | translate }}</button>
                   }
-                  <button type="button" class="wl-action" [disabled]="first" [attr.aria-label]="'wishlists.items.moveUp' | translate" (click)="moveItem(g.items, i, -1)"><i class="pi pi-arrow-up text-xs"></i></button>
-                  <button type="button" class="wl-action" [disabled]="last" [attr.aria-label]="'wishlists.items.moveDown' | translate" (click)="moveItem(g.items, i, 1)"><i class="pi pi-arrow-down text-xs"></i></button>
-                  <span class="flex-1"></span>
                   <button type="button" class="wl-action hover:!text-red-500" (click)="removeItem(it)">{{ 'common.delete' | translate }}</button>
                 </div>
 

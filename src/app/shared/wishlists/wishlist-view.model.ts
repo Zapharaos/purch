@@ -54,6 +54,7 @@ export function fromDetail(d: WishlistsDetail, ownerName: string): WishlistViewM
         ...it,
         reservedQty,
         contributors: it.contributions?.length ?? 0,
+        reservedBy: d.showReservations ? (it.contributions ?? []).map((c) => c.name ?? '').filter(Boolean) : [],
         full: !!it.purchasedAt || (!it.groupGift && reservedQty >= (it.quantity ?? 1)),
       };
     }),

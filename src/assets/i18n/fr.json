@@ -1791,7 +1791,8 @@
       "imageFromLink": "Image récupérée du lien",
       "removeImage": "Retirer l'image",
       "tags": "Étiquettes",
-      "tagsPlaceholder": "Entrée pour ajouter"
+      "tagsPlaceholder": "Entrée pour ajouter",
+      "favourite": "Priorité haute"
     },
     "priority": {
       "0": "Basse",
@@ -1893,6 +1894,11 @@
     "howMany": "Combien ? (max {{max}})",
     "message": "Petit mot (optionnel)",
     "passed": "Événement passé",
-    "today": "C'est aujourd'hui !"
+    "today": "C'est aujourd'hui !",
+    "reservedBy": "Réservé par {{names}}",
+    "reservedByYou": "Réservé par toi",
+    "releaseMine": "Annuler ma réservation",
+    "releaseConfirmHeader": "Annuler ta réservation",
+    "releaseConfirm": "Tu ne réserveras plus « {{name}} » et d'autres invités pourront le prendre."
   }
 }

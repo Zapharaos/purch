@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputNumber } from 'primeng/inputnumber';
@@ -32,6 +32,7 @@ export class PublicWishlistComponent implements OnInit {
   private readonly api = inject(PublicWishlistsService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
 
   /** Route param. */
   readonly token = input.required<string>();
@@ -101,7 +102,19 @@ export class PublicWishlistComponent implements OnInit {
     if (!item.id || !releaseToken) {
       return;
     }
-    this.api.releaseWishlistItem(this.token(), item.id, { releaseToken }).subscribe({
+    this.confirmation.confirm({
+      header: this.translate.instant('publicWishlist.releaseConfirmHeader'),
+      message: this.translate.instant('publicWishlist.releaseConfirm', { name: item.label }),
+      icon: 'pi pi-exclamation-triangle',
+      acceptButtonStyleClass: 'p-button-danger',
+      acceptLabel: this.translate.instant('publicWishlist.releaseMine'),
+      rejectLabel: this.translate.instant('common.cancel'),
+      accept: () => this.doRelease(item, releaseToken),
+    });
+  }
+
+  private doRelease(item: WishlistsPublicItem, releaseToken: string): void {
+    this.api.releaseWishlistItem(this.token(), item.id!, { releaseToken }).subscribe({
       next: () => {
         this.saveReservation(item.id!, null);
         this.toast('publicWishlist.released');

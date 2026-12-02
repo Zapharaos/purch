@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" overflow="visible" class="w-full h-full">
+  <defs>
+    <linearGradient [attr.id]="id + '-g'" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="24">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.78" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.36" />
+    </linearGradient>
+    <linearGradient [attr.id]="id + '-ge'" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="24">
+      <stop offset="0" stop-color="currentColor" stop-opacity="1" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.12" />
+    </linearGradient>
+    <linearGradient [attr.id]="id + '-gr'" gradientUnits="userSpaceOnUse" x1="2.4" y1="4.25" x2="21.59" y2="18.83">
+      <stop offset="0.25" stop-color="#fff" />
+      <stop offset="1" stop-color="#9d9d9d" />
+    </linearGradient>
+    <mask [attr.id]="id + '-gs'" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28">
+      <rect x="-2" y="-2" width="28" height="28" [attr.fill]="'url(#' + id + '-gr)'" />
+    </mask>
+    <mask [attr.id]="id + '-gm'" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28">
+      <path [attr.d]="path" fill="none" stroke="#fff" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+    </mask>
+  </defs>
+  <g [attr.mask]="'url(#' + id + '-gs)'">
+    <path [attr.d]="path" [attr.fill]="'url(#' + id + '-g)'" stroke="none" />
+  </g>
+  <rect x="-2" y="-2" width="28" height="28" [attr.fill]="'url(#' + id + '-ge)'" [attr.mask]="'url(#' + id + '-gm)'" />
+</svg>

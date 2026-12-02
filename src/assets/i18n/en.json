@@ -1791,7 +1791,8 @@
       "imageFromLink": "Image fetched from link",
       "removeImage": "Remove image",
       "tags": "Tags",
-      "tagsPlaceholder": "Enter to add"
+      "tagsPlaceholder": "Enter to add",
+      "favourite": "High priority"
     },
     "priority": {
       "0": "Low",
@@ -1893,6 +1894,11 @@
     "howMany": "How many? (max {{max}})",
     "message": "Short note (optional)",
     "passed": "Event passed",
-    "today": "It's today!"
+    "today": "It's today!",
+    "reservedBy": "Reserved by {{names}}",
+    "reservedByYou": "Reserved by you",
+    "releaseMine": "Cancel my reservation",
+    "releaseConfirmHeader": "Cancel your reservation",
+    "releaseConfirm": "You will no longer reserve \"{{name}}\" and other guests can take it."
   }
 }

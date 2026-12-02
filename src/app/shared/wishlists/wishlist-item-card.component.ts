@@ -4,6 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { WishlistsPublicItem } from '@core/api';
 import { MoneyPipe } from '@shared/money/money.pipe';
 
+import { HeartIconComponent } from './heart-icon.component';
 import { WishlistImageComponent } from './wishlist-image.component';
 import { WishlistImageSource } from './wishlist-view.model';
 
@@ -13,7 +14,7 @@ import { WishlistImageSource } from './wishlist-view.model';
  */
 @Component({
   selector: 'app-wishlist-item-card',
-  imports: [MoneyPipe, TranslatePipe, WishlistImageComponent],
+  imports: [HeartIconComponent, MoneyPipe, TranslatePipe, WishlistImageComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './wishlist-item-card.component.html',
   host: { class: 'block' },
@@ -31,6 +32,8 @@ export class WishlistItemCardComponent {
     return d ? `/api/v1/public/favicons/${encodeURIComponent(d)}` : '';
   });
 
+  /** Names of who reserved (public page, surprise mode off). */
+  protected readonly reservedBy = computed(() => this.item().reservedBy ?? []);
   protected readonly quantity = computed(() => this.item().quantity ?? 1);
   protected readonly reserved = computed(() => this.item().reservedQty ?? 0);
   protected readonly left = computed(() => Math.max(this.quantity() - this.reserved(), 0));

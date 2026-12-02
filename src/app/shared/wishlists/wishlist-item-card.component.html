@@ -1,11 +1,20 @@
 @let it = item();
 <article class="flex flex-col rounded-2xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 overflow-hidden">
 <div class="px-4 py-4 flex items-start gap-4 transition-opacity" [class.opacity-50]="unavailable()">
-  <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl overflow-hidden bg-surface-100 dark:bg-surface-800 flex items-center justify-center">
-    @if (it.hasImage) {
-      <app-wishlist-image [source]="source()" kind="item" [refId]="it.id" [alt]="it.label ?? ''" />
-    } @else {
-      <i class="pi pi-gift text-xl text-surface-400"></i>
+  <div class="relative shrink-0">
+    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-surface-100 dark:bg-surface-800 flex items-center justify-center">
+      @if (it.hasImage) {
+        <app-wishlist-image [source]="source()" kind="item" [refId]="it.id" [alt]="it.label ?? ''" />
+      } @else {
+        <i class="pi pi-gift text-xl text-surface-400"></i>
+      }
+    </div>
+    @if (it.priority === 2) {
+      <span
+        class="absolute -top-2 -left-2 w-7 h-7 rounded-full bg-surface-0 dark:bg-surface-900 shadow-sm flex items-center justify-center text-rose-500"
+        [title]="'wishlists.items.favourite' | translate">
+        <app-heart-icon />
+      </span>
     }
   </div>
 
@@ -13,9 +22,6 @@
     <!-- Title -->
     <div class="flex items-start gap-4">
       <h3 class="m-0 text-sm sm:text-base font-medium leading-snug line-clamp-2 flex-1 min-w-0" [title]="it.label ?? ''">
-        @if (it.priority === 2) {
-          <i class="pi pi-star-fill text-[0.7rem] text-amber-500 mr-1"></i>
-        }
         <span [class.line-through]="it.purchasedAt">{{ it.label }}</span>
       </h3>
     </div>
@@ -44,6 +50,13 @@
         <span class="px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-500">#{{ t }}</span>
       }
     </div>
+
+    @if (reservedBy().length) {
+      <div class="text-xs text-surface-500 inline-flex items-center gap-1.5">
+        <i class="pi pi-user text-[0.65rem]"></i>
+        {{ 'publicWishlist.reservedBy' | translate: { names: reservedBy().join(', ') } }}
+      </div>
+    }
 
     <ng-content />
 
