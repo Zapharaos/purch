@@ -48,15 +48,20 @@ export class PaymentAccountsComponent implements OnInit {
 
   protected readonly kinds = KINDS;
   protected readonly banks = computed(() => this.store.accounts().filter((a) => a.kind === 'bank'));
-  /** Cards grouped under their bank; cards without bank in a trailing group. */
+  /** Archived accounts (any kind), listed in a collapsible section. */
+  protected readonly archived = computed(() => this.store.accounts().filter((a) => a.archived));
+  protected readonly showArchived = signal(false);
+  /**
+   * Active cards grouped under their bank; cards without bank in a trailing group.
+   * An archived bank still heads its active cards.
+   */
   protected readonly groups = computed(() => {
     const all = this.store.accounts();
     // Cards and current accounts both hang under their bank.
-    const cards = all.filter((a) => a.kind === 'card' || a.kind === 'current');
-    const groups: { bank: PaymentAccount | null; cards: PaymentAccount[] }[] = this.banks().map((b) => ({
-      bank: b,
-      cards: cards.filter((c) => c.parentId === b.id),
-    }));
+    const cards = all.filter((a) => (a.kind === 'card' || a.kind === 'current') && !a.archived);
+    const groups: { bank: PaymentAccount | null; cards: PaymentAccount[] }[] = this.banks()
+      .map((b) => ({ bank: b, cards: cards.filter((c) => c.parentId === b.id) }))
+      .filter((g) => !g.bank.archived || g.cards.length);
     const orphans = cards.filter((c) => !c.parentId || !all.some((b) => b.id === c.parentId));
     if (orphans.length) {
       groups.push({ bank: null, cards: orphans });
@@ -65,7 +70,7 @@ export class PaymentAccountsComponent implements OnInit {
   });
 
   /** E-wallets (PayPal balance…), listed apart from the banks. */
-  protected readonly wallets = computed(() => this.store.accounts().filter((a) => a.kind === 'wallet'));
+  protected readonly wallets = computed(() => this.store.accounts().filter((a) => a.kind === 'wallet' && !a.archived));
 
   /** Whether the edited kind has a parent bank / last 4 characters. */
   protected hasBank(): boolean {
@@ -74,7 +79,9 @@ export class PaymentAccountsComponent implements OnInit {
 
   protected readonly bankOptions = computed(() => [
     { label: this.translate.instant('paymentAccounts.noBank'), value: null },
-    ...this.banks().map((b) => ({ label: b.name ?? '', value: b.id })),
+    ...this.banks()
+      .filter((b) => !b.archived || b.id === this.form.parentId)
+      .map((b) => ({ label: b.name ?? '', value: b.id })),
   ]);
   protected readonly networkOptions = computed(() =>
     NETWORKS.map((n) => ({ label: this.translate.instant('paymentAccounts.network.' + n), value: n })),
@@ -163,14 +170,33 @@ export class PaymentAccountsComponent implements OnInit {
             this.toast('paymentAccounts.deleted');
             this.store.load(true);
           },
-          error: (err: ApiError) => this.error(err),
+          error: (err: ApiError) => (err.status === 409 ? this.suggestArchive(a) : this.error(err)),
         }),
+    });
+  }
+
+  /** The account is used by payments: offer to archive it instead of deleting it. */
+  private suggestArchive(a: PaymentAccount): void {
+    this.confirmation.confirm({
+      header: this.translate.instant('paymentAccounts.inUseHeader'),
+      message: this.translate.instant('paymentAccounts.inUseMessage', { name: a.name }),
+      icon: 'pi pi-box',
+      acceptLabel: this.translate.instant('paymentAccounts.archive'),
+      rejectLabel: this.translate.instant('common.cancel'),
+      accept: () => {
+        if (!a.archived) {
+          this.toggleArchived(a);
+        }
+      },
     });
   }
 
   protected toggleArchived(a: PaymentAccount): void {
     this.api.updatePaymentAccount(a.id!, { ...this.toForm(a), archived: !a.archived }).subscribe({
-      next: () => this.store.load(true),
+      next: () => {
+        this.toast(a.archived ? 'paymentAccounts.unarchivedToast' : 'paymentAccounts.archivedToast');
+        this.store.load(true);
+      },
       error: (err: ApiError) => this.error(err),
     });
   }

@@ -96,8 +96,13 @@ export class SubscriptionFormComponent implements OnInit {
   protected readonly accountOptions = computed(() => {
     const all = this.accountStore.accounts();
     return all
-      .filter((a) => !a.archived && a.kind !== 'bank')
-      .map((a) => ({ label: accountLabel(a, all), value: a.id, account: a }))
+      // Archived accounts are only kept when an existing split still uses them.
+      .filter((a) => a.kind !== 'bank' && (!a.archived || this.splits().some((r) => r.accountId === a.id)))
+      .map((a) => ({
+        label: a.archived ? `${accountLabel(a, all)} (${this.translate.instant('paymentAccounts.archivedSuffix')})` : accountLabel(a, all),
+        value: a.id,
+        account: a,
+      }))
       .sort((x, y) => x.label.localeCompare(y.label));
   });
   protected readonly channelOptions = computed(() =>
