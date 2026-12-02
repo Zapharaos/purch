@@ -1,5 +1,5 @@
 @let it = item();
-<article class="flex flex-col">
+<article class="flex flex-col rounded-2xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 overflow-hidden">
 <div class="px-4 py-4 flex items-start gap-4 transition-opacity" [class.opacity-50]="unavailable()">
   <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl overflow-hidden bg-surface-100 dark:bg-surface-800 flex items-center justify-center">
     @if (it.hasImage) {
