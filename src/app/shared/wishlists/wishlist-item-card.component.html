@@ -38,13 +38,6 @@
       }
       @if (it.purchasedAt) {
         <span class="text-surface-500 inline-flex items-center gap-1"><i class="pi pi-check-circle text-[0.7rem]"></i> {{ 'publicWishlist.alreadyOwned' | translate }}</span>
-      } @else if (!hideAvailability() && quantity() > 1) {
-        <span class="inline-flex items-center gap-1.5 text-surface-500">
-          <span class="w-12 h-1.5 rounded-full bg-surface-200 dark:bg-surface-800 overflow-hidden inline-block">
-            <span class="block h-full rounded-full bg-primary-500" [style.width.%]="percent()"></span>
-          </span>
-          {{ 'wishlists.quantity.left' | translate: { left: left(), total: quantity() } }}
-        </span>
       }
       @for (t of it.tags ?? []; track t) {
         <span class="px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-500">#{{ t }}</span>
@@ -70,6 +63,14 @@
           @if (it.priceCents != null) {
             · {{ it.priceCents * quantity() | money: it.currency }}
           }
+        </div>
+      }
+      @if (!it.purchasedAt && !hideAvailability() && quantity() > 1) {
+        <div class="text-xs text-surface-500 whitespace-nowrap mt-1.5 flex items-center justify-end gap-1.5">
+          <span class="w-10 h-1.5 rounded-full bg-surface-200 dark:bg-surface-800 overflow-hidden inline-block">
+            <span class="block h-full rounded-full bg-primary-500" [style.width.%]="percent()"></span>
+          </span>
+          {{ 'wishlists.quantity.left' | translate: { left: left(), total: quantity() } }}
         </div>
       }
     </div>
