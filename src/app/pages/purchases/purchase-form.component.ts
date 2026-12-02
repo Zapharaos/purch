@@ -1,3 +1,5 @@
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
+import { NotebookFileDialogComponent } from '../notebooks/notebook-file-dialog.component';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -37,6 +39,7 @@ import {
   PurchasesService,
   PurchasesSharedReference,
   ReferencesService,
+  NotebooksDetail,
 } from '@core/api';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
@@ -106,6 +109,8 @@ interface ResolvedRefs {
 @Component({
   selector: 'app-purchase-form',
   imports: [
+    NotebookCoverComponent,
+    NotebookFileDialogComponent,
     MultiSelectModule,
     AccountLogoComponent,
     ReactiveFormsModule,
@@ -278,6 +283,21 @@ export class PurchaseFormComponent implements OnInit {
     return this.notebookStore.active().filter((n) => !already.has(n.id));
   });
   protected readonly notebookDefaultColor = NOTEBOOK_DEFAULT_COLOR;
+
+  /** File one saved item in a notebook (same dialog as the detail page). */
+  protected showItemFileDialog = false;
+  protected readonly fileItemId = signal<string | null>(null);
+
+  protected fileItemInNotebook(itemId: string): void {
+    this.fileItemId.set(itemId);
+    this.showItemFileDialog = true;
+  }
+
+  protected onItemFiled(nb: NotebooksDetail): void {
+    if (!this.currentNotebooks().some((n) => n.id === nb.id)) {
+      this.currentNotebooks.update((l) => [...l, { id: nb.id, name: nb.name, color: nb.color }]);
+    }
+  }
 
   private fileInNotebooks(purchaseId: string): Observable<unknown> {
     const calls = this.notebookPick.map((nb) => this.notebooksApi.addNotebookEntries(nb, { purchaseId }));
@@ -1195,6 +1215,11 @@ export class PurchaseFormComponent implements OnInit {
     const clearable = (d: Date | null) => (toCalendarDate(d) ?? null) as string | undefined;
     return {
       ...this.commonFields(ids),
+      // Same for references emptied in a combobox (null clears, omitted keeps).
+      categoryId: (ids.categoryId ?? null) as string | undefined,
+      brandId: (ids.brandId ?? null) as string | undefined,
+      platformId: (ids.platformId ?? null) as string | undefined,
+      brokerId: (ids.brokerId ?? null) as string | undefined,
       expectedRefundAt: clearable(v.expectedRefundAt),
       returnDeadline: clearable(v.returnDeadline),
       warrantyUntil: clearable(v.warrantyUntil),

@@ -1,3 +1,4 @@
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
 import { MoneyPipe } from '@shared/money/money.pipe';
@@ -61,6 +62,7 @@ const ATTACHMENT_ICONS: Record<string, string> = {
 @Component({
   selector: 'app-purchase-detail',
   imports: [
+    NotebookCoverComponent,
     PurchaseLogoComponent,
     DocumentViewerComponent,
     AttachmentImageComponent,
