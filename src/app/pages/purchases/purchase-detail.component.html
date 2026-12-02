@@ -125,6 +125,34 @@
         <h2 class="text-sm font-semibold m-0">{{ 'purchases.detail.financials' | translate }}</h2>
         <dl class="flex flex-col gap-2 text-sm">
           <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.price' | translate }}</dt><dd class="m-0 font-medium">{{ p.priceCents | money: currency() }}</dd></div>
+          @if (p.baseCurrency && p.baseCurrency !== p.currency) {
+            <div class="flex justify-between items-center gap-2">
+              <dt class="text-surface-500">{{ 'purchases.fx.priceIn' | translate: { currency: p.baseCurrency } }}</dt>
+              <dd class="m-0 flex items-center gap-1 text-right">
+                @if (baseEditing()) {
+                  <p-inputnumber [(ngModel)]="baseAmount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [inputStyleClass]="'w-28 !py-1.5 !text-sm'" [ariaLabel]="'purchases.fx.priceIn' | translate: { currency: p.baseCurrency }" />
+                  <p-button size="small" icon="pi pi-check" [text]="true" [ariaLabel]="'common.save' | translate" (onClick)="saveBasePrice()" />
+                  <p-button size="small" icon="pi pi-times" severity="secondary" [text]="true" [ariaLabel]="'common.cancel' | translate" (onClick)="baseEditing.set(false)" />
+                } @else {
+                  @if (p.priceBaseCents != null) {
+                    @if (p.priceBaseManual) {
+                      <span class="font-medium" [title]="'purchases.fx.actualHint' | translate">{{ p.priceBaseCents | money: p.baseCurrency }}</span>
+                    } @else {
+                      <span [title]="'purchases.fx.estimateHint' | translate">≈ {{ p.priceBaseCents | money: p.baseCurrency }}
+                        <span class="text-xs text-surface-400">{{ 'purchases.fx.estimateAt' | translate: { date: (fxRateDate(p) | localDate: 'shortDate') } }}</span>
+                      </span>
+                    }
+                  } @else {
+                    <span class="text-surface-400">{{ 'purchases.fx.unavailable' | translate }}</span>
+                  }
+                  <p-button size="small" icon="pi pi-pencil" severity="secondary" [text]="true" [ariaLabel]="'purchases.fx.edit' | translate" [title]="'purchases.fx.edit' | translate" (onClick)="editBasePrice()" />
+                  @if (p.priceBaseManual) {
+                    <p-button size="small" icon="pi pi-refresh" severity="secondary" [text]="true" [ariaLabel]="'purchases.fx.reset' | translate" [title]="'purchases.fx.reset' | translate" (onClick)="resetBasePrice()" />
+                  }
+                }
+              </dd>
+            </div>
+          }
           <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.cashback' | translate }}</dt><dd class="m-0">{{ p.cashbackCents | money: currency() }}</dd></div>
           <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.refunded' | translate }}</dt><dd class="m-0">{{ p.refundedCents | money: currency() }}</dd></div>
           <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.resaleProceeds' | translate }}</dt><dd class="m-0">{{ p.resaleProceedsCents | money: currency() }}</dd></div>

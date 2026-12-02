@@ -14,7 +14,12 @@ import { PurchasesSubscriptionVersion } from './purchasesSubscriptionVersion';
 
 export interface PurchasesSubscription { 
     active?: boolean;
+    amountBaseEstimateCents?: number;
     amountCents?: number;
+    /**
+     * Base-currency estimate for a foreign-currency subscription: AmountCents converted at today\'s FX rate (FxRateDate). Unset when the subscription is already in the user\'s base currency, FX is off, or no rate is available.
+     */
+    baseCurrency?: string;
     brandId?: string;
     brokerId?: string;
     cancelReason?: string;
@@ -25,6 +30,7 @@ export interface PurchasesSubscription {
     currency?: string;
     currentPlanLabel?: string;
     endAt?: string;
+    fxRateDate?: string;
     id?: string;
     intervalCount?: number;
     intervalUnit?: string;

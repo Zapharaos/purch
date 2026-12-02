@@ -653,6 +653,17 @@
     }
   },
   "purchases": {
+    "fx": {
+      "priceIn": "Price in {{currency}}",
+      "estimateAt": "(estimated at the {{date}} rate)",
+      "estimateHint": "Estimated from the day's exchange rate — replace it with the amount actually charged.",
+      "actualHint": "Actual amount entered manually",
+      "unavailable": "Rate unavailable",
+      "edit": "Enter the actual amount",
+      "reset": "Revert to the estimate",
+      "saved": "Amount updated",
+      "occurrenceHint": "Optional: amount actually charged (bank statement). Empty = estimate at the day's rate."
+    },
     "title": "Purchases",
     "subtitle": "Track your orders, cashback, refunds and resales.",
     "create": "New purchase",
