@@ -321,7 +321,7 @@
                       @if (channelName(pm.channel); as ch) { <span class="font-medium">{{ ch }}</span>@if (methodName(pm.methodId) || accountName(pm.accountId)) { · } }
                       @if (methodName(pm.methodId); as m) { {{ m }} }
                       @if (methodName(pm.methodId) && accountName(pm.accountId)) { · }
-                      @if (accountName(pm.accountId); as a) { <app-account-logo class="inline-block align-middle" [account]="accountStore.logoOwner(accountOf(pm.accountId))" size="w-4 h-4" /> {{ a }} }
+                      @if (accountName(pm.accountId); as a) { <span [class.opacity-60]="accountOf(pm.accountId)?.archived"><app-account-logo class="inline-block align-middle" [account]="accountStore.logoOwner(accountOf(pm.accountId))" size="w-4 h-4" /> {{ a }}@if (accountOf(pm.accountId)?.archived) { <span class="text-xs text-surface-500">({{ 'paymentAccounts.archivedSuffix' | translate }})</span> }</span> }
                       @if (pm.note) { — {{ pm.note }} }
                     </span>
                   </div>
