@@ -226,16 +226,12 @@
               <div class="flex items-center gap-2 font-medium min-w-0">
                 <app-purchase-logo size="sm" [brandId]="p.brandId" [platformId]="p.platformId" [label]="p.label" />
                 <a [routerLink]="['/app/purchases', p.id]" class="truncate text-inherit no-underline hover:underline" (click)="$event.stopPropagation()">{{ p.label || '—' }}</a>
+                @for (nb of p.notebooks ?? []; track nb.id) {
+                  <span class="shrink-0 inline-flex items-center gap-1 px-1.5 py-px rounded-full text-[11px] font-normal border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-300">
+                    <i class="pi pi-book text-[9px]" [style.color]="nb.color || notebookDefaultColor"></i>{{ nb.name }}
+                  </span>
+                }
               </div>
-              @if (p.notebooks?.length) {
-                <div class="flex flex-wrap gap-1 mt-1">
-                  @for (nb of p.notebooks; track nb.id) {
-                    <span class="inline-flex items-center gap-1 px-1.5 py-px rounded-full text-[11px] border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-300">
-                      <i class="pi pi-book text-[9px]" [style.color]="nb.color || notebookDefaultColor"></i>{{ nb.name }}
-                    </span>
-                  }
-                </div>
-              }
             </td>
             <td class="text-surface-500">{{ p.purchasedAt | localDate: 'mediumDate' }}</td>
             <td>

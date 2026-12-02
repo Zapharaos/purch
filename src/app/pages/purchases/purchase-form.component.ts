@@ -5,7 +5,7 @@ import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin, map, Observable, of } from 'rxjs';
+import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
@@ -147,6 +147,13 @@ export class PurchaseFormComponent implements OnInit {
   protected reimbAmount: number | null = null;
   protected reimbExpected: Date | null = null;
 
+  /** The "add a payment" fields of an already-paid purchase are folded by default. */
+  protected readonly addPaymentOpen = signal(false);
+
+  protected accountOf(id?: string) {
+    return this.accountStore.accounts().find((a) => a.id === id);
+  }
+
   protected accountName(id?: string): string {
     const all = this.accountStore.accounts();
     const acc = all.find((a) => a.id === id);
@@ -259,11 +266,55 @@ export class PurchaseFormComponent implements OnInit {
     expectedRefundAt: new FormControl<Date | null>(null),
     returnDeadline: new FormControl<Date | null>(null),
     warrantyUntil: new FormControl<Date | null>(null),
+    refundedAt: new FormControl<Date | null>(null),
+    /** Real amount in the base currency (bank statement); empty = day-rate estimate. */
+    baseAmount: new FormControl<number | null>(null),
     link: new FormControl('', { nonNullable: true }),
     note: new FormControl('', { nonNullable: true }),
     items: new FormArray<FormGroup>([]),
     adjustments: new FormArray<FormGroup>([]),
   });
+
+  // ── Foreign currency: real amount in the base currency / exchange rate ─────
+  /** Base currency of the purchase (the user's, for a new one). */
+  private readonly loadedBase = signal<string | null>(null);
+  /** Day-rate estimate of the base amount of the loaded purchase (cents). */
+  protected readonly baseEstimateCents = signal<number | null>(null);
+  /** The loaded purchase had a manual base amount. */
+  private baseWasManual = false;
+  protected readonly baseCurrency = computed(
+    () => this.loadedBase() || this.auth.currentUser()?.baseCurrency || 'EUR',
+  );
+  /** Paid in another currency than the base one. */
+  protected readonly isForeign = computed(() => {
+    this.formTick();
+    const cur = (this.form.controls.currency.value || '').trim().toUpperCase();
+    return !!cur && cur !== this.baseCurrency().toUpperCase();
+  });
+  /** Price in the purchase currency (cents): from the items when there are some. */
+  private priceCentsNow(): number {
+    return this.hasItems() ? this.derivedTotals().price : (unitToCents(this.form.controls.priceCents.value) ?? 0);
+  }
+  /** Effective rate (base per unit of purchase currency) of the real amount, if set. */
+  protected readonly fxRate = computed(() => {
+    this.formTick();
+    const base = this.form.controls.baseAmount.value;
+    const price = this.priceCentsNow();
+    return base != null && price > 0 ? Math.round((base * 100 * 10000) / price) / 10000 : null;
+  });
+  /** Sets the real amount from an exchange rate typed by the user. */
+  protected setRate(rate: number | null): void {
+    const price = this.priceCentsNow();
+    this.form.controls.baseAmount.setValue(rate != null && rate > 0 && price > 0 ? Math.round(price * rate) / 100 : null);
+  }
+  /** Value to send for the base amount: cents, null to revert to the estimate, undefined = untouched. */
+  private basePriceToSend(): number | null | undefined {
+    const v = this.form.controls.baseAmount.value;
+    if (this.isForeign() && v != null) {
+      return unitToCents(v) ?? 0;
+    }
+    return this.baseWasManual ? null : undefined;
+  }
 
   get adjustments(): FormArray<FormGroup> {
     return this.form.controls.adjustments;
@@ -781,7 +832,15 @@ export class PurchaseFormComponent implements OnInit {
     const id = this.id();
     const req = id
       ? this.api.patchPurchase(id, this.buildPatch(ids))
-      : this.api.createPurchase(this.buildInput(ids));
+      : this.api.createPurchase(this.buildInput(ids)).pipe(
+          // The real base amount can only be set once the purchase exists.
+          switchMap((created) => {
+            const base = this.basePriceToSend();
+            return base != null && created.id
+              ? this.api.patchPurchase(created.id, { priceBaseCents: base })
+              : of(created);
+          }),
+        );
     req.subscribe({
       next: (p) => {
         this.refs.load(true); // any newly-created refs are now in the catalogue
@@ -978,6 +1037,9 @@ export class PurchaseFormComponent implements OnInit {
       expectedRefundAt: clearable(v.expectedRefundAt),
       returnDeadline: clearable(v.returnDeadline),
       warrantyUntil: clearable(v.warrantyUntil),
+      refundedAt: clearable(v.refundedAt),
+      // An explicit null reverts to the estimate (the generated type has no null).
+      priceBaseCents: this.basePriceToSend() as number | undefined,
       items: items.length ? items : undefined,
       // The breakdown is replaced as a unit (all adjustments are loaded in the form).
       adjustments: items.length ? this.adjustmentInputs() : undefined,
@@ -1009,6 +1071,9 @@ export class PurchaseFormComponent implements OnInit {
   }
 
   private patchFrom(p: PurchasesPurchaseWithRelations): void {
+    this.loadedBase.set(p.baseCurrency ?? null);
+    this.baseWasManual = !!p.priceBaseManual;
+    this.baseEstimateCents.set(p.priceBaseManual ? null : (p.priceBaseCents ?? null));
     this.form.patchValue({
       label: p.label ?? '',
       orderNumber: p.orderNumber ?? '',
@@ -1022,6 +1087,8 @@ export class PurchaseFormComponent implements OnInit {
       expectedRefundAt: fromCalendarDate(p.expectedRefundAt),
       returnDeadline: fromCalendarDate(p.returnDeadline),
       warrantyUntil: fromCalendarDate(p.warrantyUntil),
+      refundedAt: fromCalendarDate(p.refundedAt),
+      baseAmount: p.priceBaseManual && p.priceBaseCents != null ? p.priceBaseCents / 100 : null,
       link: p.link ?? '',
       note: p.note ?? '',
     });

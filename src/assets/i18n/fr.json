@@ -669,7 +669,9 @@
       "edit": "Saisir le montant réel",
       "reset": "Revenir à l'estimation",
       "saved": "Montant mis à jour",
-      "occurrenceHint": "Facultatif : montant réellement débité (relevé bancaire). Vide = estimation au taux du jour."
+      "occurrenceHint": "Facultatif : montant réellement débité (relevé bancaire). Vide = estimation au taux du jour.",
+      "rate": "Taux {{from}} → {{to}}",
+      "rateHint": "Saisir un taux calcule le montant réel."
     },
     "title": "Achats",
     "subtitle": "Suivez vos commandes, cashback, remboursements et reventes.",
