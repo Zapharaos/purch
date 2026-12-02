@@ -81,8 +81,8 @@
             <li class="flex items-center gap-3 py-2 text-sm">
               <app-account-logo [account]="store.logoOwner(c)" size="w-7 h-7" />
               <span class="flex-1" [class.text-surface-400]="c.archived">
-                @if (c.kind === 'current') { <span class="text-xs text-surface-500">{{ 'paymentAccounts.kind.current' | translate }} · </span> }
                 {{ c.name }}@if (c.last4) { <span class="text-surface-400"> ••{{ c.last4 }}</span> }
+                @if (c.kind === 'current') { <span class="text-xs text-surface-500"> · {{ 'paymentAccounts.kind.current' | translate }}</span> }
                 @if (c.network) { <span class="text-xs text-surface-500"> · {{ 'paymentAccounts.network.' + c.network | translate }}</span> }
                 @if (c.cardType) { <span class="text-xs text-surface-500"> · {{ 'paymentAccounts.cardType.' + c.cardType | translate }}</span> }
               </span>

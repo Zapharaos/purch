@@ -450,6 +450,7 @@ export class PurchaseDetailComponent implements OnInit {
           this.refundNote = '';
           this.refundItem = null;
           this.toast('purchases.refunds.added');
+          this.openForm.set(null);
           this.reload();
         },
         error: (err: ApiError) => this.error(err),
@@ -494,6 +495,7 @@ export class PurchaseDetailComponent implements OnInit {
           this.resaleNote = '';
           this.resaleBuyer = '';
           this.toast('purchases.resales.added');
+          this.openForm.set(null);
           this.reload();
         },
         error: (err: ApiError) => this.error(err),
@@ -548,14 +550,30 @@ export class PurchaseDetailComponent implements OnInit {
     return id ? (this.refs.paymentMethods().find((m) => m.id === id)?.name ?? '') : '';
   }
 
-  /** Pre-fills the amount with what is not yet covered (or the full price). */
-  protected prefillPayment(): void {
-    if (this.payAmount != null) {
-      return;
+  /** Which inline "add" form is open (one at a time). */
+  protected readonly openForm = signal<'pay' | 'reimb' | 'refund' | 'resale' | null>(null);
+  protected toggleForm(f: 'pay' | 'reimb' | 'refund' | 'resale'): void {
+    const next = this.openForm() === f ? null : f;
+    this.openForm.set(next);
+    if (next === 'pay') {
+      this.prefillPayment();
     }
-    const left = this.payments().length ? this.paymentSummary().uncovered : (this.purchase()?.priceCents ?? 0);
-    if (left > 0) {
-      this.payAmount = left / 100;
+  }
+
+  /**
+   * Pre-fills the amount with what is not yet covered (the full price for the
+   * first payment) and, for the first payment, the purchase date.
+   */
+  protected prefillPayment(): void {
+    const first = !this.payments().length;
+    if (this.payAmount == null) {
+      const left = first ? (this.purchase()?.priceCents ?? 0) : this.paymentSummary().uncovered;
+      if (left > 0) {
+        this.payAmount = left / 100;
+      }
+    }
+    if (first && !this.payDate) {
+      this.payDate = fromCalendarDate(this.purchase()?.purchasedAt);
     }
   }
 
@@ -590,6 +608,7 @@ export class PurchaseDetailComponent implements OnInit {
           this.payInterval = 0;
           this.payNote = '';
           this.toast('purchases.payments.added');
+          this.openForm.set(null);
           this.reloadPayments();
         },
         error: (err: ApiError) => this.error(err),
@@ -681,6 +700,7 @@ export class PurchaseDetailComponent implements OnInit {
           this.reimbExpected = null;
           this.reimbNote = '';
           this.toast('purchases.reimbursements.added');
+          this.openForm.set(null);
           this.reloadPayments();
         },
         error: (err: ApiError) => this.error(err),
