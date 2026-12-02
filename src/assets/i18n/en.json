@@ -929,7 +929,20 @@
       "priceFromItemsHint": "Computed from the items and adjustments (shipping, discounts…).",
       "retailFromItemsHint": "Computed from the items' retail prices.",
       "retailFromItemsMissingHint": "Computed from the items' retail prices (an item without a retail price counts as 0).",
-      "notebooksPlaceholder": "File in one or more notebooks…"
+      "notebooksPlaceholder": "File in one or more notebooks…",
+      "block": {
+        "essentials": "Essentials",
+        "where": "Where & how",
+        "cashback": "Cashback",
+        "classify": "Classification",
+        "after": "Return & warranty",
+        "more": "More details"
+      },
+      "summary": {
+        "return": "return until {{date}}",
+        "warranty": "warranty until {{date}}"
+      },
+      "labelPlaceholder": "E.g. Bluetooth headset, weekly groceries…"
     },
     "created": "Purchase created.",
     "updated": "Purchase updated.",
@@ -1064,7 +1077,29 @@
       "paymentSplitsHint": "Applied to each generated occurrence; editable afterwards per occurrence. Leave the amount empty for \"the rest\".",
       "remainingAmount": "Rest",
       "paymentSplitsOneRemaining": "Only one line can take the remaining amount.",
-      "addPaymentSplit": "Add a payment"
+      "addPaymentSplit": "Add a payment",
+      "block": {
+        "essentials": "Essentials",
+        "period": "Period & reminder",
+        "where": "Where & how",
+        "share": "Sharing & cashback",
+        "classify": "Classification",
+        "more": "More details"
+      },
+      "sentence": {
+        "every": "every",
+        "from": "starting"
+      },
+      "remind": {
+        "before": "Remind me",
+        "after": "days before each renewal (0 = never)"
+      },
+      "summary": {
+        "trial": "trial until {{date}}",
+        "end": "ends {{date}}",
+        "remind": "reminder {{days}} d before",
+        "share": "my share {{percent}} %"
+      }
     },
     "created": "Subscription created.",
     "updated": "Subscription updated.",

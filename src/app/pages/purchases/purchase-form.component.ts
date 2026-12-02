@@ -1,3 +1,5 @@
+import { FormBlockComponent } from '@shared/components/form-block/form-block.component';
+import { isImplicitItem } from '@shared/purchases/implicit-item';
 import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { NotebookFileDialogComponent } from '../notebooks/notebook-file-dialog.component';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
@@ -110,6 +112,7 @@ interface ResolvedRefs {
 @Component({
   selector: 'app-purchase-form',
   imports: [
+    FormBlockComponent,
     NotebookCoverComponent,
     NotebookFileDialogComponent,
     MultiSelectModule,
@@ -284,6 +287,57 @@ export class PurchaseFormComponent implements OnInit {
     return this.notebookStore.active().filter((n) => !already.has(n.id));
   });
   protected readonly notebookDefaultColor = NOTEBOOK_DEFAULT_COLOR;
+
+  // ── Folded form blocks: opened when they hold something ─────────────────────
+  protected readonly cashbackOpen = signal(false);
+  protected readonly afterOpen = signal(false);
+  protected readonly moreOpen = signal(false);
+  /** The loaded purchase had real articles (removing them all sends []). */
+  private hadItems = false;
+
+  /** Opens the folded blocks that already hold values (after load / prefill). */
+  private syncBlocks(): void {
+    const v = this.form.getRawValue();
+    if (this.brokerName || v.cashbackCents != null || (v.cashbackStatus && v.cashbackStatus !== 'none')) {
+      this.cashbackOpen.set(true);
+    }
+    if (v.returnDeadline || v.warrantyUntil) {
+      this.afterOpen.set(true);
+    }
+    if (v.note || (v.retailPriceCents != null && !this.hasItems())) {
+      this.moreOpen.set(true);
+    }
+  }
+
+  private shortDate(d: Date | null): string {
+    return d ? d.toLocaleDateString(this.translate.currentLang || undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  }
+
+  protected cashbackSummary(): string {
+    const v = this.form.getRawValue();
+    const parts = [this.brokerName];
+    if (v.cashbackCents != null) {
+      parts.push(`${v.cashbackCents.toFixed(2)} ${v.currency}`);
+    }
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  protected afterSummary(): string {
+    const v = this.form.getRawValue();
+    const parts: string[] = [];
+    if (v.returnDeadline) {
+      parts.push(this.translate.instant('purchases.form.summary.return', { date: this.shortDate(v.returnDeadline) }));
+    }
+    if (v.warrantyUntil) {
+      parts.push(this.translate.instant('purchases.form.summary.warranty', { date: this.shortDate(v.warrantyUntil) }));
+    }
+    return parts.join(' · ');
+  }
+
+  protected moreSummary(): string {
+    const v = this.form.getRawValue();
+    return v.note ? v.note.split('\n')[0].slice(0, 60) : '';
+  }
 
   /** File one saved item in a notebook (same dialog as the detail page). */
   protected showItemFileDialog = false;
@@ -697,6 +751,7 @@ export class PurchaseFormComponent implements OnInit {
         this.attachments.set(attachments);
         this.existingRefunds.set(p.refunds ?? []);
         this.existingResales.set(p.resales ?? []);
+        this.syncBlocks();
       });
       this.payApi.listPurchasePayments(id).subscribe({ next: (l) => this.existingPayments.set(l ?? []), error: () => {} });
       this.loadNotebookEntries(id);
@@ -748,6 +803,7 @@ export class PurchaseFormComponent implements OnInit {
     if (s.paymentMethod && s.paymentMethod.length <= 30 && !/d{4}/.test(s.paymentMethod)) {
       this.paymentMethodNames = [s.paymentMethod];
     }
+    this.syncBlocks();
     this.form.markAsDirty();
   }
 
@@ -1247,7 +1303,8 @@ export class PurchaseFormComponent implements OnInit {
       refundedAt: clearable(v.refundedAt),
       // An explicit null reverts to the estimate (the generated type has no null).
       priceBaseCents: this.basePriceToSend() as number | undefined,
-      items: items.length ? items : undefined,
+      // [] removes every article (back to the implicit item); omitted = unchanged.
+      items: items.length ? items : this.hadItems ? [] : undefined,
       // The breakdown is replaced as a unit (all adjustments are loaded in the form).
       adjustments: items.length ? this.adjustmentInputs() : undefined,
     };
@@ -1301,9 +1358,12 @@ export class PurchaseFormComponent implements OnInit {
       note: p.note ?? '',
     });
     this.items.clear();
-    for (const it of p.items ?? []) {
+    // A purchase "without articles" only has its implicit item: show no rows.
+    const real = (p.items ?? []).filter((it) => !isImplicitItem(p, it));
+    for (const it of real) {
       this.items.push(this.newItem(it));
     }
+    this.hadItems = real.length > 0;
     this.adjustments.clear();
     for (const a of p.adjustments ?? []) {
       const idx = (p.items ?? []).findIndex((it) => it.id === a.itemId);
