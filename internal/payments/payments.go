@@ -22,6 +22,9 @@ var (
 	ErrAmountInvalid         = errors.New("payment-amount-invalid")
 	ErrInstallmentsInvalid   = errors.New("payment-installments-invalid")
 	ErrChannelInvalid        = errors.New("payment-channel-invalid")
+	// ErrAccountInUse: the account is referenced by payments or subscription
+	// splits; archive it instead of deleting it.
+	ErrAccountInUse = errors.New("payment-account-in-use")
 	ErrDebtorRequired        = errors.New("reimbursement-debtor-required")
 	ErrReimbursementNotFound = errors.New("reimbursement-not-found")
 )

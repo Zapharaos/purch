@@ -16,6 +16,7 @@ import (
 
 type amountsDTO struct {
 	Currency            string `json:"currency"`
+	RetailCents         int64  `json:"retailCents"`
 	PriceCents          int64  `json:"priceCents"`
 	CashbackCents       int64  `json:"cashbackCents"`
 	RefundedCents       int64  `json:"refundedCents"`
@@ -187,7 +188,7 @@ type notebookAddInput struct {
 	ItemIDs    []string `json:"itemIds,omitempty" jsonschema:"Item ids of the purchase to file one by one; omit to file the whole purchase"`
 	Section    string   `json:"section,omitempty" jsonschema:"Section name (created in the notebook if new); omit for no section"`
 	Note       string   `json:"note,omitempty" jsonschema:"Optional note on the entry"`
-	Status     string   `json:"status,omitempty" jsonschema:"in_use (default, current build), replaced, sold or lost"`
+	Status     string   `json:"status,omitempty" jsonschema:"in_use (default, current build), replaced, sold, lost, returned or refunded"`
 }
 
 type notebookAddSubscriptionInput struct {
@@ -195,7 +196,7 @@ type notebookAddSubscriptionInput struct {
 	SubscriptionID string `json:"subscriptionId" jsonschema:"The subscription id (UUID, from subscription_list)"`
 	Section        string `json:"section,omitempty" jsonschema:"Section name (created in the notebook if new); omit for no section"`
 	Note           string `json:"note,omitempty" jsonschema:"Optional note on the entry"`
-	Status         string `json:"status,omitempty" jsonschema:"in_use (default, current setup), replaced, sold or lost"`
+	Status         string `json:"status,omitempty" jsonschema:"in_use (default, current setup), replaced, sold, lost, returned or refunded"`
 }
 
 type notebookEntryInput struct {
@@ -207,7 +208,7 @@ type notebookUpdateEntryInput struct {
 	Notebook string  `json:"notebook" jsonschema:"The notebook name (case-insensitive) or id"`
 	EntryID  string  `json:"entryId" jsonschema:"The entry id (from notebook_get)"`
 	Section  *string `json:"section,omitempty" jsonschema:"Target section name (created if new); empty string = no section; omit to keep"`
-	Status   string  `json:"status,omitempty" jsonschema:"in_use (current build), replaced, sold (sold or given away) or lost (broken/thrown away); omit to keep"`
+	Status   string  `json:"status,omitempty" jsonschema:"in_use (current build), replaced, sold (sold or given away) lost (broken/thrown away), returned (sent back) or refunded; omit to keep"`
 	Note     *string `json:"note,omitempty" jsonschema:"New note; omit to keep"`
 }
 

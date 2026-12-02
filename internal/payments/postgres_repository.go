@@ -144,6 +144,15 @@ func (r *PostgresRepository) UpdateAccount(userID, id uuid.UUID, in AccountInput
 }
 
 func (r *PostgresRepository) DeleteAccount(userID, id uuid.UUID) error {
+	var used bool
+	if err := r.db.Get(&used, `SELECT EXISTS (SELECT 1 FROM purchase_payments WHERE user_id=$1 AND account_id=$2)
+		OR EXISTS (SELECT 1 FROM purchase_subscriptions WHERE user_id=$1 AND payment_splits @> jsonb_build_array(jsonb_build_object('accountId', $2::text)))`,
+		userID, id); err != nil {
+		return err
+	}
+	if used {
+		return ErrAccountInUse
+	}
 	res, err := r.db.Exec(`DELETE FROM payment_accounts WHERE id=$1 AND user_id=$2`, id, userID)
 	return affected(res, err, ErrNotFound)
 }

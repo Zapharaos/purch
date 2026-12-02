@@ -93,3 +93,61 @@ func TestPatchInstallmentsIndividually(t *testing.T) {
 		t.Fatalf("untouched instalment = %+v", p0)
 	}
 }
+
+// TestDeleteAccountInUse: an account referenced by a payment cannot be deleted
+// (archive it instead); an unused one can.
+func TestDeleteAccountInUse(t *testing.T) {
+	dsn := os.Getenv("PURCH_TEST_DB_DSN")
+	if dsn == "" {
+		t.Skip("PURCH_TEST_DB_DSN not set; skipping payments DB integration tests")
+	}
+	db, err := sqlx.Connect("postgres", dsn)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := migrations.Migrate(db.DB); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	userID := uuid.New()
+	if _, err := db.Exec(`INSERT INTO users (id, email, password, first_name, last_name, updated_at)
+		VALUES ($1, $2, 'x', 'Pay', 'Test', now())`, userID, "pay-"+userID.String()+"@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM users WHERE id = $1`, userID) })
+	repo := NewPostgresRepository(db)
+	bank, err := repo.CreateAccount(userID, AccountInput{Kind: KindBank, Name: "Bank"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	card, err := repo.CreateAccount(userID, AccountInput{Kind: KindCard, Name: "Visa", ParentID: &bank.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	purchaseID, err := purchases.NewPostgresRepository(db).Create(userID, purchases.PurchaseInput{
+		Label: "Phone", Currency: "EUR", Status: purchases.StatusPaid, CashbackStatus: purchases.CashbackNone,
+		PurchasedAt: utils.NewDate(2026, 3, 1),
+		Items:       []purchases.PurchaseItemInput{{Label: "Phone", Quantity: 1, UnitPriceCents: 1000}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := PaymentInput{AmountCents: 1000, Installments: 1, AccountID: &card.ID, DueDate: utils.NewDate(2026, 3, 1)}.
+		BuildPayments(userID, purchaseID, utils.NewDate(2026, 3, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.CreatePayments(userID, purchaseID, rows); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.DeleteAccount(userID, card.ID); !errors.Is(err, ErrAccountInUse) {
+		t.Fatalf("delete used card: got %v", err)
+	}
+	// Archiving keeps the link.
+	if _, err := repo.UpdateAccount(userID, card.ID, AccountInput{Kind: KindCard, Name: "Visa", ParentID: &bank.ID, Archived: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.DeleteAccount(userID, bank.ID); err != nil {
+		t.Fatalf("delete unused bank: %v", err)
+	}
+}

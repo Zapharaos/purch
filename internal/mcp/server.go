@@ -178,7 +178,7 @@ func registerTools(s *mcpsdk.Server) {
 	}, toolNotebookAddSubscription)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "notebook_update_entry",
-		Description: "Update a notebook entry: move it to another section (by name, created if new; empty = no section), set its status (in_use = part of the current build, replaced, sold = sold or given away, lost = broken/thrown away) and/or its note. Omitted fields are kept.",
+		Description: "Update a notebook entry: move it to another section (by name, created if new; empty = no section), set its status (in_use = part of the current build, replaced, sold = sold or given away, lost = broken/thrown away, returned = sent back to the seller, refunded) and/or its note. Omitted fields are kept.",
 	}, toolNotebookUpdateEntry)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "notebook_remove_entry",

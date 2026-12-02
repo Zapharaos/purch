@@ -24,6 +24,10 @@ func paymentError(w http.ResponseWriter, r *http.Request, err error, msg string)
 		errors.Is(err, payments.ErrAmountInvalid), errors.Is(err, payments.ErrInstallmentsInvalid), errors.Is(err, payments.ErrChannelInvalid),
 		errors.Is(err, payments.ErrDebtorRequired):
 		render.BadRequest(w, r, err)
+	case errors.Is(err, payments.ErrAccountInUse):
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(render.ErrorResponse{Title: "Conflict", Message: err.Error()})
 	default:
 		render.Error(w, r, err, msg)
 	}
@@ -141,11 +145,12 @@ func UpdatePaymentAccount(w http.ResponseWriter, r *http.Request) {
 // DeletePaymentAccount godoc
 //
 //	@ID			DeletePaymentAccount
-//	@Summary	Delete a bank or a card (payments keep their amount, lose the link)
+//	@Summary	Delete a bank or a card (409 payment-account-in-use when payments reference it: archive instead)
 //	@Tags		Payments
 //	@Security	Bearer
 //	@Param		id	path	string	true	"account id"	format(uuid)
 //	@Success	204
+//	@Failure	409	{object}	render.ErrorResponse
 //	@Router		/api/v1/user/payment-accounts/{id} [delete]
 func DeletePaymentAccount(w http.ResponseWriter, r *http.Request) {
 	userID, ok := GetUserIDFromContext(r)
