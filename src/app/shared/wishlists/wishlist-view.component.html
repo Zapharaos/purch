@@ -75,7 +75,7 @@
       } @else if (w.sections.length) {
         <h2 class="text-lg font-semibold m-0">{{ 'wishlists.sections.other' | translate }}</h2>
       }
-      <div class="flex flex-col gap-3">
+      <div class="rounded-2xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 divide-y divide-surface-200 dark:divide-surface-800 overflow-hidden">
         @for (it of g.items; track it.id) {
           <app-wishlist-item-card [item]="it" [source]="source()">
             <ng-container ngProjectAs="[cardActions]">

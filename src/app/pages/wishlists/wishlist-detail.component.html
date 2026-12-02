@@ -179,21 +179,16 @@
             <h2 class="text-base font-semibold m-0 border-b border-surface-200 dark:border-surface-800 pb-2">{{ 'wishlists.sections.other' | translate }}</h2>
           }
 
-          <div class="flex flex-col gap-3">
+          <div class="rounded-2xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 divide-y divide-surface-200 dark:divide-surface-800 overflow-hidden">
             @for (it of g.items; track it.id; let i = $index, first = $first, last = $last) {
               <app-wishlist-item-card
                 [item]="it"
                 [source]="source()"
                 [hideAvailability]="!d.showReservations">
-                <div cardMenu class="flex sm:-mr-2 sm:-mt-1">
-                  <p-button size="small" [text]="true" severity="secondary" icon="pi pi-arrow-up" [ariaLabel]="'wishlists.items.moveUp' | translate" [disabled]="first" (onClick)="moveItem(g.items, i, -1)" />
-                  <p-button size="small" [text]="true" severity="secondary" icon="pi pi-arrow-down" [ariaLabel]="'wishlists.items.moveDown' | translate" [disabled]="last" (onClick)="moveItem(g.items, i, 1)" />
-                  <p-button size="small" [text]="true" severity="secondary" icon="pi pi-pencil" [ariaLabel]="'common.edit' | translate" (onClick)="editItem(it)" />
-                  <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" [ariaLabel]="'common.remove' | translate" (onClick)="removeItem(it)" />
-                </div>
+                <p-button cardMenu size="small" [text]="true" severity="secondary" icon="pi pi-ellipsis-v" [ariaLabel]="'common.actions' | translate" (onClick)="openItemMenu($event, g.items, i)" />
 
                 @if (d.showReservations && it.contributions?.length) {
-                  <ul class="list-none m-0 p-0 flex flex-col gap-1 rounded-lg bg-surface-50 dark:bg-surface-800/60 p-2">
+                  <ul class="list-none m-0 mt-1 p-0 flex flex-col gap-0.5 text-surface-500">
                     @for (c of it.contributions; track c.id) {
                       <li class="text-xs">
                         <span class="font-medium">{{ c.name || ('wishlists.contributions.anonymous' | translate) }}</span>
@@ -208,18 +203,9 @@
                   </ul>
                 }
 
-                <div cardActions class="flex items-center">
-                  @if (it.purchaseId) {
-                    <a [routerLink]="['/app/purchases', it.purchaseId]" class="text-xs text-primary-500 hover:underline inline-flex items-center gap-1">
-                      <i class="pi pi-shopping-bag text-xs"></i> {{ 'wishlists.purchase.view' | translate }}
-                    </a>
-                  } @else if (!it.purchasedAt) {
-                    <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-shopping-bag" [label]="'wishlists.purchase.action' | translate" (onClick)="markBought(it)" />
-                  }
-                </div>
               </app-wishlist-item-card>
             } @empty {
-              <button type="button" class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-6 text-sm text-surface-500 hover:border-primary-400 hover:text-primary-500 bg-transparent cursor-pointer" (click)="addItem(g.section?.id ?? null)">
+              <button type="button" class="w-full border-0 border-dashed border-surface-300 dark:border-surface-700 py-6 text-sm text-surface-500 hover:border-primary-400 hover:text-primary-500 bg-transparent cursor-pointer" (click)="addItem(g.section?.id ?? null)">
                 <i class="pi pi-plus text-xs"></i> {{ 'wishlists.items.add' | translate }}
               </button>
             }
@@ -227,6 +213,8 @@
         </section>
       }
     </div>
+
+    <p-menu #itemMenu [model]="itemMenuModel()" [popup]="true" appendTo="body" />
 
     <app-wishlist-form-dialog [(visible)]="showForm" [wishlist]="d" (saved)="onSaved($event)" />
     <app-wishlist-item-dialog
