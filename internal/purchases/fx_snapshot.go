@@ -77,6 +77,12 @@ func resolveConversion(date utils.Date, currency, base string) fxConversion {
 	if s == nil || !s.Enabled() {
 		return fxConversion{base: base}
 	}
+	// No rate is published for a future day: estimate with today's rate
+	// (RefreshFXEstimates re-projects it once the day has come).
+	now := utils.GetNowTZ()
+	if today := utils.NewDate(now.Year(), now.Month(), now.Day()); date.Time.After(today.Time) {
+		date = today
+	}
 	rate, ok, err := s.RateOn(date, currency, base)
 	if err != nil || !ok {
 		return fxConversion{base: base, missing: true}
@@ -105,7 +111,50 @@ func (c fxConversion) rateNullable() interface{} {
 // amounts (price/retail/cashback), reading the current cents so it runs correctly
 // after recomputeCachedTotals. The refunded/resale base sums are maintained
 // separately by recomputeRefundedTotal / recomputeResaleTotal.
+//
+// A manual base price (price_base_manual, entered by the user) is never
+// overwritten: the implied rate (base / price) replaces the market rate for the
+// retail/cashback projection. It is dropped only when the user's base currency
+// changed, since the value is then expressed in a stale currency.
 func applyPurchaseFXSnapshot(tx *sql.Tx, purchaseID uuid.UUID, conv fxConversion) error {
+	var (
+		manual       bool
+		manualBase   sql.NullInt64
+		currentBase  sql.NullString
+		priceForRate int64
+	)
+	if err := tx.QueryRow(
+		`SELECT price_base_manual, price_base_cents, base_currency, price_cents FROM `+table+` WHERE id=$1`,
+		purchaseID).Scan(&manual, &manualBase, &currentBase, &priceForRate); err != nil {
+		return err
+	}
+	if manual && manualBase.Valid && (!currentBase.Valid || currentBase.String == conv.base) {
+		rate := conv.rate
+		if priceForRate > 0 {
+			rate = float64(manualBase.Int64) / float64(priceForRate)
+		}
+		var retail, cashback int64
+		if err := tx.QueryRow(
+			`SELECT retail_price_cents, cashback_cents FROM `+table+` WHERE id=$1`,
+			purchaseID).Scan(&retail, &cashback); err != nil {
+			return err
+		}
+		var rateArg, retailArg, cashbackArg interface{}
+		if rate > 0 {
+			rateArg, retailArg, cashbackArg = rate, fx.ConvertCents(retail, rate), fx.ConvertCents(cashback, rate)
+		}
+		_, err := tx.Exec(
+			`UPDATE `+table+` SET base_currency=$2, fx_rate=$3, fx_missing=false,
+			   retail_base_cents=$4, cashback_base_cents=$5
+			 WHERE id=$1`,
+			purchaseID, conv.base, rateArg, retailArg, cashbackArg)
+		return err
+	}
+	if manual {
+		if _, err := tx.Exec(`UPDATE `+table+` SET price_base_manual=false WHERE id=$1`, purchaseID); err != nil {
+			return err
+		}
+	}
 	if !conv.ok {
 		_, err := tx.Exec(
 			`UPDATE `+table+` SET base_currency=$2, fx_rate=NULL, fx_missing=$3,
@@ -241,6 +290,29 @@ func (r *PostgresRepository) BackfillFX(limit int) (int, error) {
 	for _, id := range ids {
 		if err := r.reprojectPurchase(id); err != nil {
 			zap.L().Warn("fx: backfill purchase failed", zap.String("purchase_id", id.String()), zap.Error(err))
+			continue
+		}
+		count++
+	}
+	return count, nil
+}
+
+// RefreshFXEstimates re-projects non-manual purchases dated within the last week
+// (or in the future) and those still flagged fx_missing. Idempotent: rates are
+// cached, and a manual base price is preserved by applyPurchaseFXSnapshot.
+func (r *PostgresRepository) RefreshFXEstimates() (int, error) {
+	if !fxEnabled() {
+		return 0, nil
+	}
+	ids, err := r.purchaseIDsWhere(`deleted_at IS NULL AND NOT price_base_manual
+		AND (fx_missing OR purchased_at >= CURRENT_DATE - 7) LIMIT 5000`)
+	if err != nil {
+		return 0, err
+	}
+	count := 0
+	for _, id := range ids {
+		if err := r.reprojectPurchase(id); err != nil {
+			zap.L().Warn("fx: refresh estimate failed", zap.String("purchase_id", id.String()), zap.Error(err))
 			continue
 		}
 		count++

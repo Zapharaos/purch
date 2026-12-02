@@ -312,6 +312,11 @@ func startExchangeRateRefresher() {
 		if warmed > 0 {
 			zap.L().Info("fx refresher: warmed current-day rates", zap.Int("pairs", warmed))
 		}
+		if n, err := purchases.R().RefreshFXEstimates(); err != nil {
+			zap.L().Warn("fx refresher: could not refresh estimates", zap.Error(err))
+		} else if n > 0 {
+			zap.L().Debug("fx refresher: refreshed base-currency estimates", zap.Int("count", n))
+		}
 	}
 
 	go func() {
