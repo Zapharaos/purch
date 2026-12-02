@@ -32,7 +32,6 @@ export class WishlistViewComponent {
 
   protected readonly activeTag = signal<string | null>(null);
 
-  protected readonly accent = computed(() => this.wishlist().themeColor || '');
   protected readonly days = computed(() => daysUntil(this.wishlist().eventDate));
   protected readonly groups = computed(() => {
     const tag = this.activeTag();

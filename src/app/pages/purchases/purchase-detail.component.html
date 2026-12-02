@@ -22,6 +22,7 @@
           [(ngModel)]="statusModel"
           (onChange)="changeStatus(statusModel)"
           styleClass="w-52" />
+        <app-add-to-wishlist-button [purchaseId]="p.id!" />
         <p-button icon="pi pi-pencil" severity="secondary" [outlined]="true" [label]="'common.edit' | translate" [routerLink]="['/app/purchases', p.id, 'edit']" />
         <p-button icon="pi pi-trash" severity="danger" [outlined]="true" (onClick)="deletePurchase()" />
       </div>

@@ -1,0 +1,25 @@
+<p-button severity="secondary" [outlined]="true" icon="pi pi-gift" [label]="'wishlists.fromPurchase.action' | translate" (onClick)="open()" />
+
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [modal]="true"
+  [style]="{ width: '26rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+  [header]="'wishlists.fromPurchase.title' | translate">
+  <form (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+    <p class="text-sm text-surface-500 m-0">{{ 'wishlists.fromPurchase.hint' | translate }}</p>
+    @if (options().length) {
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishlists.title' | translate }}</label>
+        <p-select size="small" name="wishlist" appendTo="body" [options]="options()" optionLabel="name" optionValue="id" [(ngModel)]="wishlistId" [placeholder]="'wishlists.fromPurchase.choose' | translate" styleClass="w-full" />
+      </div>
+    } @else {
+      <p class="text-sm m-0">{{ 'wishlists.fromPurchase.none' | translate }}</p>
+    }
+    <div class="flex justify-end gap-2 pt-2">
+      <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="visible.set(false)" />
+      <p-button size="small" type="submit" [label]="'common.add' | translate" [loading]="saving()" [disabled]="!wishlistId" />
+    </div>
+  </form>
+</p-dialog>

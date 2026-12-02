@@ -20,7 +20,6 @@ import { BASE_CURRENCIES } from '@shared/money/currencies';
 import { fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
 
 /** Theme colours offered for a wishlist ('' = app primary). */
-export const WISHLIST_COLORS = ['', '#e11d48', '#f97316', '#eab308', '#16a34a', '#0891b2', '#2563eb', '#7c3aed', '#db2777', '#475569'];
 
 /**
  * Create / edit a wishlist: name, description, visibility, theme, budget,
@@ -43,14 +42,12 @@ export class WishlistFormDialogComponent {
   readonly wishlist = input<WishlistsWishlist | WishlistsDetail | null>(null);
   readonly saved = output<WishlistsDetail>();
 
-  protected readonly colors = WISHLIST_COLORS;
   protected readonly currencies = [...BASE_CURRENCIES];
   protected readonly saving = signal(false);
 
   protected name = '';
   protected description = '';
   protected isPublic = false;
-  protected themeColor = '';
   protected budget: number | null = null;
   protected currency = 'EUR';
   protected eventDate: Date | null = null;
@@ -67,7 +64,6 @@ export class WishlistFormDialogComponent {
       this.name = w?.name ?? '';
       this.description = w?.description ?? '';
       this.isPublic = w?.visibility === WishlistsInput.VisibilityEnum.Public;
-      this.themeColor = w?.themeColor ?? '';
       this.budget = w?.budgetCents != null ? w.budgetCents / 100 : null;
       this.currency = w?.currency || 'EUR';
       this.eventDate = fromCalendarDate(w?.eventDate);
@@ -84,7 +80,7 @@ export class WishlistFormDialogComponent {
       name: this.name.trim(),
       description: this.description.trim(),
       visibility: this.isPublic ? WishlistsInput.VisibilityEnum.Public : WishlistsInput.VisibilityEnum.Private,
-      themeColor: this.themeColor,
+      themeColor: '',
       budgetCents: this.budget != null ? Math.round(this.budget * 100) : undefined,
       currency: this.currency,
       eventDate: toCalendarDate(this.eventDate),

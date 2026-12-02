@@ -17,26 +17,46 @@
     </div>
   } @else {
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-      @for (w of store.wishlists(); track w.id) {
+      @for (w of sorted(); track w.id) {
         <a
           [routerLink]="['/app/wishlists', w.id]"
-          class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3 hover:border-primary-400 dark:hover:border-primary-600 transition-colors no-underline text-inherit">
-          <div class="flex items-start gap-3">
-            <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-primary-500/10">
-              <i class="pi pi-gift text-sm text-primary-500"></i>
-            </span>
-            <div class="min-w-0 flex-1">
-              <div class="font-semibold truncate">{{ w.name }}</div>
-              <div class="text-xs text-surface-500">{{ 'wishlists.itemCount' | translate: { count: w.itemCount ?? 0 } }}</div>
+          class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden flex flex-col hover:border-primary-400 dark:hover:border-primary-600 transition-colors no-underline text-inherit"
+          [class.opacity-60]="w.ended">
+          <div class="h-10 wishlist-gradient"></div>
+          <div class="px-4 pb-4 flex flex-col gap-2">
+            <div class="flex items-end gap-3 -mt-6">
+              <span class="w-14 h-14 rounded-xl overflow-hidden shrink-0 border-[3px] border-surface-0 dark:border-surface-900 shadow-sm">
+                @if (w.hasCover) {
+                  <app-wishlist-image [source]="{ kind: 'owner', wishlistId: w.id!, version: 0 }" kind="cover" [alt]="w.name ?? ''" />
+                } @else {
+                  <span class="w-full h-full wishlist-gradient flex items-center justify-center"><i class="pi pi-gift text-lg text-white"></i></span>
+                }
+              </span>
+              <span class="ml-auto text-xs inline-flex items-center gap-1 text-surface-500 pb-1">
+                <i class="pi text-xs" [class.pi-globe]="w.visibility === 'public'" [class.pi-lock]="w.visibility !== 'public'"></i>
+                {{ (w.visibility === 'public' ? 'wishlists.visibility.public' : 'wishlists.visibility.private') | translate }}
+              </span>
             </div>
-            <span class="text-xs inline-flex items-center gap-1 text-surface-500">
-              <i class="pi text-xs" [class.pi-globe]="w.visibility === 'public'" [class.pi-lock]="w.visibility !== 'public'"></i>
-              {{ (w.visibility === 'public' ? 'wishlists.visibility.public' : 'wishlists.visibility.private') | translate }}
-            </span>
+            <div class="min-w-0">
+              <div class="font-semibold truncate">{{ w.name }}</div>
+              <div class="text-xs text-surface-500 flex flex-wrap gap-x-3">
+                <span>{{ 'wishlists.itemCount' | translate: { count: w.itemCount ?? 0 } }}</span>
+                @if (w.ended) {
+                  <span class="inline-flex items-center gap-1"><i class="pi pi-lock text-[0.65rem]"></i> {{ 'wishlists.ended' | translate }}</span>
+                } @else if (w.eventDate) {
+                  <span class="inline-flex items-center gap-1">
+                    <i class="pi pi-calendar text-[0.65rem]"></i> {{ w.eventDate | localDate }}
+                    @if (daysLeft(w) > 0) {
+                      · {{ 'publicWishlist.countdown' | translate: { days: daysLeft(w) } }}
+                    }
+                  </span>
+                }
+              </div>
+            </div>
+            @if (w.description) {
+              <p class="text-sm text-surface-500 m-0 line-clamp-2">{{ w.description }}</p>
+            }
           </div>
-          @if (w.description) {
-            <p class="text-sm text-surface-500 m-0 line-clamp-2">{{ w.description }}</p>
-          }
         </a>
       }
     </div>

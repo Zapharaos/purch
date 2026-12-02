@@ -17,10 +17,10 @@
           <span [class.line-through]="it.purchasedAt">{{ it.label }}</span>
         </h3>
         @if (it.priceCents != null) {
-          <div class="text-sm font-medium mt-0.5" [style.color]="accent() || null">
+          <div class="text-sm font-medium mt-0.5 text-primary-600 dark:text-primary-400">
             {{ it.priceCents | money: it.currency }}
             @if (quantity() > 1) {
-              <span class="text-xs font-normal text-surface-500">× {{ quantity() }}</span>
+              <span class="text-xs font-normal text-surface-500">× {{ quantity() }} = {{ it.priceCents * quantity() | money: it.currency }}</span>
             }
           </div>
         } @else if (quantity() > 1) {
@@ -48,8 +48,12 @@
         target="_blank"
         rel="noopener noreferrer nofollow"
         class="group flex items-center gap-3 rounded-lg border border-surface-200 dark:border-surface-700 px-3 py-2 no-underline text-inherit hover:border-primary-400 hover:bg-primary-500/5 transition-colors">
-        <span class="w-8 h-8 rounded-md bg-surface-100 dark:bg-surface-800 flex items-center justify-center shrink-0">
-          <i class="pi pi-shopping-cart text-sm text-surface-500 group-hover:text-primary-500"></i>
+        <span class="w-8 h-8 rounded-md bg-surface-100 dark:bg-surface-800 flex items-center justify-center shrink-0 overflow-hidden">
+          @if (faviconUrl() && !faviconFailed()) {
+            <img [src]="faviconUrl()" alt="" class="w-5 h-5 object-contain" loading="lazy" (error)="faviconFailed.set(true)" />
+          } @else {
+            <i class="pi pi-shopping-cart text-sm text-surface-500 group-hover:text-primary-500"></i>
+          }
         </span>
         <span class="min-w-0 flex-1 flex flex-col">
           <span class="text-sm font-medium truncate">
@@ -69,15 +73,10 @@
       @if (it.purchasedAt) {
         <span class="text-xs text-surface-500 inline-flex items-center gap-1"><i class="pi pi-check-circle text-xs"></i> {{ 'publicWishlist.alreadyOwned' | translate }}</span>
       } @else if (!hideAvailability()) {
-        @if (it.groupGift) {
-          <span class="text-xs text-surface-500 inline-flex items-center gap-1">
-            <i class="pi pi-users text-xs"></i>
-            {{ 'wishlists.groupGift.contributors' | translate: { count: it.contributors ?? 0 } }}
-          </span>
-        } @else if (quantity() > 1) {
+        @if (quantity() > 1) {
           <div class="flex flex-col gap-1">
             <div class="h-1.5 rounded-full bg-surface-200 dark:bg-surface-800 overflow-hidden">
-              <div class="h-full rounded-full bg-primary-500" [style.width.%]="percent()" [style.background]="accent() || null"></div>
+              <div class="h-full rounded-full bg-primary-500" [style.width.%]="percent()"></div>
             </div>
             <span class="text-xs text-surface-500">{{ 'wishlists.quantity.left' | translate: { left: left(), total: quantity() } }}</span>
           </div>

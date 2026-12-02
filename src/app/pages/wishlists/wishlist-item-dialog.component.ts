@@ -11,6 +11,7 @@ import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { Observable, of, switchMap } from 'rxjs';
 
+import { MoneyPipe } from '@shared/money/money.pipe';
 import { WishlistsDetail, WishlistsOwnerItem, WishlistsItemInput, WishlistsSection, WishlistsService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
@@ -20,12 +21,12 @@ const MAX_TAGS = 10;
 
 /**
  * Add / edit an item of a wishlist: link (with a server-side preview that
- * prefills title, price and image), image, section, tags, quantity, group
- * gift. Emits the refreshed wishlist detail.
+ * prefills title, price and image), image, section, tags, quantity.
+ * Emits the refreshed wishlist detail.
  */
 @Component({
   selector: 'app-wishlist-item-dialog',
-  imports: [FormsModule, TranslatePipe, ButtonModule, Checkbox, Dialog, InputNumber, InputText, Select, Textarea],
+  imports: [FormsModule, TranslatePipe, ButtonModule, Checkbox, Dialog, InputNumber, InputText, Select, Textarea, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './wishlist-item-dialog.component.html',
 })
@@ -68,7 +69,6 @@ export class WishlistItemDialogComponent {
   protected currency = 'EUR';
   protected priority = 1;
   protected quantity = 1;
-  protected groupGift = false;
   protected sectionId: string | null = null;
   protected purchased = false;
   protected removeImage = false;
@@ -91,7 +91,6 @@ export class WishlistItemDialogComponent {
       this.currency = it?.currency || 'EUR';
       this.priority = it?.priority ?? 1;
       this.quantity = it?.quantity ?? 1;
-      this.groupGift = !!it?.groupGift;
       this.sectionId = it ? (it.sectionId ?? null) : this.defaultSectionId();
       this.purchased = !!it?.purchasedAt;
       this.removeImage = false;
@@ -202,8 +201,8 @@ export class WishlistItemDialogComponent {
       priceCents: this.price != null ? Math.round(this.price * 100) : undefined,
       currency: this.currency,
       priority: this.priority,
-      quantity: this.groupGift ? 1 : this.quantity || 1,
-      groupGift: this.groupGift,
+      quantity: this.quantity || 1,
+      groupGift: false,
       tags: this.tags(),
       purchased: this.purchased,
       previewImageId: this.imageFile() ? undefined : (this.previewImageId() ?? undefined),

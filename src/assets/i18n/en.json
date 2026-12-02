@@ -1791,7 +1791,8 @@
       "imageFromLink": "Image fetched from link",
       "removeImage": "Remove image",
       "tags": "Tags",
-      "tagsPlaceholder": "Enter to add"
+      "tagsPlaceholder": "Enter to add",
+      "dragHint": "Drag a card to move it, including to another section."
     },
     "priority": {
       "0": "Low",
@@ -1839,7 +1840,8 @@
     },
     "quantity": {
       "label": "Quantity",
-      "left": "{{left}} / {{total}} left"
+      "left": "{{left}} / {{total}} left",
+      "total": "Total: {{total}}"
     },
     "sections": {
       "add": "Section",
@@ -1859,6 +1861,14 @@
       "offHint": "You see who reserved what.",
       "on": "Surprise mode",
       "onHint": "Reservations stay hidden from you."
+    },
+    "fromPurchase": {
+      "action": "Add to a wishlist",
+      "title": "Add to a wishlist",
+      "hint": "The purchase is copied as an item (name, price, link) and linked to it.",
+      "choose": "Choose a wishlist",
+      "none": "You don't have an active wishlist yet.",
+      "done": "Added to the wishlist."
     }
   },
   "publicWishlist": {

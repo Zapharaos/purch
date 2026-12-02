@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { WishlistsPublicItem } from '@core/api';
@@ -23,7 +23,13 @@ export class WishlistItemCardComponent {
   readonly source = input.required<WishlistImageSource>();
   /** Hide reservation state (owner in surprise mode). */
   readonly hideAvailability = input(false);
-  readonly accent = input('');
+
+  protected readonly faviconFailed = signal(false);
+  /** Stored favicon of the shop (served same-origin, see GetLinkFavicon). */
+  protected readonly faviconUrl = computed(() => {
+    const d = this.item().linkDomain;
+    return d ? `/api/v1/public/favicons/${encodeURIComponent(d)}` : '';
+  });
 
   protected readonly quantity = computed(() => this.item().quantity ?? 1);
   protected readonly reserved = computed(() => this.item().reservedQty ?? 0);

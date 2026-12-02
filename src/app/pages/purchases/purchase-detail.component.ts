@@ -39,10 +39,12 @@ import { VocabService } from '@shared/vocab/vocab.service';
 import { daysUntil, toCalendarDate } from '@shared/utils/calendar-date';
 import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
+import { AddToWishlistButtonComponent } from '@shared/wishlists/add-to-wishlist-button.component';
 
 @Component({
   selector: 'app-purchase-detail',
   imports: [
+    AddToWishlistButtonComponent,
     AttachmentImageComponent,
     ReferenceLogoComponent,
     FormDetailSkeletonComponent,
