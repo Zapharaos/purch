@@ -351,17 +351,17 @@ func (mr *MockRepositoryMockRecorder) DeleteSharedReference(id any) *gomock.Call
 }
 
 // DeleteSubscription mocks base method.
-func (m *MockRepository) DeleteSubscription(userID, id uuid.UUID) error {
+func (m *MockRepository) DeleteSubscription(userID, id uuid.UUID, deletePurchases bool) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteSubscription", userID, id)
+	ret := m.ctrl.Call(m, "DeleteSubscription", userID, id, deletePurchases)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // DeleteSubscription indicates an expected call of DeleteSubscription.
-func (mr *MockRepositoryMockRecorder) DeleteSubscription(userID, id any) *gomock.Call {
+func (mr *MockRepositoryMockRecorder) DeleteSubscription(userID, id, deletePurchases any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSubscription", reflect.TypeOf((*MockRepository)(nil).DeleteSubscription), userID, id)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSubscription", reflect.TypeOf((*MockRepository)(nil).DeleteSubscription), userID, id, deletePurchases)
 }
 
 // DeleteSubscriptionVersion mocks base method.

@@ -138,7 +138,7 @@ type Repository interface {
 	GetSubscription(userID, id uuid.UUID) (Subscription, bool, error)
 	ListSubscriptions(userID uuid.UUID) ([]Subscription, error)
 	UpdateSubscription(userID, id uuid.UUID, in SubscriptionInput) error
-	DeleteSubscription(userID, id uuid.UUID) error
+	DeleteSubscription(userID, id uuid.UUID, deletePurchases bool) error
 	// GenerateDueSubscriptions creates purchases for all due occurrences across all
 	// users (called by the background job). Returns the number of purchases created.
 	GenerateDueSubscriptions() (int, error)

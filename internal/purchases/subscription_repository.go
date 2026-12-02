@@ -319,20 +319,30 @@ func (r *PostgresRepository) UpdateSubscription(userID, id uuid.UUID, in Subscri
 	return tx.Commit()
 }
 
-// DeleteSubscription removes a subscription. Generated purchases keep their data
-// (subscription_id is set to NULL by the FK).
-func (r *PostgresRepository) DeleteSubscription(userID, id uuid.UUID) error {
-	result, err := dbutils.NewStatement(r.conn).
-		Delete(subscriptionTable).
-		Where(sq.Eq{"id": id, "user_id": userID}).
-		Exec()
+// DeleteSubscription removes a subscription. By default generated purchases keep
+// their data (subscription_id is set to NULL by the FK). With deletePurchases,
+// its generated purchases are soft-deleted (deleted_at) in the same transaction.
+func (r *PostgresRepository) DeleteSubscription(userID, id uuid.UUID, deletePurchases bool) error {
+	tx, err := r.conn.Beginx()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if deletePurchases {
+		if _, err := tx.Exec(`UPDATE purchases SET deleted_at = now(), updated_at = now()
+			WHERE subscription_id = $1 AND user_id = $2 AND deleted_at IS NULL
+			AND EXISTS (SELECT 1 FROM purchase_subscriptions WHERE id = $1 AND user_id = $2)`, id, userID); err != nil {
+			return err
+		}
+	}
+	result, err := tx.Exec(`DELETE FROM purchase_subscriptions WHERE id = $1 AND user_id = $2`, id, userID)
 	if err != nil {
 		return err
 	}
 	if err := dbutils.CheckRowAffected(result, 1); err != nil {
 		return ErrSubscriptionNotFound
 	}
-	return nil
+	return tx.Commit()
 }
 
 // ListDueSubscriptions returns active subscriptions whose next occurrence is due
