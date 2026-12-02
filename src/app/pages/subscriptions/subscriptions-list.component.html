@@ -48,13 +48,27 @@
             {{ 'subscriptions.empty' | translate }}
           </div>
         } @else {
+          <p-selectbutton
+            size="small"
+            [options]="statusFilters"
+            [ngModel]="statusFilter()"
+            (ngModelChange)="setFilter($event)"
+            [allowEmpty]="false"
+            [ariaLabel]="'subscriptions.filter.label' | translate">
+            <ng-template #item let-f>{{ 'subscriptions.filter.' + f | translate }}</ng-template>
+          </p-selectbutton>
+          @if (filtered().length === 0) {
+            <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">
+              {{ 'subscriptions.emptyFiltered' | translate }}
+            </div>
+          }
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            @for (s of subscriptions(); track s.id) {
+            @for (s of filtered(); track s.id) {
               @let st = status(s);
-              <div
-                class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3 cursor-pointer hover:border-primary-400 transition-colors"
-                [class.opacity-70]="st === 'cancelled'"
-                (click)="open(s)">
+              <a
+                [routerLink]="['/app/subscriptions', s.id]"
+                class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3 cursor-pointer hover:border-primary-400 transition-colors no-underline text-[inherit]"
+                [class.opacity-70]="st === 'cancelled'">
                 <div class="flex items-start justify-between gap-2">
                   <div class="flex items-start gap-3 min-w-0">
                   <app-purchase-logo size="md" [brandId]="s.brandId" [platformId]="s.platformId" [label]="s.label" />
@@ -68,7 +82,7 @@
                   <p-tag [value]="'subscriptions.status.' + st | translate" [severity]="severity(st)" />
                 </div>
                 <div class="flex items-baseline gap-2 flex-wrap">
-                  <span class="text-2xl font-semibold">{{ s.amountCents | money: s.currency }}</span>
+                  <span class="text-2xl font-semibold"><app-fx-money [cents]="s.amountCents" [currency]="s.currency" [baseCents]="s.amountBaseEstimateCents" [baseCurrency]="s.baseCurrency" /></span>
                   @if (s.priceChangePercent) {
                     <span
                       class="text-xs font-medium"
@@ -92,7 +106,7 @@
                     <dd class="m-0">{{ s.lastGeneratedAt ? (s.lastGeneratedAt | localDate: 'mediumDate') : '—' }}</dd>
                   </div>
                 </dl>
-              </div>
+              </a>
             }
           </div>
         }

@@ -30,8 +30,9 @@ import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
-import { formatPercent, localeForLang } from '@shared/money/money';
+import { centsToUnit, formatPercent, localeForLang, unitToCents } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
 import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
@@ -54,7 +55,7 @@ import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
     FormsModule,
     RouterLink,
     TranslatePipe,
-    MoneyPipe,
+    MoneyPipe, FxMoneyComponent,
     ButtonModule,
     DatePicker,
     InputNumber,
@@ -321,6 +322,54 @@ export class PurchaseDetailComponent implements OnInit {
         this.statusModel = this.purchase()?.status ?? '';
         this.error(err);
       },
+    });
+  }
+
+  // ── Base-currency price (FX) ──────────────────────────────────────────────
+  // The base price is estimated server-side from the day's rate; the user can
+  // replace it with the amount actually debited (never overwritten afterwards).
+  protected readonly baseEditing = signal(false);
+  protected baseAmount: number | null = null;
+
+  /**
+   * Converts an amount of this purchase into the base currency at the purchase's
+   * own rate (fx_rate: the market rate, or the rate implied by a manual base price).
+   * Null when there is nothing to convert (same currency, FX off, no rate).
+   */
+  protected fxBase(cents: number | null | undefined): number | null {
+    const p = this.purchase();
+    if (cents == null || !p?.fxRate || !p.baseCurrency || p.baseCurrency === p.currency) {
+      return null;
+    }
+    return Math.round(cents * p.fxRate);
+  }
+
+  protected editBasePrice(): void {
+    this.baseAmount = centsToUnit(this.purchase()?.priceBaseCents) ?? null;
+    this.baseEditing.set(true);
+  }
+
+  protected saveBasePrice(): void {
+    if (this.baseAmount == null) {
+      this.baseEditing.set(false);
+      return;
+    }
+    this.patchBasePrice(unitToCents(this.baseAmount) ?? 0);
+  }
+
+  protected resetBasePrice(): void {
+    this.patchBasePrice(null);
+  }
+
+  private patchBasePrice(cents: number | null): void {
+    // An explicit null reverts to the estimate (the generated type has no null).
+    this.api.patchPurchase(this.id(), { priceBaseCents: cents as unknown as number }).subscribe({
+      next: (p) => {
+        this.purchase.set(p);
+        this.baseEditing.set(false);
+        this.toast('purchases.fx.saved');
+      },
+      error: (err: ApiError) => this.error(err),
     });
   }
 

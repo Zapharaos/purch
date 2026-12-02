@@ -225,7 +225,7 @@
             <td>
               <div class="flex items-center gap-2 font-medium min-w-0">
                 <app-purchase-logo size="sm" [brandId]="p.brandId" [platformId]="p.platformId" [label]="p.label" />
-                <span class="truncate">{{ p.label || '—' }}</span>
+                <a [routerLink]="['/app/purchases', p.id]" class="truncate text-inherit no-underline hover:underline" (click)="$event.stopPropagation()">{{ p.label || '—' }}</a>
               </div>
               @if (p.notebooks?.length) {
                 <div class="flex flex-wrap gap-1 mt-1">
@@ -243,18 +243,18 @@
             </td>
             <td class="text-surface-600 dark:text-surface-300">{{ brandName(p.brandId) || '—' }}</td>
             <td class="text-right text-surface-600 dark:text-surface-300">
-              {{ p.cashbackCents ? (p.cashbackCents | money: p.currency) : '—' }}
+              @if (p.cashbackCents) { <app-fx-money [cents]="p.cashbackCents" [currency]="p.currency" [baseCents]="p.cashbackBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" [hideOriginal]="true" /> } @else { — }
             </td>
-            <td class="text-right font-medium">{{ p.priceCents | money: p.currency }}</td>
-            <td class="text-right">{{ p.finalCostCents | money: p.currency }}</td>
+            <td class="text-right font-medium"><app-fx-money [cents]="p.priceCents" [currency]="p.currency" [baseCents]="p.priceBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" [stacked]="true" /></td>
+            <td class="text-right"><app-fx-money [cents]="p.finalCostCents" [currency]="p.currency" [baseCents]="p.finalCostBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" [hideOriginal]="true" /></td>
           </tr>
         </ng-template>
       </p-table>
     </div>
   }
 
-  @if (!loading() && total() > pageSize) {
-    <p-paginator [rows]="pageSize" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
+  @if (!loading() && total() > pageSizeOptions[0]) {
+    <p-paginator [rows]="pageSize()" [rowsPerPageOptions]="pageSizeOptions" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
   }
   <app-purchase-import-dialog [(visible)]="showImport" (imported)="applyFilters()" />
 </div>

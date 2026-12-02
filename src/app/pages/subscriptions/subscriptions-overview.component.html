@@ -15,7 +15,7 @@
                 @for (u of g.items; track $index) {
                   <a [routerLink]="['/app/subscriptions', u.subscriptionId]" class="flex justify-between text-sm hover:text-primary-500 no-underline text-inherit">
                     <span class="truncate">{{ u.label || '—' }}</span>
-                    <span class="font-medium">{{ u.amountCents | money: u.currency }}</span>
+                    <span class="font-medium"><app-fx-money [cents]="u.amountCents" [currency]="u.currency" [baseCents]="u.amountBaseCents" [baseCurrency]="u.baseCurrency" [hideOriginal]="true" /></span>
                   </a>
                 }
               </div>

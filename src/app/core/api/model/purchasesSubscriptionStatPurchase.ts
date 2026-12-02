@@ -10,7 +10,12 @@
 
 
 export interface PurchasesSubscriptionStatPurchase { 
+    /**
+     * AmountBaseCents is the price in the base currency (foreign currency only): the manual value when BaseManual, else the FX estimate.
+     */
+    amountBaseCents?: number;
     amountCents?: number;
+    baseManual?: boolean;
     date?: string;
     id?: string;
     locked?: boolean;

@@ -652,7 +652,22 @@
       "broker": "Cashbacker"
     }
   },
+  "fx": {
+    "estimateTip": "Estimated at the exchange rate — paid {{amount}}",
+    "actualTip": "Actual amount — paid {{amount}}",
+    "paidIn": "paid {{amount}}",
+    "paidInCurrency": "Paid in {{currency}}",
+    "amountsIn": "amounts shown in {{currency}} (≈ = estimate)"
+  },
   "purchases": {
+    "fx": {
+      "priceIn": "Price in {{currency}}",
+      "estimateHint": "Estimated from the day's exchange rate — replace it with the amount actually charged.",
+      "edit": "Enter the actual amount",
+      "reset": "Revert to the estimate",
+      "saved": "Amount updated",
+      "occurrenceHint": "Optional: amount actually charged (bank statement). Empty = estimate at the day's rate."
+    },
     "title": "Purchases",
     "subtitle": "Track your orders, cashback, refunds and resales.",
     "create": "New purchase",
@@ -1103,7 +1118,18 @@
       "title": "Edit occurrence",
       "hint": "The edited occurrence is locked: subscription price changes will not overwrite it.",
       "saved": "Occurrence updated"
-    }
+    },
+    "deleteKeepPurchases": "Keep the purchases already generated",
+    "deleteWithPurchases": "Also delete the generated purchases",
+    "deletedWithPurchases": "Subscription and generated purchases deleted.",
+    "filter": {
+      "label": "Status",
+      "active": "Active",
+      "paused": "Paused",
+      "cancelled": "Cancelled",
+      "all": "All"
+    },
+    "emptyFiltered": "No subscriptions with this status."
   },
   "references": {
     "title": "References",
