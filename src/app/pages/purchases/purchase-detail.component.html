@@ -42,10 +42,10 @@
               <dt class="text-xs text-surface-500">{{ 'purchases.detail.subscription' | translate }}</dt>
               <dd class="m-0"><a [routerLink]="['/app/subscriptions', p.subscriptionId]" class="hover:text-primary-500"><i class="pi pi-replay text-xs"></i> {{ 'purchases.detail.subscriptionLink' | translate }}</a></dd>
             </div>
-          } @else {
+          } @else if (p.orderNumber) {
             <div>
               <dt class="text-xs text-surface-500">{{ 'purchases.detail.orderNumber' | translate }}</dt>
-              <dd class="m-0">{{ p.orderNumber || '—' }}</dd>
+              <dd class="m-0">{{ p.orderNumber }}</dd>
             </div>
           }
           <div>
@@ -54,44 +54,63 @@
               <p-tag [value]="vocab.label('vocab.cashbackStatus.', p.cashbackStatus)" [severity]="vocab.cashbackStatusSeverity(p.cashbackStatus)" />
             </dd>
           </div>
-          <div>
-            <dt class="text-xs text-surface-500">{{ 'purchases.detail.brand' | translate }}</dt>
-            <dd class="m-0">{{ refName('brand', p.brandId) || '—' }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-surface-500">{{ 'purchases.detail.platform' | translate }}</dt>
-            <dd class="m-0">{{ refName('platform', p.platformId) || '—' }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-surface-500">{{ 'purchases.detail.broker' | translate }}</dt>
-            <dd class="m-0">{{ refName('broker', p.brokerId) || '—' }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-surface-500">{{ 'purchases.detail.category' | translate }}</dt>
-            <dd class="m-0">{{ refName('category', p.categoryId) || '—' }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-surface-500">{{ 'purchases.detail.expectedRefundAt' | translate }}</dt>
-            <dd class="m-0">{{ p.expectedRefundAt ? (p.expectedRefundAt | localDate: 'mediumDate') : '—' }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-surface-500">{{ 'purchases.detail.refundedAt' | translate }}</dt>
-            <dd class="m-0">{{ p.refundedAt ? (p.refundedAt | localDate: 'mediumDate') : '—' }}</dd>
-          </div>
-          @for (dl of (p.subscriptionId ? [] : deadlines()); track dl.key) {
+          @if (refName('brand', p.brandId); as v) {
             <div>
-              <dt class="text-xs text-surface-500">{{ 'purchases.detail.' + dl.key | translate }}</dt>
-              <dd class="m-0 flex flex-wrap items-center gap-2">
-                @if (dl.date) {
-                  {{ dl.date | localDate: 'mediumDate' }}
-                  <span class="text-[11px] px-2 py-0.5 rounded-full font-medium" [class]="dl.tone">
-                    {{ dl.stateKey | translate: { count: dl.days } }}
-                  </span>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.brand' | translate }}</dt>
+              <dd class="m-0">{{ v }}</dd>
+            </div>
+          }
+          @if (refName('platform', p.platformId); as v) {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.platform' | translate }}</dt>
+              <dd class="m-0">{{ v }}</dd>
+            </div>
+          }
+          @if (refName('broker', p.brokerId); as v) {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.broker' | translate }}</dt>
+              <dd class="m-0">{{ v }}</dd>
+            </div>
+          }
+          @if (refName('category', p.categoryId); as v) {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.category' | translate }}</dt>
+              <dd class="m-0">{{ v }}</dd>
+            </div>
+          }
+          @if (p.expectedRefundAt) {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.expectedRefundAt' | translate }}</dt>
+              <dd class="m-0">{{ p.expectedRefundAt | localDate: 'mediumDate' }}</dd>
+            </div>
+          }
+          @if (p.refundedAt || refundedAtEditing()) {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.refundedAt' | translate }}</dt>
+              <dd class="m-0 flex items-center gap-1">
+                @if (refundedAtEditing()) {
+                  <p-datepicker [(ngModel)]="refundedAtModel" [dateFormat]="dateFormat.pickerFormat()" [showClear]="true" styleClass="w-36" [inputStyleClass]="'!py-1.5 !text-sm'" appendTo="body" />
+                  <p-button size="small" icon="pi pi-check" [text]="true" [ariaLabel]="'common.save' | translate" (onClick)="saveRefundedAt()" />
+                  <p-button size="small" icon="pi pi-times" severity="secondary" [text]="true" [ariaLabel]="'common.cancel' | translate" (onClick)="refundedAtEditing.set(false)" />
                 } @else {
-                  —
+                  {{ p.refundedAt | localDate: 'mediumDate' }}
+                  <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'purchases.detail.editRefundedAt' | translate" [attr.aria-label]="'purchases.detail.editRefundedAt' | translate" (click)="editRefundedAt()"><i class="pi pi-pencil !text-xs"></i></button>
                 }
               </dd>
             </div>
+          }
+          @for (dl of (p.subscriptionId ? [] : deadlines()); track dl.key) {
+            @if (dl.date) {
+            <div>
+              <dt class="text-xs text-surface-500">{{ 'purchases.detail.' + dl.key | translate }}</dt>
+              <dd class="m-0 flex flex-wrap items-center gap-2">
+                {{ dl.date | localDate: 'mediumDate' }}
+                <span class="text-[11px] px-2 py-0.5 rounded-full font-medium" [class]="dl.tone">
+                  {{ dl.stateKey | translate: { count: dl.days } }}
+                </span>
+              </dd>
+            </div>
+            }
           }
         </dl>
 
@@ -110,11 +129,16 @@
             {{ paymentMethodsLabel(p) }}
           </div>
         }
-        @if (p.link) {
-          <a [href]="p.link" target="_blank" rel="noopener" class="text-sm text-primary-500 hover:underline inline-flex items-center gap-1 w-fit">
-            <i class="pi pi-external-link text-xs"></i>{{ 'purchases.detail.link' | translate }}
-          </a>
-        }
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+          @if (p.link) {
+            <a [href]="p.link" target="_blank" rel="noopener noreferrer" [title]="p.link" class="text-surface-500 hover:text-primary-500 hover:underline underline-offset-2 inline-flex items-center gap-1 w-fit">
+              {{ linkHost(p.link) || ('purchases.detail.link' | translate) }}<i class="pi pi-arrow-up-right !text-[9px]"></i>
+            </a>
+          }
+          @if (!p.refundedAt && !refundedAtEditing()) {
+            <button type="button" class="text-surface-500 hover:text-primary-500 inline-flex items-center gap-1" (click)="editRefundedAt()"><i class="pi pi-plus !text-[9px]"></i>{{ 'purchases.detail.setRefundedAt' | translate }}</button>
+          }
+        </div>
         @if (p.note) {
           <p class="text-sm text-surface-600 dark:text-surface-300 whitespace-pre-wrap m-0">{{ p.note }}</p>
         }
@@ -177,7 +201,7 @@
               }
               <div class="flex flex-col gap-1 flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="truncate">{{ it.label || '—' }} <span class="text-surface-400">×{{ it.quantity ?? 1 }}</span></span>
+                  <span class="truncate">@if (it.link) {<a [href]="it.link" target="_blank" rel="noopener noreferrer" [title]="it.link" class="hover:text-primary-500 hover:underline underline-offset-2">{{ it.label || linkHost(it.link) || '—' }}<i class="pi pi-arrow-up-right !text-[9px] ml-1 text-surface-400"></i></a>} @else {{{ it.label || '—' }}} <span class="text-surface-400">×{{ it.quantity ?? 1 }}</span>@if (it.link && it.label && linkHost(it.link)) {<span class="text-xs text-surface-400 ml-1.5">{{ linkHost(it.link) }}</span>}</span>
                   <span class="font-medium"><app-fx-money [cents]="it.unitPriceCents" [currency]="currency()" [baseCents]="fxBase(it.unitPriceCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 text-xs text-surface-500">
@@ -198,7 +222,6 @@
                   @if (it.warrantyUntil) { <span><i class="pi pi-shield text-[10px]"></i> {{ it.warrantyUntil | localDate: 'mediumDate' }}</span> }
                   @if (it.expectedRefundAt) { <span>{{ 'purchases.items.expectedRefundAt' | translate }} {{ it.expectedRefundAt | localDate: 'mediumDate' }}</span> }
                   @if (itemRefunded(it.id); as r) { <span class="text-green-600">{{ 'purchases.items.refunded' | translate }} <app-fx-money [cents]="r" [currency]="currency()" [baseCents]="fxBase(r)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span> }
-                  @if (it.link) { <a [href]="it.link" target="_blank" rel="noopener" class="text-primary-500 hover:underline"><i class="pi pi-external-link text-[10px]"></i> {{ 'purchases.items.link' | translate }}</a> }
                 </div>
                 @if (it.note) { <span class="text-xs text-surface-400">{{ it.note }}</span> }
               </div>
@@ -234,8 +257,6 @@
             </div>
           }
         </div>
-      } @else {
-        <p class="text-sm text-surface-500 m-0">{{ 'notebooks.purchase.empty' | translate }}</p>
       }
     </section>
 
@@ -316,10 +337,8 @@
               <app-fx-money [cents]="(paymentSummary().uncovered > 0 ? paymentSummary().uncovered : -paymentSummary().uncovered)" [currency]="currency()" [baseCents]="fxBase((paymentSummary().uncovered > 0 ? paymentSummary().uncovered : -paymentSummary().uncovered))" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" />
             </p>
           }
-        } @else {
-          <p class="text-sm text-surface-500 m-0">{{ 'purchases.payments.empty' | translate }}</p>
         }
-        <div class="flex flex-col gap-2 border-t border-surface-200 dark:border-surface-800 pt-3">
+        <div class="flex flex-col gap-2 border-surface-200 dark:border-surface-800" [class.border-t]="!!payments().length" [class.pt-3]="!!payments().length">
           <div class="flex flex-wrap items-end gap-2">
             <p-inputnumber [(ngModel)]="payAmount" [suffix]="' ' + (currency() ?? '')" [min]="0" [minFractionDigits]="0" [maxFractionDigits]="2" (onFocus)="prefillPayment()" [placeholder]="'purchases.payments.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
             <p-select size="small" [options]="methodOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payMethod" [showClear]="true" [filter]="true" [placeholder]="'purchases.payments.method' | translate" styleClass="w-36">
@@ -360,7 +379,9 @@
             </span>
           }
         </div>
-        <p class="text-xs text-surface-500 m-0 -mt-1">{{ 'purchases.reimbursements.hint' | translate }}</p>
+        @if (!reimbursements().length) {
+          <p class="text-xs text-surface-500 m-0 -mt-1">{{ 'purchases.reimbursements.hint' | translate }}</p>
+        }
         @if (reimbursements().length) {
           <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
             @for (rb of reimbursements(); track rb.id) {
@@ -386,10 +407,8 @@
               </div>
             }
           </div>
-        } @else {
-          <p class="text-sm text-surface-500 m-0">{{ 'purchases.reimbursements.empty' | translate }}</p>
         }
-        <div class="flex flex-wrap items-end gap-2 border-t border-surface-200 dark:border-surface-800 pt-3">
+        <div class="flex flex-wrap items-end gap-2 border-surface-200 dark:border-surface-800" [class.border-t]="!!reimbursements().length" [class.pt-3]="!!reimbursements().length">
           <input pInputText pSize="small" [(ngModel)]="reimbDebtor" [placeholder]="'purchases.reimbursements.debtor' | translate" class="w-36" />
           <p-inputnumber [(ngModel)]="reimbAmount" [suffix]="' ' + (currency() ?? '')" [min]="0" [minFractionDigits]="0" [maxFractionDigits]="2" [placeholder]="'purchases.reimbursements.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
           <p-datepicker [(ngModel)]="reimbExpected" [dateFormat]="dateFormat.pickerFormat()" [placeholder]="'purchases.reimbursements.expectedAt' | translate" styleClass="w-36" [inputStyleClass]="'!py-1.5 !text-sm'" />
@@ -419,10 +438,8 @@
               </div>
             }
           </div>
-        } @else {
-          <p class="text-sm text-surface-500 m-0">{{ 'purchases.refunds.empty' | translate }}</p>
         }
-        <div class="flex flex-wrap items-end gap-2 border-t border-surface-200 dark:border-surface-800 pt-3">
+        <div class="flex flex-wrap items-end gap-2 border-surface-200 dark:border-surface-800" [class.border-t]="!!p.refunds?.length" [class.pt-3]="!!p.refunds?.length">
           <p-inputnumber [(ngModel)]="refundAmount" [suffix]="' ' + (currency() ?? '')" [min]="0" [placeholder]="'purchases.refunds.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
           @if (refundItemOptions().length > 1) {
             <p-select size="small" appendTo="body" [options]="refundItemOptions()" optionLabel="label" optionValue="value" [(ngModel)]="refundItem" [showClear]="true" [placeholder]="'purchases.refunds.wholeOrder' | translate" styleClass="w-44" />
@@ -455,10 +472,8 @@
               </div>
             }
           </div>
-        } @else {
-          <p class="text-sm text-surface-500 m-0">{{ 'purchases.resales.empty' | translate }}</p>
         }
-        <div class="flex flex-wrap items-end gap-2 border-t border-surface-200 dark:border-surface-800 pt-3">
+        <div class="flex flex-wrap items-end gap-2 border-surface-200 dark:border-surface-800" [class.border-t]="!!p.resales?.length" [class.pt-3]="!!p.resales?.length">
           <p-inputnumber [(ngModel)]="resaleAmount" [suffix]="' ' + (currency() ?? '')" [min]="0" [placeholder]="'purchases.resales.amount' | translate" styleClass="w-24" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
           <p-inputnumber [(ngModel)]="resaleCommission" [suffix]="' ' + (currency() ?? '')" [min]="0" [placeholder]="'purchases.resales.commission' | translate" styleClass="w-24" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
           <p-inputnumber [(ngModel)]="resaleFees" [suffix]="' ' + (currency() ?? '')" [min]="0" [placeholder]="'purchases.resales.fees' | translate" styleClass="w-20" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
@@ -491,8 +506,6 @@
             </div>
           }
         </div>
-      } @else {
-        <p class="text-sm text-surface-500 m-0">{{ 'purchases.attachments.empty' | translate }}</p>
       }
     </section>
   </div>

@@ -377,6 +377,38 @@ export class PurchaseDetailComponent implements OnInit {
     });
   }
 
+  // ── Refunded-at (inline date edit; empty clears) ──────────────────────────
+  protected readonly refundedAtEditing = signal(false);
+  protected refundedAtModel: Date | null = null;
+
+  protected editRefundedAt(): void {
+    this.refundedAtModel = fromCalendarDate(this.purchase()?.refundedAt);
+    this.refundedAtEditing.set(true);
+  }
+
+  protected saveRefundedAt(): void {
+    const day = toCalendarDate(this.refundedAtModel);
+    // An explicit null clears the date (the generated type has no null).
+    const refundedAt = (day ? `${day}T00:00:00Z` : null) as unknown as string;
+    this.api.patchPurchase(this.id(), { refundedAt }).subscribe({
+      next: (p) => {
+        this.purchase.set(p);
+        this.refundedAtEditing.set(false);
+        this.toast('purchases.detail.refundedAtSaved');
+      },
+      error: (err: ApiError) => this.error(err),
+    });
+  }
+
+  /** Hostname of a URL without "www." (empty when unparsable). */
+  protected linkHost(url: string | null | undefined): string {
+    try {
+      return url ? new URL(url).hostname.replace(/^www\./, '') : '';
+    } catch {
+      return '';
+    }
+  }
+
   // ── Refunds ─────────────────────────────────────────────────────────────
   protected addRefund(): void {
     if (this.refundAmount == null) {
