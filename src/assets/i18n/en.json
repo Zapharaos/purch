@@ -1840,7 +1840,8 @@
     "quantity": {
       "label": "Quantity",
       "left": "{{left}} / {{total}} left",
-      "total": "Total: {{total}}"
+      "total": "Total: {{total}}",
+      "times": "{{count}} items"
     },
     "sections": {
       "add": "Section",

@@ -1840,7 +1840,8 @@
     "quantity": {
       "label": "Quantité",
       "left": "{{left}} / {{total}} restant(s)",
-      "total": "Total : {{total}}"
+      "total": "Total : {{total}}",
+      "times": "{{count}} exemplaires"
     },
     "sections": {
       "add": "Section",
