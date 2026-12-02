@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"github.com/google/uuid"
 	"net/http"
+	"strings"
 
 	"github.com/Zapharaos/purch-backend/internal/attachmentsvc"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
@@ -35,7 +37,8 @@ func maxUploadBytes() int64 {
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			id		path		string	true	"purchase id"	format(uuid)
-//	@Param			type	formData	string	false	"attachment type"	Enums(invoice, payment_proof, cashback_proof, image, other)
+//	@Param			type	formData	string	false	"attachment type"	Enums(invoice, receipt, delivery_note, payment_proof, cashback_proof, dispute, warranty, image, other)
+//	@Param			label	formData	string	false	"free label of the document"
 //	@Param			itemId	formData	string	false	"item of the purchase the file belongs to (e.g. its picture)"	format(uuid)
 //	@Param			file	formData	file	true	"file to upload"
 //	@Success		200	{object}	purchases.Attachment	"created attachment"
@@ -90,6 +93,11 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	att, err := attachmentsvc.UploadForItem(userID, purchaseID, itemID, attType, header.Filename, header.Header.Get("Content-Type"), file)
+	if err == nil {
+		if label := strings.TrimSpace(r.FormValue("label")); label != "" {
+			att, err = purchases.R().PatchAttachment(userID, att.ID, purchases.AttachmentPatch{Label: &label})
+		}
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, purchases.ErrNotFound):
@@ -185,6 +193,57 @@ func DownloadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	render.StreamReader(w, r, rc, att.FileName, att.MimeType, att.SizeBytes)
+}
+
+// PatchAttachment godoc
+//
+//	@ID				PatchAttachment
+//	@Summary		Change the type or label of a purchase attachment
+//	@Tags			Purchases, Attachments
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id				path		string						true	"purchase id"	format(uuid)
+//	@Param			attachmentId	path		string						true	"attachment id"	format(uuid)
+//	@Param			body			body		purchases.AttachmentPatch	true	"patch"
+//	@Success		200				{object}	purchases.Attachment
+//	@Router			/api/v1/user/purchases/{id}/attachments/{attachmentId} [patch]
+func PatchAttachment(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	attID, ok := ParseParamUUID(w, r, "attachmentId")
+	if !ok {
+		return
+	}
+	var in purchases.AttachmentPatch
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		render.BadRequest(w, r, errors.New("invalid body"))
+		return
+	}
+	if in.Type != nil && !purchases.IsValidAttachmentType(*in.Type) {
+		render.BadRequest(w, r, errors.New("invalid attachment type"))
+		return
+	}
+	if in.Label != nil {
+		l := strings.TrimSpace(*in.Label)
+		if len([]rune(l)) > purchases.MaxAttachmentLabel {
+			l = string([]rune(l)[:purchases.MaxAttachmentLabel])
+		}
+		in.Label = &l
+	}
+	att, err := purchases.R().PatchAttachment(userID, attID, in)
+	if err != nil {
+		if errors.Is(err, purchases.ErrAttachmentNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		render.Error(w, r, err, "Patch attachment")
+		return
+	}
+	render.JSON(w, r, att)
 }
 
 // DeleteAttachment godoc

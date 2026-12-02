@@ -88,6 +88,10 @@ type Notebook struct {
 	BudgetCents *int64     `json:"budgetCents,omitempty" db:"budget_cents"`
 	Currency    string     `json:"currency" db:"currency"`
 	ArchivedAt  *time.Time `json:"archivedAt,omitempty" db:"archived_at"`
+	// Cover image (never exposed: served by GET /notebooks/{id}/image).
+	ImageStorageKey string `json:"-" db:"image_storage_key"`
+	ImageMimeType   string `json:"-" db:"image_mime_type"`
+	HasImage        bool   `json:"hasImage" db:"has_image"`
 	dbutils.ModelTimes
 }
 
@@ -274,6 +278,9 @@ type Repository interface {
 	Create(userID uuid.UUID, in Input) (uuid.UUID, error)
 	Update(userID, id uuid.UUID, in Input) error
 	Delete(userID, id uuid.UUID) error
+	// SetImage records (or clears, with key "") the cover image and returns the
+	// previous storage key. ErrNotFound when the notebook is not the user's.
+	SetImage(userID, id uuid.UUID, key, mimeType string) (string, error)
 
 	ListSections(userID, notebookID uuid.UUID) ([]Section, error)
 	CreateSection(userID, notebookID uuid.UUID, in SectionInput) (uuid.UUID, error)

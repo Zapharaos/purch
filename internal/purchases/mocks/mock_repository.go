@@ -682,6 +682,21 @@ func (mr *MockRepositoryMockRecorder) Patch(userID, id, patch any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Patch", reflect.TypeOf((*MockRepository)(nil).Patch), userID, id, patch)
 }
 
+// PatchAttachment mocks base method.
+func (m *MockRepository) PatchAttachment(userID, id uuid.UUID, patch purchases.AttachmentPatch) (purchases.Attachment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PatchAttachment", userID, id, patch)
+	ret0, _ := ret[0].(purchases.Attachment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PatchAttachment indicates an expected call of PatchAttachment.
+func (mr *MockRepositoryMockRecorder) PatchAttachment(userID, id, patch any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PatchAttachment", reflect.TypeOf((*MockRepository)(nil).PatchAttachment), userID, id, patch)
+}
+
 // PauseSubscription mocks base method.
 func (m *MockRepository) PauseSubscription(userID, id uuid.UUID, date utils.Date) error {
 	m.ctrl.T.Helper()
