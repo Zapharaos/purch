@@ -1,27 +1,30 @@
-import { ChangeDetectionStrategy, Component, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
+import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
+import { Textarea } from 'primeng/textarea';
 
-import { PublicWishlistsService, WishlistsPublicItem, WishlistsPublicWishlist } from '@core/api';
+import { PublicWishlistsService, WishlistsPublicItem } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
-import { MoneyPipe } from '@shared/money/money.pipe';
+import { WishlistViewComponent } from '@shared/wishlists/wishlist-view.component';
+import { fromPublic, WishlistImageSource, WishlistViewModel } from '@shared/wishlists/wishlist-view.model';
 
 /** localStorage key holding this browser's release tokens, by item id. */
 const RESERVATIONS_KEY = 'purch.wishlist.reservations';
 
 /**
  * `/w/:token`: a public wishlist seen by anyone holding the link (no account).
- * Visitors may reserve an item; the release token is kept in localStorage so
- * the same browser can cancel its own reservation.
+ * Visitors reserve an item (or part of it, or join a group gift); the release
+ * token is kept in localStorage so the same browser can cancel it.
  */
 @Component({
   selector: 'app-public-wishlist',
-  imports: [FormsModule, MoneyPipe, TranslatePipe, ButtonModule, Dialog, InputText],
+  imports: [FormsModule, TranslatePipe, ButtonModule, Dialog, InputNumber, InputText, Textarea, WishlistViewComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './public-wishlist.component.html',
 })
@@ -33,23 +36,33 @@ export class PublicWishlistComponent implements OnInit {
   /** Route param. */
   readonly token = input.required<string>();
 
-  protected readonly wishlist = signal<WishlistsPublicWishlist | null>(null);
+  protected readonly wishlist = signal<WishlistViewModel | null>(null);
   protected readonly notFound = signal(false);
   protected readonly mine = signal<Record<string, string>>(this.readReservations());
   protected readonly reserving = signal<WishlistsPublicItem | null>(null);
   protected readonly busy = signal(false);
+  protected readonly source = computed<WishlistImageSource>(() => ({ kind: 'public', token: this.token() }));
+  /** How many copies are still available for the item being reserved. */
+  protected readonly maxQty = computed(() => {
+    const it = this.reserving();
+    if (!it || it.groupGift) {
+      return 1;
+    }
+    return Math.max((it.quantity ?? 1) - (it.reservedQty ?? 0), 1);
+  });
+
   protected reserverName = '';
+  protected quantity = 1;
+  protected message = '';
 
   ngOnInit(): void {
     this.load();
   }
 
-  protected isMine(item: WishlistsPublicItem): boolean {
-    return !!item.id && !!this.mine()[item.id];
-  }
-
   protected openReserve(item: WishlistsPublicItem): void {
     this.reserverName = '';
+    this.quantity = 1;
+    this.message = '';
     this.reserving.set(item);
   }
 
@@ -65,12 +78,13 @@ export class PublicWishlistComponent implements OnInit {
       return;
     }
     this.busy.set(true);
-    this.api.reserveWishlistItem(this.token(), item.id, { name: this.reserverName.trim() }).subscribe({
+    const body = { name: this.reserverName.trim(), quantity: this.quantity || 1, message: this.message.trim() };
+    this.api.reserveWishlistItem(this.token(), item.id, body).subscribe({
       next: (res) => {
         this.busy.set(false);
         this.reserving.set(null);
         this.saveReservation(item.id!, res.releaseToken ?? '');
-        this.toast('publicWishlist.reserved');
+        this.toast(item.groupGift ? 'publicWishlist.contributed' : 'publicWishlist.reserved');
         this.load();
       },
       error: (err: ApiError) => {
@@ -104,7 +118,7 @@ export class PublicWishlistComponent implements OnInit {
 
   private load(): void {
     this.api.getPublicWishlist(this.token()).subscribe({
-      next: (w) => this.wishlist.set(w),
+      next: (w) => this.wishlist.set(fromPublic(w)),
       error: () => this.notFound.set(true),
     });
   }

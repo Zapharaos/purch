@@ -10,17 +10,31 @@
 
 
 export interface WishlistsPublicItem { 
+    contributors?: number;
     createdAt?: string;
     currency?: string;
+    full?: boolean;
+    groupGift?: boolean;
+    hasImage?: boolean;
     id?: string;
     label?: string;
     link?: string;
+    /**
+     * LinkDomain is derived from Link (e.g. \"amazon.fr\").
+     */
+    linkDomain?: string;
+    linkSite?: string;
+    linkTitle?: string;
     note?: string;
     position?: number;
     priceCents?: number;
     priority?: number;
+    purchaseId?: string;
     purchasedAt?: string;
-    reserved?: boolean;
+    quantity?: number;
+    reservedQty?: number;
+    sectionId?: string;
+    tags?: Array<string>;
     wishlistId?: string;
 }
 

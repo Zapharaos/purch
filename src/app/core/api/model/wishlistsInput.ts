@@ -10,8 +10,14 @@
 
 
 export interface WishlistsInput { 
+    archived?: boolean;
+    budgetCents?: number;
+    currency?: string;
     description?: string;
+    eventDate?: string;
     name?: string;
+    showReservations?: boolean;
+    themeColor?: string;
     visibility?: WishlistsInput.VisibilityEnum;
 }
 export namespace WishlistsInput {

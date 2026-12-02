@@ -7,17 +7,34 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
-import { WishlistsItem } from './wishlistsItem';
+import { WishlistsOwnerItem } from './wishlistsOwnerItem';
+import { WishlistsSection } from './wishlistsSection';
 
 
 export interface WishlistsDetail { 
+    archivedAt?: string;
+    budgetCents?: number;
     createdAt?: string;
+    currency?: string;
     description?: string;
+    /**
+     * Ended is true once archived or EndedGraceDays after the event date.
+     */
+    ended?: boolean;
+    eventDate?: string;
+    hasCover?: boolean;
     id?: string;
     itemCount?: number;
-    items?: Array<WishlistsItem>;
+    items?: Array<WishlistsOwnerItem>;
     name?: string;
+    sections?: Array<WishlistsSection>;
     shareToken?: string;
+    showReservations?: boolean;
+    /**
+     * Tags used across the wishlist\'s items, sorted (for suggestions/filters).
+     */
+    tags?: Array<string>;
+    themeColor?: string;
     updatedAt?: string;
     userId?: string;
     visibility?: WishlistsDetail.VisibilityEnum;

@@ -11,6 +11,7 @@
 
 export interface WishlistsReservation { 
     itemId?: string;
+    quantity?: number;
     releaseToken?: string;
 }
 

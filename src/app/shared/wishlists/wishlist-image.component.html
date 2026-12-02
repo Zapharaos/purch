@@ -1,0 +1,5 @@
+@if (src(); as s) {
+  <img [src]="s" [alt]="alt()" [class]="imgClass()" loading="lazy" />
+} @else {
+  <div class="w-full h-full bg-surface-100 dark:bg-surface-800 animate-pulse"></div>
+}

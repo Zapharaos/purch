@@ -45,7 +45,7 @@ export class PublicWishlistsService extends BaseService {
 
     /**
      * View a public wishlist through its share link
-     * No authentication. 404 when the link is unknown or the wishlist is private. Items say whether they are reserved, never by whom.
+     * No authentication. 404 when the link is unknown or the wishlist is private. Items say how much is reserved, never by whom.
      * @endpoint get /api/v1/public/wishlists/{token}
      * @param token share token
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -91,6 +91,59 @@ export class PublicWishlistsService extends BaseService {
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Download an image of a public wishlist
+     * @endpoint get /api/v1/public/wishlists/{token}/images/{kind}/{refId}
+     * @param token share token
+     * @param kind cover, section or item
+     * @param refId wishlist (any id for the cover), section or item id
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getPublicWishlistImage(token: string, kind: 'cover' | 'section' | 'item', refId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
+    public getPublicWishlistImage(token: string, kind: 'cover' | 'section' | 'item', refId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
+    public getPublicWishlistImage(token: string, kind: 'cover' | 'section' | 'item', refId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
+    public getPublicWishlistImage(token: string, kind: 'cover' | 'section' | 'item', refId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (token === null || token === undefined) {
+            throw new Error('Required parameter token was null or undefined when calling getPublicWishlistImage.');
+        }
+        if (kind === null || kind === undefined) {
+            throw new Error('Required parameter kind was null or undefined when calling getPublicWishlistImage.');
+        }
+        if (refId === null || refId === undefined) {
+            throw new Error('Required parameter refId was null or undefined when calling getPublicWishlistImage.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/octet-stream'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let localVarPath = `/api/v1/public/wishlists/${this.configuration.encodeParam({name: "token", value: token, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/images/${this.configuration.encodeParam({name: "kind", value: kind, in: "path", style: "simple", explode: false, dataType: "'cover' | 'section' | 'item'", dataFormat: undefined})}/${this.configuration.encodeParam({name: "refId", value: refId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: "blob",
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
                 observe: observe,
@@ -175,12 +228,12 @@ export class PublicWishlistsService extends BaseService {
     }
 
     /**
-     * Reserve an item of a public wishlist
+     * Reserve (part of) an item of a public wishlist
      * No authentication. Keep the returned release token to cancel the reservation.
      * @endpoint post /api/v1/public/wishlists/{token}/items/{itemId}/reserve
      * @param token share token
      * @param itemId item id
-     * @param body optional name
+     * @param body name, quantity, message
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

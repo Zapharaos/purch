@@ -11,11 +11,21 @@
 
 export interface WishlistsItemInput { 
     currency?: string;
+    groupGift?: boolean;
     label?: string;
     link?: string;
+    linkSite?: string;
+    linkTitle?: string;
     note?: string;
+    /**
+     * PreviewImageID adopts the image fetched by a link preview as the item\'s image (only when the item has none or it is being replaced).
+     */
+    previewImageId?: string;
     priceCents?: number;
     priority?: number;
     purchased?: boolean;
+    quantity?: number;
+    sectionId?: string;
+    tags?: Array<string>;
 }
 

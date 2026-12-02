@@ -8,12 +8,19 @@
  * Do not edit the class manually.
  */
 import { WishlistsPublicItem } from './wishlistsPublicItem';
+import { WishlistsSection } from './wishlistsSection';
 
 
 export interface WishlistsPublicWishlist { 
     description?: string;
+    ended?: boolean;
+    eventDate?: string;
+    hasCover?: boolean;
     items?: Array<WishlistsPublicItem>;
     name?: string;
     ownerName?: string;
+    sections?: Array<WishlistsSection>;
+    tags?: Array<string>;
+    themeColor?: string;
 }
 

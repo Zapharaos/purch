@@ -304,7 +304,25 @@
     "wishlist-item-already-reserved": "Someone already reserved this item.",
     "wishlist-item-not-reserved": "This reservation no longer exists.",
     "wishlist-reserver-name-too-long": "Name is too long (80 characters max).",
-    "wishlist-item-not-reservable": "This item can no longer be reserved."
+    "wishlist-item-not-reservable": "This item can no longer be reserved.",
+    "wishlist-item-not-enough-left": "Not enough left for this quantity.",
+    "wishlist-ended": "This wishlist has ended.",
+    "wishlist-section-not-found": "Section not found.",
+    "wishlist-section-title-required": "Section title is required.",
+    "wishlist-color-invalid": "Invalid colour.",
+    "wishlist-budget-negative": "Budget cannot be negative.",
+    "wishlist-item-quantity-invalid": "Invalid quantity (1 to 999).",
+    "wishlist-item-tags-invalid": "Invalid tags (10 max, 30 characters each).",
+    "wishlist-section-order-invalid": "Section order is invalid, please reload.",
+    "wishlist-reservation-message-too-long": "Message is too long.",
+    "wishlist-preview-image-invalid": "The fetched image is no longer available.",
+    "wishlist-item-already-purchased": "This item is already bought.",
+    "wishlist-purchase-not-found": "Purchase not found.",
+    "wishlist-image-not-found": "Image not found.",
+    "wishlist-image-too-large": "Image is too large.",
+    "wishlist-image-type-not-allowed": "Unsupported image format (JPEG, PNG, WebP, GIF).",
+    "link-preview-fetch-failed": "Couldn't fetch this link's details.",
+    "link-preview-url-invalid": "Invalid link."
   },
   "auth": {
     "login": {
@@ -1725,7 +1743,12 @@
       "createTitle": "New wishlist",
       "editTitle": "Edit wishlist",
       "namePlaceholder": "Birthday, Christmas…",
-      "description": "Description"
+      "description": "Description",
+      "archived": "Archived",
+      "budget": "Budget",
+      "eventDate": "Event date",
+      "theme": "Colour",
+      "themeDefault": "Default"
     },
     "visibility": {
       "public": "Public",
@@ -1741,7 +1764,10 @@
       "regenerate": "Regenerate",
       "regenerated": "New link generated.",
       "regenerateConfirm": "The old link will stop working. Continue?",
-      "regenerateConfirmHeader": "Regenerate link"
+      "regenerateConfirmHeader": "Regenerate link",
+      "hintVisible": "Anyone with the link can see the list and who reserved.",
+      "open": "Open public page",
+      "privateHint": "Private list: make it public to share it."
     },
     "items": {
       "add": "Add item",
@@ -1758,12 +1784,81 @@
       "moveUp": "Move up",
       "moveDown": "Move down",
       "removeConfirm": "Remove this item from the wishlist?",
-      "removeConfirmHeader": "Remove item"
+      "removeConfirmHeader": "Remove item",
+      "addImage": "Add an image",
+      "changeImage": "Change image",
+      "image": "Image",
+      "imageFromLink": "Image fetched from link",
+      "removeImage": "Remove image",
+      "tags": "Tags",
+      "tagsPlaceholder": "Enter to add"
     },
     "priority": {
       "0": "Low",
       "1": "Normal",
       "2": "High"
+    },
+    "budget": {
+      "title": "Budget",
+      "hint": "Total of unbought items vs budget.",
+      "noLimit": "Total of unbought items (no budget set)."
+    },
+    "contributions": {
+      "anonymous": "Anonymous"
+    },
+    "cover": {
+      "add": "Add a cover photo",
+      "change": "Change",
+      "remove": "Remove cover",
+      "updated": "Cover updated."
+    },
+    "ended": "Ended",
+    "groupGift": {
+      "contributors": "{{count}} contributor(s)",
+      "hint": "Several people can chip in on this item.",
+      "label": "Group gift"
+    },
+    "link": {
+      "fetch": "Fetch",
+      "fetchFailed": "Couldn't fetch the link's details.",
+      "fetched": "Link details fetched.",
+      "hint": "Paste a link: title, price and image are prefilled.",
+      "viewOn": "View on {{site}}"
+    },
+    "preview": {
+      "banner": "Preview: this is what your guests see.",
+      "edit": "Edit",
+      "public": "Public view"
+    },
+    "purchase": {
+      "action": "I bought it",
+      "confirm": "Create a purchase from this item?",
+      "confirmHeader": "Mark as bought",
+      "done": "Purchase created.",
+      "view": "View purchase"
+    },
+    "quantity": {
+      "label": "Quantity",
+      "left": "{{left}} / {{total}} left"
+    },
+    "sections": {
+      "add": "Section",
+      "addTitle": "New section",
+      "editTitle": "Edit section",
+      "label": "Section",
+      "none": "No section",
+      "other": "Other",
+      "removeConfirm": "Delete this section? Its items are kept.",
+      "removeConfirmHeader": "Delete section",
+      "title": "Title",
+      "titlePlaceholder": "e.g. Books, Kitchen…"
+    },
+    "settings": "Settings",
+    "surprise": {
+      "off": "Reservations visible",
+      "offHint": "You see who reserved what.",
+      "on": "Surprise mode",
+      "onHint": "Reservations stay hidden from you."
     }
   },
   "publicWishlist": {
@@ -1778,6 +1873,16 @@
     "released": "Reservation cancelled.",
     "taken": "Already reserved",
     "alreadyOwned": "Already bought",
-    "surpriseHint": "Reservations stay hidden from the person who made the list."
+    "surpriseHint": "Reservations stay hidden from the person who made the list.",
+    "contribute": "Chip in",
+    "contributeTitle": "Chip in on this gift",
+    "contributed": "Thanks for chipping in!",
+    "countdown": "{{days}} days to go",
+    "ended": "This wishlist has ended.",
+    "groupGiftHint": "Group gift: anyone can chip in.",
+    "howMany": "How many? (max {{max}})",
+    "message": "Short note (optional)",
+    "passed": "Event passed",
+    "today": "It's today!"
   }
 }

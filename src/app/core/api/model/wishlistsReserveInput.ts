@@ -10,6 +10,8 @@
 
 
 export interface WishlistsReserveInput { 
+    message?: string;
     name?: string;
+    quantity?: number;
 }
 

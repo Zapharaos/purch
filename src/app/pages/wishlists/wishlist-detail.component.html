@@ -1,102 +1,255 @@
 <div class="flex flex-col gap-6">
-  <a routerLink="/app/wishlists" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit no-underline">
-    <i class="pi pi-arrow-left text-xs"></i> {{ 'wishlists.back' | translate }}
-  </a>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <a routerLink="/app/wishlists" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit no-underline">
+      <i class="pi pi-arrow-left text-xs"></i> {{ 'wishlists.back' | translate }}
+    </a>
+    @if (detail()) {
+      <div class="inline-flex rounded-lg border border-surface-200 dark:border-surface-800 p-0.5 text-sm" role="tablist">
+        <button type="button" role="tab" class="px-3 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors"
+          [class]="mode() === 'edit' ? 'bg-primary-500 text-white' : 'text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800'"
+          [attr.aria-selected]="mode() === 'edit'" (click)="mode.set('edit')">
+          <i class="pi pi-pencil text-xs"></i> {{ 'wishlists.preview.edit' | translate }}
+        </button>
+        <button type="button" role="tab" class="px-3 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors"
+          [class]="mode() === 'preview' ? 'bg-primary-500 text-white' : 'text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800'"
+          [attr.aria-selected]="mode() === 'preview'" (click)="mode.set('preview')">
+          <i class="pi pi-eye text-xs"></i> {{ 'wishlists.preview.public' | translate }}
+        </button>
+      </div>
+    }
+  </div>
 
   @if (notFound()) {
     <p class="text-sm text-surface-500">{{ 'errors.wishlist-not-found' | translate }}</p>
   } @else if (!detail()) {
     <app-list-skeleton [rows]="4" [leading]="false" />
+  } @else if (mode() === 'preview' && preview()) {
+    <app-wishlist-view [wishlist]="preview()!" [source]="source()" mode="preview" />
   } @else {
     @let d = detail()!;
+
+    <!-- Cover -->
+    <section class="rounded-2xl overflow-hidden border border-surface-200 dark:border-surface-800">
+      @if (d.hasCover) {
+        <div class="relative h-44 sm:h-56 group">
+          <app-wishlist-image [source]="source()" kind="cover" [alt]="d.name ?? ''" />
+          <div class="absolute top-3 right-3 flex gap-2">
+            <label class="cursor-pointer rounded-md bg-black/55 hover:bg-black/70 text-white text-xs px-2.5 py-1.5 inline-flex items-center gap-1.5">
+              <i class="pi pi-image text-xs"></i> {{ 'wishlists.cover.change' | translate }}
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" (change)="onCoverFile($event)" />
+            </label>
+            <button type="button" class="rounded-md bg-black/55 hover:bg-black/70 text-white text-xs px-2.5 py-1.5" (click)="removeCover()" [attr.aria-label]="'wishlists.cover.remove' | translate">
+              <i class="pi pi-trash text-xs"></i>
+            </button>
+          </div>
+        </div>
+      } @else {
+        <label class="h-28 flex flex-col items-center justify-center gap-1.5 cursor-pointer text-sm text-surface-500 hover:text-primary-500 transition-colors"
+          [style.background]="(accent() || 'var(--p-primary-color)') + '14'">
+          <i class="pi pi-image text-xl"></i>
+          {{ 'wishlists.cover.add' | translate }}
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" (change)="onCoverFile($event)" />
+        </label>
+      }
+    </section>
+
+    <!-- Header -->
     <header class="flex flex-wrap items-start justify-between gap-3">
-      <div class="flex flex-col gap-1 min-w-0">
-        <h1 class="text-xl font-semibold tracking-tight m-0 flex items-center gap-2">
+      <div class="flex flex-col gap-1.5 min-w-0">
+        <h1 class="text-xl font-semibold tracking-tight m-0 flex flex-wrap items-center gap-2">
+          @if (d.themeColor) {
+            <span class="w-3 h-3 rounded-full" [style.background]="d.themeColor"></span>
+          }
           {{ d.name }}
-          <span class="text-xs font-normal inline-flex items-center gap-1 text-surface-500">
+        </h1>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-surface-500">
+          <span class="inline-flex items-center gap-1">
             <i class="pi text-xs" [class.pi-globe]="isPublic()" [class.pi-lock]="!isPublic()"></i>
             {{ (isPublic() ? 'wishlists.visibility.public' : 'wishlists.visibility.private') | translate }}
           </span>
-        </h1>
+          @if (d.eventDate) {
+            <span class="inline-flex items-center gap-1">
+              <i class="pi pi-calendar text-xs"></i> {{ d.eventDate | localDate }}
+              @if (days() !== null && days()! > 0 && !d.ended) {
+                · {{ 'publicWishlist.countdown' | translate: { days: days() } }}
+              }
+            </span>
+          }
+          <span class="inline-flex items-center gap-1">
+            <i class="pi text-xs" [class.pi-eye-slash]="!d.showReservations" [class.pi-eye]="d.showReservations"></i>
+            {{ (d.showReservations ? 'wishlists.surprise.off' : 'wishlists.surprise.on') | translate }}
+          </span>
+          @if (d.ended) {
+            <span class="inline-flex items-center gap-1"><i class="pi pi-lock text-xs"></i> {{ 'wishlists.ended' | translate }}</span>
+          }
+        </div>
         @if (d.description) {
           <p class="text-sm text-surface-500 m-0 whitespace-pre-line">{{ d.description }}</p>
         }
       </div>
       <div class="flex gap-2">
-        <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="'common.edit' | translate" (onClick)="showForm.set(true)" />
+        <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-sliders-h" [label]="'wishlists.settings' | translate" (onClick)="showForm.set(true)" />
         <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" [ariaLabel]="'common.delete' | translate" (onClick)="deleteWishlist()" />
       </div>
     </header>
 
-    @if (isPublic() && shareUrl()) {
-      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-3">
-        <div class="flex flex-col gap-0.5">
-          <span class="text-sm font-medium">{{ 'wishlists.share.title' | translate }}</span>
-          <span class="text-xs text-surface-500">{{ 'wishlists.share.hint' | translate }}</span>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <input pInputText pSize="small" class="flex-1 min-w-[14rem]" [value]="shareUrl()" readonly (focus)="$any($event.target).select()" />
-          <p-button size="small" icon="pi pi-copy" [label]="'wishlists.share.copy' | translate" (onClick)="copyLink()" />
-          <p-button size="small" severity="secondary" [text]="true" icon="pi pi-refresh" [label]="'wishlists.share.regenerate' | translate" (onClick)="regenerateLink()" />
+    <!-- Budget + share -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      @if (budget(); as b) {
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-2">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-sm font-medium">{{ 'wishlists.budget.title' | translate }}</span>
+            <span class="text-sm" [class.text-red-500]="b.over">
+              {{ b.remaining | money: b.currency }}
+              @if (b.limit != null) {
+                <span class="text-surface-500">/ {{ b.limit | money: b.currency }}</span>
+              }
+            </span>
+          </div>
+          @if (b.limit != null) {
+            <div class="h-1.5 rounded-full bg-surface-200 dark:bg-surface-800 overflow-hidden">
+              <div class="h-full rounded-full" [class.bg-red-500]="b.over" [class.bg-primary-500]="!b.over && !accent()" [style.background]="!b.over && accent() ? accent() : null" [style.width.%]="b.percent"></div>
+            </div>
+          }
+          <span class="text-xs text-surface-500">{{ (b.limit != null ? 'wishlists.budget.hint' : 'wishlists.budget.noLimit') | translate }}</span>
+        </section>
+      }
+
+      @if (isPublic() && shareUrl()) {
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-2">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-sm font-medium">{{ 'wishlists.share.title' | translate }}</span>
+            <span class="text-xs text-surface-500">{{ (d.showReservations ? 'wishlists.share.hintVisible' : 'wishlists.share.hint') | translate }}</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input pInputText pSize="small" class="flex-1 min-w-[12rem]" [value]="shareUrl()" readonly (focus)="$any($event.target).select()" />
+            <p-button size="small" icon="pi pi-copy" [label]="'wishlists.share.copy' | translate" (onClick)="copyLink()" />
+            <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-external-link" [ariaLabel]="'wishlists.share.open' | translate" (onClick)="openPublic()" />
+            <p-button size="small" severity="secondary" [text]="true" icon="pi pi-refresh" [ariaLabel]="'wishlists.share.regenerate' | translate" (onClick)="regenerateLink()" />
+          </div>
+        </section>
+      } @else {
+        <section class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 p-4 flex items-center gap-3 text-sm text-surface-500">
+          <i class="pi pi-lock"></i>
+          <span class="flex-1">{{ 'wishlists.share.privateHint' | translate }}</span>
+          <p-button size="small" severity="secondary" [outlined]="true" [label]="'wishlists.settings' | translate" (onClick)="showForm.set(true)" />
+        </section>
+      }
+    </div>
+
+    <!-- Toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-1.5">
+        @for (t of d.tags ?? []; track t) {
+          <button type="button" class="text-xs px-3 py-1 rounded-full border transition-colors"
+            [class]="activeTag() === t ? 'border-primary-500 bg-primary-500 text-white' : 'border-surface-300 dark:border-surface-700 text-surface-600 dark:text-surface-300 hover:border-primary-400'"
+            (click)="toggleTag(t)">#{{ t }}</button>
+        }
+      </div>
+      <div class="flex gap-2">
+        <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-folder-plus" [label]="'wishlists.sections.add' | translate" (onClick)="addSection()" />
+        <p-button size="small" icon="pi pi-plus" [label]="'wishlists.items.add' | translate" (onClick)="addItem()" />
+      </div>
+    </div>
+
+    @if (!items().length && !sections().length) {
+      <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-12 px-6 text-center flex flex-col items-center gap-3">
+        <i class="pi pi-gift text-3xl text-surface-400"></i>
+        <p class="text-sm text-surface-500 m-0 max-w-md">{{ 'wishlists.items.empty' | translate }}</p>
+      </div>
+    }
+
+    <!-- Sections & items -->
+    @for (g of groups(); track g.section?.id ?? '_none'; let gi = $index) {
+      <section class="flex flex-col gap-3">
+        @if (g.section; as s) {
+          <div class="flex flex-wrap items-center gap-3 border-b border-surface-200 dark:border-surface-800 pb-2">
+            @if (s.hasImage) {
+              <span class="w-11 h-11 rounded-xl overflow-hidden shrink-0">
+                <app-wishlist-image [source]="source()" kind="section" [refId]="s.id" [alt]="s.title ?? ''" />
+              </span>
+            }
+            <div class="min-w-0 flex-1">
+              <h2 class="text-base font-semibold m-0">{{ s.title }}</h2>
+              @if (s.description) {
+                <p class="text-xs text-surface-500 m-0">{{ s.description }}</p>
+              }
+            </div>
+            <div class="flex items-center">
+              <p-button size="small" [text]="true" severity="secondary" icon="pi pi-plus" [ariaLabel]="'wishlists.items.add' | translate" (onClick)="addItem(s.id ?? null)" />
+              <p-button size="small" [text]="true" severity="secondary" icon="pi pi-arrow-up" [ariaLabel]="'wishlists.items.moveUp' | translate" [disabled]="s.id === sectionIds()[0]" (onClick)="moveSection(s, -1)" />
+              <p-button size="small" [text]="true" severity="secondary" icon="pi pi-arrow-down" [ariaLabel]="'wishlists.items.moveDown' | translate" [disabled]="s.id === sectionIds()[sectionIds().length - 1]" (onClick)="moveSection(s, 1)" />
+              <p-button size="small" [text]="true" severity="secondary" icon="pi pi-pencil" [ariaLabel]="'common.edit' | translate" (onClick)="editSection(s)" />
+              <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" [ariaLabel]="'common.delete' | translate" (onClick)="removeSection(s)" />
+            </div>
+          </div>
+        } @else if (sections().length) {
+          <h2 class="text-base font-semibold m-0 border-b border-surface-200 dark:border-surface-800 pb-2">{{ 'wishlists.sections.other' | translate }}</h2>
+        }
+
+        @if (!g.items.length) {
+          <button type="button" class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-6 text-sm text-surface-500 hover:border-primary-400 hover:text-primary-500" (click)="addItem(g.section?.id ?? null)">
+            <i class="pi pi-plus text-xs"></i> {{ 'wishlists.items.add' | translate }}
+          </button>
+        }
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          @for (it of g.items; track it.id; let i = $index, first = $first, last = $last) {
+            <app-wishlist-item-card [item]="it" [source]="source()" [accent]="accent()" [hideAvailability]="!d.showReservations">
+              <div cardMenu class="flex -mr-2 -mt-1">
+                <p-button size="small" [text]="true" severity="secondary" icon="pi pi-pencil" [ariaLabel]="'common.edit' | translate" (onClick)="editItem(it)" />
+                <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" [ariaLabel]="'common.remove' | translate" (onClick)="removeItem(it)" />
+              </div>
+
+              @if (d.showReservations && it.contributions?.length) {
+                <ul class="list-none m-0 p-0 flex flex-col gap-1 rounded-lg bg-surface-50 dark:bg-surface-800/60 p-2">
+                  @for (c of it.contributions; track c.id) {
+                    <li class="text-xs">
+                      <span class="font-medium">{{ c.name || ('wishlists.contributions.anonymous' | translate) }}</span>
+                      @if ((c.quantity ?? 1) > 1) {
+                        <span class="text-surface-500"> × {{ c.quantity }}</span>
+                      }
+                      @if (c.message) {
+                        <span class="block text-surface-500 italic">« {{ c.message }} »</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+
+              <div class="flex items-center gap-1">
+                <p-button size="small" [text]="true" severity="secondary" icon="pi pi-arrow-left" [ariaLabel]="'wishlists.items.moveUp' | translate" [disabled]="first" (onClick)="moveItem(g.items, i, -1)" />
+                <p-button size="small" [text]="true" severity="secondary" icon="pi pi-arrow-right" [ariaLabel]="'wishlists.items.moveDown' | translate" [disabled]="last" (onClick)="moveItem(g.items, i, 1)" />
+                <span class="flex-1"></span>
+                @if (it.purchaseId) {
+                  <a [routerLink]="['/app/purchases', it.purchaseId]" class="text-xs text-primary-500 hover:underline inline-flex items-center gap-1">
+                    <i class="pi pi-shopping-bag text-xs"></i> {{ 'wishlists.purchase.view' | translate }}
+                  </a>
+                } @else if (!it.purchasedAt) {
+                  <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-shopping-bag" [label]="'wishlists.purchase.action' | translate" (onClick)="markBought(it)" />
+                }
+              </div>
+            </app-wishlist-item-card>
+          }
         </div>
       </section>
     }
 
-    <section class="flex flex-col gap-3">
-      <div class="flex items-center justify-between">
-        <h2 class="text-base font-semibold m-0">{{ 'wishlists.itemCount' | translate: { count: items().length } }}</h2>
-        <p-button size="small" icon="pi pi-plus" [label]="'wishlists.items.add' | translate" (onClick)="addItem()" />
-      </div>
-
-      @if (items().length === 0) {
-        <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-10 px-6 text-center text-sm text-surface-500">
-          {{ 'wishlists.items.empty' | translate }}
-        </div>
-      } @else {
-        <ul class="list-none m-0 p-0 rounded-xl border border-surface-200 dark:border-surface-800 divide-y divide-surface-200 dark:divide-surface-800">
-          @for (it of items(); track it.id; let i = $index, last = $last) {
-            <li class="flex items-center gap-3 px-4 py-3" [class.opacity-60]="it.purchasedAt">
-              <div class="flex flex-col">
-                <button type="button" class="text-surface-400 hover:text-primary-500 disabled:opacity-30 leading-none" [disabled]="i === 0" (click)="move(i, -1)" [attr.aria-label]="'wishlists.items.moveUp' | translate">
-                  <i class="pi pi-chevron-up text-xs"></i>
-                </button>
-                <button type="button" class="text-surface-400 hover:text-primary-500 disabled:opacity-30 leading-none" [disabled]="last" (click)="move(i, 1)" [attr.aria-label]="'wishlists.items.moveDown' | translate">
-                  <i class="pi pi-chevron-down text-xs"></i>
-                </button>
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="font-medium truncate flex items-center gap-2" [class.line-through]="it.purchasedAt">
-                  @if (it.priority === 2) {
-                    <i class="pi pi-star-fill text-xs text-amber-500" [title]="'wishlists.priority.2' | translate"></i>
-                  }
-                  {{ it.label }}
-                </div>
-                <div class="text-xs text-surface-500 flex flex-wrap gap-x-3">
-                  @if (it.priceCents != null) {
-                    <span>{{ it.priceCents | money: it.currency }}</span>
-                  }
-                  @if (it.link) {
-                    <a [href]="it.link" target="_blank" rel="noopener noreferrer" class="text-primary-500 hover:underline truncate max-w-[16rem]">
-                      <i class="pi pi-external-link text-[0.65rem]"></i> {{ 'wishlists.items.openLink' | translate }}
-                    </a>
-                  }
-                  @if (it.purchasedAt) {
-                    <span>{{ 'wishlists.items.purchased' | translate }}</span>
-                  }
-                </div>
-                @if (it.note) {
-                  <div class="text-xs text-surface-400 mt-0.5 truncate">{{ it.note }}</div>
-                }
-              </div>
-              <p-button size="small" [text]="true" severity="secondary" icon="pi pi-pencil" [ariaLabel]="'common.edit' | translate" (onClick)="editItem(it)" />
-              <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" [ariaLabel]="'common.remove' | translate" (onClick)="removeItem(it)" />
-            </li>
-          }
-        </ul>
-      }
-    </section>
-
     <app-wishlist-form-dialog [(visible)]="showForm" [wishlist]="d" (saved)="onSaved($event)" />
-    <app-wishlist-item-dialog [(visible)]="showItem" [wishlistId]="id()" [editItem]="editedItem()" (saved)="onSaved($event)" />
+    <app-wishlist-item-dialog
+      [(visible)]="showItem"
+      [wishlistId]="id()"
+      [editItem]="editedItem()"
+      [sections]="sections()"
+      [knownTags]="d.tags ?? []"
+      [knownItemIds]="itemIds()"
+      [defaultSectionId]="newItemSection()"
+      (saved)="onSaved($event)" />
+    <app-wishlist-section-dialog
+      [(visible)]="showSection"
+      [wishlistId]="id()"
+      [section]="editedSection()"
+      [knownSectionIds]="sectionIds()"
+      (saved)="onSaved($event)" />
   }
 </div>

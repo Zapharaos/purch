@@ -10,12 +10,23 @@
 
 
 export interface WishlistsWishlist { 
+    archivedAt?: string;
+    budgetCents?: number;
     createdAt?: string;
+    currency?: string;
     description?: string;
+    /**
+     * Ended is true once archived or EndedGraceDays after the event date.
+     */
+    ended?: boolean;
+    eventDate?: string;
+    hasCover?: boolean;
     id?: string;
     itemCount?: number;
     name?: string;
     shareToken?: string;
+    showReservations?: boolean;
+    themeColor?: string;
     updatedAt?: string;
     userId?: string;
     visibility?: WishlistsWishlist.VisibilityEnum;
