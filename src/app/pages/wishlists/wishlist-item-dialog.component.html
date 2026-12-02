@@ -23,10 +23,39 @@
       }
     </div>
 
+    <hr class="m-0 border-0 border-t border-surface-200 dark:border-surface-800" />
+
     <div class="flex flex-col gap-1.5">
       <label for="wiLabel" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishlists.items.label' | translate }}</label>
       <input pInputText pSize="small" id="wiLabel" name="label" [(ngModel)]="label" class="w-full" maxlength="200" />
     </div>
+
+    <div class="flex flex-col gap-1.5">
+      <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishlists.items.image' | translate }}</span>
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="inline-flex items-center gap-2 text-sm text-primary-600 dark:text-primary-400 cursor-pointer">
+          <i class="pi pi-image text-sm"></i>
+          {{ (hasImage || imageFile() || previewImageId() ? 'wishlists.items.changeImage' : 'wishlists.items.addImage') | translate }}
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" (change)="onFile($event)" />
+        </label>
+        @if (imageFile(); as f) {
+          <span class="text-xs text-surface-500 truncate max-w-[14rem]">{{ f.name }}</span>
+        } @else if (previewImageId()) {
+          <span class="text-xs text-surface-500 inline-flex items-center gap-1"><i class="pi pi-check text-xs text-primary-500"></i> {{ 'wishlists.items.imageFromLink' | translate }}</span>
+        } @else if (hasImage) {
+          <button type="button" class="text-xs text-red-500 hover:underline" (click)="removeImage = true">{{ 'wishlists.items.removeImage' | translate }}</button>
+        }
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="wiNote" class="text-xs font-medium uppercase tracking-wide text-surface-500">
+        {{ 'wishlists.items.note' | translate }} <span class="normal-case tracking-normal text-surface-400">({{ 'common.optional' | translate }})</span>
+      </label>
+      <textarea pTextarea pSize="small" id="wiNote" name="note" [(ngModel)]="note" rows="2" class="w-full" maxlength="500"></textarea>
+    </div>
+
+    <hr class="m-0 border-0 border-t border-surface-200 dark:border-surface-800" />
 
     <div class="grid grid-cols-[1fr_7rem_6.5rem] gap-3">
       <div class="flex flex-col gap-1.5">
@@ -50,23 +79,7 @@
       </p>
     }
 
-    <div class="flex flex-col gap-1.5">
-      <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishlists.items.image' | translate }}</span>
-      <div class="flex flex-wrap items-center gap-3">
-        <label class="inline-flex items-center gap-2 text-sm text-primary-600 dark:text-primary-400 cursor-pointer">
-          <i class="pi pi-image text-sm"></i>
-          {{ (hasImage || imageFile() || previewImageId() ? 'wishlists.items.changeImage' : 'wishlists.items.addImage') | translate }}
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" (change)="onFile($event)" />
-        </label>
-        @if (imageFile(); as f) {
-          <span class="text-xs text-surface-500 truncate max-w-[14rem]">{{ f.name }}</span>
-        } @else if (previewImageId()) {
-          <span class="text-xs text-surface-500 inline-flex items-center gap-1"><i class="pi pi-check text-xs text-primary-500"></i> {{ 'wishlists.items.imageFromLink' | translate }}</span>
-        } @else if (hasImage) {
-          <button type="button" class="text-xs text-red-500 hover:underline" (click)="removeImage = true">{{ 'wishlists.items.removeImage' | translate }}</button>
-        }
-      </div>
-    </div>
+    <hr class="m-0 border-0 border-t border-surface-200 dark:border-surface-800" />
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div class="flex flex-col gap-1.5">
@@ -103,13 +116,6 @@
           }
         </div>
       }
-    </div>
-
-    <div class="flex flex-col gap-1.5">
-      <label for="wiNote" class="text-xs font-medium uppercase tracking-wide text-surface-500">
-        {{ 'wishlists.items.note' | translate }} <span class="normal-case tracking-normal text-surface-400">({{ 'common.optional' | translate }})</span>
-      </label>
-      <textarea pTextarea pSize="small" id="wiNote" name="note" [(ngModel)]="note" rows="2" class="w-full" maxlength="500"></textarea>
     </div>
 
     @if (editItem()) {
