@@ -87,6 +87,10 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/notebooks", func(r chi.Router) {
 			r.Group(router.buildNotebooks())
 		})
+		// Wishlists: private or shared by link (see the public routes).
+		r.Route("/wishlists", func(r chi.Router) {
+			r.Group(router.buildWishlists())
+		})
 		r.Route("/payment-accounts", func(r chi.Router) {
 			r.Get("/", handlers.ListPaymentAccounts)
 			r.Post("/", handlers.CreatePaymentAccount)
@@ -132,6 +136,25 @@ func (router *Router) buildSubscriptions() func(r chi.Router) {
 		r.Post("/{id}/versions/preview", handlers.PreviewSubscriptionVersion)
 		r.Put("/{id}/versions/{vid}", handlers.UpdateSubscriptionVersion)
 		r.Delete("/{id}/versions/{vid}", handlers.DeleteSubscriptionVersion)
+	}
+}
+
+// buildWishlists contains the wishlist CRUD plus its items and share link.
+func (router *Router) buildWishlists() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListWishlists)
+		r.Post("/", handlers.CreateWishlist)
+		r.Route("/{id}", func(r chi.Router) {
+			r.Get("/", handlers.GetWishlist)
+			r.Put("/", handlers.UpdateWishlist)
+			r.Delete("/", handlers.DeleteWishlist)
+			r.Post("/share/regenerate", handlers.RegenerateWishlistShareToken)
+			r.Post("/items", handlers.CreateWishlistItem)
+			// Static route registered before the "/{itemId}" param route.
+			r.Put("/items/order", handlers.ReorderWishlistItems)
+			r.Put("/items/{itemId}", handlers.UpdateWishlistItem)
+			r.Delete("/items/{itemId}", handlers.DeleteWishlistItem)
+		})
 	}
 }
 
