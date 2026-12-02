@@ -194,6 +194,10 @@ func TestNotebookLifecycle(t *testing.T) {
 	if entries[0].Status != StatusInUse {
 		t.Fatalf("default status = %q", entries[0].Status)
 	}
+	// The return statuses pass the DB constraint.
+	for _, st := range []string{StatusReturned, StatusRefunded} {
+		must(t, repo.UpdateEntry(alice, id, entries[0].ID, EntryPatch{Status: utils.Optional[string]{Present: true, Value: st}}))
+	}
 	must(t, repo.UpdateEntry(alice, id, entries[0].ID, EntryPatch{Status: utils.Optional[string]{Present: true, Value: StatusSold}}))
 	must(t, prepo.CreateResale(purchases.PurchaseResale{
 		PurchaseID: order.ID, UserID: alice, ItemID: &cpuItem, AmountCents: 0, Buyer: "Cécile",

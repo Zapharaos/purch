@@ -480,7 +480,7 @@ func (r *PostgresRepository) BaseAmounts(userID uuid.UUID, purchaseIDs []uuid.UU
 	if len(purchaseIDs) == 0 {
 		return out, nil
 	}
-	rows, err := r.conn.Query(`SELECT id, COALESCE(base_currency, ''), price_base_cents, cashback_base_cents,
+	rows, err := r.conn.Query(`SELECT id, COALESCE(base_currency, ''), price_base_cents, retail_base_cents, cashback_base_cents,
 			refunded_base_cents, resale_proceeds_base_cents
 		FROM `+purchaseTable+` WHERE user_id = $1 AND id = ANY($2::uuid[])`,
 		userID, pq.Array(uuidStrings(purchaseIDs)))
@@ -491,7 +491,7 @@ func (r *PostgresRepository) BaseAmounts(userID uuid.UUID, purchaseIDs []uuid.UU
 	for rows.Next() {
 		var id uuid.UUID
 		var b BaseAmounts
-		if err := rows.Scan(&id, &b.BaseCurrency, &b.PriceBaseCents, &b.CashbackBaseCents,
+		if err := rows.Scan(&id, &b.BaseCurrency, &b.PriceBaseCents, &b.RetailBaseCents, &b.CashbackBaseCents,
 			&b.RefundedBaseCents, &b.ResaleBaseCents); err != nil {
 			return nil, err
 		}
