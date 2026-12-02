@@ -52,8 +52,10 @@
 
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.price' | translate }}</label>
-      <p-inputnumber formControlName="priceCents" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
-      @if (isEdit) {
+      <p-inputnumber formControlName="priceCents" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [readonly]="hasItems()" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+      @if (hasItems()) {
+        <span class="text-[11px] text-surface-400">{{ 'purchases.form.priceFromItemsHint' | translate }}</span>
+      } @else if (isEdit) {
         <span class="text-[11px] text-surface-400">{{ 'purchases.form.priceLockedHint' | translate }}</span>
       }
     </div>
@@ -63,7 +65,10 @@
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.retailPrice' | translate }}</label>
-      <p-inputnumber formControlName="retailPriceCents" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+      <p-inputnumber formControlName="retailPriceCents" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [readonly]="hasItems()" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+      @if (hasItems()) {
+        <span class="text-[11px] text-surface-400">{{ (derivedTotals().missingRetail ? 'purchases.form.retailFromItemsMissingHint' : 'purchases.form.retailFromItemsHint') | translate }}</span>
+      }
     </div>
 
     <div class="flex flex-col gap-1.5">
@@ -156,6 +161,15 @@
               <p-inputnumber formControlName="quantity" [min]="1" [placeholder]="'purchases.items.quantity' | translate" styleClass="w-24" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
               <p-inputnumber formControlName="unitPrice" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.items.unitPrice' | translate" styleClass="w-32" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
               <p-inputnumber formControlName="retailUnitPrice" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.items.retailUnitPrice' | translate" styleClass="w-36" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+              <button type="button" (click)="addAdjustment('shipping', item)"
+                class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs border border-surface-200 dark:border-surface-700 text-surface-500 hover:border-primary-500 hover:text-primary-500 transition-colors"
+                [title]="'purchases.adjustments.addItemShipping' | translate">
+                <i class="pi pi-truck text-[10px]"></i>
+                {{ 'purchases.adjustments.shippingShort' | translate }}
+                @if (itemAdjustmentCount(item); as n) {
+                  <span class="min-w-4 h-4 px-1 rounded-full bg-primary-500 text-white text-[10px] leading-4 text-center">{{ n }}</span>
+                }
+              </button>
               <button type="button" (click)="toggleItem(item)"
                 class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs border transition-colors"
                 [class]="openItems().has(item) ? 'border-primary-500 text-primary-500' : 'border-surface-200 dark:border-surface-700 text-surface-500 hover:border-primary-500 hover:text-primary-500'">
@@ -247,6 +261,39 @@
       </div>
     } @else {
       <p class="text-sm text-surface-500 m-0">{{ 'purchases.items.empty' | translate }}</p>
+    }
+  </section>
+
+  <!-- Shipping, discounts… (adjustments) -->
+  <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-6 flex flex-col gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-sm font-semibold m-0">{{ 'purchases.adjustments.title' | translate }}</h2>
+      <div class="flex gap-1">
+        <p-button type="button" [text]="true" size="small" icon="pi pi-truck" [label]="'purchases.adjustments.addShipping' | translate" (onClick)="addAdjustment('shipping')" />
+        <p-button type="button" [text]="true" size="small" icon="pi pi-percentage" [label]="'purchases.adjustments.addDiscount' | translate" (onClick)="addAdjustment('discount')" />
+      </div>
+    </div>
+    @if (adjustments.length) {
+      <div formArrayName="adjustments" class="flex flex-col gap-2">
+        @for (adj of adjustments.controls; track adj; let i = $index) {
+          <div [formGroupName]="i" class="flex flex-wrap items-center gap-2">
+            <p-select formControlName="type" [options]="adjustmentTypeOptions()" optionLabel="label" optionValue="value" size="small" styleClass="w-36" appendTo="body" />
+            <p-select formControlName="item" [options]="targetOptions()" optionLabel="label" optionValue="value" size="small" styleClass="w-48" appendTo="body" [ariaLabel]="'purchases.adjustments.target' | translate" />
+            <input pInputText pSize="small" formControlName="label" [placeholder]="'purchases.adjustments.label' | translate" class="flex-1 min-w-[8rem]" />
+            @if (adj.controls['percent'].value != null) {
+              <p-inputnumber formControlName="percent" mode="decimal" [maxFractionDigits]="2" [min]="0" suffix=" %" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+            } @else {
+              <p-inputnumber formControlName="amount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [placeholder]="'purchases.adjustments.amount' | translate" styleClass="w-28" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+            }
+            <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="removeAdjustment(i)" [attr.aria-label]="'common.remove' | translate"><i class="pi pi-times"></i></button>
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="text-sm text-surface-500 m-0">{{ 'purchases.adjustments.formEmpty' | translate }}</p>
+    }
+    @if (hasItems()) {
+      <p class="text-xs text-surface-500 m-0">{{ 'purchases.adjustments.computedTotal' | translate }} <span class="font-medium">{{ derivedTotals().price | money: form.controls.currency.value }}</span></p>
     }
   </section>
 

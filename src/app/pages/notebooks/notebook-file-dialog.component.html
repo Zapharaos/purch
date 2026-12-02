@@ -162,11 +162,12 @@
                 @if (isItemFiled(it.id)) {
                   <span class="text-xs text-surface-500">{{ 'notebooks.file.alreadyFiled' | translate }}</span>
                 } @else {
-                  <span class="text-surface-500">{{ it.unitPriceCents | money: p.currency }}</span>
+                  <span class="text-surface-500 text-right">{{ itemAmount(it.id) | money: p.currency }}@if (itemShipping(it.id); as sh) {<span class="block text-[11px] text-surface-400"><i class="pi pi-truck !text-[10px]"></i> {{ 'notebooks.file.inclShipping' | translate: { amount: (sh | money: p.currency) } }}</span>}</span>
                 }
               </label>
             }
           </div>
+          <p class="text-xs text-surface-500 m-0">{{ 'notebooks.file.itemsHint' | translate }}</p>
         } @else if (wholeBlocked()) {
           <p class="text-sm text-amber-600 dark:text-amber-400 m-0">
             {{ (alreadyWhole() ? 'notebooks.file.alreadyWhole' : 'notebooks.file.alreadyItems') | translate }}

@@ -279,6 +279,7 @@
     "notebook-entry-status-invalid": "Invalid status.",
     "payment-not-found": "Payment not found",
     "payment-account-invalid": "Invalid bank or card",
+    "payment-account-in-use": "This account is used by payments: archive it instead",
     "payment-account-name-required": "Name required",
     "payment-amount-invalid": "Amount must be positive",
     "payment-installments-invalid": "Invalid number of instalments (1 to 48)",
@@ -741,6 +742,9 @@
       "purchasedAt": "Purchased on",
       "expectedRefundAt": "Expected refund",
       "refundedAt": "Refunded on",
+      "editRefundedAt": "Edit refund date",
+      "setRefundedAt": "Set refund date",
+      "refundedAtSaved": "Refund date saved",
       "brand": "Brand",
       "platform": "Platform",
       "broker": "Cashbacker",
@@ -754,7 +758,10 @@
       "returnDeadline": "Return deadline",
       "warrantyUntil": "Warranty until",
       "subscription": "Subscription",
-      "subscriptionLink": "View subscription"
+      "subscriptionLink": "View subscription",
+      "itemsSubtotal": "Items subtotal",
+      "shipping": "Shipping",
+      "priceComputedHint": "Computed from the items: Σ(qty × unit price) + shipping + added tax − discounts"
     },
     "items": {
       "title": "Items",
@@ -782,7 +789,8 @@
       "imagesStagedHint": "Photos will be uploaded on save.",
       "overrides": "{{count}} own detail(s)",
       "refunds": "Refunds",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "shipping": "Shipping"
     },
     "adjustments": {
       "title": "Adjustments",
@@ -792,7 +800,16 @@
       "percent": "Percent",
       "taxIncluded": "Tax included",
       "add": "Add adjustment",
-      "empty": "No adjustments."
+      "empty": "No adjustments.",
+      "wholeOrder": "Whole order",
+      "itemN": "Item {{n}}",
+      "addItemShipping": "Add shipping to this item",
+      "shippingShort": "Shipping",
+      "addShipping": "Shipping",
+      "addDiscount": "Discount",
+      "target": "Applies to",
+      "formEmpty": "No shipping or discount. Add some for the whole order or on an item.",
+      "computedTotal": "Computed price:"
     },
     "refunds": {
       "title": "Refunds",
@@ -880,7 +897,10 @@
         "dateDefault": "Purchase date",
         "manageOnDetail": "Manage existing payments on the detail page →",
         "stagedHint": "Saved with the purchase."
-      }
+      },
+      "priceFromItemsHint": "Computed from the items and adjustments (shipping, discounts…).",
+      "retailFromItemsHint": "Computed from the items' retail prices.",
+      "retailFromItemsMissingHint": "Computed from the items' retail prices (an item without a retail price counts as 0)."
     },
     "created": "Purchase created.",
     "updated": "Purchase updated.",
@@ -1582,7 +1602,8 @@
       "savingsShort": "incl. {{amount}} of cashback and refunds",
       "recurring": "Recurring · {{count}} active subscription(s)",
       "perMonth": "/ month",
-      "perYear": "/ year"
+      "perYear": "/ year",
+      "retail": "Retail price: {{amount}}"
     },
     "budget": {
       "label": "Budget",
@@ -1642,19 +1663,24 @@
       "chooseSubscription": "Choose a subscription",
       "noSubscription": "No subscription yet.",
       "subscriptionHint": "All its charges, past and future, count in the notebook. Its monthly cost is shown apart while it is active.",
-      "alreadySubscription": "This subscription is already filed in this notebook."
+      "alreadySubscription": "This subscription is already filed in this notebook.",
+      "inclShipping": "incl. shipping {{amount}}",
+      "itemsHint": "Each filed item counts its price, its own shipping and its share of the order-level costs."
     },
     "purchase": {
       "title": "Notebooks",
       "add": "File in a notebook",
       "empty": "This purchase is not filed in any notebook.",
-      "item": "item"
+      "item": "item",
+      "fileItem": "File this item in a notebook"
     },
     "status": {
       "in_use": "In use",
       "replaced": "Replaced",
       "sold": "Sold / given",
-      "lost": "Lost / broken"
+      "lost": "Lost / broken",
+      "returned": "Returned",
+      "refunded": "Refunded"
     },
     "filters": {
       "all": "All",
@@ -1675,7 +1701,16 @@
       "sale": "Sale",
       "salePrice": "Sale price",
       "net": "Net",
-      "link": "Open link"
+      "link": "Open link",
+      "retail": "Retail price",
+      "paid": "Paid",
+      "cashback": "Cashback / refunds",
+      "finalCost": "Final cost",
+      "qty": "Qty",
+      "unitPrice": "Unit price",
+      "showItems": "Show items",
+      "hideItems": "Hide items",
+      "itemCount": "{{count}} item(s)"
     },
     "subscriptionCount": "{{count}} subscription(s)",
     "every": {
@@ -1728,13 +1763,22 @@
     "addCard": "Add a card to this bank",
     "editing": "Editing",
     "archived": "Archived",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "archivedSection": "Archived ({{count}})",
+    "archivedToast": "Account archived",
+    "unarchivedToast": "Account unarchived",
+    "addStandaloneCard": "Add a card without bank",
+    "inUseHeader": "Account in use",
+    "inUseMessage": "\"{{name}}\" is used by payments and cannot be deleted. Archive it? It will still show on existing payments but will no longer be offered.",
+    "archivedSuffix": "archived",
     "noCards": "No cards",
     "empty": "No banks or cards yet.",
     "created": "Added",
     "updated": "Updated",
     "deleted": "Deleted",
     "deleteConfirmHeader": "Delete",
-    "deleteConfirm": "Delete \"{{name}}\"? Linked payments will lose this link.",
+    "deleteConfirm": "Delete \"{{name}}\"?",
     "uploadLogo": "Add a logo",
     "replaceLogo": "Replace logo",
     "removeLogo": "Remove logo",

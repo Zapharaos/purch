@@ -10,6 +10,7 @@
 import { NotebooksAmounts } from './notebooksAmounts';
 import { NotebooksEntrySubscription } from './notebooksEntrySubscription';
 import { NotebooksEntryResale } from './notebooksEntryResale';
+import { NotebooksEntryItem } from './notebooksEntryItem';
 
 
 export interface NotebooksEntryDetail { 
@@ -19,6 +20,10 @@ export interface NotebooksEntryDetail {
     createdAt?: string;
     id?: string;
     itemId?: string;
+    /**
+     * Items lists the articles of a whole-purchase entry, with their share of its amounts (they add up to the entry\'s amounts).
+     */
+    items?: Array<NotebooksEntryItem>;
     /**
      * Label is the item label for an item entry, the purchase label otherwise.
      */
@@ -37,9 +42,10 @@ export interface NotebooksEntryDetail {
     purchasedAt?: string;
     quantity?: number;
     resales?: Array<NotebooksEntryResale>;
+    retailUnitPriceCents?: number;
     sectionId?: string;
     /**
-     * Status is one of in_use, replaced, sold, lost.
+     * Status is one of in_use, replaced, sold, lost, returned, refunded.
      */
     status?: NotebooksEntryDetail.StatusEnum;
     /**
@@ -47,13 +53,19 @@ export interface NotebooksEntryDetail {
      */
     subscription?: NotebooksEntrySubscription;
     subscriptionId?: string;
+    /**
+     * UnitPriceCents / RetailUnitPriceCents are set on an item entry.
+     */
+    unitPriceCents?: number;
 }
 export namespace NotebooksEntryDetail {
     export const StatusEnum = {
         InUse: 'in_use',
         Replaced: 'replaced',
         Sold: 'sold',
-        Lost: 'lost'
+        Lost: 'lost',
+        Returned: 'returned',
+        Refunded: 'refunded'
     } as const;
     export type StatusEnum = typeof StatusEnum[keyof typeof StatusEnum];
 }

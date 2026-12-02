@@ -17,5 +17,6 @@ export interface NotebooksAmounts {
     priceCents?: number;
     refundedCents?: number;
     resaleProceedsCents?: number;
+    retailCents?: number;
 }
 

@@ -279,6 +279,7 @@
     "notebook-entry-status-invalid": "État invalide.",
     "payment-not-found": "Paiement introuvable",
     "payment-account-invalid": "Banque ou carte invalide",
+    "payment-account-in-use": "Ce compte est utilisé par des paiements : archivez-le plutôt",
     "payment-account-name-required": "Nom requis",
     "payment-amount-invalid": "Le montant doit être positif",
     "payment-installments-invalid": "Nombre d'échéances invalide (1 à 48)",
@@ -741,6 +742,9 @@
       "purchasedAt": "Acheté le",
       "expectedRefundAt": "Remboursement attendu",
       "refundedAt": "Remboursé le",
+      "editRefundedAt": "Modifier la date de remboursement",
+      "setRefundedAt": "Indiquer la date de remboursement",
+      "refundedAtSaved": "Date de remboursement enregistrée",
       "brand": "Marque",
       "platform": "Plateforme",
       "broker": "Cashbacker",
@@ -754,7 +758,10 @@
       "returnDeadline": "Retour possible jusqu’au",
       "warrantyUntil": "Garantie jusqu’au",
       "subscription": "Abonnement",
-      "subscriptionLink": "Voir l'abonnement"
+      "subscriptionLink": "Voir l'abonnement",
+      "itemsSubtotal": "Sous-total articles",
+      "shipping": "Frais de port",
+      "priceComputedHint": "Calculé depuis les articles : Σ(qté × prix unitaire) + frais de port + taxes ajoutées − remises"
     },
     "items": {
       "title": "Articles",
@@ -782,7 +789,8 @@
       "imagesStagedHint": "Les photos seront envoyées à l'enregistrement.",
       "overrides": "{{count}} détail(s) propre(s)",
       "refunds": "Remboursements",
-      "refunded": "Remboursé"
+      "refunded": "Remboursé",
+      "shipping": "Port"
     },
     "adjustments": {
       "title": "Ajustements",
@@ -792,7 +800,16 @@
       "percent": "Pourcentage",
       "taxIncluded": "Taxe incluse",
       "add": "Ajouter un ajustement",
-      "empty": "Aucun ajustement."
+      "empty": "Aucun ajustement.",
+      "wholeOrder": "Toute la commande",
+      "itemN": "Article {{n}}",
+      "addItemShipping": "Ajouter des frais de port à cet article",
+      "shippingShort": "Port",
+      "addShipping": "Frais de port",
+      "addDiscount": "Remise",
+      "target": "Appliqué à",
+      "formEmpty": "Aucun frais de port ni remise. Ajoutez-en pour toute la commande ou sur un article.",
+      "computedTotal": "Prix calculé :"
     },
     "refunds": {
       "title": "Remboursements",
@@ -880,7 +897,10 @@
         "dateDefault": "Date d'achat",
         "manageOnDetail": "Gérer les paiements existants sur la fiche →",
         "stagedHint": "Enregistré avec l'achat."
-      }
+      },
+      "priceFromItemsHint": "Calculé depuis les articles et les ajustements (frais de port, remises…).",
+      "retailFromItemsHint": "Calculé depuis les prix retail des articles.",
+      "retailFromItemsMissingHint": "Calculé depuis les prix retail des articles (un article sans prix retail compte pour 0)."
     },
     "created": "Achat créé.",
     "updated": "Achat mis à jour.",
@@ -1582,7 +1602,8 @@
       "savingsShort": "dont {{amount}} de cashback et remboursements",
       "recurring": "Récurrent · {{count}} abonnement(s) actif(s)",
       "perMonth": "/ mois",
-      "perYear": "/ an"
+      "perYear": "/ an",
+      "retail": "Prix public : {{amount}}"
     },
     "budget": {
       "label": "Budget",
@@ -1642,19 +1663,24 @@
       "chooseSubscription": "Choisir un abonnement",
       "noSubscription": "Aucun abonnement pour l’instant.",
       "subscriptionHint": "Tous ses prélèvements, passés et à venir, comptent dans le carnet. Son coût mensuel apparaît à part tant qu’il est actif.",
-      "alreadySubscription": "Cet abonnement est déjà rangé dans ce carnet."
+      "alreadySubscription": "Cet abonnement est déjà rangé dans ce carnet.",
+      "inclShipping": "dont port {{amount}}",
+      "itemsHint": "Chaque article rangé compte pour son prix, ses propres frais de port et sa part des frais communs à la commande."
     },
     "purchase": {
       "title": "Carnets",
       "add": "Ranger dans un carnet",
       "empty": "Cet achat n’est rangé dans aucun carnet.",
-      "item": "article"
+      "item": "article",
+      "fileItem": "Ranger cet article dans un carnet"
     },
     "status": {
       "in_use": "En service",
       "replaced": "Remplacé",
       "sold": "Vendu / donné",
-      "lost": "Perdu / HS"
+      "lost": "Perdu / HS",
+      "returned": "Renvoyé",
+      "refunded": "Remboursé"
     },
     "filters": {
       "all": "Tout",
@@ -1675,7 +1701,16 @@
       "sale": "Vente",
       "salePrice": "Prix vente",
       "net": "Net",
-      "link": "Ouvrir le lien"
+      "link": "Ouvrir le lien",
+      "retail": "Prix public",
+      "paid": "Payé",
+      "cashback": "Cashback / remb.",
+      "finalCost": "Coût réel",
+      "qty": "Qté",
+      "unitPrice": "Prix unitaire",
+      "showItems": "Afficher les articles",
+      "hideItems": "Masquer les articles",
+      "itemCount": "{{count}} article(s)"
     },
     "subscriptionCount": "{{count}} abonnement(s)",
     "every": {
@@ -1728,13 +1763,22 @@
     "addCard": "Ajouter une carte à cette banque",
     "editing": "Modification en cours",
     "archived": "Archivée",
+    "archive": "Archiver",
+    "unarchive": "Désarchiver",
+    "archivedSection": "Archivées ({{count}})",
+    "archivedToast": "Compte archivé",
+    "unarchivedToast": "Compte désarchivé",
+    "addStandaloneCard": "Ajouter une carte sans banque",
+    "inUseHeader": "Compte utilisé",
+    "inUseMessage": "« {{name}} » est utilisé par des paiements et ne peut pas être supprimé. L'archiver ? Il restera affiché sur les paiements existants mais ne sera plus proposé.",
+    "archivedSuffix": "archivée",
     "noCards": "Aucune carte",
     "empty": "Aucune banque ni carte pour le moment.",
     "created": "Ajouté",
     "updated": "Mis à jour",
     "deleted": "Supprimé",
     "deleteConfirmHeader": "Supprimer",
-    "deleteConfirm": "Supprimer « {{name}} » ? Les paiements associés perdront ce lien.",
+    "deleteConfirm": "Supprimer « {{name}} » ?",
     "uploadLogo": "Ajouter un logo",
     "replaceLogo": "Remplacer le logo",
     "removeLogo": "Retirer le logo",
