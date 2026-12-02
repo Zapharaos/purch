@@ -33,6 +33,7 @@ export interface NotebooksDetail {
     current?: NotebooksTotals;
     description?: string;
     entries?: Array<NotebooksEntryDetail>;
+    hasImage?: boolean;
     icon?: string;
     id?: string;
     name?: string;

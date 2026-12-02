@@ -8,9 +8,7 @@
         <a routerLink="/app/notebooks" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit"><i class="pi pi-arrow-left text-xs"></i> {{ 'notebooks.title' | translate }}
         </a>
         <div class="flex items-center gap-3 min-w-0">
-          <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" [style.background]="(n.color || defaultColor) + '22'">
-            <i class="pi pi-book text-sm" [style.color]="n.color || defaultColor"></i>
-          </span>
+          <app-notebook-cover size="w-12 h-12" [notebook]="n" />
           <h1 class="text-xl font-semibold tracking-tight m-0 truncate">{{ n.name }}</h1>
           @if (n.archivedAt) {
             <span class="text-[11px] px-2 py-0.5 rounded-full font-medium bg-surface-200/60 dark:bg-surface-700/60 text-surface-500">

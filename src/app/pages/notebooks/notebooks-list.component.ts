@@ -5,6 +5,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 
 import { NotebooksDetail, NotebooksSummary } from '@core/api';
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
@@ -15,7 +16,7 @@ import { NotebookFormDialogComponent } from './notebook-form-dialog.component';
 /** `/app/notebooks`: the user's notebooks as cards (active first, then archived). */
 @Component({
   selector: 'app-notebooks-list',
-  imports: [ListSkeletonComponent, NgTemplateOutlet, MoneyPipe, NotebookFormDialogComponent, RouterLink, TranslatePipe, ButtonModule],
+  imports: [ListSkeletonComponent, NotebookCoverComponent, NgTemplateOutlet, MoneyPipe, NotebookFormDialogComponent, RouterLink, TranslatePipe, ButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notebooks-list.component.html',
 })

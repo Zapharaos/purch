@@ -18,6 +18,7 @@ import {
 } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { FxMoneyComponent } from '@shared/money/fx-money.component';
@@ -54,6 +55,7 @@ const VIEW_KEY = 'purch.notebook.view';
 @Component({
   selector: 'app-notebook-detail',
   imports: [
+    NotebookCoverComponent,
     FormDetailSkeletonComponent,
     FormsModule,
     FxMoneyComponent,

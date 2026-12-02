@@ -24,6 +24,7 @@ export interface NotebooksSummary {
     currency?: string;
     current?: NotebooksTotals;
     description?: string;
+    hasImage?: boolean;
     icon?: string;
     id?: string;
     name?: string;

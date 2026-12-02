@@ -102,6 +102,32 @@ export class SubscriptionDetailComponent implements OnInit {
 
   protected readonly sub = signal<PurchasesSubscription | null>(null);
   protected readonly stats = signal<PurchasesSubscriptionStats | null>(null);
+
+  // Linked purchases: newest first, filtered by year, revealed page by page.
+  private static readonly PURCHASES_PAGE = 12;
+  protected readonly purchaseYear = signal<number | null>(null);
+  protected readonly purchaseLimit = signal(SubscriptionDetailComponent.PURCHASES_PAGE);
+  private readonly sortedPurchases = computed(() =>
+    [...(this.stats()?.purchases ?? [])].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')),
+  );
+  protected readonly purchaseYears = computed(() => [
+    ...new Set(this.sortedPurchases().map((p) => Number((p.date ?? '').slice(0, 4))).filter((y) => y > 0)),
+  ]);
+  private readonly yearPurchases = computed(() => {
+    const y = this.purchaseYear();
+    return y == null ? this.sortedPurchases() : this.sortedPurchases().filter((p) => (p.date ?? '').startsWith(String(y)));
+  });
+  protected readonly visiblePurchases = computed(() => this.yearPurchases().slice(0, this.purchaseLimit()));
+  protected readonly hiddenPurchaseCount = computed(() => this.yearPurchases().length - this.visiblePurchases().length);
+
+  protected selectPurchaseYear(y: number | null): void {
+    this.purchaseYear.set(y);
+    this.purchaseLimit.set(SubscriptionDetailComponent.PURCHASES_PAGE);
+  }
+
+  protected showMorePurchases(): void {
+    this.purchaseLimit.update((n) => n + SubscriptionDetailComponent.PURCHASES_PAGE);
+  }
   protected readonly loading = signal(true);
 
   protected readonly status = computed(() => subscriptionStatus(this.sub()));

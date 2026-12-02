@@ -17,10 +17,29 @@ export interface PurchasesAttachment {
      * ItemID ties the file to one article of the purchase (e.g. its picture).
      */
     itemId?: string;
+    /**
+     * Label names the document freely (mostly for type \"other\").
+     */
+    label?: string;
     mimeType?: string;
     purchaseId?: string;
     sizeBytes?: number;
-    type?: string;
+    type?: PurchasesAttachment.TypeEnum;
     userId?: string;
 }
+export namespace PurchasesAttachment {
+    export const TypeEnum = {
+        Invoice: 'invoice',
+        Receipt: 'receipt',
+        DeliveryNote: 'delivery_note',
+        PaymentProof: 'payment_proof',
+        CashbackProof: 'cashback_proof',
+        Dispute: 'dispute',
+        Warranty: 'warranty',
+        Image: 'image',
+        Other: 'other'
+    } as const;
+    export type TypeEnum = typeof TypeEnum[keyof typeof TypeEnum];
+}
+
 

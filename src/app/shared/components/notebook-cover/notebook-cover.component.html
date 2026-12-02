@@ -1,0 +1,7 @@
+@if (src(); as s) {
+  <img [src]="s" alt="" class="rounded-lg object-cover shrink-0 block" [class]="size()" />
+} @else {
+  <span class="rounded-lg flex items-center justify-center shrink-0" [class]="size()" [style.background]="(notebook()?.color || defaultColor) + '22'">
+    <i class="pi pi-book text-sm" [style.color]="notebook()?.color || defaultColor"></i>
+  </span>
+}

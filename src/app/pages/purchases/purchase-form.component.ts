@@ -28,6 +28,8 @@ import {
   PurchasesPurchaseAdjustmentInput,
   PurchasesPurchaseInput,
   PurchasesPurchaseItem,
+  PurchasesPurchaseRefund,
+  PurchasesPurchaseResale,
   PurchasesPurchaseItemInput,
   PurchasesPurchasePatch,
   PurchasesPurchaseWithRelations,
@@ -59,6 +61,20 @@ interface StagedReimbursement {
   debtor: string;
   amount: number;
   expectedAt: Date | null;
+}
+
+/** A refund typed in the form, created after the purchase is saved. */
+interface StagedRefund {
+  amount: number;
+  date: Date | null;
+  note: string;
+}
+
+/** A resale typed in the form, created after the purchase is saved. */
+interface StagedResale {
+  amount: number;
+  date: Date | null;
+  buyer: string;
 }
 
 /** Per-item fields that override the order's value when set. */
@@ -155,6 +171,80 @@ export class PurchaseFormComponent implements OnInit {
   /** Inline "add" panels (payment / owed), folded by default like on the detail page. */
   protected readonly addPaymentOpen = signal(false);
   protected readonly addReimbOpen = signal(false);
+
+  // Refunds / resales: existing ones (edit mode) + staged ones created on save.
+  protected readonly existingRefunds = signal<PurchasesPurchaseRefund[]>([]);
+  protected readonly existingResales = signal<PurchasesPurchaseResale[]>([]);
+  protected readonly stagedRefunds = signal<StagedRefund[]>([]);
+  protected readonly stagedResales = signal<StagedResale[]>([]);
+  protected readonly addRefundOpen = signal(false);
+  protected readonly addResaleOpen = signal(false);
+  /** Sections opened from the "Add" bar even though still empty. */
+  protected readonly openedSections = signal<Set<string>>(new Set());
+  protected refundAmount: number | null = null;
+  protected refundDate: Date | null = null;
+  protected refundNote = '';
+  protected resaleAmount: number | null = null;
+  protected resaleDate: Date | null = null;
+  protected resaleBuyer = '';
+
+  /** Owed / refunds / resales are mostly empty: only shown when used or opened. */
+  protected showSection(s: 'owed' | 'refunds' | 'resales'): boolean {
+    if (this.openedSections().has(s)) {
+      return true;
+    }
+    switch (s) {
+      case 'owed':
+        return this.existingReimbursements().length + this.stagedReimbursements().length > 0;
+      case 'refunds':
+        return this.existingRefunds().length + this.stagedRefunds().length > 0 || !!this.form.controls.expectedRefundAt.value;
+      case 'resales':
+        return this.existingResales().length + this.stagedResales().length > 0;
+    }
+  }
+
+  protected hiddenSections(): ('owed' | 'refunds' | 'resales')[] {
+    return (['owed', 'refunds', 'resales'] as const).filter((s) => !this.showSection(s));
+  }
+
+  protected sectionLabel(s: 'owed' | 'refunds' | 'resales'): string {
+    return 'purchases.detail.section.' + { owed: 'reimb', refunds: 'refund', resales: 'resale' }[s];
+  }
+
+  protected openSection(s: 'owed' | 'refunds' | 'resales'): void {
+    this.openedSections.update((set) => new Set(set).add(s));
+    ({ owed: this.addReimbOpen, refunds: this.addRefundOpen, resales: this.addResaleOpen })[s].set(true);
+  }
+
+  protected stageRefund(): void {
+    if (this.refundAmount == null || this.refundAmount <= 0) {
+      return;
+    }
+    this.stagedRefunds.update((l) => [...l, { amount: this.refundAmount!, date: this.refundDate, note: this.refundNote.trim() }]);
+    this.refundAmount = null;
+    this.refundDate = null;
+    this.refundNote = '';
+    this.addRefundOpen.set(false);
+  }
+
+  protected unstageRefund(i: number): void {
+    this.stagedRefunds.update((l) => l.filter((_, j) => j !== i));
+  }
+
+  protected stageResale(): void {
+    if (this.resaleAmount == null || this.resaleAmount <= 0) {
+      return;
+    }
+    this.stagedResales.update((l) => [...l, { amount: this.resaleAmount!, date: this.resaleDate, buyer: this.resaleBuyer.trim() }]);
+    this.resaleAmount = null;
+    this.resaleDate = null;
+    this.resaleBuyer = '';
+    this.addResaleOpen.set(false);
+  }
+
+  protected unstageResale(i: number): void {
+    this.stagedResales.update((l) => l.filter((_, j) => j !== i));
+  }
   /** Real amount debited in the base currency for the new payment (foreign purchase). */
   protected payBase: number | null = null;
 
@@ -262,6 +352,24 @@ export class PurchaseFormComponent implements OnInit {
           debtor: r.debtor,
           amountCents: Math.round(r.amount * 100),
           expectedAt: toCalendarDate(r.expectedAt),
+        }),
+      );
+    }
+    for (const r of this.stagedRefunds()) {
+      calls.push(
+        this.api.addRefund(purchaseId, {
+          amountCents: Math.round(r.amount * 100),
+          refundedAt: toCalendarDate(r.date),
+          note: r.note || undefined,
+        }),
+      );
+    }
+    for (const r of this.stagedResales()) {
+      calls.push(
+        this.api.addResale(purchaseId, {
+          amountCents: Math.round(r.amount * 100),
+          soldAt: toCalendarDate(r.date),
+          buyer: r.buyer || undefined,
         }),
       );
     }
@@ -547,6 +655,8 @@ export class PurchaseFormComponent implements OnInit {
         this.brokerName = this.sharedById(brokers, p.brokerId);
         this.paymentMethodNames = (p.paymentMethods ?? []).map((m) => m.name ?? '').filter(Boolean);
         this.attachments.set(attachments);
+        this.existingRefunds.set(p.refunds ?? []);
+        this.existingResales.set(p.resales ?? []);
       });
       this.payApi.listPurchasePayments(id).subscribe({ next: (l) => this.existingPayments.set(l ?? []), error: () => {} });
       this.payApi.listPurchaseReimbursements(id).subscribe({ next: (l) => this.existingReimbursements.set(l ?? []), error: () => {} });
@@ -715,7 +825,7 @@ export class PurchaseFormComponent implements OnInit {
     const purchaseId = this.id();
     const itemId = g.controls['id'].value as string | null;
     if (purchaseId && itemId) {
-      forkJoin(files.map((f) => this.api.uploadAttachment(purchaseId, f, 'image', itemId))).subscribe({
+      forkJoin(files.map((f) => this.api.uploadAttachment(purchaseId, f, 'image', undefined, itemId))).subscribe({
         next: (added) => this.attachments.update((l) => [...l, ...added]),
         error: (err: ApiError) => this.error(err),
       });
@@ -737,7 +847,7 @@ export class PurchaseFormComponent implements OnInit {
       const itemId = saved[i]?.id;
       if (p.id && itemId) {
         for (const f of this.itemStaged(g)) {
-          calls.push(this.api.uploadAttachment(p.id, f, 'image', itemId));
+          calls.push(this.api.uploadAttachment(p.id, f, 'image', undefined, itemId));
         }
       }
     });

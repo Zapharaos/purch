@@ -763,7 +763,16 @@
       "subscriptionLink": "View subscription",
       "itemsSubtotal": "Items subtotal",
       "shipping": "Shipping",
-      "priceComputedHint": "Computed from the items: Σ(qty × unit price) + shipping + added tax − discounts"
+      "priceComputedHint": "Computed from the items: Σ(qty × unit price) + shipping + added tax − discounts",
+      "groupOrder": "Order",
+      "groupMerchant": "Merchant",
+      "groupFollowUp": "Follow-up",
+      "addMore": "Add:",
+      "section": {
+        "reimb": "Someone owes me",
+        "refund": "Refund",
+        "resale": "Resale"
+      }
     },
     "items": {
       "title": "Items",
@@ -825,7 +834,8 @@
       "deleteConfirm": "Delete this refund?",
       "deleteConfirmHeader": "Delete refund",
       "wholeOrder": "Whole order",
-      "item": "Item"
+      "item": "Item",
+      "expectedOn": "expected on {{date}}"
     },
     "resales": {
       "title": "Resales",
@@ -847,12 +857,25 @@
     "attachments": {
       "title": "Attachments",
       "add": "Add file",
-      "empty": "No attachments.",
+      "empty": "No file.",
       "stagedHint": "Will be uploaded when you save.",
       "uploaded": "File uploaded.",
       "deleted": "File deleted.",
       "deleteConfirm": "Delete this attachment?",
-      "deleteConfirmHeader": "Delete attachment"
+      "deleteConfirmHeader": "Delete attachment",
+      "count": "{{count}} files",
+      "labelPlaceholder": "Label…",
+      "type": {
+        "invoice": "Invoice",
+        "receipt": "Receipt",
+        "delivery_note": "Delivery note",
+        "payment_proof": "Payment proof",
+        "cashback_proof": "Cashback proof",
+        "warranty": "Warranty",
+        "dispute": "Dispute",
+        "image": "Image",
+        "other": "Other"
+      }
     },
     "export": {
       "label": "Export",
@@ -1106,7 +1129,9 @@
       "noPurchases": "No linked purchase yet.",
       "locked": "Locked",
       "lockedHint": "Manually edited: never overwritten",
-      "cancelReason": "Cancellation reason"
+      "cancelReason": "Cancellation reason",
+      "allYears": "All",
+      "showMore": "Show more ({{count}} left)"
     },
     "version": {
       "createTitle": "New version",
@@ -1628,7 +1653,10 @@
       "namePlaceholder": "e.g. My PC",
       "description": "Description",
       "budget": "Budget",
-      "archived": "Archive this notebook"
+      "archived": "Archive this notebook",
+      "image": "Image",
+      "imageAdd": "Add an image",
+      "imageReplace": "Replace"
     },
     "sections": {
       "add": "Add section",
