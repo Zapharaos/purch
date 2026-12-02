@@ -711,6 +711,21 @@ func (mr *MockRepositoryMockRecorder) PreviewSubscriptionVersion(userID, subID, 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewSubscriptionVersion", reflect.TypeOf((*MockRepository)(nil).PreviewSubscriptionVersion), userID, subID, in)
 }
 
+// RefreshFXEstimates mocks base method.
+func (m *MockRepository) RefreshFXEstimates() (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RefreshFXEstimates")
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RefreshFXEstimates indicates an expected call of RefreshFXEstimates.
+func (mr *MockRepositoryMockRecorder) RefreshFXEstimates() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RefreshFXEstimates", reflect.TypeOf((*MockRepository)(nil).RefreshFXEstimates))
+}
+
 // ReprojectUser mocks base method.
 func (m *MockRepository) ReprojectUser(userID uuid.UUID) error {
 	m.ctrl.T.Helper()

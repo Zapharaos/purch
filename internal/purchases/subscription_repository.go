@@ -2,6 +2,7 @@ package purchases
 
 import (
 	"context"
+	"github.com/Zapharaos/purch-backend/internal/fx"
 	"math"
 	"sort"
 
@@ -130,6 +131,7 @@ func (r *PostgresRepository) GetSubscription(userID, id uuid.UUID) (Subscription
 	if err := r.loadSubRelations(list); err != nil {
 		return Subscription{}, false, err
 	}
+	r.fillSubscriptionFX(userID, list)
 	return list[0], true, nil
 }
 
@@ -152,7 +154,39 @@ func (r *PostgresRepository) ListSubscriptions(userID uuid.UUID) ([]Subscription
 	if err := r.loadSubRelations(subs); err != nil {
 		return nil, err
 	}
+	r.fillSubscriptionFX(userID, subs)
 	return subs, nil
+}
+
+// fillSubscriptionFX sets the base-currency estimate (today's rate) on every
+// foreign-currency subscription. Best-effort: FX off or a missing rate simply
+// leaves the estimate unset. Rates are resolved once per currency.
+func (r *PostgresRepository) fillSubscriptionFX(userID uuid.UUID, subs []Subscription) {
+	if !fxEnabled() || len(subs) == 0 {
+		return
+	}
+	base := r.baseCurrencyFor(userID)
+	now := utils.GetNowTZ()
+	today := utils.NewDate(now.Year(), now.Month(), now.Day())
+	rates := map[string]fxConversion{}
+	for i := range subs {
+		cur := fx.NormalizeCurrency(subs[i].Currency)
+		if cur == "" || cur == base {
+			continue
+		}
+		conv, seen := rates[cur]
+		if !seen {
+			conv = resolveConversion(today, cur, base)
+			rates[cur] = conv
+		}
+		if !conv.ok {
+			continue
+		}
+		est := fx.ConvertCents(subs[i].AmountCents, conv.rate)
+		subs[i].BaseCurrency = base
+		subs[i].AmountBaseEstimateCents = &est
+		subs[i].FxRateDate = today
+	}
 }
 
 // SubscriptionCommitment projects the user's active subscriptions into a monthly
