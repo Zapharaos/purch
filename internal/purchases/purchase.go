@@ -186,10 +186,16 @@ type Purchase struct {
 	// BaseCurrency is the user's analytics currency; PriceBaseCents the price in it,
 	// estimated from FxRate on purchasedAt unless PriceBaseManual (entered by the
 	// user, e.g. from the bank statement). Nil when FX is off or the rate is missing.
-	BaseCurrency    *string  `json:"baseCurrency,omitempty" db:"base_currency"`
-	PriceBaseCents  *int64   `json:"priceBaseCents,omitempty" db:"price_base_cents"`
-	FxRate          *float64 `json:"fxRate,omitempty" db:"fx_rate"`
-	PriceBaseManual bool     `json:"priceBaseManual" db:"price_base_manual"`
+	BaseCurrency            *string  `json:"baseCurrency,omitempty" db:"base_currency"`
+	PriceBaseCents          *int64   `json:"priceBaseCents,omitempty" db:"price_base_cents"`
+	FxRate                  *float64 `json:"fxRate,omitempty" db:"fx_rate"`
+	PriceBaseManual         bool     `json:"priceBaseManual" db:"price_base_manual"`
+	CashbackBaseCents       *int64   `json:"cashbackBaseCents,omitempty" db:"cashback_base_cents"`
+	RefundedBaseCents       *int64   `json:"refundedBaseCents,omitempty" db:"refunded_base_cents"`
+	ResaleProceedsBaseCents *int64   `json:"resaleProceedsBaseCents,omitempty" db:"resale_proceeds_base_cents"`
+	// FinalCostBaseCents = price - cashback - refunded, in the base currency
+	// (derived; nil when the base price is unknown).
+	FinalCostBaseCents *int64 `json:"finalCostBaseCents,omitempty" db:"-"`
 
 	dbutils.ModelTimes
 
@@ -219,6 +225,10 @@ func (p *Purchase) fillComputed() {
 	// purchase is unsold or sold below its net cost.
 	p.RealizedMarginCents = p.ResaleProceedsCents - p.FinalCostCents
 	p.RealizedROI = pct(p.RealizedMarginCents, p.FinalCostCents)
+	if p.PriceBaseCents != nil {
+		v := *p.PriceBaseCents - derefOr(p.CashbackBaseCents) - derefOr(p.RefundedBaseCents)
+		p.FinalCostBaseCents = &v
+	}
 }
 
 // pct returns num/den as a percentage rounded to 2 decimals, guarding div-by-zero.
@@ -858,4 +868,12 @@ type ListResult struct {
 	Total  int64                   `json:"total"`
 	Limit  uint64                  `json:"limit"`
 	Offset uint64                  `json:"offset"`
+}
+
+// derefOr returns *v, or 0 when nil.
+func derefOr(v *int64) int64 {
+	if v == nil {
+		return 0
+	}
+	return *v
 }

@@ -105,3 +105,34 @@ func TestSubscriptionBaseEstimate(t *testing.T) {
 		t.Fatalf("estimate = %v %s, want 900 EUR", sub.AmountBaseEstimateCents, sub.BaseCurrency)
 	}
 }
+
+// Stats of a USD subscription are also given in EUR (occurrence base prices).
+func TestSubscriptionStatsBase(t *testing.T) {
+	db, repo := setupDB(t)
+	user := newTestUser(t, db)
+	restore := fx.ReplaceGlobals(fixedFX{rate: 0.5})
+	defer restore()
+
+	subID, err := repo.CreateSubscription(user, SubscriptionInput{
+		Label: "API", Currency: "USD", AmountCents: 1000,
+		IntervalUnit: IntervalMonth, IntervalCount: 1,
+		StartAt: utils.Date{Time: Today().Time.AddDate(0, -2, 0)}, GeneratePast: true, SharePercent: 100,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := repo.SubscriptionStats(user, subID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.BaseCurrency != "EUR" || st.OccurrenceCount == 0 ||
+		st.TotalSpentBaseCents != st.TotalSpentCents/2 || st.MonthlyCostBaseCents != 500 {
+		t.Fatalf("base stats = %+v", st)
+	}
+	if p := st.Purchases[0]; p.AmountBaseCents == nil || *p.AmountBaseCents != 500 {
+		t.Fatalf("purchase base = %v", p.AmountBaseCents)
+	}
+	if n := len(st.Cumulative); st.Cumulative[n-1].BaseCents != st.TotalSpentBaseCents {
+		t.Fatalf("cumulative base = %+v", st.Cumulative)
+	}
+}

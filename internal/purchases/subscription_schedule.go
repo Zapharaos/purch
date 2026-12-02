@@ -29,6 +29,9 @@ type SubscriptionVersion struct {
 	IntervalCount    int        `json:"intervalCount" db:"interval_count"`
 	Note             string     `json:"note" db:"note"`
 	dbutils.ModelTimes
+	// AmountBaseEstimateCents is AmountCents in the user's base currency at today's
+	// rate (foreign-currency subscriptions only).
+	AmountBaseEstimateCents *int64 `json:"amountBaseEstimateCents,omitempty" db:"-"`
 }
 
 // SubscriptionVersionInput is the create/update payload of a version.

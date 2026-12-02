@@ -95,6 +95,7 @@ type Subscription struct {
 	BaseCurrency            string     `json:"baseCurrency,omitempty" db:"-"`
 	AmountBaseEstimateCents *int64     `json:"amountBaseEstimateCents,omitempty" db:"-"`
 	FxRateDate              utils.Date `json:"fxRateDate" db:"-" swaggertype:"string" format:"date"`
+	fxRate                  float64    // today's currency->base rate (0 = no conversion)
 }
 
 // SubscriptionInput is the create/update payload.

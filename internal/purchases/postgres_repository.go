@@ -72,7 +72,8 @@ var purchaseFields = []string{
 // purchaseReadFields extends purchaseFields with the (read-only) base-currency
 // projection columns, maintained by the FX snapshot rather than by Create/Patch.
 var purchaseReadFields = append(append([]string{}, purchaseFields...),
-	"base_currency", "price_base_cents", "fx_rate", "price_base_manual")
+	"base_currency", "price_base_cents", "fx_rate", "price_base_manual",
+	"cashback_base_cents", "refunded_base_cents", "resale_proceeds_base_cents")
 
 var refFields = []string{"id", "user_id", "kind", "name", "color", "updated_at", "created_at"}
 
