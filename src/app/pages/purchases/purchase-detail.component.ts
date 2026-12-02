@@ -1,5 +1,6 @@
 import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
+import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { DateFormatService } from '@core/i18n/date-format.service';
@@ -50,6 +51,7 @@ import { adjustmentCents, itemSubtotal, shippingCents } from '@shared/purchases/
     DocumentViewerComponent,
     AttachmentImageComponent,
     ReferenceLogoComponent,
+    MoneyPipe,
     FormDetailSkeletonComponent,
     LocalDatePipe,
     FormsModule,
@@ -238,6 +240,8 @@ export class PurchaseDetailComponent implements OnInit {
   protected payInstallments = 1;
   protected payInterval = 0;
   protected payNote = '';
+  /** Real amount debited in the base currency (foreign purchase, single payment). */
+  protected payBase: number | null = null;
 
   // New reimbursement form
   protected reimbDebtor = '';
@@ -383,6 +387,51 @@ export class PurchaseDetailComponent implements OnInit {
    * own rate (fx_rate: the market rate, or the rate implied by a manual base price).
    * Null when there is nothing to convert (same currency, FX off, no rate).
    */
+  /** The purchase is in another currency than the base one. */
+  protected readonly isForeign = computed(() => {
+    const p = this.purchase();
+    return !!p?.baseCurrency && !!p.currency && p.baseCurrency !== p.currency;
+  });
+
+  /** Base-currency cost of a payment: the real debited amount, else the estimate. */
+  protected payBaseCents(pm: PaymentsPayment): number | null {
+    return pm.baseAmountCents ?? this.fxBase(pm.amountCents);
+  }
+
+  /**
+   * Base-currency view of the payments (foreign purchases): paid / remaining
+   * against the purchase's base price, and the gap between what the payments
+   * really cost and that price once everything is covered (FX / bank fees).
+   */
+  protected readonly baseSummary = computed(() => {
+    const p = this.purchase();
+    const list = this.payments();
+    if (!this.isForeign() || !list.length || p?.priceBaseCents == null) {
+      return null;
+    }
+    let paid = 0;
+    let total = 0;
+    let known = true;
+    for (const pm of list) {
+      const b = this.payBaseCents(pm);
+      if (b == null) {
+        known = false;
+        continue;
+      }
+      total += b;
+      if (pm.paid) {
+        paid += b;
+      }
+    }
+    if (!known) {
+      return null;
+    }
+    const covered = this.paymentSummary().uncovered <= 0;
+    const remaining = Math.max(0, p.priceBaseCents - paid);
+    const gap = covered ? total - p.priceBaseCents : 0;
+    return { currency: p.baseCurrency!, paid, total, remaining, gap, actual: list.every((x) => x.baseAmountCents != null) };
+  });
+
   protected fxBase(cents: number | null | undefined): number | null {
     const p = this.purchase();
     if (cents == null || !p?.fxRate || !p.baseCurrency || p.baseCurrency === p.currency) {
@@ -620,6 +669,7 @@ export class PurchaseDetailComponent implements OnInit {
         installments: plan ? this.payInstallments : undefined,
         intervalDays: plan ? this.payInterval : undefined,
         note: this.payNote.trim() || undefined,
+        baseAmountCents: !plan && this.isForeign() && this.payBase != null ? Math.round(this.payBase * 100) : undefined,
       })
       .subscribe({
         next: () => {
@@ -628,6 +678,7 @@ export class PurchaseDetailComponent implements OnInit {
           this.payInstallments = 1;
           this.payInterval = 0;
           this.payNote = '';
+          this.payBase = null;
           this.toast('purchases.payments.added');
           this.openForm.set(null);
           this.reloadPayments();
@@ -644,12 +695,14 @@ export class PurchaseDetailComponent implements OnInit {
   protected editDate: Date | null = null;
   protected editAccount: string | null = null;
   protected editChannel: string | null = null;
+  protected editBase: number | null = null;
 
   protected startEditPayment(p: PaymentsPayment): void {
     this.editAmount = (p.amountCents ?? 0) / 100;
     this.editAccount = p.accountId ?? null;
     this.editChannel = p.channel || null;
     this.editDate = fromCalendarDate(p.dueDate);
+    this.editBase = p.baseAmountCents != null ? p.baseAmountCents / 100 : null;
     this.editingPaymentId.set(p.id ?? null);
   }
 
@@ -668,6 +721,8 @@ export class PurchaseDetailComponent implements OnInit {
         accountId: this.editAccount ?? undefined,
         clearAccount: !this.editAccount && !!p.accountId,
         channel: this.editChannel ?? '',
+        baseAmountCents: this.isForeign() && this.editBase != null ? Math.round(this.editBase * 100) : undefined,
+        clearBaseAmount: this.isForeign() && this.editBase == null && p.baseAmountCents != null,
       })
       .subscribe({
         next: () => {
