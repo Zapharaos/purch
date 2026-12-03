@@ -224,7 +224,7 @@ func PatchPurchase(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, purchases.ErrNotFound):
 			w.WriteHeader(http.StatusNotFound)
-		case errors.Is(err, purchases.ErrReferenceNotOwned):
+		case errors.Is(err, purchases.ErrReferenceNotOwned), errors.Is(err, purchases.ErrPriceWithItems):
 			render.BadRequest(w, r, err)
 		default:
 			render.Error(w, r, err, "Patch purchase")

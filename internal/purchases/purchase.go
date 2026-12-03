@@ -124,6 +124,7 @@ var (
 	ErrAdjustmentAmount      = errors.New("purchase-adjustment-amount-or-percent") // exactly one of amount/percent
 	ErrAdjustmentPercent     = errors.New("purchase-adjustment-percent-range")     // percent must be in [0,100]
 	ErrAdjustmentItemIndex   = errors.New("purchase-adjustment-item-index")        // itemIndex out of range
+	ErrPriceWithItems        = errors.New("purchase-price-with-items")             // price shorthand on a purchase with articles
 
 	ErrRefundNotFound      = errors.New("purchase-refund-not-found")
 	ErrRefundAmountInvalid = errors.New("purchase-refund-amount-invalid") // amount must be > 0
@@ -652,9 +653,12 @@ type PurchasePatch struct {
 	Currency   utils.Optional[string]     `json:"currency" swaggertype:"string"`
 
 	// Prices are computed from the items/adjustments breakdown, and refunded is
-	// the sum of the refunds sub-resource; neither is directly patchable. Only
-	// cashback remains a header scalar here.
-	CashbackCents utils.Optional[int64] `json:"cashbackCents" swaggertype:"integer"`
+	// the sum of the refunds sub-resource. PriceCents / RetailPriceCents are a
+	// shorthand for a purchase without articles: they reprice its single implicit
+	// item (rejected when the purchase has several items and Items is omitted).
+	PriceCents       utils.Optional[int64] `json:"priceCents" swaggertype:"integer"`
+	RetailPriceCents utils.Optional[int64] `json:"retailPriceCents" swaggertype:"integer"`
+	CashbackCents    utils.Optional[int64] `json:"cashbackCents" swaggertype:"integer"`
 
 	Status           utils.Optional[string]     `json:"status" swaggertype:"string"`
 	CashbackStatus   utils.Optional[string]     `json:"cashbackStatus" swaggertype:"string"`
@@ -674,9 +678,10 @@ type PurchasePatch struct {
 
 	// Items replace the purchase's items (an item sent with its id is updated in
 	// place). Adjustments, when present, replace all adjustments; their ItemIndex
-	// references Items in the same payload, so Items must be present too (and
-	// non-empty). Omitted while Items is sent, the existing adjustments are kept
-	// (those of removed items go with them); send [] to clear them.
+	// references Items in the same payload. Without Items (or with []), only
+	// order-level adjustments are allowed, on a purchase without articles.
+	// Omitted while Items is sent, the existing adjustments are kept (those of
+	// removed items go with them); send [] to clear them.
 	Items       utils.Optional[[]PurchaseItemInput]       `json:"items" swaggertype:"array,object"`
 	Adjustments utils.Optional[[]PurchaseAdjustmentInput] `json:"adjustments" swaggertype:"array,object"`
 
@@ -703,24 +708,24 @@ func (p PurchasePatch) IsValid() (bool, error) {
 	if p.PriceBaseCents.Present && p.PriceBaseCents.Value != nil && *p.PriceBaseCents.Value < 0 {
 		return false, ErrAmountNegative
 	}
-	// The breakdown is replaced as a unit: adjustments reference items by index in
-	// the same payload, so they cannot be sent without items.
-	if p.Adjustments.Present && !p.Items.Present {
-		return false, ErrAdjustmentItemIndex
+	if (p.PriceCents.Present && p.PriceCents.Value < 0) || (p.RetailPriceCents.Present && p.RetailPriceCents.Value < 0) {
+		return false, ErrAmountNegative
 	}
+	// The price shorthand only applies to the implicit item.
+	if p.Items.Present && len(p.Items.Value) > 0 && (p.PriceCents.Present || p.RetailPriceCents.Present) {
+		return false, ErrPriceWithItems
+	}
+	// Adjustments reference items by index in the same payload: without items,
+	// only order-level lines (no ItemIndex) are valid.
+	var items []PurchaseItemInput
 	if p.Items.Present {
-		// An empty list removes every item: the purchase falls back to its
-		// implicit single item (see implicitItem), keeping the goods total.
-		if len(p.Items.Value) == 0 && p.Adjustments.Present && len(p.Adjustments.Value) > 0 {
-			return false, ErrAdjustmentItemIndex
-		}
-		var adj []PurchaseAdjustmentInput
-		if p.Adjustments.Present {
-			adj = p.Adjustments.Value
-		}
-		return validateBreakdown(p.Items.Value, adj)
+		items = p.Items.Value
 	}
-	return true, nil
+	var adj []PurchaseAdjustmentInput
+	if p.Adjustments.Present {
+		adj = p.Adjustments.Value
+	}
+	return validateBreakdown(items, adj)
 }
 
 // CurrencyStats aggregates the financial totals for the purchases of a single
