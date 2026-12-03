@@ -35,7 +35,7 @@ type CompleteDraftRequest struct {
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			q		query		string	false	"free-text search"
-//	@Param			type	query		string	false	"attachment type: invoice, receipt, delivery_note, payment_proof, cashback_proof, warranty, dispute, image, other"
+//	@Param			type	query		string	false	"attachment types, comma-separated (any of them): invoice, receipt, delivery_note, payment_proof, cashback_proof, warranty, dispute, image, other"
 //	@Param			limit	query		integer	false	"page size (default 25, max 100)"
 //	@Param			offset	query		integer	false	"page offset"
 //	@Success		200	{object}	documents.DocumentPage	"page of documents"
@@ -50,10 +50,16 @@ func ListDocuments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	f := documents.DocumentFilter{Query: q.Get("q"), Type: q.Get("type")}
-	if f.Type != "" && !purchases.IsValidAttachmentType(f.Type) {
-		render.BadRequest(w, r, errors.New("invalid type"))
-		return
+	f := documents.DocumentFilter{Query: q.Get("q")}
+	for _, t := range strings.Split(q.Get("type"), ",") {
+		if t = strings.TrimSpace(t); t == "" {
+			continue
+		}
+		if !purchases.IsValidAttachmentType(t) {
+			render.BadRequest(w, r, errors.New("invalid type"))
+			return
+		}
+		f.Types = append(f.Types, t)
 	}
 	var err error
 	if f.Limit, err = parseUintParam(q.Get("limit")); err != nil {

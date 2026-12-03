@@ -131,7 +131,8 @@ type Document struct {
 type DocumentFilter struct {
 	// Query is a free-text search over the document text, file name and purchase label.
 	Query  string
-	Type   string
+	// Types restricts the results to these attachment types (any of them); empty = all.
+	Types  []string
 	Limit  uint64
 	Offset uint64
 }

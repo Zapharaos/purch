@@ -54,9 +54,13 @@ func (r *PostgresRepository) ListDocuments(userID uuid.UUID, f DocumentFilter) (
 		snippet = "ts_headline('simple', coalesce(a.extracted_text, ''), websearch_to_tsquery('simple', $" + strconv.Itoa(n-1) +
 			"), 'StartSel=«, StopSel=», MaxWords=18, MinWords=6, MaxFragments=1')"
 	}
-	if f.Type != "" {
-		args = append(args, f.Type)
-		where = append(where, "a.type = $"+strconv.Itoa(len(args)))
+	if len(f.Types) > 0 {
+		placeholders := make([]string, len(f.Types))
+		for i, t := range f.Types {
+			args = append(args, t)
+			placeholders[i] = "$" + strconv.Itoa(len(args))
+		}
+		where = append(where, "a.type IN ("+strings.Join(placeholders, ", ")+")")
 	}
 
 	from := ` FROM purchase_attachments a
