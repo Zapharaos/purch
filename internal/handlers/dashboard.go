@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/documents"
@@ -13,17 +15,48 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-// dashboardListSize caps every list shown on the dashboard.
-const dashboardListSize = 5
-
-// dashboardUpcomingDays is the horizon of the "upcoming subscriptions" list.
-const dashboardUpcomingDays = 30
-
-// Horizons of the after-sales deadline lists.
+// Default dashboard windows; each can be overridden by a query param (see
+// parseDashboardOptions).
 const (
-	dashboardReturnDays   = 14
-	dashboardWarrantyDays = 60
+	dashboardListSize     = 5  // ?limit: items per list
+	dashboardUpcomingDays = 30 // ?upcomingDays: horizon of upcoming subscriptions
+	dashboardReturnDays   = 14 // ?returnDays: horizon of return deadlines
+	dashboardWarrantyDays = 60 // ?warrantyDays: horizon of expiring warranties
+	dashboardTrendMonths  = 12 // months of the spend trend, current one included
+	dashboardCategoryTopN = 5  // categories shown in this month's split
 )
+
+// dashboardOptions are the effective windows of one dashboard request.
+type dashboardOptions struct {
+	limit, upcomingDays, returnDays, warrantyDays int
+}
+
+// parseDashboardOptions reads the optional window overrides. An out-of-range or
+// non-numeric value is an error: limit in [1, 20], day horizons in [1, 365].
+func parseDashboardOptions(r *http.Request) (dashboardOptions, error) {
+	o := dashboardOptions{dashboardListSize, dashboardUpcomingDays, dashboardReturnDays, dashboardWarrantyDays}
+	for _, p := range []struct {
+		name     string
+		dst      *int
+		min, max int
+	}{
+		{"limit", &o.limit, 1, 20},
+		{"upcomingDays", &o.upcomingDays, 1, 365},
+		{"returnDays", &o.returnDays, 1, 365},
+		{"warrantyDays", &o.warrantyDays, 1, 365},
+	} {
+		s := r.URL.Query().Get(p.name)
+		if s == "" {
+			continue
+		}
+		n, err := strconv.Atoi(s)
+		if err != nil || n < p.min || n > p.max {
+			return o, fmt.Errorf("%s must be an integer between %d and %d", p.name, p.min, p.max)
+		}
+		*p.dst = n
+	}
+	return o, nil
+}
 
 // DashboardList is a short list of purchases plus the total number matching, so the
 // client can render "5 of 12 — see all".
@@ -41,6 +74,11 @@ type DashboardResponse struct {
 	LastMonth purchases.Stats `json:"lastMonth"`
 	// PendingCashback: totals of cashbacks still expected or waiting for a payout.
 	PendingCashback purchases.Stats `json:"pendingCashback"`
+	// SpendTrend: spend per month over the last 12 months (current one included).
+	// Months without purchases inside the range may be missing at its edges.
+	SpendTrend purchases.Breakdown `json:"spendTrend"`
+	// ThisMonthByCategory: this month's top categories by spend plus a remainder.
+	ThisMonthByCategory purchases.Concentration `json:"thisMonthByCategory"`
 
 	// Action lists. OverdueRefunds: expected refund date passed, not settled.
 	OverdueRefunds DashboardList `json:"overdueRefunds"`
@@ -68,7 +106,12 @@ type DashboardResponse struct {
 //	@Tags			Dashboard
 //	@Produce		json
 //	@Security		Bearer
+//	@Param			limit			query		integer	false	"items per list (1-20, default 5)"
+//	@Param			upcomingDays	query		integer	false	"horizon of upcoming subscriptions in days (1-365, default 30)"
+//	@Param			returnDays		query		integer	false	"horizon of return deadlines in days (1-365, default 14)"
+//	@Param			warrantyDays	query		integer	false	"horizon of expiring warranties in days (1-365, default 60)"
 //	@Success		200	{object}	handlers.DashboardResponse	"dashboard"
+//	@Failure		400	{object}	render.ErrorResponse		"Bad Request"
 //	@Failure		401	{string}	string						"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse		"Internal Server Error"
 //	@Router			/api/v1/user/dashboard [get]
@@ -80,6 +123,11 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	userID := user.ID
 	repo := purchases.R()
+	opts, err := parseDashboardOptions(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
 
 	now := utils.GetNowTZ()
 	today := utils.NewDate(now.Year(), now.Month(), now.Day())
@@ -89,9 +137,10 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 	lastTo := utils.Date{Time: monthStart.AddDate(0, 0, -1)}
 
 	resp := DashboardResponse{BaseCurrency: user.BaseCurrency}
-	returnTo := utils.Date{Time: today.AddDate(0, 0, dashboardReturnDays)}
-	warrantyTo := utils.Date{Time: today.AddDate(0, 0, dashboardWarrantyDays)}
-	upcomingTo := utils.Date{Time: today.AddDate(0, 0, dashboardUpcomingDays)}
+	returnTo := utils.Date{Time: today.AddDate(0, 0, opts.returnDays)}
+	warrantyTo := utils.Date{Time: today.AddDate(0, 0, opts.warrantyDays)}
+	upcomingTo := utils.Date{Time: today.AddDate(0, 0, opts.upcomingDays)}
+	trendFrom := utils.Date{Time: monthStart.AddDate(0, -(dashboardTrendMonths - 1), 0)}
 
 	// Every block is independent: run them concurrently, first error wins.
 	var g errgroup.Group
@@ -123,7 +172,7 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, l := range lists {
 		g.Go(func() error {
-			l.filter.Limit = dashboardListSize
+			l.filter.Limit = uint64(opts.limit)
 			items, total, err := repo.List(userID, l.filter)
 			*l.dst = DashboardList{Items: nonNilPurchases(items), Total: total}
 			return err
@@ -131,16 +180,26 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	g.Go(func() error {
-		recent, _, err := repo.List(userID, purchases.ListFilter{Limit: dashboardListSize, SortBy: "purchasedAt", SortDir: "desc"})
+		recent, _, err := repo.List(userID, purchases.ListFilter{Limit: uint64(opts.limit), SortBy: "purchasedAt", SortDir: "desc"})
 		resp.RecentPurchases = nonNilPurchases(recent)
 		return err
 	})
 	g.Go(func() error {
-		subs, err := repo.UpcomingSubscriptions(userID, today, upcomingTo, dashboardListSize)
+		subs, err := repo.UpcomingSubscriptions(userID, today, upcomingTo, opts.limit)
 		if subs == nil {
 			subs = []purchases.Subscription{}
 		}
 		resp.UpcomingSubscriptions = subs
+		return err
+	})
+
+	g.Go(func() (err error) {
+		resp.SpendTrend, err = repo.Breakdown(userID, purchases.ListFilter{DateFrom: &trendFrom, DateTo: &today}, purchases.BreakdownByMonth)
+		return
+	})
+	g.Go(func() error {
+		b, err := repo.Breakdown(userID, purchases.ListFilter{DateFrom: &thisFrom, DateTo: &today}, purchases.BreakdownByCategory)
+		resp.ThisMonthByCategory = purchases.ConcentrationFromBreakdown(b, dashboardCategoryTopN)
 		return err
 	})
 
