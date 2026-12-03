@@ -518,6 +518,11 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 		if err := recomputeCachedTotals(tx, id); err != nil {
 			return err
 		}
+	} else if patch.CashbackCents.Present {
+		// Per-item cashbacks, when there are any, still define the total.
+		if err := syncItemCashback(tx, id); err != nil {
+			return err
+		}
 	}
 
 	if patch.TagIDs.Present {
@@ -2379,8 +2384,22 @@ func recomputeCachedTotals(tx *sql.Tx, purchaseID uuid.UUID) error {
 	}
 
 	price, retail := computeTotals(items, adjustments)
-	_, err = tx.Exec(
+	if _, err = tx.Exec(
 		`UPDATE `+table+` SET price_cents=$1, retail_price_cents=$2 WHERE id=$3`,
-		price, retail, purchaseID)
+		price, retail, purchaseID); err != nil {
+		return err
+	}
+	return syncItemCashback(tx, purchaseID)
+}
+
+// syncItemCashback makes the purchase cashback the sum of its items' cashbacks
+// when at least one item has its own (items without one count for 0). With no
+// per-item cashback, the purchase-level amount is left as entered.
+func syncItemCashback(tx *sql.Tx, purchaseID uuid.UUID) error {
+	_, err := tx.Exec(
+		`UPDATE `+table+` p SET cashback_cents = s.total
+		 FROM (SELECT SUM(cashback_cents) AS total FROM `+itemTable+`
+		       WHERE purchase_id = $1 AND cashback_cents IS NOT NULL HAVING COUNT(*) > 0) s
+		 WHERE p.id = $1`, purchaseID)
 	return err
 }
