@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -883,72 +882,18 @@ func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter
 }
 
 // Concentration returns a per-currency Pareto view of spending along a
-// reference-based dimension (broker or brand): the top-N references by total spend,
-// each with its share of the currency total, plus an aggregated "others" remainder.
-// Built on top of Breakdown, so the same filters apply.
+// reference-based dimension (broker, brand or category): the top-N references by
+// total spend, each with its share of the currency total, plus an aggregated
+// "others" remainder. Built on top of Breakdown, so the same filters apply.
 func (r *PostgresRepository) Concentration(userID uuid.UUID, filter ListFilter, dim BreakdownDimension, topN int) (Concentration, error) {
 	if _, ok := breakdownRefSource[dim]; !ok {
 		return Concentration{}, ErrBreakdownDimensionInvalid
-	}
-	if topN <= 0 {
-		topN = 5
 	}
 	b, err := r.Breakdown(userID, filter, dim)
 	if err != nil {
 		return Concentration{}, err
 	}
-
-	// Invert the breakdown (bucket -> currency) into (currency -> ranked entries).
-	type entry struct {
-		key, label   string
-		count, spent int64
-	}
-	perCur := map[string][]entry{}
-	for _, bk := range b.Buckets {
-		for _, cs := range bk.ByCurrency {
-			perCur[cs.Currency] = append(perCur[cs.Currency],
-				entry{bk.Key, bk.Label, cs.Count, cs.TotalSpentCents})
-		}
-	}
-
-	currencies := make([]string, 0, len(perCur))
-	for cur := range perCur {
-		currencies = append(currencies, cur)
-	}
-	sort.Strings(currencies)
-
-	result := Concentration{Dimension: string(dim), TopN: topN, ByCurrency: []ConcentrationCurrency{}}
-	for _, cur := range currencies {
-		items := perCur[cur]
-		sort.Slice(items, func(i, j int) bool { return items[i].spent > items[j].spent })
-
-		var total int64
-		for _, it := range items {
-			total += it.spent
-		}
-		cc := ConcentrationCurrency{Currency: cur, TotalSpentCents: total, Slices: []ConcentrationSlice{}}
-
-		var othersSpent, othersCount int64
-		for i, it := range items {
-			if i < topN {
-				cc.Slices = append(cc.Slices, ConcentrationSlice{
-					Key: it.key, Label: it.label, Count: it.count,
-					TotalSpentCents: it.spent, Share: pct(it.spent, total),
-				})
-				continue
-			}
-			othersSpent += it.spent
-			othersCount += it.count
-		}
-		if othersCount > 0 {
-			cc.Slices = append(cc.Slices, ConcentrationSlice{
-				Others: true, Count: othersCount,
-				TotalSpentCents: othersSpent, Share: pct(othersSpent, total),
-			})
-		}
-		result.ByCurrency = append(result.ByCurrency, cc)
-	}
-	return result, nil
+	return ConcentrationFromBreakdown(b, topN), nil
 }
 
 // labelBreakdownBuckets fills the Label of reference-keyed buckets with the

@@ -863,6 +863,8 @@ type Concentration struct {
 	Dimension  string                  `json:"dimension"`
 	TopN       int                     `json:"topN"`
 	ByCurrency []ConcentrationCurrency `json:"byCurrency"`
+	// Base ranks every purchase by its base-currency amount (FX enabled only).
+	Base *ConcentrationCurrency `json:"base,omitempty"`
 }
 
 // ListResult is a page of purchases together with the total match count.

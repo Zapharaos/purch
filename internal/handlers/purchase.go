@@ -565,6 +565,72 @@ func GetPurchaseStatsHistogram(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, histogram)
 }
 
+// GetPurchaseAnalytics godoc
+//
+//	@ID				GetPurchaseAnalytics
+//	@Summary		All analytics charts in one call
+//	@Description	Totals, the monthly/brand/platform/category/cashback-status breakdowns, the amount histogram and the broker/brand/category Pareto views for one filter set. Accepts the same filters as the list endpoint.
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			topN	query		integer	false	"number of top entries (default 5)"
+//	@Param			status		query		string	false	"comma-separated statuses"
+//	@Param			cashbackStatus	query		string	false	"comma-separated cashback statuses (none, expected, waiting, paid, rejected)"
+//	@Param			categoryIds	query		string	false	"comma-separated category reference ids"
+//	@Param			tagIds		query		string	false	"comma-separated tag reference ids"
+//	@Param			notebookIds	query		string	false	"comma-separated notebook ids (purchases filed in any of them)"
+//	@Param			brandId		query		string	false	"brand reference id"
+//	@Param			platformId	query		string	false	"platform reference id"
+//	@Param			brokerId	query		string	false	"broker reference id"
+//	@Param			dateFrom	query		string	false	"purchased_at from (YYYY-MM-DD)"
+//	@Param			dateTo		query		string	false	"purchased_at to (YYYY-MM-DD)"
+//	@Param			minPrice	query		integer	false	"minimum price in cents"
+//	@Param			maxPrice	query		integer	false	"maximum price in cents"
+//	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
+//	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Success		200	{object}	purchases.Analytics		"analytics"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/purchases/stats/analytics [get]
+func GetPurchaseAnalytics(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	filter, err := parseListFilter(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	topN, ok := parseTopN(w, r)
+	if !ok {
+		return
+	}
+	analytics, err := purchases.BuildAnalytics(purchases.R(), userID, filter, topN)
+	if err != nil {
+		render.Error(w, r, err, "Purchase analytics")
+		return
+	}
+	render.JSON(w, r, analytics)
+}
+
+// parseTopN reads the optional topN query param (default 5). On an invalid value
+// it writes a 400 and returns false.
+func parseTopN(w http.ResponseWriter, r *http.Request) (int, bool) {
+	s := r.URL.Query().Get("topN")
+	if s == "" {
+		return 5, true
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n <= 0 {
+		render.BadRequest(w, r, nil)
+		return 0, false
+	}
+	return n, true
+}
+
 // getConcentration is the shared body of the Pareto/concentration endpoints. It
 // reads the optional topN query param (default 5) and groups along dim.
 func getConcentration(w http.ResponseWriter, r *http.Request, dim purchases.BreakdownDimension) {
@@ -578,14 +644,9 @@ func getConcentration(w http.ResponseWriter, r *http.Request, dim purchases.Brea
 		render.BadRequest(w, r, err)
 		return
 	}
-	topN := 5
-	if s := r.URL.Query().Get("topN"); s != "" {
-		n, err := strconv.Atoi(s)
-		if err != nil || n <= 0 {
-			render.BadRequest(w, r, nil)
-			return
-		}
-		topN = n
+	topN, ok := parseTopN(w, r)
+	if !ok {
+		return
 	}
 	concentration, err := purchases.R().Concentration(userID, filter, dim, topN)
 	if err != nil {
