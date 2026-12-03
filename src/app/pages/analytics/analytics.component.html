@@ -42,112 +42,7 @@
   }
 
   <!-- Filters (one state drives every chart on the page) -->
-  <div class="flex flex-wrap items-center gap-2">
-    <span class="relative flex-1 min-w-[12rem]">
-      <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
-      <input
-        pInputText
-        pSize="small"
-        [formControl]="search"
-        [placeholder]="'purchases.searchPlaceholder' | translate"
-        class="w-full !pl-9" />
-    </span>
-    <p-multiselect
-      size="small"
-      [options]="vocab.statusOptions()"
-      optionLabel="label"
-      optionValue="value"
-      [(ngModel)]="statusFilter"
-      (ngModelChange)="applyFilters()"
-      [placeholder]="'vocab.field.status' | translate"
-      styleClass="w-44" />
-    <p-multiselect
-      size="small"
-      [options]="vocab.cashbackStatusOptions()"
-      optionLabel="label"
-      optionValue="value"
-      [(ngModel)]="cashbackStatusFilter"
-      (ngModelChange)="applyFilters()"
-      [placeholder]="'vocab.field.cashbackStatus' | translate"
-      styleClass="w-44" />
-    <p-button
-      [outlined]="true"
-      severity="secondary"
-      size="small"
-      icon="pi pi-filter"
-      [label]="'purchases.filters.title' | translate"
-      [badge]="activeFilterCount() > 0 ? (activeFilterCount() + '') : undefined"
-      (onClick)="showFilters.set(true)" />
-  </div>
-
-  <!-- Advanced filters drawer -->
-  <p-drawer
-    [visible]="showFilters()"
-    (visibleChange)="showFilters.set($event)"
-    position="right"
-    [header]="'purchases.filters.title' | translate"
-    styleClass="!w-[24rem] !max-w-full">
-    <div class="flex flex-col gap-4">
-      <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.category' | translate }}</label>
-        <p-multiselect size="small" appendTo="body" [options]="refs.categories()" optionLabel="name" optionValue="id" [(ngModel)]="categoryFilter" (ngModelChange)="applyFilters()" [placeholder]="'common.all' | translate" styleClass="w-full" />
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.tags' | translate }}</label>
-        <p-multiselect size="small" appendTo="body" [options]="refs.tags()" optionLabel="name" optionValue="id" [(ngModel)]="tagFilter" (ngModelChange)="applyFilters()" [placeholder]="'common.all' | translate" styleClass="w-full" />
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.brand' | translate }}</label>
-        <p-select size="small" appendTo="body" [options]="refs.brands()" optionLabel="name" optionValue="id" [(ngModel)]="brandFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full">
-          <ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="brand" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
-          <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-reference-logo size="xs" kind="brand" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
-        </p-select>
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.platform' | translate }}</label>
-        <p-select size="small" appendTo="body" [options]="refs.platforms()" optionLabel="name" optionValue="id" [(ngModel)]="platformFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full">
-          <ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="platform" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
-          <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-reference-logo size="xs" kind="platform" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
-        </p-select>
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.broker' | translate }}</label>
-        <p-select size="small" appendTo="body" [options]="refs.brokers()" optionLabel="name" optionValue="id" [(ngModel)]="brokerFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full">
-          <ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="broker" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
-          <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-reference-logo size="xs" kind="broker" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
-        </p-select>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.dateFrom' | translate }}</label>
-          <p-datepicker appendTo="body" [(ngModel)]="dateFrom" (ngModelChange)="onDateChange()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
-        </div>
-        <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.dateTo' | translate }}</label>
-          <p-datepicker appendTo="body" [(ngModel)]="dateTo" (ngModelChange)="onDateChange()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.minPrice' | translate }}</label>
-          <p-inputnumber [(ngModel)]="minPrice" (ngModelChange)="applyFilters()" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
-        </div>
-        <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.maxPrice' | translate }}</label>
-          <p-inputnumber [(ngModel)]="maxPrice" (ngModelChange)="applyFilters()" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
-        </div>
-      </div>
-      <label class="flex items-center gap-2 text-sm">
-        <p-checkbox [(ngModel)]="refundedOnly" (ngModelChange)="applyFilters()" [binary]="true" />
-        {{ 'purchases.filters.refunded' | translate }}
-      </label>
-
-      <div class="flex items-center justify-between gap-2 border-t border-surface-200 dark:border-surface-800 pt-4 mt-2">
-        <p-button [text]="true" severity="secondary" size="small" icon="pi pi-times" [label]="'purchases.filters.clear' | translate" (onClick)="clearFilters()" />
-        <p-button size="small" icon="pi pi-check" [label]="'common.close' | translate" (onClick)="showFilters.set(false)" />
-      </div>
-    </div>
-  </p-drawer>
+  <app-purchase-filters [(state)]="filters" (changed)="onFiltersChanged()" (datesEdited)="onDatesEdited()" />
 
   @if (loading()) {
     <app-stat-cards-skeleton [count]="9" gridClass="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" />
@@ -235,67 +130,16 @@
       </div>
     }
 
-    <!-- Spend by month (vertical bars) -->
-    <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-4">
-      <h2 class="text-sm font-semibold m-0">{{ 'analytics.byMonth' | translate }}</h2>
-      @if (!monthData().empty) {
-        <div class="relative h-64"><p-chart type="bar" [data]="monthData()" [options]="verticalMoneyOptions()" /></div>
-      } @else {
-        <p class="text-sm text-surface-500 m-0">{{ 'analytics.empty' | translate }}</p>
-      }
-    </section>
+    <app-money-bar-chart title="analytics.byMonth" [bars]="monthBars()" [currency]="currency()" heightClass="h-64" />
 
-    <!-- Breakdowns (horizontal bars) -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       @for (section of breakdowns(); track section.title) {
-        <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
-          <h2 class="text-sm font-semibold m-0">{{ section.title | translate }}</h2>
-          @if (!section.data.empty) {
-            <div class="relative h-56"><p-chart type="bar" [data]="section.data" [options]="horizontalMoneyOptions()" /></div>
-          } @else {
-            <p class="text-sm text-surface-500 m-0">{{ 'analytics.empty' | translate }}</p>
-          }
-        </section>
+        <app-money-bar-chart [title]="section.title" [bars]="section.bars" [currency]="currency()" [horizontal]="true" />
       }
     </div>
 
-    <!-- Price histogram -->
-    <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-4">
-      <h2 class="text-sm font-semibold m-0">{{ 'analytics.histogram' | translate }}</h2>
-      @if (!histogramData().empty) {
-        <div class="relative h-64"><p-chart type="bar" [data]="histogramData()" [options]="histogramOptions()" /></div>
-      } @else {
-        <p class="text-sm text-surface-500 m-0">{{ 'analytics.empty' | translate }}</p>
-      }
-    </section>
+    <app-histogram-chart [bars]="histogramBars()" />
 
-    <!-- Concentration (Pareto: bars + cumulative line) -->
-    <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold m-0">{{ 'analytics.concentration.title' | translate }}</h2>
-        <div class="flex gap-1.5">
-          @for (dim of concentrationDims; track dim) {
-            <button
-              type="button"
-              (click)="setConcentrationDim(dim)"
-              class="px-3 py-1 rounded-lg text-xs border transition-colors"
-              [class]="concentrationDim() === dim ? 'border-primary-500 text-primary-500 bg-primary-500/10' : 'border-surface-200 dark:border-surface-800 text-surface-500 hover:text-surface-800 dark:hover:text-surface-200'">
-              {{ 'analytics.concentration.by' + (dim === 'broker' ? 'Broker' : dim === 'brand' ? 'Brand' : 'Category') | translate }}
-            </button>
-          }
-        </div>
-      </div>
-
-      @if (paretoFallback()) {
-        <p class="text-xs text-surface-500 m-0">
-          {{ 'analytics.currency.concentrationOnly' | translate: { currency: concentrationCurrency() } }}
-        </p>
-      }
-      @if (hasPareto()) {
-        <div class="relative h-72"><p-chart type="bar" [data]="paretoData()" [options]="paretoOptions()" /></div>
-      } @else {
-        <p class="text-sm text-surface-500 m-0">{{ 'analytics.empty' | translate }}</p>
-      }
-    </section>
+    <app-pareto-chart [concentrations]="concentrations()" [baseView]="isBaseView()" [currency]="currency()" />
   }
 </div>
