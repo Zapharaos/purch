@@ -727,7 +727,21 @@
       "clear": "Effacer les filtres",
       "refundOverdue": "Remboursement en retard",
       "warrantyActive": "Sous garantie",
-      "returnOpen": "Retour encore possible"
+      "returnOpen": "Retour encore possible",
+      "kind": "Type",
+      "kindStandard": "Achats",
+      "kindSubscription": "Abonnements",
+      "payment": "Paiement",
+      "paymentAccounts": "Banques et cartes",
+      "paymentAccountsHint": "Une banque inclut ses cartes.",
+      "currencies": "Devises",
+      "presence": "Avec ou sans",
+      "with": "Avec",
+      "without": "Sans",
+      "hasDocument": "Document",
+      "hasResale": "Revente",
+      "hasDebt": "Dette",
+      "paymentMethods": "Moyens de paiement"
     },
     "sort": {
       "label": "Trier",

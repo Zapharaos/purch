@@ -14,6 +14,10 @@ import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
 
 import { DateFormatService } from '@core/i18n/date-format.service';
+import { TranslateService } from '@ngx-translate/core';
+import { BASE_CURRENCIES, currencyLabel } from '@shared/money/currencies';
+import { localeForLang } from '@shared/money/money';
+import { PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
@@ -53,6 +57,38 @@ export class PurchaseFiltersComponent {
   protected readonly notebookStore = inject(NotebookStore);
   protected readonly vocab = inject(VocabService);
   protected readonly dateFormat = inject(DateFormatService);
+  private readonly translate = inject(TranslateService);
+  protected readonly accountStore = inject(PaymentAccountStore);
+
+  protected readonly kindOptions = computed(() => [
+    { value: 'standard', label: this.translate.instant('purchases.filters.kindStandard') },
+    { value: 'subscription', label: this.translate.instant('purchases.filters.kindSubscription') },
+  ]);
+  /** Banks first, each followed by its cards ("Visa ••4242"). */
+  protected readonly accountOptions = computed(() => {
+    const all = this.accountStore.accounts();
+    const label = (a: (typeof all)[number]) => (a.last4 ? `${a.name} ••${a.last4}` : (a.name ?? ''));
+    const roots = all.filter((a) => !a.parentId || !all.some((b) => b.id === a.parentId));
+    return roots.flatMap((r) => [
+      { id: r.id, label: label(r), child: false },
+      ...all.filter((c) => c.parentId === r.id).map((c) => ({ id: c.id, label: label(c), child: true })),
+    ]);
+  });
+  protected readonly channelOptions = computed(() =>
+    ['card', 'direct_debit', 'transfer', 'wallet', 'cash', 'other'].map((c) => ({
+      value: c,
+      label: this.translate.instant('payments.channel.' + c),
+    })),
+  );
+  protected readonly currencyOptions = computed(() => {
+    const locale = localeForLang(this.translate.currentLang ?? this.translate.getDefaultLang());
+    return BASE_CURRENCIES.map((c) => ({ value: c, label: currencyLabel(c, locale) }));
+  });
+  /** Options of the with / without filters (null = either). */
+  protected readonly presenceOptions = computed(() => [
+    { value: true, label: this.translate.instant('purchases.filters.with') },
+    { value: false, label: this.translate.instant('purchases.filters.without') },
+  ]);
 
   readonly state = model.required<PurchaseFilterState>();
   readonly listExtras = input(false);
@@ -67,6 +103,7 @@ export class PurchaseFiltersComponent {
   private readonly search$ = new Subject<string>();
 
   constructor() {
+    this.accountStore.load();
     this.search$
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(inject(DestroyRef)))
       .subscribe((search) => this.set('search', search));
