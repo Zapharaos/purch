@@ -72,10 +72,19 @@ export class ParetoChartComponent {
   /** Base view without a base ranking (FX off): the chart shows one currency only. */
   protected readonly fallback = computed(() => this.baseView() && !this.current()?.base && !!this.entry());
 
+  /**
+   * Spend with no reference for the dimension (no cashbacker, no brand…). It is
+   * not a "reference" to rank: kept out of the chart so it does not crush the
+   * real ones, and reported as a note.
+   */
+  protected readonly unknownCents = computed(() =>
+    (this.entry()?.slices ?? []).filter((s) => isUnknown(s)).reduce((n, s) => n + (s.totalSpentCents ?? 0), 0),
+  );
+  protected readonly unknownLabel = computed(() => this.chart.money(this.unknownCents(), this.entryCurrency()));
+
   protected readonly points = computed<ParetoPoint[]>(() => {
-    const entry = this.entry();
-    const slices = entry?.slices ?? [];
-    const total = entry?.totalSpentCents ?? 0;
+    const slices = (this.entry()?.slices ?? []).filter((s) => !isUnknown(s));
+    const total = slices.reduce((n, s) => n + (s.totalSpentCents ?? 0), 0);
     if (!slices.length || total <= 0) {
       return [];
     }
@@ -109,10 +118,12 @@ export class ParetoChartComponent {
           type: 'line' as const,
           label: this.translate.instant('analytics.concentration.cumulative'),
           data: pts.map((x) => x.cumPct),
-          borderColor: p.primary,
-          backgroundColor: p.primary,
-          tension: 0.35,
-          pointRadius: 3,
+          borderColor: p.accent,
+          backgroundColor: p.accent,
+          borderWidth: 2,
+          tension: 0.25,
+          pointRadius: 4,
+          pointHoverRadius: 6,
           fill: false,
           yAxisID: 'y1',
           order: 1,
@@ -155,4 +166,9 @@ export class ParetoChartComponent {
       },
     };
   });
+}
+
+/** The bucket of purchases without a reference for the dimension. */
+function isUnknown(s: { key?: string; others?: boolean }): boolean {
+  return !s.others && !s.key;
 }

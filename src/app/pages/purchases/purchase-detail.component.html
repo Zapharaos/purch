@@ -8,6 +8,11 @@
         <a routerLink="/app/purchases" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit"><i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
         </a>
         <div class="flex items-center gap-3 flex-wrap">
+          @if (purchaseImages()[0]; as img) {
+            <button type="button" class="shrink-0" [attr.aria-label]="'purchases.images.view' | translate" (click)="view(img)">
+              <app-attachment-image size="w-12 h-12" [purchaseId]="p.id" [attachmentId]="img.id" [alt]="p.label ?? ''" />
+            </button>
+          }
           <app-purchase-logo size="md" [brandId]="p.brandId" [platformId]="p.platformId" [label]="p.label" />
           <h1 class="text-xl font-semibold tracking-tight m-0">{{ p.label || '—' }}</h1>
           <p-tag [value]="vocab.label('vocab.status.', p.status)" [severity]="vocab.statusSeverity(p.status)" />
@@ -506,6 +511,9 @@
                   @if (!r.amountCents) {
                     <span class="ml-1 text-[11px] px-2 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-500">{{ 'purchases.resales.gift' | translate }}</span>
                   }
+                  @for (label of itemLabels(r.itemIds); track $index) {
+                    <span class="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300"><i class="pi pi-box text-[9px]"></i>{{ label }}</span>
+                  }
                 </div>
                 <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteResale(r)"><i class="pi pi-trash"></i></button>
               </div>
@@ -519,6 +527,7 @@
               <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.resales.soldAt' | translate }}</span><p-datepicker [(ngModel)]="resaleDate" [dateFormat]="dateFormat.pickerFormat()" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" appendTo="body" /></label>
               <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.resales.commission' | translate }}</span><p-inputnumber [(ngModel)]="resaleCommission" [suffix]="' ' + (currency() ?? '')" [min]="0" [minFractionDigits]="0" [maxFractionDigits]="2" [inputStyleClass]="'w-full !py-1.5 !text-sm'" styleClass="w-full" /></label>
               <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.resales.fees' | translate }}</span><p-inputnumber [(ngModel)]="resaleFees" [suffix]="' ' + (currency() ?? '')" [min]="0" [minFractionDigits]="0" [maxFractionDigits]="2" [inputStyleClass]="'w-full !py-1.5 !text-sm'" styleClass="w-full" /></label>
+              @if (refundItemOptions().length > 1) { <label class="flex flex-col gap-1 min-w-0 col-span-2"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.resales.items' | translate }}</span><p-multiselect size="small" appendTo="body" [options]="refundItemOptions()" optionLabel="label" optionValue="value" [(ngModel)]="resaleItems" display="chip" [showToggleAll]="false" [placeholder]="'purchases.resales.wholeOrder' | translate" styleClass="w-full" /></label> }
               <label class="flex flex-col gap-1 min-w-0 col-span-2"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.resales.buyer' | translate }}</span><input pInputText pSize="small" [(ngModel)]="resaleBuyer" maxlength="120" class="w-full" /></label>
             </div>
             <div class="flex justify-end gap-2">
@@ -549,6 +558,26 @@
           <i class="pi pi-upload text-xs"></i>{{ 'purchases.attachments.add' | translate }}
           <input type="file" class="hidden" (change)="onFileSelected($event)" />
         </label>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.images.title' | translate }}</span>
+        <div class="flex flex-wrap gap-2">
+          @for (img of purchaseImages(); track img.id) {
+            <div class="relative group">
+              <button type="button" class="block" [attr.aria-label]="'purchases.images.view' | translate" (click)="view(img)">
+                <app-attachment-image size="w-16 h-16" [purchaseId]="p.id" [attachmentId]="img.id" [alt]="img.fileName ?? ''" />
+              </button>
+              <button type="button" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 text-surface-400 hover:text-red-500 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity" [attr.aria-label]="'common.delete' | translate" (click)="deleteAttachment(img)">
+                <i class="pi pi-times text-[9px]"></i>
+              </button>
+            </div>
+          }
+          <label class="w-16 h-16 rounded-md border border-dashed border-surface-300 dark:border-surface-700 flex flex-col items-center justify-center gap-1 text-surface-400 hover:border-primary-500 hover:text-primary-500 cursor-pointer transition-colors" [title]="'purchases.images.add' | translate">
+            <i class="pi pi-image text-sm"></i>
+            <span class="text-[10px]">{{ 'common.add' | translate }}</span>
+            <input type="file" accept="image/*" multiple class="hidden" (change)="onImagesSelected($event)" />
+          </label>
+        </div>
       </div>
       @if (!documents().length) {
         <p class="text-xs text-surface-500 m-0">{{ 'purchases.attachments.empty' | translate }}</p>

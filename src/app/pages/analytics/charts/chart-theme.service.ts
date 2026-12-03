@@ -8,6 +8,10 @@ import { formatMoney, localeForLang } from '@shared/money/money';
 export interface Bar {
   label: string;
   value: number;
+  /** Full label for tooltips when `label` is shortened (e.g. "août 2024"). */
+  title?: string;
+  /** The "not set" bucket (no brand, no platform…): kept out of the ranking. */
+  unknown?: boolean;
 }
 
 /** Append an alpha byte to a `#rrggbb` colour; leaves other formats untouched. */
@@ -33,6 +37,8 @@ export class ChartThemeService {
       primary,
       bar: withAlpha(primary, 'cc'),
       barSoft: withAlpha(primary, 'b3'),
+      /** Contrasting colour for a second series (amber), distinct from the bars. */
+      accent: read('--p-amber-500', '#f59e0b'),
       text: read('--p-text-color', '#334155'),
       muted: read('--p-text-muted-color', '#94a3b8'),
       grid: read('--p-content-border-color', 'rgba(148,163,184,0.25)'),

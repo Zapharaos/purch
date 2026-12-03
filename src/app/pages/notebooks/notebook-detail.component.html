@@ -228,11 +228,6 @@
                             @if (l.quantity > 1) {
                               <span class="text-surface-400 font-normal"> ×{{ l.quantity }}</span>
                             }
-                            @if (l.link) {
-                              <a [href]="l.link" target="_blank" rel="noopener" class="ml-1 text-surface-300 hover:text-primary-500" [attr.aria-label]="'notebooks.table.link' | translate">
-                                <i class="pi pi-external-link text-[10px]"></i>
-                              </a>
-                            }
                           </div>
                           <ng-container *ngTemplateOutlet="subline; context: { $implicit: l }" />
                         </div>
@@ -424,33 +419,48 @@
   <!-- Status / section of a line -->
   <p-popover #editPop appendTo="body">
     @if (editLine(); as l) {
-      <div class="flex flex-col gap-3 w-64 text-sm">
-        @if (l.itemId) {
-          <p class="m-0 text-xs text-surface-500">{{ 'notebooks.line.wholePurchaseHint' | translate: { purchase: l.purchaseLabel || l.entry.purchaseLabel } }}</p>
+      <div class="flex flex-col gap-3 w-72 text-sm">
+        @if (canScopeItem(l)) {
+          <div class="flex flex-col gap-1">
+            <div class="grid grid-cols-2 p-0.5 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs" role="radiogroup">
+              <button type="button" role="radio" class="px-2 py-1 rounded-md truncate" [class]="editScope() === 'item' ? 'bg-surface-0 dark:bg-surface-900 shadow-sm font-medium' : 'text-surface-500'" [attr.aria-checked]="editScope() === 'item'" (click)="editScope.set('item')">{{ 'notebooks.line.scopeItem' | translate }}</button>
+              <button type="button" role="radio" class="px-2 py-1 rounded-md truncate" [class]="editScope() === 'whole' ? 'bg-surface-0 dark:bg-surface-900 shadow-sm font-medium' : 'text-surface-500'" [attr.aria-checked]="editScope() === 'whole'" (click)="editScope.set('whole')">{{ 'notebooks.line.scopeWhole' | translate }}</button>
+            </div>
+            <p class="m-0 text-[11px] text-surface-400 truncate">
+              {{ (editScope() === 'item' ? 'notebooks.line.scopeItemHint' : 'notebooks.line.wholePurchaseHint') | translate: { item: l.label, purchase: l.purchaseLabel || l.entry.purchaseLabel } }}
+            </p>
+          </div>
         }
         <div class="flex flex-col gap-1.5">
           <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.table.status' | translate }}</span>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="grid grid-cols-3 gap-1">
             @for (s of statuses; track s) {
-              <button type="button" class="text-[11px] px-2 py-0.5 rounded-full font-medium transition-opacity" [class]="statusTone[s] + (l.status === s ? ' ring-1 ring-current' : ' opacity-60 hover:opacity-100')" (click)="setStatus(l.entry, s); editPop.hide()">
+              <button type="button" class="text-[11px] px-1.5 py-1 rounded-md font-medium truncate transition-opacity" [class]="statusTone[s] + (l.status === s ? ' ring-1 ring-current' : ' opacity-60 hover:opacity-100')" [attr.title]="'notebooks.status.' + s | translate" (click)="setStatus(l, s); editPop.hide()">
                 {{ 'notebooks.status.' + s | translate }}
               </button>
             }
           </div>
         </div>
-        <div class="flex flex-col gap-0.5">
-          <span class="text-xs font-medium uppercase tracking-wide text-surface-500 mb-1">{{ 'notebooks.section' | translate }}</span>
-          @for (o of sectionOptions(); track o.id) {
-            <button type="button" class="flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-surface-100 dark:hover:bg-surface-800" [class.text-primary-500]="l.sectionKey === o.id" (click)="moveEntry(l.entry, o.id || null); editPop.hide()">
-              <span class="flex-1 truncate">{{ o.name }}</span>
-              @if (l.sectionKey === o.id) {
-                <i class="pi pi-check text-xs"></i>
-              }
-            </button>
+        <div class="flex flex-col gap-1">
+          <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.section' | translate }}</span>
+          @if (sectionOptions().length > 6) {
+            <input pInputText pSize="small" class="w-full" [placeholder]="'notebooks.line.sectionSearch' | translate" [ngModel]="sectionFilter()" (ngModelChange)="sectionFilter.set($event)" />
           }
+          <div class="flex flex-col gap-0.5 max-h-52 overflow-y-auto -mx-1 px-1">
+            @for (o of filteredSectionOptions(); track o.id) {
+              <button type="button" class="flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-surface-100 dark:hover:bg-surface-800" [class.text-primary-500]="l.sectionKey === o.id" (click)="moveEntry(l, o.id || null); editPop.hide()">
+                <span class="flex-1 truncate">{{ o.name }}</span>
+                @if (l.sectionKey === o.id) {
+                  <i class="pi pi-check text-xs"></i>
+                }
+              </button>
+            } @empty {
+              <span class="px-2 py-1 text-xs text-surface-400">{{ 'notebooks.line.sectionNone' | translate }}</span>
+            }
+          </div>
         </div>
-        <button type="button" class="self-start text-xs text-surface-400 hover:text-red-500 inline-flex items-center gap-1" (click)="editPop.hide(); removeEntry(l.entry)">
-          <i class="pi pi-times text-[10px]"></i>{{ 'notebooks.line.remove' | translate }}
+        <button type="button" class="self-start text-xs text-surface-400 hover:text-red-500 inline-flex items-center gap-1" (click)="editPop.hide(); removeEntry(l)">
+          <i class="pi pi-times text-[10px]"></i>{{ (canScopeItem(l) && editScope() === 'item' ? 'notebooks.line.removeItem' : 'notebooks.line.remove') | translate }}
         </button>
       </div>
     }

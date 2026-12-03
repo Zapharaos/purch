@@ -892,7 +892,9 @@
       "deleteConfirm": "Delete this resale?",
       "deleteConfirmHeader": "Delete resale",
       "buyer": "Sold to / platform",
-      "gift": "Given away"
+      "gift": "Given away",
+      "items": "Items sold",
+      "wholeOrder": "Whole purchase"
     },
     "attachments": {
       "title": "Attachments",
@@ -1061,6 +1063,12 @@
       "deleteConfirmHeader": "Delete",
       "deleteConfirm": "Delete this debt?",
       "none": "Nobody owes you anything on this purchase."
+    },
+    "images": {
+      "title": "Purchase photos",
+      "add": "Add a photo",
+      "view": "View photo",
+      "uploaded": "Photo added."
     }
   },
   "subscriptions": {
@@ -1362,7 +1370,9 @@
     "purchasesCount": "{{ count }} purchases",
     "chart": {
       "spend": "Spend",
-      "count": "Purchases"
+      "count": "Purchases",
+      "othersCount": "Others ({{count}})",
+      "unknownExcluded": "Not set, left out of the chart: {{amount}}"
     },
     "currency": {
       "label": "Currency",
@@ -1851,7 +1861,6 @@
       "date": "Date",
       "status": "Status",
       "net": "Net",
-      "link": "Open link",
       "retail": "Retail price",
       "paid": "Paid",
       "cashback": "Cashback",
@@ -1894,7 +1903,13 @@
     "line": {
       "remove": "Remove from notebook",
       "edit": "Change status or section",
-      "wholePurchaseHint": "Applies to the whole purchase “{{purchase}}”."
+      "wholePurchaseHint": "Applies to the whole purchase “{{purchase}}”.",
+      "scopeItem": "This item",
+      "scopeWhole": "Whole purchase",
+      "scopeItemHint": "Only “{{item}}”.",
+      "sectionSearch": "Filter sections…",
+      "sectionNone": "No section.",
+      "removeItem": "Remove this item from the notebook"
     },
     "clearFilters": "Reset",
     "noMatch": "No item matches the filters.",

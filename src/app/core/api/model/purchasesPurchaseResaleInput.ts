@@ -14,7 +14,10 @@ export interface PurchasesPurchaseResaleInput {
     buyer?: string;
     commissionCents?: number;
     feesCents?: number;
-    itemId?: string;
+    /**
+     * ItemIDs are the items sold (empty = the whole purchase).
+     */
+    itemIds?: Array<string>;
     note?: string;
     soldAt?: string;
 }
