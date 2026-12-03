@@ -170,9 +170,10 @@
     "references": "References",
     "analytics": "Analytics",
     "group": {
-      "manage": "Manage",
-      "insights": "Insights",
-      "home": "Overview"
+      "spending": "Spending",
+      "organize": "Organize",
+      "setup": "Setup",
+      "paperwork": "Paperwork"
     },
     "menu": "Menu",
     "short": {
@@ -188,7 +189,8 @@
     "capture": "Capture",
     "household": "Household",
     "notebooks": "Notebooks",
-    "wishlists": "Wishlists"
+    "wishlists": "Wishlists",
+    "main": "Main navigation"
   },
   "toast": {
     "success": "Success",
@@ -1598,7 +1600,10 @@
       "title": "Pre-filled from “{{ file }}”",
       "manualTitle": "Purchase to create from “{{ file }}”",
       "hint": "Details read automatically: check them before saving. The document will be attached to the purchase."
-    }
+    },
+    "typeFilter": "Filter by type",
+    "typesSelected": "{0} types",
+    "capture": "Capture a receipt"
   },
   "capture": {
     "title": "Capture a receipt",

@@ -1,7 +1,10 @@
 <div class="flex flex-col gap-6">
-  <header class="flex flex-col gap-1">
-    <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'documents.title' | translate }}</h1>
-    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'documents.subtitle' | translate }}</p>
+  <header class="flex flex-wrap items-start justify-between gap-3">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'documents.title' | translate }}</h1>
+      <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'documents.subtitle' | translate }}</p>
+    </div>
+    <p-button size="small" icon="pi pi-camera" [label]="'documents.capture' | translate" routerLink="/app/capture" />
   </header>
 
   <nav class="flex gap-1 border-b border-surface-200 dark:border-surface-800 -mb-px">
@@ -108,7 +111,7 @@
         <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
         <input pInputText pSize="small" [formControl]="search" [placeholder]="'documents.searchPlaceholder' | translate" class="w-full !pl-9" />
       </span>
-      <p-select
+      <p-multiselect
         size="small"
         appendTo="body"
         [options]="typeOptions()"
@@ -117,8 +120,16 @@
         [(ngModel)]="typeFilter"
         (ngModelChange)="onTypeChange()"
         [showClear]="true"
+        [filter]="false"
+        [maxSelectedLabels]="2"
+        [selectedItemsLabel]="'documents.typesSelected' | translate"
         [placeholder]="'documents.allTypes' | translate"
-        styleClass="w-48" />
+        [ariaLabel]="'documents.typeFilter' | translate"
+        styleClass="w-56">
+        <ng-template #item let-o>
+          <span class="flex items-center gap-2"><i class="pi text-xs text-surface-500" [class]="o.icon"></i>{{ o.label }}</span>
+        </ng-template>
+      </p-multiselect>
       <p-button
         size="small"
         severity="secondary"
@@ -128,6 +139,7 @@
         [attr.aria-pressed]="thumbnails()"
         (onClick)="toggleThumbnails()" />
     </div>
+
 
     @if (libraryLoading()) {
       <app-list-skeleton [rows]="6" />

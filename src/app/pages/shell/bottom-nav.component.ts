@@ -4,7 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { CommandPaletteService } from '@core/search';
 
-import { MAIN_GROUPS, MOBILE_PRIMARY_PATHS, NavItem } from './shell-nav';
+import { ALL_NAV_ITEMS, MOBILE_PRIMARY_PATHS, NavItem } from './shell-nav';
 
 /**
  * Mobile-only bottom tab bar: the four primary features plus a search action,
@@ -20,10 +20,8 @@ import { MAIN_GROUPS, MOBILE_PRIMARY_PATHS, NavItem } from './shell-nav';
 export class BottomNavComponent {
   protected readonly palette = inject(CommandPaletteService);
 
-  private readonly allItems = MAIN_GROUPS.flatMap((g) => g.items);
-
   /** The four primary tabs, in the order declared by MOBILE_PRIMARY_PATHS. */
   protected readonly primary: readonly NavItem[] = MOBILE_PRIMARY_PATHS.map(
-    (path) => this.allItems.find((item) => item.path === path),
+    (path) => ALL_NAV_ITEMS.find((item) => item.path === path),
   ).filter((item): item is NavItem => item != null);
 }

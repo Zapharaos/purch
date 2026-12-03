@@ -170,9 +170,10 @@
     "references": "Références",
     "analytics": "Statistiques",
     "group": {
-      "manage": "Gérer",
-      "insights": "Analyses",
-      "home": "Vue d’ensemble"
+      "spending": "Dépenses",
+      "organize": "Organisation",
+      "setup": "Configuration",
+      "paperwork": "Justificatifs"
     },
     "menu": "Menu",
     "short": {
@@ -188,7 +189,8 @@
     "capture": "Capture",
     "household": "Foyer",
     "notebooks": "Carnets",
-    "wishlists": "Wishlists"
+    "wishlists": "Wishlists",
+    "main": "Navigation principale"
   },
   "toast": {
     "success": "Succès",
@@ -1598,7 +1600,10 @@
       "title": "Pré-rempli à partir de « {{ file }} »",
       "manualTitle": "Achat à créer depuis « {{ file }} »",
       "hint": "Informations lues automatiquement : vérifiez-les avant d’enregistrer. Le document sera joint à l’achat."
-    }
+    },
+    "typeFilter": "Filtrer par type",
+    "typesSelected": "{0} types",
+    "capture": "Capturer un ticket"
   },
   "capture": {
     "title": "Capturer un ticket",
