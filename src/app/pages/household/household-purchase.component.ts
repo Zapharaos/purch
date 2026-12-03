@@ -1,5 +1,6 @@
+import { BackLinkDirective } from '../../shared/utils/back-link.directive';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink, UrlTree } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -20,12 +21,17 @@ import { VocabService } from '@shared/vocab/vocab.service';
 @Component({
   selector: 'app-household-purchase',
   imports: [
+    BackLinkDirective,
     DocumentViewerComponent,
     RouterLink, TranslatePipe, ButtonModule, Tag, FormDetailSkeletonComponent, UserAvatarComponent, LocalDatePipe, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './household-purchase.component.html',
 })
 export class HouseholdPurchaseComponent implements OnInit {
+  private readonly backRouter = inject(Router);
+  protected householdBack(): UrlTree {
+    return this.backRouter.createUrlTree(['/app/household'], { queryParams: { id: this.householdId() } });
+  }
   private readonly api = inject(HouseholdsService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);

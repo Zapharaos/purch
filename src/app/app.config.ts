@@ -1,3 +1,4 @@
+import { InAppHistory } from './shared/utils/back-link.directive';
 import { ApplicationConfig, inject, isDevMode, provideAppInitializer, provideZonelessChangeDetection } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
@@ -65,6 +66,8 @@ export const appConfig: ApplicationConfig = {
     }),
     // Apply new deployments instead of serving the cached version to new tabs.
     provideAppInitializer(() => inject(SwUpdateService).init()),
+    // Start tracking in-app history from the first page (for back links).
+    provideAppInitializer(() => void inject(InAppHistory)),
 
     MessageService,
     ConfirmationService,

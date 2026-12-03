@@ -1,3 +1,4 @@
+import { BackLinkDirective } from '../../shared/utils/back-link.directive';
 import { NgTemplateOutlet } from '@angular/common';
 import { visibleItems } from '@shared/purchases/implicit-item';
 import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
@@ -67,6 +68,7 @@ const ATTACHMENT_ICONS: Record<string, string> = {
 @Component({
   selector: 'app-purchase-detail',
   imports: [
+    BackLinkDirective,
     AddToWishlistButtonComponent,
     NotebookCoverComponent,
     PurchaseLogoComponent,

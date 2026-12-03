@@ -1,3 +1,5 @@
+import { Location } from '@angular/common';
+import { BackLinkDirective, InAppHistory, leaveForm } from '../../shared/utils/back-link.directive';
 import { FormBlockComponent } from '@shared/components/form-block/form-block.component';
 import { isImplicitItem } from '@shared/purchases/implicit-item';
 import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
@@ -112,6 +114,7 @@ interface ResolvedRefs {
 @Component({
   selector: 'app-purchase-form',
   imports: [
+    BackLinkDirective,
     FormBlockComponent,
     NotebookCoverComponent,
     NotebookFileDialogComponent,
@@ -144,6 +147,8 @@ export class PurchaseFormComponent implements OnInit {
   private readonly householdsApi = inject(HouseholdsService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly inAppHistory = inject(InAppHistory);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly payApi = inject(PaymentsService);
@@ -1151,7 +1156,7 @@ export class PurchaseFormComponent implements OnInit {
         const done = (): void => {
           this.saving.set(false);
           this.toast(id ? 'purchases.updated' : 'purchases.created');
-          void this.router.navigate(['/app/purchases', p.id]);
+          leaveForm(this.inAppHistory, this.location, this.router, !!id, ['/app/purchases', p.id]);
         };
         // Created from a draft: attach its document to the purchase and close the draft.
         const finish = (): void => {
