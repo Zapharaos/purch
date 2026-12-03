@@ -170,9 +170,9 @@
     "references": "Références",
     "analytics": "Statistiques",
     "group": {
-      "manage": "Gérer",
-      "insights": "Analyses",
-      "home": "Vue d’ensemble"
+      "spending": "Dépenses",
+      "organize": "Organisation",
+      "setup": "Configuration"
     },
     "menu": "Menu",
     "short": {
@@ -188,7 +188,8 @@
     "capture": "Capture",
     "household": "Foyer",
     "notebooks": "Carnets",
-    "wishlists": "Wishlists"
+    "wishlists": "Wishlists",
+    "main": "Navigation principale"
   },
   "toast": {
     "success": "Succès",

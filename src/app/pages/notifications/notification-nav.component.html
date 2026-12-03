@@ -14,15 +14,15 @@
 } @else {
   <a
     routerLink="/app/notifications"
-    routerLinkActive="!bg-primary-500/10 !text-primary-500 font-medium"
-    class="relative flex items-center gap-3 h-10 px-3 rounded-lg text-sm text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 hover:text-surface-800 dark:hover:text-surface-200 transition-colors">
+    routerLinkActive="nav-active !bg-primary-500/10 !text-primary-600 dark:!text-primary-400 font-medium"
+    class="relative flex items-center gap-3 h-9 px-3 rounded-lg text-sm text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 hover:text-surface-900 dark:hover:text-surface-100 transition-colors">
     <i class="pi pi-bell text-base w-5 text-center"></i>
     <span>{{ 'nav.notifications' | translate }}</span>
     @if (unread() > 0) {
       <span
-        class="ml-auto min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary-500 text-white dark:text-surface-950 text-[10px] font-semibold flex items-center justify-center">
-        {{ unread() > 99 ? '99+' : unread() }}
-      </span>
+          class="ml-auto min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary-500 text-white dark:text-surface-950 text-[10px] font-semibold flex items-center justify-center">
+          {{ unread() > 99 ? '99+' : unread() }}
+        </span>
     }
   </a>
 }

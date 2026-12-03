@@ -8,14 +8,17 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  labelKey: string;
+  /** Section heading. Omitted for the pinned top section (most used entries). */
+  labelKey?: string;
+  /** Stable id used for tracking. */
+  id: string;
   items: readonly NavItem[];
 }
 
-/** Primary app features, grouped by domain (top of the sidebar). */
+/** Primary app features, grouped by intent (top of the sidebar). */
 export const MAIN_GROUPS: readonly NavGroup[] = [
   {
-    labelKey: 'nav.group.home',
+    id: 'pinned',
     items: [
       {
         path: '/app/dashboard',
@@ -23,27 +26,41 @@ export const MAIN_GROUPS: readonly NavGroup[] = [
         labelKey: 'nav.dashboard',
         shortLabelKey: 'nav.short.dashboard',
       },
-    ],
-  },
-  {
-    labelKey: 'nav.group.manage',
-    items: [
-      { path: '/app/purchases', icon: 'pi pi-shopping-bag', labelKey: 'nav.purchases' },
-      { path: '/app/notebooks', icon: 'pi pi-book', labelKey: 'nav.notebooks' },
-      { path: '/app/wishlists', icon: 'pi pi-gift', labelKey: 'nav.wishlists' },
-      {
-        path: '/app/subscriptions',
-        icon: 'pi pi-sync',
-        labelKey: 'nav.subscriptions',
-        shortLabelKey: 'nav.short.subscriptions',
-      },
-      { path: '/app/documents', icon: 'pi pi-folder-open', labelKey: 'nav.documents' },
+      { path: '/app/documents', icon: 'pi pi-inbox', labelKey: 'nav.documents' },
+      { path: '/app/analytics', icon: 'pi pi-chart-bar', labelKey: 'nav.analytics' },
       {
         path: '/app/capture',
         icon: 'pi pi-camera',
         labelKey: 'nav.capture',
         shortLabelKey: 'nav.short.capture',
       },
+    ],
+  },
+  {
+    id: 'spending',
+    labelKey: 'nav.group.spending',
+    items: [
+      { path: '/app/purchases', icon: 'pi pi-shopping-bag', labelKey: 'nav.purchases' },
+      {
+        path: '/app/subscriptions',
+        icon: 'pi pi-sync',
+        labelKey: 'nav.subscriptions',
+        shortLabelKey: 'nav.short.subscriptions',
+      },
+    ],
+  },
+  {
+    id: 'organize',
+    labelKey: 'nav.group.organize',
+    items: [
+      { path: '/app/notebooks', icon: 'pi pi-book', labelKey: 'nav.notebooks' },
+      { path: '/app/wishlists', icon: 'pi pi-heart', labelKey: 'nav.wishlists' },
+    ],
+  },
+  {
+    id: 'setup',
+    labelKey: 'nav.group.setup',
+    items: [
       { path: '/app/household', icon: 'pi pi-users', labelKey: 'nav.household' },
       {
         path: '/app/references',
@@ -52,10 +69,6 @@ export const MAIN_GROUPS: readonly NavGroup[] = [
         shortLabelKey: 'nav.short.references',
       },
     ],
-  },
-  {
-    labelKey: 'nav.group.insights',
-    items: [{ path: '/app/analytics', icon: 'pi pi-chart-bar', labelKey: 'nav.analytics' }],
   },
 ];
 
@@ -67,11 +80,20 @@ export const BOTTOM_NAV: readonly NavItem[] = [
 
 /**
  * The four features surfaced directly in the mobile bottom tab bar. Everything
- * else is reachable through the burger menu. Paths must exist in MAIN_GROUPS.
+ * else is reachable through the burger menu.
  */
 export const MOBILE_PRIMARY_PATHS: readonly string[] = [
   '/app/dashboard',
   '/app/purchases',
   '/app/capture',
-  '/app/analytics',
+  '/app/documents',
 ];
+
+/** All navigable entries, for lookups. */
+export const ALL_NAV_ITEMS: readonly NavItem[] = MAIN_GROUPS.flatMap((g) => g.items);
+
+/** Shared Tailwind classes so every nav link has the same look and active state. */
+export const NAV_LINK_CLASS =
+  'relative flex items-center gap-3 h-9 px-3 rounded-lg text-sm text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 hover:text-surface-900 dark:hover:text-surface-100 transition-colors';
+export const NAV_LINK_ACTIVE_CLASS =
+  'nav-active !bg-primary-500/10 !text-primary-600 dark:!text-primary-400 font-medium';
