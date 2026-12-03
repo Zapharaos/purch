@@ -138,6 +138,12 @@
   @if (loading()) {
     <app-stat-cards-skeleton [count]="7" gridClass="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3" />
     <app-list-skeleton [rows]="5" [leading]="false" />
+  } @else if (failed()) {
+    <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 flex flex-col items-center gap-3 text-center text-surface-500">
+      <i class="pi pi-exclamation-triangle text-2xl"></i>
+      <span>{{ 'analytics.error' | translate }}</span>
+      <p-button size="small" icon="pi pi-refresh" [label]="'analytics.retry' | translate" (onClick)="load()" />
+    </div>
   } @else if (!agg()) {
     <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">
       {{ 'analytics.empty' | translate }}

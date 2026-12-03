@@ -1314,6 +1314,8 @@
     "deleteConfirmHeader": "Delete reference"
   },
   "analytics": {
+    "error": "Couldn't load your statistics.",
+    "retry": "Retry",
     "title": "Analytics",
     "subtitle": "Spending insights across your purchases.",
     "cards": {

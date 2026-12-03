@@ -101,6 +101,7 @@ export class AnalyticsComponent implements OnInit {
   protected readonly refs = inject(ReferenceStore);
 
   protected readonly loading = signal(true);
+  protected readonly failed = signal(false);
   private readonly stats = signal<PurchasesStats | null>(null);
 
   /**
@@ -255,7 +256,8 @@ export class AnalyticsComponent implements OnInit {
     };
   }
 
-  private load(): void {
+  protected load(): void {
+    this.failed.set(false);
     this.loading.set(true);
     const q = this.query();
     forkJoin({
@@ -286,7 +288,10 @@ export class AnalyticsComponent implements OnInit {
         this.concentrations.set({ broker: r.cBroker, brand: r.cBrand, category: r.cCategory });
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: () => {
+        this.failed.set(true);
+        this.loading.set(false);
+      },
     });
   }
 
@@ -295,7 +300,7 @@ export class AnalyticsComponent implements OnInit {
     this.theme.isDark(); // establish reactive dependency on the theme
     const cs = getComputedStyle(document.documentElement);
     const read = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
-    const primary = read('--p-primary-color', '#6366f1');
+    const primary = read('--p-primary-color', '#10b981');
     return {
       primary,
       bar: this.withAlpha(primary, 'cc'),
@@ -457,7 +462,7 @@ export class AnalyticsComponent implements OnInit {
     return slices.map((s) => {
       cum += s.totalSpentCents ?? 0;
       return {
-        label: s.label || s.key || '—',
+        label: s.others ? this.translate.instant('analytics.concentration.others') : s.label || s.key || '—',
         value: s.totalSpentCents ?? 0,
         cumPct: Math.round((cum / total) * 100),
       };
