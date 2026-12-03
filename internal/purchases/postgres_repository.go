@@ -499,15 +499,19 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 	// omitted, the existing shipping/tax/discount lines are kept — except those
 	// of removed items, which cascade with them. Then the cached price/retail
 	// totals are recomputed.
-	if patch.Items.Present {
-		items := patch.Items.Value
-		if len(items) == 0 {
-			if items, err = implicitItem(tx, id); err != nil {
+	shorthand := patch.PriceCents.Present || patch.RetailPriceCents.Present
+	if patch.Items.Present || patch.Adjustments.Present || shorthand {
+		var itemIDs []uuid.UUID
+		if patch.Items.Present && len(patch.Items.Value) > 0 {
+			if itemIDs, err = setItems(tx, id, userID, patch.Items.Value); err != nil {
 				return err
 			}
-		}
-		itemIDs, err := setItems(tx, id, userID, items)
-		if err != nil {
+		} else if patch.Items.Present || shorthand {
+			if itemIDs, err = setImplicitItem(tx, id, userID, patch); err != nil {
+				return err
+			}
+		} else if err = requireImplicit(tx, id); err != nil {
+			// Order-level adjustments alone would drop item-scoped lines.
 			return err
 		}
 		if patch.Adjustments.Present {
@@ -2340,6 +2344,71 @@ func implicitItem(tx *sql.Tx, purchaseID uuid.UUID) ([]PurchaseItemInput, error)
 		 FROM `+table+` p WHERE p.id = $1`, purchaseID).Scan(&it.Label, &it.UnitPriceCents, &it.RetailUnitPriceCents)
 	it.Quantity = 1
 	return []PurchaseItemInput{it}, err
+}
+
+// setImplicitItem collapses the purchase to its single implicit item (Items: [])
+// or reprices it (PriceCents / RetailPriceCents). Repriced without Items, a
+// purchase that already has a single item keeps it — and its id, so resales, cashback and status stay
+// attached; only its prices change.
+func setImplicitItem(tx *sql.Tx, purchaseID, userID uuid.UUID, patch PurchasePatch) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	rows, err := tx.Query(`SELECT id FROM `+itemTable+` WHERE purchase_id=$1`, purchaseID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var iid uuid.UUID
+		if err := rows.Scan(&iid); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, iid)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(ids) > 1 && !patch.Items.Present {
+		return nil, ErrPriceWithItems
+	}
+	if len(ids) == 1 && !patch.Items.Present {
+		if patch.PriceCents.Present {
+			if _, err := tx.Exec(`UPDATE `+itemTable+` SET quantity=1, unit_price_cents=$2,
+				retail_unit_price_cents = retail_unit_price_cents * quantity WHERE id=$1`, ids[0], patch.PriceCents.Value); err != nil {
+				return nil, err
+			}
+		}
+		if patch.RetailPriceCents.Present {
+			if _, err := tx.Exec(`UPDATE `+itemTable+` SET retail_unit_price_cents=$2 WHERE id=$1`, ids[0], patch.RetailPriceCents.Value); err != nil {
+				return nil, err
+			}
+		}
+		return ids, nil
+	}
+	items, err := implicitItem(tx, purchaseID)
+	if err != nil {
+		return nil, err
+	}
+	if patch.PriceCents.Present {
+		items[0].UnitPriceCents = patch.PriceCents.Value
+	}
+	if patch.RetailPriceCents.Present {
+		items[0].RetailUnitPriceCents = patch.RetailPriceCents.Value
+	}
+	return setItems(tx, purchaseID, userID, items)
+}
+
+// requireImplicit rejects a breakdown change sent without items on a purchase
+// with several articles.
+func requireImplicit(tx *sql.Tx, purchaseID uuid.UUID) error {
+	var n int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM `+itemTable+` WHERE purchase_id=$1`, purchaseID).Scan(&n); err != nil {
+		return err
+	}
+	if n > 1 {
+		return ErrPriceWithItems
+	}
+	return nil
 }
 
 func recomputeCachedTotals(tx *sql.Tx, purchaseID uuid.UUID) error {
