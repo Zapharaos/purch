@@ -83,6 +83,32 @@ func (b *totalsBuilder) add(a Amounts, base *Amounts) {
 	}
 }
 
+// addGain adds money earned on an entry left out of the totals (a cashback kept
+// after a full refund) without counting the entry itself.
+func (b *totalsBuilder) addGain(a Amounts, base *Amounts) {
+	cur, ok := b.byCurrency[a.Currency]
+	if !ok {
+		cur = &Amounts{Currency: a.Currency}
+		b.byCurrency[a.Currency] = cur
+	}
+	cur.add(a)
+	if base != nil && b.base != nil && b.base.Currency == base.Currency {
+		b.base.add(*base)
+	}
+}
+
+// keptGain returns what an entry still earns once it no longer costs anything:
+// a negative final cost (refunded in full, cashback kept) as a cashback-only
+// amount. nil when there is nothing kept.
+func keptGain(a *Amounts) *Amounts {
+	if a == nil || a.FinalCostCents >= 0 {
+		return nil
+	}
+	g := Amounts{Currency: a.Currency, CashbackCents: -a.FinalCostCents}
+	g.finalize()
+	return &g
+}
+
 func (b *totalsBuilder) build() Totals {
 	t := Totals{EntryCount: b.count, ByCurrency: make([]Amounts, 0, len(b.byCurrency)), BaseMissing: b.baseMissing}
 	for _, a := range b.byCurrency {
@@ -178,7 +204,19 @@ func itemBreakdown(p purchases.PurchaseWithRelations) []Amounts {
 		prices[i] += v
 	}
 
-	cashback := allocate(p.CashbackCents, prices)
+	// Items with their own cashback keep it (the purchase cashback is then their
+	// sum); otherwise the purchase cashback is spread on the items' prices.
+	cashback := make([]int64, n)
+	ownCashback := false
+	for i, it := range p.Items {
+		if it.CashbackCents != nil {
+			cashback[i] = *it.CashbackCents
+			ownCashback = true
+		}
+	}
+	if !ownCashback {
+		cashback = allocate(p.CashbackCents, prices)
+	}
 
 	refunds := make([]int64, n)
 	var refundShared int64
@@ -530,6 +568,16 @@ func BuildDetail(nb Notebook, sections []Section, entries []Entry,
 
 		if excludedFromTotals(e, ed) {
 			// Refunded / returned / cancelled: listed, but costs nothing any more.
+			// A cashback kept on top of a full refund is still money earned.
+			if g := keptGain(&ed.Amounts); g != nil {
+				gb := keptGain(ed.BaseAmounts)
+				total.addGain(*g, gb)
+				if b, ok := bySection[derefSection(e.SectionID)]; ok && e.SectionID != nil {
+					b.addGain(*g, gb)
+				} else {
+					unsectioned.addGain(*g, gb)
+				}
+			}
 			continue
 		}
 		total.add(ed.Amounts, ed.BaseAmounts)
@@ -569,6 +617,10 @@ func BuildDetail(nb Notebook, sections []Section, entries []Entry,
 // excludedFromTotals reports whether an entry is left out of every total: the
 // entry was returned or refunded, or its purchase was refunded or cancelled.
 func excludedFromTotals(e Entry, ed EntryDetail) bool {
+	// Refunded in full (a return), whatever the statuses say.
+	if ed.Amounts.PriceCents > 0 && ed.Amounts.RefundedCents >= ed.Amounts.PriceCents {
+		return true
+	}
 	switch e.Status {
 	case StatusRefunded, StatusReturned:
 		return true
@@ -578,6 +630,13 @@ func excludedFromTotals(e Entry, ed EntryDetail) bool {
 		return true
 	}
 	return false
+}
+
+func derefSection(id *uuid.UUID) uuid.UUID {
+	if id == nil {
+		return uuid.Nil
+	}
+	return *id
 }
 
 // inUse reports whether an entry belongs to the current build.
