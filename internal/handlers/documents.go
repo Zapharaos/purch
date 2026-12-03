@@ -35,7 +35,7 @@ type CompleteDraftRequest struct {
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			q		query		string	false	"free-text search"
-//	@Param			type	query		string	false	"attachment type: invoice, payment_proof, cashback_proof, other"
+//	@Param			type	query		string	false	"attachment type: invoice, receipt, delivery_note, payment_proof, cashback_proof, warranty, dispute, image, other"
 //	@Param			limit	query		integer	false	"page size (default 25, max 100)"
 //	@Param			offset	query		integer	false	"page offset"
 //	@Success		200	{object}	documents.DocumentPage	"page of documents"
