@@ -25,6 +25,10 @@ export interface PurchasesAnalytics {
     concentrationByBroker?: PurchasesConcentration;
     concentrationByCategory?: PurchasesConcentration;
     histogram?: PurchasesBreakdown;
+    /**
+     * Previous holds the totals of the period of the same length right before [dateFrom, dateTo], with the same other filters. Set only when both dates are.
+     */
+    previous?: PurchasesStats;
     stats?: PurchasesStats;
 }
 

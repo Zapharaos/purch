@@ -11,6 +11,10 @@
 
 export interface PurchasesCurrencyStats { 
     /**
+     * AverageCents is the average basket: totalSpent / count (0 when empty).
+     */
+    averageCents?: number;
+    /**
      * CashbackRate is the effective aggregate cashback rate for the group: totalCashback / totalSpent as a percentage (2 decimals). Weighted by amount, not an average of per-purchase rates.
      */
     cashbackRate?: number;
@@ -22,6 +26,10 @@ export interface PurchasesCurrencyStats {
      * RealizedMarginCents is the actual margin from resales: totalResaleProceeds − netCost (vs MarginCents which is potential, based on retail price).
      */
     realizedMarginCents?: number;
+    /**
+     * SavingsCents is the discount obtained versus the retail price, summed over the purchases that have one: Σ(retail − price) where retail > 0.
+     */
+    savingsCents?: number;
     totalCashbackCents?: number;
     totalRefundedCents?: number;
     /**

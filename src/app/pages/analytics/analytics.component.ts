@@ -49,6 +49,32 @@ interface ParetoPoint {
 
 type ConcentrationDim = 'broker' | 'brand' | 'category';
 
+/** Quick date ranges; `custom` means dates picked by hand, `all` means no bound. */
+type PeriodPreset = 'all' | 'thisMonth' | 'last3Months' | 'last12Months' | 'yearToDate' | 'custom';
+const PERIOD_PRESETS: PeriodPreset[] = ['all', 'thisMonth', 'last3Months', 'last12Months', 'yearToDate'];
+
+/** [from, to] for a preset, relative to today (both inclusive), or null for no bound. */
+function presetRange(preset: PeriodPreset, today = new Date()): [Date, Date] | null {
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  const end = new Date(y, m, today.getDate());
+  switch (preset) {
+    case 'thisMonth':
+      return [new Date(y, m, 1), end];
+    case 'last3Months':
+      return [new Date(y, m - 2, 1), end];
+    case 'last12Months':
+      return [new Date(y, m - 11, 1), end];
+    case 'yearToDate':
+      return [new Date(y, 0, 1), end];
+    default:
+      return null;
+  }
+}
+
+/** Card keys that get a "vs previous period" delta. */
+type DeltaKey = 'count' | 'totalSpentCents' | 'netCostCents' | 'savingsCents' | 'averageCents';
+
 /**
  * Spending analytics. Charts are rendered with PrimeNG `p-chart` (Chart.js),
  * themed from the Aura CSS variables so they follow the light/dark toggle.
@@ -100,6 +126,12 @@ export class AnalyticsComponent implements OnInit {
   protected readonly refs = inject(ReferenceStore);
 
   protected readonly loading = signal(true);
+  private readonly previous = signal<PurchasesStats | null>(null);
+  protected readonly period = signal<PeriodPreset>('all');
+  protected readonly periodOptions = computed(() => {
+    const opts: PeriodPreset[] = this.period() === 'custom' ? [...PERIOD_PRESETS, 'custom'] : PERIOD_PRESETS;
+    return opts.map((value) => ({ value, label: this.translate.instant('analytics.period.' + value) }));
+  });
   protected readonly failed = signal(false);
   private readonly stats = signal<PurchasesStats | null>(null);
 
@@ -137,6 +169,37 @@ export class AnalyticsComponent implements OnInit {
     }
     return this.currencies().find((c) => c.currency === this.view()) ?? this.currencies()[0] ?? null;
   });
+
+  /** Same projection as `agg`, over the previous period (null without date range). */
+  private readonly previousAgg = computed<PurchasesCurrencyStats | null>(() => {
+    const p = this.previous();
+    if (!p) {
+      return null;
+    }
+    if (this.isBaseView()) {
+      if (!p.base) {
+        return null;
+      }
+      const { convertedCount, missingCount: _missing, ...totals } = p.base;
+      return { ...totals, count: convertedCount };
+    }
+    return (p.byCurrency ?? []).find((c) => c.currency === this.view()) ?? null;
+  });
+
+  /**
+   * Change vs the previous period, in % (rounded), or null when there is nothing
+   * to compare with. `good` tells whether the change is favourable, for colouring.
+   */
+  protected delta(key: DeltaKey): { pct: number; good: boolean } | null {
+    const prev = this.previousAgg()?.[key] ?? 0;
+    const cur = this.agg()?.[key] ?? 0;
+    if (!this.previous() || prev === 0) {
+      return null;
+    }
+    const pct = Math.round(((cur - prev) / Math.abs(prev)) * 100);
+    const higherIsBetter = key === 'savingsCents';
+    return { pct, good: pct === 0 || (pct > 0) === higherIsBetter };
+  }
 
   /** Currency of every amount shown on the page. */
   protected readonly currency = computed(() => this.agg()?.currency);
@@ -187,6 +250,22 @@ export class AnalyticsComponent implements OnInit {
     this.load();
   }
 
+  /** Picks a quick range: sets both dates (or clears them for `all`) and reloads. */
+  protected setPeriod(preset: PeriodPreset): void {
+    this.period.set(preset);
+    const range = presetRange(preset);
+    if (preset !== 'custom') {
+      [this.dateFrom, this.dateTo] = range ?? [null, null];
+      this.applyFilters();
+    }
+  }
+
+  /** A date edited by hand no longer matches a preset. */
+  protected onDateChange(): void {
+    this.period.set(this.dateFrom || this.dateTo ? 'custom' : 'all');
+    this.applyFilters();
+  }
+
   protected clearFilters(): void {
     this.statusFilter = [];
     this.cashbackStatusFilter = [];
@@ -200,6 +279,7 @@ export class AnalyticsComponent implements OnInit {
     this.minPrice = null;
     this.maxPrice = null;
     this.refundedOnly = false;
+    this.period.set('all');
     this.search.setValue('');
     this.applyFilters();
   }
@@ -256,6 +336,7 @@ export class AnalyticsComponent implements OnInit {
       next: (r) => {
         const stats = r.stats ?? {};
         this.stats.set(stats);
+        this.previous.set(r.previous ?? null);
         // Keep a single-currency view only while that currency is still in the results.
         const view = this.view();
         if (view !== BASE_VIEW && !(stats.byCurrency ?? []).some((c) => c.currency === view)) {

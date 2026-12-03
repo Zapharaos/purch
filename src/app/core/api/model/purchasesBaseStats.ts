@@ -10,6 +10,10 @@
 
 
 export interface PurchasesBaseStats { 
+    /**
+     * AverageCents is the average basket: totalSpent / count (0 when empty).
+     */
+    averageCents?: number;
     cashbackRate?: number;
     convertedCount?: number;
     /**
@@ -20,6 +24,10 @@ export interface PurchasesBaseStats {
     missingCount?: number;
     netCostCents?: number;
     realizedMarginCents?: number;
+    /**
+     * SavingsCents is the discount obtained versus the retail price, summed over the purchases that have one: Σ(retail − price) where retail > 0.
+     */
+    savingsCents?: number;
     totalCashbackCents?: number;
     totalRefundedCents?: number;
     totalResaleProceedsCents?: number;

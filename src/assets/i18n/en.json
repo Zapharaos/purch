@@ -1314,11 +1314,23 @@
     "deleteConfirmHeader": "Delete reference"
   },
   "analytics": {
+    "period": {
+      "label": "Period",
+      "all": "All time",
+      "thisMonth": "This month",
+      "last3Months": "Last 3 months",
+      "last12Months": "Last 12 months",
+      "yearToDate": "Year to date",
+      "custom": "Custom"
+    },
     "error": "Couldn't load your statistics.",
     "retry": "Retry",
     "title": "Analytics",
     "subtitle": "Spending insights across your purchases.",
     "cards": {
+      "average": "Average basket",
+      "savings": "Savings",
+      "vsPrevious": "Compared with the previous period",
       "count": "Purchases",
       "totalSpent": "Total spent",
       "netCost": "Net cost",
