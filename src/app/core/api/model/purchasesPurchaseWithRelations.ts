@@ -43,6 +43,10 @@ export interface PurchasesPurchaseWithRelations {
      * Derived, read-only fields (not stored). Populated by fillComputed.
      */
     finalCostCents?: number;
+    /**
+     * FullyRefunded: the whole price came back (typically a return). The item is no longer owned, so there is no potential resale at retail: the margin is just what was kept (cashback).
+     */
+    fullyRefunded?: boolean;
     fxRate?: number;
     id?: string;
     items?: Array<PurchasesPurchaseItem>;
