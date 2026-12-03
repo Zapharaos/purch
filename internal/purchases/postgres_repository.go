@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/purch-backend/internal/utils"
@@ -723,6 +724,9 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 	if withBase {
 		finalizeBreakdownBase(&b, r.baseCurrencyFor(userID))
 	}
+	if dim == BreakdownByMonth {
+		fillMissingMonths(&b)
+	}
 
 	if src, ok := breakdownRefSource[dim]; ok {
 		if err := r.labelBreakdownBuckets(userID, b.Buckets, src); err != nil {
@@ -730,6 +734,42 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 		}
 	}
 	return b, nil
+}
+
+// fillMissingMonths inserts zero buckets for the months without any purchase
+// between the first and last month present, so a time series has no gaps. Bucket
+// keys are "YYYY-MM" in ascending order; a NULL ("") key is left untouched.
+func fillMissingMonths(b *Breakdown) {
+	var first, last time.Time
+	byKey := map[string]BreakdownBucket{}
+	var others []BreakdownBucket
+	for _, bk := range b.Buckets {
+		t, err := time.Parse("2006-01", bk.Key)
+		if err != nil {
+			others = append(others, bk)
+			continue
+		}
+		byKey[bk.Key] = bk
+		if first.IsZero() || t.Before(first) {
+			first = t
+		}
+		if t.After(last) {
+			last = t
+		}
+	}
+	if first.IsZero() {
+		return
+	}
+	filled := make([]BreakdownBucket, 0, len(b.Buckets))
+	for t := first; !t.After(last); t = t.AddDate(0, 1, 0) {
+		key := t.Format("2006-01")
+		if bk, ok := byKey[key]; ok {
+			filled = append(filled, bk)
+		} else {
+			filled = append(filled, BreakdownBucket{Key: key, ByCurrency: []CurrencyStats{}})
+		}
+	}
+	b.Buckets = append(filled, others...)
 }
 
 // accumulateBucket appends a scanned per-currency row to the bucket identified by
@@ -909,7 +949,7 @@ func (r *PostgresRepository) Concentration(userID uuid.UUID, filter ListFilter, 
 		}
 		if othersCount > 0 {
 			cc.Slices = append(cc.Slices, ConcentrationSlice{
-				Label: "Autres", Count: othersCount,
+				Others: true, Count: othersCount,
 				TotalSpentCents: othersSpent, Share: pct(othersSpent, total),
 			})
 		}

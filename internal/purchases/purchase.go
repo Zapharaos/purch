@@ -843,7 +843,8 @@ type Breakdown struct {
 // the aggregated "others" bucket) with its share of the currency's total spend.
 type ConcentrationSlice struct {
 	Key             string  `json:"key"`             // shared-reference id, or "" for the aggregated remainder
-	Label           string  `json:"label,omitempty"` // reference name (or "Autres" for the remainder)
+	Label           string  `json:"label,omitempty"` // reference name (empty for the remainder)
+	Others          bool    `json:"others,omitempty"` // true for the aggregated remainder beyond the top-N
 	Count           int64   `json:"count"`
 	TotalSpentCents int64   `json:"totalSpentCents"`
 	Share           float64 `json:"share"` // % of the currency total spend (2 decimals)
