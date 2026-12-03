@@ -34,3 +34,13 @@ func TestFillMissingMonthsAcrossYear(t *testing.T) {
 		t.Fatalf("unexpected buckets: %+v", b.Buckets)
 	}
 }
+
+func TestAverage(t *testing.T) {
+	for _, c := range []struct{ total, count, want int64 }{
+		{1000, 3, 333}, {1001, 2, 501}, {0, 0, 0}, {500, 0, 0}, {-1001, 2, -501},
+	} {
+		if got := average(c.total, c.count); got != c.want {
+			t.Errorf("average(%d, %d) = %d, want %d", c.total, c.count, got, c.want)
+		}
+	}
+}

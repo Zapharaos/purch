@@ -580,6 +580,7 @@ var baseSumCols = []string{
 	"COALESCE(SUM(cashback_base_cents), 0)",
 	"COALESCE(SUM(refunded_base_cents), 0)",
 	"COALESCE(SUM(resale_proceeds_base_cents), 0)",
+	"COALESCE(SUM(CASE WHEN retail_base_cents > 0 THEN retail_base_cents - price_base_cents ELSE 0 END), 0)",
 	"COALESCE(SUM(CASE WHEN price_base_cents IS NOT NULL THEN 1 ELSE 0 END), 0)",
 	"COALESCE(SUM(CASE WHEN price_base_cents IS NULL THEN 1 ELSE 0 END), 0)",
 }
@@ -588,7 +589,7 @@ var baseSumCols = []string{
 func baseScanTargets(bc *baseContribution) []interface{} {
 	return []interface{}{
 		&bc.spent, &bc.retail, &bc.cashback, &bc.refunded, &bc.resale,
-		&bc.converted, &bc.missing,
+		&bc.savings, &bc.converted, &bc.missing,
 	}
 }
 
@@ -605,6 +606,7 @@ func aggregateCols(keys ...string) []string {
 		"COALESCE(SUM(cashback_cents), 0)",
 		"COALESCE(SUM(refunded_cents), 0)",
 		"COALESCE(SUM(resale_proceeds_cents), 0)",
+		"COALESCE(SUM(CASE WHEN retail_price_cents > 0 THEN retail_price_cents - price_cents ELSE 0 END), 0)",
 	)
 	return append(cols, baseSumCols...)
 }
@@ -613,7 +615,7 @@ func aggregateCols(keys ...string) []string {
 // (without the group keys), filling c and bc.
 func aggregateScanTargets(c *CurrencyStats, bc *baseContribution) []interface{} {
 	return append([]interface{}{&c.Currency, &c.Count, &c.TotalSpentCents, &c.TotalRetailCents,
-		&c.TotalCashbackCents, &c.TotalRefundedCents, &c.TotalResaleProceedsCents}, baseScanTargets(bc)...)
+		&c.TotalCashbackCents, &c.TotalRefundedCents, &c.TotalResaleProceedsCents, &c.SavingsCents}, baseScanTargets(bc)...)
 }
 
 // Stats returns aggregated financial totals over the filtered set.

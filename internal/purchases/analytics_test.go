@@ -2,6 +2,9 @@ package purchases_test
 
 import (
 	"testing"
+	"time"
+
+	"github.com/Zapharaos/purch-backend/internal/utils"
 
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/purchases/mocks"
@@ -41,5 +44,26 @@ func TestBuildAnalytics(t *testing.T) {
 	cb := a.ConcentrationByBrand
 	if cb.TopN != 3 || len(cb.ByCurrency) != 1 || cb.ByCurrency[0].Slices[0].Key != "x" {
 		t.Errorf("brand concentration: %+v", cb)
+	}
+}
+
+func TestPreviousPeriod(t *testing.T) {
+	d := func(y int, m time.Month, day int) *utils.Date { v := utils.NewDate(y, m, day); return &v }
+
+	brand := uuid.New()
+	// A full month maps to the 31 days right before it.
+	prev, ok := purchases.PreviousPeriod(purchases.ListFilter{DateFrom: d(2026, 3, 1), DateTo: d(2026, 3, 31), BrandID: &brand})
+	if !ok {
+		t.Fatal("expected a previous period")
+	}
+	if got := prev.DateFrom.Format("2006-01-02") + ".." + prev.DateTo.Format("2006-01-02"); got != "2026-01-29..2026-02-28" {
+		t.Errorf("previous period = %s", got)
+	}
+	if prev.BrandID == nil || *prev.BrandID != brand {
+		t.Error("other filters must be kept")
+	}
+
+	if _, ok := purchases.PreviousPeriod(purchases.ListFilter{DateFrom: d(2026, 3, 1)}); ok {
+		t.Error("open range must have no previous period")
 	}
 }
