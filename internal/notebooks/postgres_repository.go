@@ -509,3 +509,27 @@ func (r *PostgresRepository) BaseAmounts(userID uuid.UUID, purchaseIDs []uuid.UU
 	}
 	return out, rows.Err()
 }
+
+// ItemImages returns, per item of the user's purchases, its oldest image attachment.
+func (r *PostgresRepository) ItemImages(userID uuid.UUID, purchaseIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := map[uuid.UUID]uuid.UUID{}
+	if len(purchaseIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.conn.Query(`SELECT DISTINCT ON (a.item_id) a.item_id, a.id
+		FROM purchase_attachments a
+		WHERE a.purchase_id = ANY($1::uuid[]) AND a.item_id IS NOT NULL AND a.mime_type LIKE 'image/%'
+		ORDER BY a.item_id, a.created_at, a.id`, pq.Array(uuidStrings(purchaseIDs)))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var itemID, id uuid.UUID
+		if err := rows.Scan(&itemID, &id); err != nil {
+			return nil, err
+		}
+		out[itemID] = id
+	}
+	return out, rows.Err()
+}

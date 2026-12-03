@@ -71,7 +71,36 @@ func LoadDetail(userID, id uuid.UUID) (Detail, bool, error) {
 	if err != nil {
 		return Detail{}, false, err
 	}
-	return BuildDetail(nb, sections, entries, byPurchase, base, subs), true, nil
+	d := BuildDetail(nb, sections, entries, byPurchase, base, subs)
+	ids := make([]uuid.UUID, 0, len(byPurchase))
+	for pid := range byPurchase {
+		ids = append(ids, pid)
+	}
+	images, err := R().ItemImages(userID, ids)
+	if err != nil {
+		return Detail{}, false, err
+	}
+	attachImages(&d, images)
+	return d, true, nil
+}
+
+// attachImages sets the picture of each item entry and of each listed item.
+func attachImages(d *Detail, images map[uuid.UUID]uuid.UUID) {
+	pick := func(id uuid.UUID) *uuid.UUID {
+		if img, ok := images[id]; ok {
+			return &img
+		}
+		return nil
+	}
+	for i := range d.Entries {
+		e := &d.Entries[i]
+		if e.ItemID != nil {
+			e.ImageID = pick(*e.ItemID)
+		}
+		for j := range e.Items {
+			e.Items[j].ImageID = pick(e.Items[j].ID)
+		}
+	}
 }
 
 // LoadSummaries reads every notebook of the user as a card with its totals.

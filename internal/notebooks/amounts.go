@@ -372,6 +372,8 @@ type EntryDetail struct {
 	// Items lists the articles of a whole-purchase entry, with their share of
 	// its amounts (they add up to the entry's amounts).
 	Items []EntryItem `json:"items"`
+	// ImageID is the picture of an item entry (an attachment of its purchase).
+	ImageID *uuid.UUID `json:"imageId,omitempty"`
 	// Subscription is set on a subscription entry: its amounts sum the purchases
 	// it generated (minus those filed directly in the notebook).
 	Subscription *EntrySubscription `json:"subscription,omitempty"`
@@ -388,6 +390,8 @@ type EntryItem struct {
 	Status               string    `json:"status"`
 	Amounts              Amounts   `json:"amounts"`
 	BaseAmounts          *Amounts  `json:"baseAmounts,omitempty"`
+	// ImageID is the item's picture (an attachment of its purchase).
+	ImageID *uuid.UUID `json:"imageId,omitempty"`
 }
 
 // EntrySubscription describes the subscription behind a subscription entry.
