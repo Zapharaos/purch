@@ -4,7 +4,7 @@ go 1.26.1
 
 require (
 	github.com/Masterminds/squirrel v1.5.4
-	github.com/Zapharaos/go-spit v1.1.1
+	github.com/Zapharaos/go-spit v1.2.1
 	github.com/Zapharaos/lingo v1.0.0
 	github.com/alicebob/miniredis/v2 v2.38.0
 	github.com/anthropics/anthropic-sdk-go v1.84.0
