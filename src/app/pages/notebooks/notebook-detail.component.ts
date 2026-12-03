@@ -43,6 +43,7 @@ import {
   EntryStatus,
   headlineAmounts,
   NOTEBOOK_DEFAULT_COLOR,
+  excludedFromTotals,
   sumAmounts,
 } from '@shared/notebooks/notebook-totals';
 import { ReferenceStore } from '@shared/references/reference-store.service';
@@ -273,6 +274,9 @@ export class NotebookDetailComponent implements OnInit {
   /** Saved vs retail, only over lines bought below their public price. */
   protected readonly kpiSavingsCents = computed(() =>
     (this.filtered() ? this.visible() : this.lines()).reduce((acc, l) => {
+      if (excludedFromTotals(l.sum)) {
+        return acc; // returned / refunded: no item left to have saved on
+      }
       const a = l.baseAmounts ?? l.amounts;
       const d = (a?.retailCents ?? 0) - (a?.priceCents ?? 0);
       return acc + (a?.retailCents && d > 0 ? d : 0);
