@@ -18,7 +18,7 @@ func TestUpcomingSubscriptions(t *testing.T) {
 	mk := func(label string, next int, active bool, end *int) {
 		id, err := repo.CreateSubscription(user, SubscriptionInput{
 			Label: label, Currency: "EUR", AmountCents: 1000,
-			IntervalUnit: IntervalMonth, IntervalCount: 1, StartAt: today, SharePercent: 100,
+			IntervalUnit: IntervalMonth, IntervalCount: 1, StartAt: today, NextOccurrenceAt: today, SharePercent: 100,
 		})
 		if err != nil {
 			t.Fatal(err)
