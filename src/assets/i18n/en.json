@@ -1716,15 +1716,21 @@
     "totals": {
       "finalCost": "Real cost",
       "price": "Paid",
-      "savings": "Cashback and refunds",
       "netCost": "Net cost (after resales)",
       "resales": "Resales",
       "current": "Current build · {{count}} part(s)",
-      "savingsShort": "incl. {{amount}} of cashback and refunds",
       "recurring": "Recurring · {{count}} active subscription(s)",
       "perMonth": "/ month",
       "perYear": "/ year",
-      "retail": "Retail price: {{amount}}"
+      "fullPrice": "Full price",
+      "saved": "Saved",
+      "discount": "Purchase discount",
+      "cashback": "Cashback",
+      "refunded": "Refunded",
+      "resoldCount": "Items resold",
+      "recovered": "Recovered from paid",
+      "shareOfNet": "Share of net cost",
+      "replacedCount": "Parts replaced"
     },
     "budget": {
       "label": "Budget",
@@ -1750,7 +1756,9 @@
       "deleteConfirmHeader": "Delete section",
       "deleteConfirm": "Delete this section? Its purchases stay in the notebook, without section.",
       "moveUp": "Move up",
-      "moveDown": "Move down"
+      "moveDown": "Move down",
+      "renameHint": "Double-click to rename",
+      "toggle": "Collapse / expand"
     },
     "entries": {
       "removed": "Removed from notebook",
@@ -1813,28 +1821,21 @@
     },
     "view": {
       "sections": "Sections",
-      "table": "Table"
+      "table": "Table",
+      "gallery": "Gallery",
+      "showSections": "Sections"
     },
     "table": {
       "date": "Date",
-      "platform": "Platform",
-      "brand": "Brand",
-      "product": "Product",
       "status": "Status",
-      "price": "Price",
-      "sale": "Sale",
-      "salePrice": "Sale price",
       "net": "Net",
       "link": "Open link",
       "retail": "Retail price",
       "paid": "Paid",
-      "cashback": "Cashback / refunds",
-      "finalCost": "Final cost",
-      "qty": "Qty",
-      "unitPrice": "Unit price",
-      "showItems": "Show items",
-      "hideItems": "Hide items",
-      "itemCount": "{{count}} item(s)"
+      "cashback": "Cashback",
+      "article": "Item",
+      "refunded": "Refunds",
+      "resale": "Resale"
     },
     "subscriptionCount": "{{count}} subscription(s)",
     "every": {
@@ -1855,7 +1856,32 @@
       "month": "{{count}} months",
       "year": "{{count}} years"
     },
-    "searchPlaceholder": "Search this notebook…"
+    "searchPlaceholder": "Search this notebook…",
+    "sort": {
+      "label": "Name",
+      "status": "Status",
+      "price": "Price paid",
+      "cashback": "Cashback",
+      "refunded": "Refunded",
+      "resale": "Resale",
+      "net": "Net cost",
+      "flip": "Reverse order",
+      "day": "Date",
+      "sectionKey": "Section"
+    },
+    "line": {
+      "remove": "Remove from notebook",
+      "edit": "Change status or section",
+      "wholePurchaseHint": "Applies to the whole purchase “{{purchase}}”."
+    },
+    "clearFilters": "Reset",
+    "noMatch": "No item matches the filters.",
+    "lineCount": "{{count}} item(s)",
+    "filtersPanel": {
+      "withCashback": "With cashback",
+      "refunded": "With a refund",
+      "resold": "Resold"
+    }
   },
   "paymentAccounts": {
     "kind": {

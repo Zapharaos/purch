@@ -1716,15 +1716,21 @@
     "totals": {
       "finalCost": "Coût réel",
       "price": "Payé",
-      "savings": "Cashback et remboursements",
       "netCost": "Coût net (après reventes)",
       "resales": "Reventes",
       "current": "Config actuelle · {{count}} pièce(s)",
-      "savingsShort": "dont {{amount}} de cashback et remboursements",
       "recurring": "Récurrent · {{count}} abonnement(s) actif(s)",
       "perMonth": "/ mois",
       "perYear": "/ an",
-      "retail": "Prix public : {{amount}}"
+      "fullPrice": "Prix plein",
+      "saved": "Économisé",
+      "discount": "Remise à l’achat",
+      "cashback": "Cashback",
+      "refunded": "Remboursé",
+      "resoldCount": "Articles revendus",
+      "recovered": "Récupéré sur le payé",
+      "shareOfNet": "Part du coût net",
+      "replacedCount": "Pièces remplacées"
     },
     "budget": {
       "label": "Budget",
@@ -1750,7 +1756,9 @@
       "deleteConfirmHeader": "Supprimer la section",
       "deleteConfirm": "Supprimer cette section ? Ses achats restent dans le carnet, sans section.",
       "moveUp": "Monter",
-      "moveDown": "Descendre"
+      "moveDown": "Descendre",
+      "renameHint": "Double-cliquer pour renommer",
+      "toggle": "Replier / déplier"
     },
     "entries": {
       "removed": "Retiré du carnet",
@@ -1813,28 +1821,21 @@
     },
     "view": {
       "sections": "Sections",
-      "table": "Tableau"
+      "table": "Tableau",
+      "gallery": "Galerie",
+      "showSections": "Sections"
     },
     "table": {
       "date": "Date",
-      "platform": "Plateforme",
-      "brand": "Marque",
-      "product": "Produit",
       "status": "État",
-      "price": "Prix",
-      "sale": "Vente",
-      "salePrice": "Prix vente",
       "net": "Net",
       "link": "Ouvrir le lien",
       "retail": "Prix public",
       "paid": "Payé",
-      "cashback": "Cashback / remb.",
-      "finalCost": "Coût réel",
-      "qty": "Qté",
-      "unitPrice": "Prix unitaire",
-      "showItems": "Afficher les articles",
-      "hideItems": "Masquer les articles",
-      "itemCount": "{{count}} article(s)"
+      "cashback": "Cashback",
+      "article": "Article",
+      "refunded": "Remb.",
+      "resale": "Revente"
     },
     "subscriptionCount": "{{count}} abonnement(s)",
     "every": {
@@ -1855,7 +1856,32 @@
       "month": "{{count}} mois",
       "year": "{{count}} ans"
     },
-    "searchPlaceholder": "Rechercher dans le carnet…"
+    "searchPlaceholder": "Rechercher dans le carnet…",
+    "sort": {
+      "label": "Nom",
+      "status": "État",
+      "price": "Prix payé",
+      "cashback": "Cashback",
+      "refunded": "Remboursé",
+      "resale": "Revente",
+      "net": "Coût net",
+      "flip": "Inverser le tri",
+      "day": "Date",
+      "sectionKey": "Section"
+    },
+    "line": {
+      "remove": "Retirer du carnet",
+      "edit": "Changer l’état ou la section",
+      "wholePurchaseHint": "S’applique à tout l’achat « {{purchase}} »."
+    },
+    "clearFilters": "Réinitialiser",
+    "noMatch": "Aucun article ne correspond aux filtres.",
+    "lineCount": "{{count}} article(s)",
+    "filtersPanel": {
+      "withCashback": "Avec cashback",
+      "refunded": "Avec remboursement",
+      "resold": "Revendus"
+    }
   },
   "paymentAccounts": {
     "kind": {

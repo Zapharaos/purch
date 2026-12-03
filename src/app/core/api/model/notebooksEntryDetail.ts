@@ -19,6 +19,10 @@ export interface NotebooksEntryDetail {
     brandId?: string;
     createdAt?: string;
     id?: string;
+    /**
+     * ImageID is the picture of an item entry (an attachment of its purchase).
+     */
+    imageId?: string;
     itemId?: string;
     /**
      * Items lists the articles of a whole-purchase entry, with their share of its amounts (they add up to the entry\'s amounts).
