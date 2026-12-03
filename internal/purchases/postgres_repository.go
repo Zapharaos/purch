@@ -28,6 +28,7 @@ const (
 	adjustmentTable        = "purchase_adjustments"
 	refundTable            = "purchase_refunds"
 	resaleTable            = "purchase_resales"
+	resaleItemTable        = "purchase_resale_items"
 	notebookTable          = "notebooks"
 	notebookEntryTable     = "notebook_entries"
 )
@@ -50,12 +51,12 @@ var adjustmentFields = []string{
 }
 
 var refundFields = []string{
-	"id", "purchase_id", "user_id", "item_id", "amount_cents",
+	"id", "purchase_id", "user_id", "amount_cents",
 	"refunded_at", "note", "position", "created_at",
 }
 
 var resaleFields = []string{
-	"id", "purchase_id", "user_id", "item_id", "amount_cents", "commission_cents",
+	"id", "purchase_id", "user_id", "amount_cents", "commission_cents",
 	"fees_cents", "sold_at", "buyer", "note", "position", "created_at",
 }
 
@@ -1673,11 +1674,12 @@ func (r *PostgresRepository) CreateResale(resale PurchaseResale) error {
 		return ErrNotFound
 	}
 
-	if resale.ItemID != nil {
+	resale.ItemIDs = dedupeUUIDs(resale.ItemIDs)
+	for _, itemID := range resale.ItemIDs {
 		var itemInPurchase bool
 		if err := tx.QueryRow(
 			`SELECT EXISTS(SELECT 1 FROM `+itemTable+` WHERE id=$1 AND purchase_id=$2)`,
-			*resale.ItemID, resale.PurchaseID,
+			itemID, resale.PurchaseID,
 		).Scan(&itemInPurchase); err != nil {
 			return err
 		}
@@ -1687,13 +1689,21 @@ func (r *PostgresRepository) CreateResale(resale PurchaseResale) error {
 	}
 
 	if _, err := tx.Exec(
-		`INSERT INTO `+resaleTable+` (id, purchase_id, user_id, item_id, amount_cents, commission_cents, fees_cents, sold_at, buyer, note, net_proceeds_base_cents, fx_rate)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-		resale.ID, resale.PurchaseID, resale.UserID, resale.ItemID,
+		`INSERT INTO `+resaleTable+` (id, purchase_id, user_id, amount_cents, commission_cents, fees_cents, sold_at, buyer, note, net_proceeds_base_cents, fx_rate)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+		resale.ID, resale.PurchaseID, resale.UserID,
 		resale.AmountCents, resale.CommissionCents, resale.FeesCents, resale.SoldAt, resale.Buyer, resale.Note,
 		conv.centsNullable(netProceeds), conv.rateNullable(),
 	); err != nil {
 		return err
+	}
+	for _, itemID := range resale.ItemIDs {
+		if _, err := tx.Exec(
+			`INSERT INTO `+resaleItemTable+` (resale_id, item_id) VALUES ($1,$2)`,
+			resale.ID, itemID,
+		); err != nil {
+			return err
+		}
 	}
 	if err := recomputeResaleTotal(tx, resale.PurchaseID); err != nil {
 		return err
@@ -1717,10 +1727,64 @@ func (r *PostgresRepository) ListResales(userID, purchaseID uuid.UUID) ([]Purcha
 	if err != nil {
 		return nil, err
 	}
+	if err := r.fillResaleItems(resales); err != nil {
+		return nil, err
+	}
 	for i := range resales {
 		resales[i].fillComputed()
 	}
 	return resales, nil
+}
+
+// fillResaleItems loads the items each resale covers.
+func (r *PostgresRepository) fillResaleItems(resales []PurchaseResale) error {
+	if len(resales) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(resales))
+	index := make(map[uuid.UUID]int, len(resales))
+	for i := range resales {
+		ids[i] = resales[i].ID
+		index[resales[i].ID] = i
+		resales[i].ItemIDs = []uuid.UUID{}
+	}
+	rows, err := dbutils.NewStatement(r.conn).
+		Select("resale_id", "item_id").
+		From(resaleItemTable).
+		Where(sq.Eq{"resale_id": ids}).
+		OrderBy("item_id").
+		Query()
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var resaleID, itemID uuid.UUID
+		if err := rows.Scan(&resaleID, &itemID); err != nil {
+			return err
+		}
+		if i, ok := index[resaleID]; ok {
+			resales[i].ItemIDs = append(resales[i].ItemIDs, itemID)
+		}
+	}
+	return rows.Err()
+}
+
+// dedupeUUIDs drops duplicate and nil ids, keeping the first occurrence order.
+func dedupeUUIDs(ids []uuid.UUID) []uuid.UUID {
+	out := make([]uuid.UUID, 0, len(ids))
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	for _, id := range ids {
+		if id == uuid.Nil {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
 }
 
 // DeleteResale removes a resale scoped to the user and refreshes the cached
@@ -1969,6 +2033,9 @@ func (r *PostgresRepository) getResales(purchaseIDs []uuid.UUID) (map[uuid.UUID]
 	defer rows.Close()
 	resales, err := dbutils.ScanAllStruct[PurchaseResale](rows)
 	if err != nil {
+		return nil, err
+	}
+	if err := r.fillResaleItems(resales); err != nil {
 		return nil, err
 	}
 	for i := range resales {

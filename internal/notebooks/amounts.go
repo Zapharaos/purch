@@ -199,13 +199,26 @@ func itemBreakdown(p purchases.PurchaseWithRelations) []Amounts {
 	var resaleShared int64
 	for _, rs := range p.Resales {
 		net := rs.AmountCents - rs.CommissionCents - rs.FeesCents
-		if rs.ItemID != nil {
-			if i, ok := index[*rs.ItemID]; ok {
-				resales[i] += net
-				continue
+		// A sale of several items is allocated on those items' share of the
+		// price; ids no longer in the purchase are ignored, and a sale with no
+		// item left counts against the whole purchase.
+		covered := make([]int, 0, len(rs.ItemIDs))
+		for _, id := range rs.ItemIDs {
+			if i, ok := index[id]; ok {
+				covered = append(covered, i)
 			}
 		}
-		resaleShared += net
+		if len(covered) == 0 {
+			resaleShared += net
+			continue
+		}
+		weights := make([]int64, len(covered))
+		for k, i := range covered {
+			weights[k] = prices[i]
+		}
+		for k, v := range allocate(net, weights) {
+			resales[covered[k]] += v
+		}
 	}
 	for i, v := range allocate(resaleShared, prices) {
 		resales[i] += v
@@ -372,7 +385,8 @@ type EntryDetail struct {
 	// Items lists the articles of a whole-purchase entry, with their share of
 	// its amounts (they add up to the entry's amounts).
 	Items []EntryItem `json:"items"`
-	// ImageID is the picture of an item entry (an attachment of its purchase).
+	// ImageID is the entry's picture (an attachment of its purchase): the item's
+	// own for an item entry, else the purchase's.
 	ImageID *uuid.UUID `json:"imageId,omitempty"`
 	// Subscription is set on a subscription entry: its amounts sum the purchases
 	// it generated (minus those filed directly in the notebook).
@@ -705,10 +719,13 @@ func entryResales(p purchases.PurchaseWithRelations, itemID *uuid.UUID) []EntryR
 		}
 		switch {
 		case itemID == nil:
-		case rs.ItemID == nil:
+		case len(rs.ItemIDs) == 0:
 			r.Shared = true
-		case *rs.ItemID != *itemID:
+		case !containsUUID(rs.ItemIDs, *itemID):
 			continue
+		default:
+			// A sale covering other items too: the entry holds its share.
+			r.Shared = len(rs.ItemIDs) > 1
 		}
 		out = append(out, r)
 	}
@@ -750,4 +767,13 @@ func budget(nb Notebook, t Totals) (spent, remaining *int64) {
 		remaining = &r
 	}
 	return spent, remaining
+}
+
+func containsUUID(ids []uuid.UUID, id uuid.UUID) bool {
+	for _, v := range ids {
+		if v == id {
+			return true
+		}
+	}
+	return false
 }

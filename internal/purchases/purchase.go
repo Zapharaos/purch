@@ -133,7 +133,7 @@ var (
 	ErrResaleAmountInvalid = errors.New("purchase-resale-amount-invalid") // gross amount must be >= 0 (0 = given away)
 	ErrResaleBuyerTooLong  = errors.New("purchase-resale-buyer-too-long") // buyer is 120 characters max
 	ErrResaleFeesInvalid   = errors.New("purchase-resale-fees-invalid")   // commission/fees must be >= 0
-	ErrResaleItemInvalid   = errors.New("purchase-resale-item-invalid")   // item does not belong to the purchase
+	ErrResaleItemInvalid   = errors.New("purchase-resale-item-invalid")   // an item does not belong to the purchase
 )
 
 // Purchase is a single tracked purchase belonging to a user. Monetary fields are
@@ -371,18 +371,20 @@ func (in PurchaseRefundInput) IsValid() (bool, error) {
 	return true, nil
 }
 
-// PurchaseResale is a sale event on a purchase — possibly scoped to a single item
-// (ItemID) or the whole purchase (ItemID nil). AmountCents is the gross sale price;
+// PurchaseResale is a sale event on a purchase — scoped to one or several items
+// (ItemIDs) or the whole purchase (ItemIDs empty). AmountCents is the gross sale price;
 // CommissionCents (marketplace) and FeesCents (shipping/other) are deducted to get
 // the net proceeds. The sum of net proceeds is cached in Purchase.ResaleProceedsCents.
 type PurchaseResale struct {
-	ID              uuid.UUID  `json:"id" db:"id"`
-	PurchaseID      uuid.UUID  `json:"purchaseId" db:"purchase_id"`
-	UserID          uuid.UUID  `json:"userId" db:"user_id"`
-	ItemID          *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
-	AmountCents     int64      `json:"amountCents" db:"amount_cents"`
-	CommissionCents int64      `json:"commissionCents" db:"commission_cents"`
-	FeesCents       int64      `json:"feesCents" db:"fees_cents"`
+	ID         uuid.UUID `json:"id" db:"id"`
+	PurchaseID uuid.UUID `json:"purchaseId" db:"purchase_id"`
+	UserID     uuid.UUID `json:"userId" db:"user_id"`
+	// ItemIDs are the items the sale covers (stored in purchase_resale_items);
+	// empty = the whole purchase.
+	ItemIDs         []uuid.UUID `json:"itemIds" db:"-"`
+	AmountCents     int64       `json:"amountCents" db:"amount_cents"`
+	CommissionCents int64       `json:"commissionCents" db:"commission_cents"`
+	FeesCents       int64       `json:"feesCents" db:"fees_cents"`
 	// Buyer is who bought (or received) the item, or the platform it was sold on.
 	Buyer     string     `json:"buyer" db:"buyer"`
 	SoldAt    utils.Date `json:"soldAt" db:"sold_at" swaggertype:"string" format:"date"`
@@ -406,8 +408,9 @@ type PurchaseResaleInput struct {
 	FeesCents       int64      `json:"feesCents"`
 	Buyer           string     `json:"buyer"`
 	SoldAt          utils.Date `json:"soldAt" swaggertype:"string" format:"date"`
-	ItemID          *uuid.UUID `json:"itemId"`
-	Note            string     `json:"note"`
+	// ItemIDs are the items sold (empty = the whole purchase).
+	ItemIDs []uuid.UUID `json:"itemIds"`
+	Note    string      `json:"note"`
 }
 
 // IsValid checks a resale create payload. The gross amount must be positive;
@@ -867,8 +870,8 @@ type Breakdown struct {
 // ConcentrationSlice is one entry of a Pareto/concentration view: a reference (or
 // the aggregated "others" bucket) with its share of the currency's total spend.
 type ConcentrationSlice struct {
-	Key             string  `json:"key"`             // shared-reference id, or "" for the aggregated remainder
-	Label           string  `json:"label,omitempty"` // reference name (empty for the remainder)
+	Key             string  `json:"key"`              // shared-reference id, or "" for the aggregated remainder
+	Label           string  `json:"label,omitempty"`  // reference name (empty for the remainder)
 	Others          bool    `json:"others,omitempty"` // true for the aggregated remainder beyond the top-N
 	Count           int64   `json:"count"`
 	TotalSpentCents int64   `json:"totalSpentCents"`

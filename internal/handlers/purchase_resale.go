@@ -56,7 +56,7 @@ func AddResale(w http.ResponseWriter, r *http.Request) {
 		ID:              uuid.New(),
 		PurchaseID:      purchaseID,
 		UserID:          userID,
-		ItemID:          input.ItemID,
+		ItemIDs:         input.ItemIDs,
 		AmountCents:     input.AmountCents,
 		CommissionCents: input.CommissionCents,
 		FeesCents:       input.FeesCents,

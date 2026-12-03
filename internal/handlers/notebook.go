@@ -19,7 +19,8 @@ func notebookError(w http.ResponseWriter, r *http.Request, err error, op string)
 		render.NotFound(w, r, err)
 	case errors.Is(err, notebooks.ErrEntryConflict), errors.Is(err, notebooks.ErrSectionNameTaken):
 		render.Conflict(w, r, err)
-	case errors.Is(err, notebooks.ErrItemInvalid), errors.Is(err, notebooks.ErrSectionOrder):
+	case errors.Is(err, notebooks.ErrItemInvalid), errors.Is(err, notebooks.ErrSectionOrder),
+		errors.Is(err, notebooks.ErrTargetInvalid):
 		render.BadRequest(w, r, err)
 	default:
 		render.Error(w, r, err, op)
@@ -417,6 +418,36 @@ func UpdateNotebookEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	renderNotebookDetail(w, r, userID, id, "UpdateNotebookEntry.Get")
+}
+
+// SplitNotebookEntry godoc
+//
+//	@ID				SplitNotebookEntry
+//	@Summary		File a whole-purchase entry item by item
+//	@Description	Replaces a whole-purchase entry by one entry per item of the purchase (same section, status and note), so each item can be filed under its own section.
+//	@Tags			Notebooks
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string	true	"notebook id"	format(uuid)
+//	@Param			entryId	path		string	true	"entry id"		format(uuid)
+//	@Success		200		{object}	notebooks.Detail
+//	@Failure		400		{object}	render.ErrorResponse	"notebook-entry-target-invalid"
+//	@Failure		404		{string}	string					"Not Found"
+//	@Router			/api/v1/user/notebooks/{id}/entries/{entryId}/split [post]
+func SplitNotebookEntry(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := notebookOwner(w, r)
+	if !ok {
+		return
+	}
+	entryID, ok := ParseParamUUID(w, r, "entryId")
+	if !ok {
+		return
+	}
+	if err := notebooks.R().SplitEntry(userID, id, entryID); err != nil {
+		notebookError(w, r, err, "SplitNotebookEntry")
+		return
+	}
+	renderNotebookDetail(w, r, userID, id, "SplitNotebookEntry.Get")
 }
 
 // DeleteNotebookEntry godoc

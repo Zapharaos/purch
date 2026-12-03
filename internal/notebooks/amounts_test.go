@@ -284,8 +284,8 @@ func TestCurrentTotalsAndResales(t *testing.T) {
 			{ID: ram, Label: "RAM 2x8", Quantity: 1, UnitPriceCents: 5000},
 		},
 		Resales: []purchases.PurchaseResale{
-			{ItemID: &ram, AmountCents: 4413, Buyer: "Cécile", SoldAt: utils.NewDate(2024, 8, 21)},
-			{ItemID: &cpu, AmountCents: 0, Buyer: "Cécile", SoldAt: utils.NewDate(2024, 8, 21)},
+			{ItemIDs: []uuid.UUID{ram}, AmountCents: 4413, Buyer: "Cécile", SoldAt: utils.NewDate(2024, 8, 21)},
+			{ItemIDs: []uuid.UUID{cpu}, AmountCents: 0, Buyer: "Cécile", SoldAt: utils.NewDate(2024, 8, 21)},
 		},
 	}
 	gpu := purchases.PurchaseWithRelations{Purchase: purchases.Purchase{
@@ -493,5 +493,32 @@ func TestRefundedEntriesLeftOutOfTotals(t *testing.T) {
 	}
 	if d.Totals.EntryCount != 1 || d.Totals.ByCurrency[0].PriceCents != kept.PriceCents {
 		t.Fatalf("totals = %+v, want only the kept purchase", d.Totals)
+	}
+}
+
+// A sale of several items is allocated on those items only, by price share.
+func TestResaleOfSeveralItems(t *testing.T) {
+	cpu, ram, psu := uuid.New(), uuid.New(), uuid.New()
+	p := purchases.PurchaseWithRelations{
+		Purchase: purchases.Purchase{ID: uuid.New(), Currency: "EUR", PriceCents: 600, ResaleProceedsCents: 300},
+		Items: []purchases.PurchaseItem{
+			{ID: cpu, Quantity: 1, UnitPriceCents: 300},
+			{ID: ram, Quantity: 1, UnitPriceCents: 100},
+			{ID: psu, Quantity: 1, UnitPriceCents: 200},
+		},
+		Resales: []purchases.PurchaseResale{{AmountCents: 320, FeesCents: 20, ItemIDs: []uuid.UUID{cpu, ram}}},
+	}
+	want := map[uuid.UUID]int64{cpu: 225, ram: 75, psu: 0}
+	for id, w := range want {
+		a, ok := EntryAmounts(p, ptr(id))
+		if !ok || a.ResaleProceedsCents != w {
+			t.Errorf("item resale = %d, want %d", a.ResaleProceedsCents, w)
+		}
+	}
+	if got := entryResales(p, ptr(cpu)); len(got) != 1 || !got[0].Shared {
+		t.Errorf("cpu resales = %+v, want one shared", got)
+	}
+	if got := entryResales(p, ptr(psu)); len(got) != 0 {
+		t.Errorf("psu resales = %+v, want none", got)
 	}
 }
