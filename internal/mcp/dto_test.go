@@ -70,7 +70,7 @@ func TestToPurchaseDTO(t *testing.T) {
 			{ID: uuid.New(), AmountCents: 500, RefundedAt: utils.NewDate(2026, time.July, 9), ItemID: &itemID},
 		},
 		Resales: []purchases.PurchaseResale{
-			{ID: uuid.New(), AmountCents: 22000, CommissionCents: 1500, FeesCents: 500, NetProceedsCents: 20000, SoldAt: utils.NewDate(2026, time.July, 8), ItemID: &itemID},
+			{ID: uuid.New(), AmountCents: 22000, CommissionCents: 1500, FeesCents: 500, NetProceedsCents: 20000, SoldAt: utils.NewDate(2026, time.July, 8), ItemIDs: []uuid.UUID{itemID}},
 		},
 		Tags:           []purchases.Reference{{ID: uuid.New(), Name: "tech"}, {ID: uuid.New(), Name: "gift"}},
 		PaymentMethods: []purchases.SharedReference{{ID: uuid.New(), Name: "Visa"}},
@@ -121,7 +121,7 @@ func TestToPurchaseDTO(t *testing.T) {
 	if len(dto.Resales) != 1 {
 		t.Fatalf("Resales not mapped: got %d, want 1", len(dto.Resales))
 	}
-	if dto.Resales[0].NetProceedsCents != 20000 || dto.Resales[0].ItemID != itemID.String() {
+	if dto.Resales[0].NetProceedsCents != 20000 || len(dto.Resales[0].ItemIDs) != 1 || dto.Resales[0].ItemIDs[0] != itemID.String() {
 		t.Errorf("resale mapping wrong: %+v", dto.Resales[0])
 	}
 	if got := []string{dto.Tags[0], dto.Tags[1]}; got[0] != "tech" || got[1] != "gift" {

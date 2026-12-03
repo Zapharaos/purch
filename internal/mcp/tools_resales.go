@@ -13,14 +13,14 @@ import (
 )
 
 type resaleAddInput struct {
-	PurchaseID      string `json:"purchaseId" jsonschema:"The purchase id (UUID) to record the resale on"`
-	AmountCents     int64  `json:"amountCents" jsonschema:"Gross sale price in cents (>= 0; 0 for an item given away)"`
-	CommissionCents int64  `json:"commissionCents,omitempty" jsonschema:"Marketplace commission in cents (>= 0, default 0)"`
-	FeesCents       int64  `json:"feesCents,omitempty" jsonschema:"Other fees such as shipping, in cents (>= 0, default 0)"`
-	SoldAt          string `json:"soldAt,omitempty" jsonschema:"Sale date, YYYY-MM-DD (default today)"`
-	ItemID          string `json:"itemId,omitempty" jsonschema:"Optional item id (UUID) this resale applies to; omit for a whole-purchase resale"`
-	Buyer           string `json:"buyer,omitempty" jsonschema:"Who bought or received the item, or the platform it was sold on"`
-	Note            string `json:"note,omitempty" jsonschema:"Optional note"`
+	PurchaseID      string   `json:"purchaseId" jsonschema:"The purchase id (UUID) to record the resale on"`
+	AmountCents     int64    `json:"amountCents" jsonschema:"Gross sale price in cents (>= 0; 0 for an item given away)"`
+	CommissionCents int64    `json:"commissionCents,omitempty" jsonschema:"Marketplace commission in cents (>= 0, default 0)"`
+	FeesCents       int64    `json:"feesCents,omitempty" jsonschema:"Other fees such as shipping, in cents (>= 0, default 0)"`
+	SoldAt          string   `json:"soldAt,omitempty" jsonschema:"Sale date, YYYY-MM-DD (default today)"`
+	ItemIDs         []string `json:"itemIds,omitempty" jsonschema:"Optional item ids (UUIDs) this resale covers (several for a bundle); omit for a whole-purchase resale"`
+	Buyer           string   `json:"buyer,omitempty" jsonschema:"Who bought or received the item, or the platform it was sold on"`
+	Note            string   `json:"note,omitempty" jsonschema:"Optional note"`
 }
 
 type resaleListInput struct {
@@ -45,9 +45,7 @@ func toResaleDTO(rs purchases.PurchaseResale) purchaseResaleDTO {
 		CommissionCents: rs.CommissionCents, FeesCents: rs.FeesCents,
 		NetProceedsCents: rs.AmountCents - rs.CommissionCents - rs.FeesCents,
 		SoldAt:           fmtDate(rs.SoldAt), Buyer: rs.Buyer, Note: rs.Note,
-	}
-	if rs.ItemID != nil {
-		d.ItemID = rs.ItemID.String()
+		ItemIDs: uuidStrings(rs.ItemIDs),
 	}
 	return d
 }
@@ -72,12 +70,12 @@ func toolResaleAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleAddI
 	}).IsValid(); !ok {
 		return nil, resaleOutput{}, err
 	}
-	if in.ItemID != "" {
-		itemID, err := uuid.Parse(in.ItemID)
+	for _, raw := range in.ItemIDs {
+		itemID, err := uuid.Parse(raw)
 		if err != nil {
-			return nil, resaleOutput{}, fmt.Errorf("invalid itemId %q", in.ItemID)
+			return nil, resaleOutput{}, fmt.Errorf("invalid itemId %q", raw)
 		}
-		resale.ItemID = &itemID
+		resale.ItemIDs = append(resale.ItemIDs, itemID)
 	}
 	if in.SoldAt != "" {
 		d, err := parseDate(in.SoldAt)

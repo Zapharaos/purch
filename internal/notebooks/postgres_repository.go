@@ -444,6 +444,79 @@ func (r *PostgresRepository) UpdateEntry(userID, notebookID, entryID uuid.UUID, 
 	return r.touch(r.conn, notebookID)
 }
 
+func (r *PostgresRepository) SplitEntry(userID, notebookID, entryID uuid.UUID) error {
+	tx, err := r.conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if err := requireNotebook(tx, userID, notebookID); err != nil {
+		return err
+	}
+	var (
+		purchaseID, itemID *uuid.UUID
+		sectionID          *uuid.UUID
+		note, status       string
+		position           int
+	)
+	err = tx.QueryRow(`SELECT purchase_id, item_id, section_id, note, status, position
+		FROM `+entryTable+` WHERE id = $1 AND notebook_id = $2 FOR UPDATE`, entryID, notebookID).
+		Scan(&purchaseID, &itemID, &sectionID, &note, &status, &position)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrEntryNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if purchaseID == nil || itemID != nil {
+		return ErrTargetInvalid
+	}
+
+	rows, err := tx.Query(`SELECT id FROM `+itemTable+` WHERE purchase_id = $1 ORDER BY position, id`, *purchaseID)
+	if err != nil {
+		return err
+	}
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		items = append(items, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(items) == 0 {
+		return ErrTargetInvalid
+	}
+
+	if _, err := tx.Exec(`DELETE FROM `+entryTable+` WHERE id = $1`, entryID); err != nil {
+		return err
+	}
+	// Make room right after the entry so the items stay where the purchase was.
+	if _, err := tx.Exec(`UPDATE `+entryTable+` SET position = position + $3
+		WHERE notebook_id = $1 AND position > $2`, notebookID, position, len(items)-1); err != nil {
+		return err
+	}
+	now := utils.GetNowTZ()
+	for i, item := range items {
+		if _, err := tx.Exec(`INSERT INTO `+entryTable+`
+			(id, notebook_id, purchase_id, item_id, section_id, note, status, position, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			uuid.New(), notebookID, *purchaseID, item, sectionID, note, status, position+i, now); err != nil {
+			return err
+		}
+	}
+	if err := r.touch(tx, notebookID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (r *PostgresRepository) DeleteEntry(userID, notebookID, entryID uuid.UUID) error {
 	if err := requireNotebook(r.conn, userID, notebookID); err != nil {
 		return err
@@ -516,10 +589,14 @@ func (r *PostgresRepository) ItemImages(userID uuid.UUID, purchaseIDs []uuid.UUI
 	if len(purchaseIDs) == 0 {
 		return out, nil
 	}
-	rows, err := r.conn.Query(`SELECT DISTINCT ON (a.item_id) a.item_id, a.id
+	// Keyed by item id for item pictures, by purchase id for the purchase's own
+	// pictures (type image, no item).
+	rows, err := r.conn.Query(`SELECT DISTINCT ON (COALESCE(a.item_id, a.purchase_id))
+			COALESCE(a.item_id, a.purchase_id), a.id
 		FROM purchase_attachments a
-		WHERE a.purchase_id = ANY($1::uuid[]) AND a.item_id IS NOT NULL AND a.mime_type LIKE 'image/%'
-		ORDER BY a.item_id, a.created_at, a.id`, pq.Array(uuidStrings(purchaseIDs)))
+		WHERE a.purchase_id = ANY($1::uuid[]) AND a.mime_type LIKE 'image/%'
+			AND (a.item_id IS NOT NULL OR a.type = 'image')
+		ORDER BY COALESCE(a.item_id, a.purchase_id), a.created_at, a.id`, pq.Array(uuidStrings(purchaseIDs)))
 	if err != nil {
 		return nil, err
 	}

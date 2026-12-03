@@ -84,7 +84,7 @@ func LoadDetail(userID, id uuid.UUID) (Detail, bool, error) {
 	return d, true, nil
 }
 
-// attachImages sets the picture of each item entry and of each listed item.
+// attachImages sets the picture of each entry and of each listed item.
 func attachImages(d *Detail, images map[uuid.UUID]uuid.UUID) {
 	pick := func(id uuid.UUID) *uuid.UUID {
 		if img, ok := images[id]; ok {
@@ -96,6 +96,11 @@ func attachImages(d *Detail, images map[uuid.UUID]uuid.UUID) {
 		e := &d.Entries[i]
 		if e.ItemID != nil {
 			e.ImageID = pick(*e.ItemID)
+		}
+		// Whole entries show the purchase's picture; an item without its own
+		// picture falls back to it too.
+		if e.ImageID == nil && e.PurchaseID != nil {
+			e.ImageID = pick(*e.PurchaseID)
 		}
 		for j := range e.Items {
 			e.Items[j].ImageID = pick(e.Items[j].ID)
