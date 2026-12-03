@@ -28,31 +28,61 @@
     </header>
 
     <!-- Totals -->
-    @if (totals(); as t) {
+    @if (kpi(); as t) {
       <div class="grid grid-cols-2 gap-3" [class.lg:grid-cols-4]="!n.budgetCents" [class.lg:grid-cols-5]="!!n.budgetCents">
         <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
           <div class="text-2xl font-semibold">{{ t.priceCents | money: t.currency }}</div>
           <div class="text-xs text-surface-500">{{ 'notebooks.totals.price' | translate }}</div>
-          @if (t.retailCents) {
-            <div class="text-xs text-surface-400 mt-1">{{ 'notebooks.totals.retail' | translate: { amount: (t.retailCents | money: t.currency) } }}</div>
-          }
-          @if ((t.cashbackCents ?? 0) + (t.refundedCents ?? 0)) {
-            <div class="text-xs text-surface-400 mt-1">
-              {{ 'notebooks.totals.savingsShort' | translate: { amount: (((t.cashbackCents ?? 0) + (t.refundedCents ?? 0)) | money: t.currency) } }}
-            </div>
-          }
+          <div class="mt-2 flex flex-col gap-0.5 text-xs">
+            @if (kpiSavingsCents() > 0) {
+              <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.fullPrice' | translate }}</span><span class="line-through">{{ ((t.priceCents ?? 0) + kpiSavingsCents()) | money: t.currency }}</span></div>
+            }
+            @if (kpiSavingsCents() + (t.cashbackCents ?? 0) > 0) {
+              <div class="flex justify-between gap-2 text-green-600 dark:text-green-400 font-medium"><span>{{ 'notebooks.totals.saved' | translate }}</span><span>{{ (kpiSavingsCents() + (t.cashbackCents ?? 0)) | money: t.currency }}</span></div>
+              @if (kpiSavingsCents() > 0) {
+                <div class="flex justify-between gap-2 text-surface-400 pl-2"><span>{{ 'notebooks.totals.discount' | translate }}</span><span>{{ kpiSavingsCents() | money: t.currency }}</span></div>
+              }
+              @if (t.cashbackCents) {
+                <div class="flex justify-between gap-2 text-surface-400 pl-2"><span>{{ 'notebooks.totals.cashback' | translate }}</span><span>{{ t.cashbackCents | money: t.currency }}</span></div>
+              }
+            }
+            @if (t.refundedCents) {
+              <div class="flex justify-between gap-2 text-teal-600 dark:text-teal-400"><span>{{ 'notebooks.totals.refunded' | translate }}</span><span>{{ t.refundedCents | money: t.currency }}</span></div>
+            }
+          </div>
         </div>
         <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
           <div class="text-2xl font-semibold">{{ t.resaleProceedsCents | money: t.currency }}</div>
           <div class="text-xs text-surface-500">{{ 'notebooks.totals.resales' | translate }}</div>
+          <div class="mt-2 flex flex-col gap-0.5 text-xs">
+            <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.resoldCount' | translate }}</span><span>{{ kpiResoldCount() }}</span></div>
+            <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.recovered' | translate }}</span><span>{{ pct(t.resaleProceedsCents, t.priceCents) }}</span></div>
+          </div>
         </div>
         <div class="rounded-xl border border-primary-300 dark:border-primary-800 bg-primary-500/5 p-4">
           <div class="text-2xl font-semibold">{{ t.netCostCents | money: t.currency }}</div>
           <div class="text-xs text-surface-500">{{ 'notebooks.totals.netCost' | translate }}</div>
+          <div class="mt-2 flex flex-col gap-0.5 text-xs">
+            <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.price' | translate }}</span><span>{{ t.priceCents | money: t.currency }}</span></div>
+            @if (t.cashbackCents) {
+              <div class="flex justify-between gap-2 text-green-600 dark:text-green-400"><span>{{ 'notebooks.totals.cashback' | translate }}</span><span>−{{ t.cashbackCents | money: t.currency }}</span></div>
+            }
+            @if (t.refundedCents) {
+              <div class="flex justify-between gap-2 text-teal-600 dark:text-teal-400"><span>{{ 'notebooks.totals.refunded' | translate }}</span><span>−{{ t.refundedCents | money: t.currency }}</span></div>
+            }
+            @if (t.resaleProceedsCents) {
+              <div class="flex justify-between gap-2 text-sky-600 dark:text-sky-400"><span>{{ 'notebooks.totals.resales' | translate }}</span><span>−{{ t.resaleProceedsCents | money: t.currency }}</span></div>
+            }
+          </div>
         </div>
         <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
-          <div class="text-2xl font-semibold">{{ (current()?.finalCostCents ?? 0) | money: (current()?.currency ?? t.currency) }}</div>
-          <div class="text-xs text-surface-500">{{ 'notebooks.totals.current' | translate: { count: counts().current } }}</div>
+          <div class="text-2xl font-semibold">{{ (kpiCurrent()?.finalCostCents ?? 0) | money: (kpiCurrent()?.currency ?? t.currency) }}</div>
+          <div class="text-xs text-surface-500">{{ 'notebooks.totals.current' | translate: { count: kpiCurrentLines().length } }}</div>
+          <div class="mt-2 flex flex-col gap-0.5 text-xs">
+            <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.price' | translate }}</span><span>{{ (kpiCurrent()?.priceCents ?? 0) | money: (kpiCurrent()?.currency ?? t.currency) }}</span></div>
+            <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.shareOfNet' | translate }}</span><span>{{ pct(kpiCurrent()?.finalCostCents, t.netCostCents) }}</span></div>
+            <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.replacedCount' | translate }}</span><span>{{ (filtered() ? visible().length : lines().length) - kpiCurrentLines().length }}</span></div>
+          </div>
         </div>
         @if (n.budgetCents) {
           <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-2">
@@ -93,348 +123,475 @@
       </div>
     }
 
-    <!-- Filter + view -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <span class="relative flex-1 min-w-[12rem] max-w-sm order-last sm:order-none">
-        <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
-        <input pInputText pSize="small" type="search" class="w-full !pl-8" [ngModel]="search()" (ngModelChange)="search.set($event)" [placeholder]="'notebooks.searchPlaceholder' | translate" />
-      </span>
-      <div class="inline-flex rounded-lg border border-surface-200 dark:border-surface-700 p-0.5 text-sm">
-        @for (f of ['all', 'current', 'history']; track f) {
-          <button
-            type="button"
-            class="px-3 py-1 rounded-md transition-colors"
-            [class]="filter() === f ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
-            (click)="filter.set($any(f))">
-            {{ 'notebooks.filters.' + f | translate }}
-            <span class="text-xs opacity-70">{{ $any(counts())[f] }}</span>
-          </button>
+
+    <!-- Toolbar (as on the purchases list) -->
+    <div class="flex flex-col gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="relative flex-1 min-w-[12rem]">
+          <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
+          <input pInputText pSize="small" type="search" class="w-full !pl-8" [ngModel]="search()" (ngModelChange)="search.set($event)" [placeholder]="'notebooks.searchPlaceholder' | translate" />
+        </span>
+        <div class="inline-flex rounded-lg border border-surface-200 dark:border-surface-700 p-0.5 text-sm">
+          @for (f of ['all', 'current', 'history']; track f) {
+            <button
+              type="button"
+              class="px-3 py-1 rounded-md transition-colors"
+              [class]="filter() === f ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
+              (click)="filter.set($any(f))">
+              {{ 'notebooks.filters.' + f | translate }}
+              <span class="text-xs opacity-70">{{ $any(counts())[f] }}</span>
+            </button>
+          }
+        </div>
+        @if (view() === 'gallery') {
+          <!-- The table sorts from its headers; the gallery has none. -->
+          <div class="inline-flex items-center">
+            <p-select size="small" appendTo="body" [options]="sortOptions()" optionLabel="label" optionValue="value" [ngModel]="sort().key" (ngModelChange)="setSort({ key: $event, dir: sort().dir })" styleClass="w-40" />
+            <p-button
+              size="small"
+              severity="secondary"
+              [text]="true"
+              [icon]="sort().dir === 1 ? 'pi pi-sort-amount-up-alt' : 'pi pi-sort-amount-down'"
+              [attr.aria-label]="'notebooks.sort.flip' | translate"
+              (onClick)="setSort({ key: sort().key, dir: sort().dir === 1 ? -1 : 1 })" />
+          </div>
         }
+        <p-button
+          [outlined]="true"
+          severity="secondary"
+          size="small"
+          icon="pi pi-filter"
+          [label]="'purchases.filters.title' | translate"
+          [badge]="advancedCount() > 0 ? advancedCount() + '' : undefined"
+          (onClick)="showFilters.set(true)" />
       </div>
-      <div class="inline-flex rounded-lg border border-surface-200 dark:border-surface-700 p-0.5 text-sm">
-        <button
-          type="button"
-          class="px-3 py-1 rounded-md transition-colors inline-flex items-center gap-1.5"
-          [class]="view() === 'sections' ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
-          (click)="setView('sections')">
-          <i class="pi pi-th-large text-xs"></i>{{ 'notebooks.view.sections' | translate }}
-        </button>
-        <button
-          type="button"
-          class="px-3 py-1 rounded-md transition-colors inline-flex items-center gap-1.5"
-          [class]="view() === 'table' ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
-          (click)="setView('table')">
-          <i class="pi pi-table text-xs"></i>{{ 'notebooks.view.table' | translate }}
-        </button>
+      <div class="flex flex-wrap items-center gap-3 min-h-8">
+        @if (filtered()) {
+          <p-button size="small" severity="secondary" [text]="true" icon="pi pi-filter-slash" [label]="'notebooks.clearFilters' | translate" (onClick)="clearFilters()" />
+        }
+        <label class="ml-auto inline-flex items-center gap-2 text-sm text-surface-500 cursor-pointer">
+          <p-toggleswitch [ngModel]="showSections()" (ngModelChange)="setShowSections($event)" />
+          {{ 'notebooks.view.showSections' | translate }}
+        </label>
+        <div class="inline-flex rounded-lg border border-surface-200 dark:border-surface-700 p-0.5 text-sm">
+          @for (v of [{ id: 'table', icon: 'pi pi-table' }, { id: 'gallery', icon: 'pi pi-th-large' }]; track v.id) {
+            <button
+              type="button"
+              class="px-3 py-1 rounded-md transition-colors inline-flex items-center gap-1.5"
+              [class]="view() === v.id ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-500'"
+              (click)="setView($any(v.id))">
+              <i [class]="v.icon + ' text-xs'"></i>{{ 'notebooks.view.' + v.id | translate }}
+            </button>
+          }
+        </div>
       </div>
     </div>
 
     @if (view() === 'table') {
-      <!-- Table view -->
-      @if (rows().length) {
+      @if (!visible().length) {
+        <p class="text-sm text-surface-500 m-0">{{ (filtered() ? 'notebooks.noMatch' : 'notebooks.noEntries') | translate }}</p>
+      } @else {
         <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-x-auto">
-          <table class="w-full text-sm min-w-[84rem]">
+          <table class="w-full text-sm min-w-[44rem]">
             <thead>
-              <tr class="text-left text-xs uppercase tracking-wide text-surface-500 border-b border-surface-200 dark:border-surface-800 whitespace-nowrap">
-                <th class="px-3 py-2 font-medium">{{ 'notebooks.table.date' | translate }}</th>
-                <th class="px-3 py-2 font-medium">{{ 'notebooks.section' | translate }}</th>
-                <th class="px-3 py-2 font-medium">{{ 'notebooks.table.platform' | translate }}</th>
-                <th class="px-3 py-2 font-medium">{{ 'notebooks.table.brand' | translate }}</th>
-                <th class="px-3 py-2 font-medium">{{ 'notebooks.table.product' | translate }}</th>
-                <th class="px-3 py-2 font-medium">{{ 'notebooks.table.status' | translate }}</th>
-                <th class="px-3 py-2 font-medium text-right">{{ 'notebooks.table.retail' | translate }}</th>
-                <th class="px-3 py-2 font-medium text-right">{{ 'notebooks.table.paid' | translate }}</th>
-                <th class="px-3 py-2 font-medium text-right">{{ 'notebooks.table.cashback' | translate }}</th>
-                <th class="px-3 py-2 font-medium text-right">{{ 'notebooks.table.finalCost' | translate }}</th>
-                <th class="px-3 py-2 font-medium">{{ 'notebooks.table.sale' | translate }}</th>
-                <th class="px-3 py-2 font-medium text-right">{{ 'notebooks.table.salePrice' | translate }}</th>
-                <th class="px-3 py-2 font-medium text-right">{{ 'notebooks.table.net' | translate }}</th>
-                <th class="px-3 py-2"></th>
+              <tr class="text-left text-[11px] uppercase tracking-wide text-surface-500 border-b border-surface-200 dark:border-surface-800 whitespace-nowrap">
+                @for (c of columns(); track c.key) {
+                  <th class="px-3 py-2 font-medium" [class.text-right]="c.right" [class.w-full]="c.key === 'label'">
+                    <button type="button" class="inline-flex items-center gap-1.5 uppercase tracking-wide hover:text-primary-500" [class.text-primary-500]="sort().key === c.key" [class.flex-row-reverse]="c.right" (click)="sortBy(c.key)">
+                      {{ c.label | translate }}
+                      <i [class]="sortIcon(c.key) + ' text-[10px]'"></i>
+                    </button>
+                  </th>
+                }
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-200 dark:divide-surface-800">
-              @for (e of rows(); track e.id) {
-                <tr class="hover:bg-surface-50 dark:hover:bg-surface-900/40">
-                  <td class="px-3 py-2 whitespace-nowrap text-surface-500">{{ e.purchasedAt | localDate: 'shortDate' }}</td>
-                  <td class="px-3 py-2 whitespace-nowrap">{{ sectionNames().get(e.sectionId) || '—' }}</td>
-                  <td class="px-3 py-2 whitespace-nowrap">{{ platformName(e.platformId) || '—' }}</td>
-                  <td class="px-3 py-2 whitespace-nowrap">{{ brandName(e.brandId) || '—' }}</td>
-                  <td class="px-3 py-2 min-w-[16rem]">
-                    @if (e.items?.length) {
-                      <button type="button" class="text-surface-400 hover:text-primary-500 mr-1" (click)="toggleItems(e)" [attr.aria-label]="(isExpanded(e) ? 'notebooks.table.hideItems' : 'notebooks.table.showItems') | translate" [attr.aria-expanded]="isExpanded(e)">
-                        <i class="pi text-[10px]" [class.pi-chevron-down]="isExpanded(e)" [class.pi-chevron-right]="!isExpanded(e)"></i>
-                      </button>
-                    }
-                    <a [routerLink]="entryLink(e)" class="font-medium hover:text-primary-500">{{ e.label || '—' }}</a>
-                    @if (e.items?.length) {
-                      <span class="ml-1 text-[11px] text-surface-400">{{ 'notebooks.table.itemCount' | translate: { count: e.items!.length } }}</span>
-                    }
-                    @if (e.subscription; as s) {
-                      <span class="ml-1 inline-flex items-center gap-1 text-[11px] text-surface-500">
-                        <i class="pi pi-sync text-[10px]"></i>{{ 'notebooks.entries.charges' | translate: { count: s.occurrenceCount ?? 0 } }}
-                      </span>
-                    } @else if ((e.quantity ?? 1) > 1) {
-                      <span class="text-surface-400">×{{ e.quantity }}</span>
-                    }
-                  </td>
-                  <td class="px-3 py-2">
-                    <span class="text-[11px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap" [class]="statusTone[statusOf(e)]">
-                      {{ 'notebooks.status.' + statusOf(e) | translate }}
-                    </span>
-                  </td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap text-surface-500"><app-fx-money [cents]="e.amounts?.retailCents" [currency]="e.amounts?.currency" [baseCents]="e.baseAmounts?.retailCents" [baseCurrency]="e.baseAmounts?.currency" [hideOriginal]="true" /></td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap"><app-fx-money [cents]="e.amounts?.priceCents" [currency]="e.amounts?.currency" [baseCents]="e.baseAmounts?.priceCents" [baseCurrency]="e.baseAmounts?.currency" [hideOriginal]="true" /></td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap text-green-600 dark:text-green-400">
-                    @if (savings(e.amounts)) {
-                      &minus;<app-fx-money [cents]="savings(e.amounts)" [currency]="e.amounts?.currency" [baseCents]="e.baseAmounts ? savings(e.baseAmounts) : null" [baseCurrency]="e.baseAmounts?.currency" [hideOriginal]="true" />
-                    } @else {
-                      <span class="text-surface-400">—</span>
-                    }
-                  </td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap"><app-fx-money [cents]="e.amounts?.finalCostCents" [currency]="e.amounts?.currency" [baseCents]="e.baseAmounts?.finalCostCents" [baseCurrency]="e.baseAmounts?.currency" [hideOriginal]="true" /></td>
-                  <td class="px-3 py-2 whitespace-nowrap text-surface-500">
-                    @if (e.resales?.length) {
-                      {{ lastSoldAt(e) | localDate: 'shortDate' }}
-                      @if (buyers(e)) {
-                        · {{ buyers(e) }}
-                      }
-                    } @else {
-                      —
-                    }
-                  </td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap">
-                    {{ e.resales?.length ? (e.amounts?.resaleProceedsCents | money: e.amounts?.currency) : '—' }}
-                  </td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap font-medium"><app-fx-money [cents]="e.amounts?.netCostCents" [currency]="e.amounts?.currency" [baseCents]="e.baseAmounts?.netCostCents" [baseCurrency]="e.baseAmounts?.currency" [hideOriginal]="true" /></td>
-                  <td class="px-3 py-2 text-right">
-                    @if (e.link) {
-                      <a [href]="e.link" target="_blank" rel="noopener" class="text-surface-400 hover:text-primary-500" [attr.aria-label]="'notebooks.table.link' | translate">
-                        <i class="pi pi-external-link text-xs"></i>
-                      </a>
-                    }
-                  </td>
-                </tr>
-                @if (isExpanded(e)) {
-                  @for (it of e.items; track it.id) {
-                    <tr class="bg-surface-50/60 dark:bg-surface-900/30 text-xs">
-                      <td class="px-3 py-1.5" colspan="4"></td>
-                      <td class="px-3 py-1.5 pl-8">
-                        {{ it.label || '—' }}
-                        <span class="text-surface-400 whitespace-nowrap">· {{ it.quantity }} × {{ it.unitPriceCents | money: it.amounts?.currency }}</span>
-                      </td>
-                      <td class="px-3 py-1.5"></td>
-                      <td class="px-3 py-1.5 text-right whitespace-nowrap text-surface-500"><app-fx-money [cents]="it.amounts?.retailCents" [currency]="it.amounts?.currency" [baseCents]="it.baseAmounts?.retailCents" [baseCurrency]="it.baseAmounts?.currency" [hideOriginal]="true" /></td>
-                      <td class="px-3 py-1.5 text-right whitespace-nowrap"><app-fx-money [cents]="it.amounts?.priceCents" [currency]="it.amounts?.currency" [baseCents]="it.baseAmounts?.priceCents" [baseCurrency]="it.baseAmounts?.currency" [hideOriginal]="true" /></td>
-                      <td class="px-3 py-1.5 text-right whitespace-nowrap text-green-600 dark:text-green-400">
-                        @if (savings(it.amounts)) {
-                          &minus;<app-fx-money [cents]="savings(it.amounts)" [currency]="it.amounts?.currency" [baseCents]="it.baseAmounts ? savings(it.baseAmounts) : null" [baseCurrency]="it.baseAmounts?.currency" [hideOriginal]="true" />
-                        }
-                      </td>
-                      <td class="px-3 py-1.5 text-right whitespace-nowrap"><app-fx-money [cents]="it.amounts?.finalCostCents" [currency]="it.amounts?.currency" [baseCents]="it.baseAmounts?.finalCostCents" [baseCurrency]="it.baseAmounts?.currency" [hideOriginal]="true" /></td>
-                      <td class="px-3 py-1.5" colspan="2"></td>
-                      <td class="px-3 py-1.5 text-right whitespace-nowrap"><app-fx-money [cents]="it.amounts?.netCostCents" [currency]="it.amounts?.currency" [baseCents]="it.baseAmounts?.netCostCents" [baseCurrency]="it.baseAmounts?.currency" [hideOriginal]="true" /></td>
-                      <td class="px-3 py-1.5 text-right">
-                        @if (it.link) {
-                          <a [href]="it.link" target="_blank" rel="noopener" class="text-surface-400 hover:text-primary-500" [attr.aria-label]="'notebooks.table.link' | translate">
-                            <i class="pi pi-external-link text-xs"></i>
-                          </a>
-                        }
-                      </td>
-                    </tr>
-                  }
+            @for (g of tableGroups(); track g.key) {
+              <tbody class="divide-y divide-surface-200 dark:divide-surface-800 border-b border-surface-200 dark:border-surface-800 last:border-b-0">
+                @if (showSections()) {
+                  <tr class="bg-surface-50/70 dark:bg-surface-900/40">
+                    <td [attr.colspan]="columns().length" class="px-3 py-1.5 align-middle">
+                      <ng-container *ngTemplateOutlet="sectionHeader; context: { $implicit: g }" />
+                    </td>
+                  </tr>
                 }
-              }
-            </tbody>
-            @if (rowsTotal(); as tot) {
+                @for (l of (isCollapsed(g.key) ? [] : g.lines); track l.key) {
+                  <tr class="align-middle hover:bg-surface-50 dark:hover:bg-surface-900/40" [class.opacity-60]="l.status !== 'in_use'">
+                    <td class="px-3 py-2">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <ng-container *ngTemplateOutlet="thumb; context: { $implicit: l, size: 'w-10 h-10' }" />
+                        <div class="min-w-0">
+                          <div class="font-medium truncate max-w-[24rem]">
+                            @if (l.entry.subscription) {
+                              <i class="pi pi-sync text-[10px] text-surface-400 mr-1" [attr.title]="'notebooks.entries.subscription' | translate"></i>
+                            }
+                            <a [routerLink]="entryLink(l.entry)" class="hover:text-primary-500" [attr.title]="l.label">{{ l.label || '—' }}</a>
+                            @if (l.quantity > 1) {
+                              <span class="text-surface-400 font-normal"> ×{{ l.quantity }}</span>
+                            }
+                            @if (l.link) {
+                              <a [href]="l.link" target="_blank" rel="noopener" class="ml-1 text-surface-300 hover:text-primary-500" [attr.aria-label]="'notebooks.table.link' | translate">
+                                <i class="pi pi-external-link text-[10px]"></i>
+                              </a>
+                            }
+                          </div>
+                          <ng-container *ngTemplateOutlet="subline; context: { $implicit: l }" />
+                        </div>
+                      </div>
+                    </td>
+                    @if (!showSections()) {
+                      <td class="px-3 py-2 whitespace-nowrap">
+                        @if (sectionOf(l); as s) {
+                          <span class="inline-flex items-center gap-1.5 text-xs text-surface-600 dark:text-surface-300">{{ s.name }}</span>
+                        } @else {
+                          <span class="text-surface-300 dark:text-surface-600">—</span>
+                        }
+                      </td>
+                    }
+                    <td class="px-3 py-2 whitespace-nowrap text-surface-500">{{ l.date | localDate: 'shortDate' }}</td>
+                    <td class="px-3 py-2"><ng-container *ngTemplateOutlet="statusBadge; context: { $implicit: l }" /></td>
+                    <td class="px-3 py-2 text-right whitespace-nowrap">
+                      <ng-container *ngTemplateOutlet="money; context: { $implicit: l, f: 'priceCents' }" />
+                      @if ((l.amounts?.retailCents ?? 0) > (l.amounts?.priceCents ?? 0)) {
+                        <div class="text-[11px] text-surface-400 line-through" [attr.title]="'notebooks.table.retail' | translate">
+                          <ng-container *ngTemplateOutlet="money; context: { $implicit: l, f: 'retailCents' }" />
+                        </div>
+                      }
+                    </td>
+                    @if (hasColumn('cashback')) {
+                      <td class="px-3 py-2 text-right whitespace-nowrap text-green-600 dark:text-green-400"><ng-container *ngTemplateOutlet="minus; context: { $implicit: l, f: 'cashbackCents' }" /></td>
+                    }
+                    @if (hasColumn('refunded')) {
+                      <td class="px-3 py-2 text-right whitespace-nowrap text-teal-600 dark:text-teal-400"><ng-container *ngTemplateOutlet="minus; context: { $implicit: l, f: 'refundedCents' }" /></td>
+                    }
+                    @if (hasColumn('resale')) {
+                      <td class="px-3 py-2 text-right whitespace-nowrap text-sky-600 dark:text-sky-400" [attr.title]="buyers(l.entry) || null"><ng-container *ngTemplateOutlet="minus; context: { $implicit: l, f: 'resaleProceedsCents' }" /></td>
+                    }
+                    <td class="px-3 py-2 text-right whitespace-nowrap font-semibold"><ng-container *ngTemplateOutlet="money; context: { $implicit: l, f: 'netCostCents' }" /></td>
+                  </tr>
+                }
+              </tbody>
+            }
+            @if (visibleTotal(); as tot) {
               <tfoot>
-                <tr class="border-t-2 border-surface-200 dark:border-surface-700 font-semibold">
-                  <td class="px-3 py-2" colspan="6">{{ 'common.total' | translate }}</td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap">{{ tot.retailCents | money: tot.currency }}</td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap">{{ tot.priceCents | money: tot.currency }}</td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap text-green-600 dark:text-green-400">&minus;{{ savings(tot) | money: tot.currency }}</td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap">{{ tot.finalCostCents | money: tot.currency }}</td>
-                  <td class="px-3 py-2"></td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap">{{ tot.resaleProceedsCents | money: tot.currency }}</td>
-                  <td class="px-3 py-2 text-right whitespace-nowrap">{{ tot.netCostCents | money: tot.currency }}</td>
-                  <td class="px-3 py-2"></td>
+                <tr class="border-t-2 border-surface-200 dark:border-surface-700 font-semibold whitespace-nowrap">
+                  <td class="px-3 py-2" [attr.colspan]="leadColumns()">
+                    {{ 'common.total' | translate }}
+                    <span class="text-xs font-normal text-surface-400">· {{ 'notebooks.lineCount' | translate: { count: visible().length } }}</span>
+                  </td>
+                  <td class="px-3 py-2 text-right">{{ tot.priceCents | money: tot.currency }}</td>
+                  @if (hasColumn('cashback')) {
+                    <td class="px-3 py-2 text-right text-green-600 dark:text-green-400">{{ tot.cashbackCents ? '−' + (tot.cashbackCents | money: tot.currency) : '—' }}</td>
+                  }
+                  @if (hasColumn('refunded')) {
+                    <td class="px-3 py-2 text-right text-teal-600 dark:text-teal-400">{{ tot.refundedCents ? '−' + (tot.refundedCents | money: tot.currency) : '—' }}</td>
+                  }
+                  @if (hasColumn('resale')) {
+                    <td class="px-3 py-2 text-right text-sky-600 dark:text-sky-400">{{ tot.resaleProceedsCents ? '−' + (tot.resaleProceedsCents | money: tot.currency) : '—' }}</td>
+                  }
+                  <td class="px-3 py-2 text-right">{{ tot.netCostCents | money: tot.currency }}</td>
                 </tr>
               </tfoot>
             }
           </table>
         </div>
-      } @else {
-        <p class="text-sm text-surface-500 m-0">{{ 'notebooks.noEntries' | translate }}</p>
       }
     } @else {
-      <!-- Sections view -->
-      <div class="flex flex-col gap-4">
-        @for (g of groups(); track g.section?.id ?? 'none'; let first = $first; let last = $last) {
-          <section class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
-            <div class="flex items-center justify-between gap-3 px-4 py-3 bg-surface-50 dark:bg-surface-900/40 border-b border-surface-200 dark:border-surface-800">
-              <div class="flex items-center gap-2 min-w-0">
-                @if (g.section; as s) {
-                  @if (editingSection() === s.id) {
-                    <input
-                      pInputText
-                      pSize="small"
-                      [(ngModel)]="editingName"
-                      (keydown.enter)="rename(s)"
-                      (keydown.escape)="editingSection.set(null)"
-                      (blur)="rename(s)"
-                      class="w-48"
-                      maxlength="80"
-                      autofocus />
-                  } @else {
-                    <h2 class="text-sm font-semibold m-0 truncate">{{ s.name }}</h2>
-                  }
-                } @else {
-                  <h2 class="text-sm font-semibold m-0 text-surface-500">{{ 'notebooks.noSection' | translate }}</h2>
-                }
-                <span class="text-xs text-surface-400">{{ g.entries.length }}</span>
+      <!-- Gallery -->
+      @if (showSections()) {
+        <div class="flex flex-col gap-6">
+          @for (g of groups(); track g.key) {
+            <section class="flex flex-col gap-3">
+              <div class="border-b border-surface-200 dark:border-surface-800 pb-2">
+                <ng-container *ngTemplateOutlet="sectionHeader; context: { $implicit: g }" />
               </div>
-              <div class="flex items-center gap-1">
-                @if (g.subtotal; as h) {
-                  <span class="text-sm font-semibold mr-2">{{ h.netCostCents | money: h.currency }}</span>
-                }
-                @if (g.section; as s) {
-                  <button type="button" class="text-surface-400 hover:text-primary-500 px-1 disabled:opacity-30" [disabled]="first" (click)="moveSection(s, -1)" [attr.aria-label]="'notebooks.sections.moveUp' | translate">
-                    <i class="pi pi-arrow-up text-xs"></i>
-                  </button>
-                  <button
-                    type="button"
-                    class="text-surface-400 hover:text-primary-500 px-1 disabled:opacity-30"
-                    [disabled]="last || !groups()[$index + 1]?.section"
-                    (click)="moveSection(s, 1)"
-                    [attr.aria-label]="'notebooks.sections.moveDown' | translate">
-                    <i class="pi pi-arrow-down text-xs"></i>
-                  </button>
-                  <button type="button" class="text-surface-400 hover:text-primary-500 px-1" (click)="startRename(s)" [attr.aria-label]="'common.edit' | translate">
-                    <i class="pi pi-pencil text-xs"></i>
-                  </button>
-                  <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteSection(s)" [attr.aria-label]="'common.delete' | translate">
-                    <i class="pi pi-trash text-xs"></i>
-                  </button>
-                }
-              </div>
+              @if (!isCollapsed(g.key)) {
+                <ng-container *ngTemplateOutlet="cards; context: { $implicit: g.lines }" />
+              }
+            </section>
+          }
+        </div>
+      } @else {
+        <ng-container *ngTemplateOutlet="cards; context: { $implicit: visible() }" />
+      }
+      @if (!visible().length) {
+        <p class="text-sm text-surface-500 m-0">{{ (filtered() ? 'notebooks.noMatch' : 'notebooks.noEntries') | translate }}</p>
+      }
+    }
+
+    @if (showSections()) {
+      @if (emptySections().length) {
+        <div class="flex flex-col gap-1">
+          @for (s of emptySections(); track s.id) {
+            <div class="rounded-lg border border-dashed border-surface-200 dark:border-surface-800 px-3 py-2">
+              <ng-container *ngTemplateOutlet="sectionHeader; context: { $implicit: { key: s.id, section: s, lines: [], subtotal: null } }" />
             </div>
-
-            @if (g.entries.length) {
-              <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
-                @for (e of g.entries; track e.id) {
-                  <div class="flex flex-wrap lg:flex-nowrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm">
-                    <div class="flex-1 min-w-[12rem]">
-                      <div class="font-medium truncate" [class.text-surface-500]="statusOf(e) !== 'in_use'">
-                        @if (e.subscription) {
-                          <i class="pi pi-sync text-xs text-surface-400 mr-1" [attr.title]="'notebooks.entries.subscription' | translate"></i>
-                        }
-                        <a [routerLink]="entryLink(e)" class="hover:text-primary-500">{{ e.label || '—' }}</a>
-                        @if (!e.subscription && (e.quantity ?? 1) > 1) {
-                          <span class="text-surface-400 font-normal">×{{ e.quantity }}</span>
-                        }
-                        @if (e.items?.length) {
-                          <button type="button" class="ml-1 text-xs font-normal text-surface-400 hover:text-primary-500" (click)="toggleItems(e)" [attr.aria-expanded]="isExpanded(e)">
-                            <i class="pi text-[10px]" [class.pi-chevron-down]="isExpanded(e)" [class.pi-chevron-right]="!isExpanded(e)"></i>
-                            {{ 'notebooks.table.itemCount' | translate: { count: e.items!.length } }}
-                          </button>
-                        }
-                      </div>
-                      <div class="text-xs text-surface-500 truncate">
-                        <a [routerLink]="entryLink(e)" class="hover:text-primary-500">
-                          @if (e.subscription; as s) {
-                            {{ s.amountCents | money: s.currency }} / {{ ((s.intervalCount ?? 1) > 1 ? 'notebooks.everyN.' : 'notebooks.every.') + s.intervalUnit | translate: { count: s.intervalCount } }}
-                            · {{ 'notebooks.entries.charges' | translate: { count: s.occurrenceCount ?? 0 } }}
-                            @if (s.status !== 'active') {
-                              · {{ 'notebooks.entries.subscriptionStatus.' + s.status | translate }}
-                            }
-                          } @else {
-                            @if (e.itemId) {
-                              {{ e.purchaseLabel || '—' }} ·
-                            }
-                            {{ e.purchasedAt | localDate: 'mediumDate' }}
-                          }
-                        </a>
-                        @if (e.resales?.length) {
-                          · {{ 'notebooks.entries.sold' | translate: { date: (lastSoldAt(e) | localDate: 'mediumDate'), amount: (e.amounts?.resaleProceedsCents | money: e.amounts?.currency) } }}
-                          @if (buyers(e)) {
-                            ({{ buyers(e) }})
-                          }
-                        }
-                        @if (e.note) {
-                          · {{ e.note }}
-                        }
-                      </div>
-                    </div>
-                    <p-select
-                      size="small"
-                      appendTo="body"
-                      [options]="statusOptions()"
-                      optionLabel="label"
-                      optionValue="value"
-                      [ngModel]="statusOf(e)"
-                      (ngModelChange)="setStatus(e, $event)"
-                      styleClass="w-36" />
-                    <p-select
-                      size="small"
-                      appendTo="body"
-                      [options]="sectionOptions()"
-                      optionLabel="name"
-                      optionValue="id"
-                      [ngModel]="e.sectionId ?? null"
-                      (ngModelChange)="moveEntry(e, $event)"
-                      styleClass="w-36" />
-                    <div class="text-right w-44 shrink-0">
-                      <div class="font-medium"><app-fx-money [cents]="e.amounts?.netCostCents" [currency]="e.amounts?.currency" [baseCents]="e.baseAmounts?.netCostCents" [baseCurrency]="e.baseAmounts?.currency" [hideOriginal]="true" /></div>
-                      <div class="text-xs text-surface-400">
-                        @if (e.amounts?.retailCents) {
-                          <span [attr.title]="'notebooks.table.retail' | translate"><app-fx-money [cents]="e.amounts?.retailCents" [currency]="e.amounts?.currency" [baseCents]="e.baseAmounts?.retailCents" [baseCurrency]="e.baseAmounts?.currency" [hideOriginal]="true" /></span> ·
-                        }
-                        <span [attr.title]="'notebooks.table.paid' | translate"><app-fx-money [cents]="e.amounts?.priceCents" [currency]="e.amounts?.currency" [baseCents]="e.baseAmounts?.priceCents" [baseCurrency]="e.baseAmounts?.currency" [hideOriginal]="true" /></span>
-                        @if (savings(e.amounts)) {
-                          <span class="text-green-600 dark:text-green-400" [attr.title]="'notebooks.table.cashback' | translate">&minus;<app-fx-money [cents]="savings(e.amounts)" [currency]="e.amounts?.currency" [baseCents]="e.baseAmounts ? savings(e.baseAmounts) : null" [baseCurrency]="e.baseAmounts?.currency" [hideOriginal]="true" /></span>
-                        }
-                      </div>
-                    </div>
-                    <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="removeEntry(e)" [attr.aria-label]="'common.remove' | translate">
-                      <i class="pi pi-times"></i>
-                    </button>
-                  </div>
-                  @if (isExpanded(e)) {
-                    <ul class="list-none m-0 px-4 pb-3 pl-8 flex flex-col gap-1 text-xs">
-                      @for (it of e.items; track it.id) {
-                        <li class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                          <span class="flex-1 min-w-[10rem]">
-                            {{ it.label || '—' }}
-                            <span class="text-surface-400">· {{ it.quantity }} × {{ it.unitPriceCents | money: it.amounts?.currency }}</span>
-                            @if (it.link) {
-                              <a [href]="it.link" target="_blank" rel="noopener" class="text-surface-400 hover:text-primary-500" [attr.aria-label]="'notebooks.table.link' | translate">
-                            <i class="pi pi-external-link text-xs"></i>
-                          </a>
-                            }
-                          </span>
-                          @if (it.amounts?.retailCents) {
-                            <span class="text-surface-400" [attr.title]="'notebooks.table.retail' | translate"><app-fx-money [cents]="it.amounts?.retailCents" [currency]="it.amounts?.currency" [baseCents]="it.baseAmounts?.retailCents" [baseCurrency]="it.baseAmounts?.currency" [hideOriginal]="true" /></span>
-                          }
-                          <span class="w-24 text-right font-medium" [attr.title]="'notebooks.table.finalCost' | translate"><app-fx-money [cents]="it.amounts?.finalCostCents" [currency]="it.amounts?.currency" [baseCents]="it.baseAmounts?.finalCostCents" [baseCurrency]="it.baseAmounts?.currency" [hideOriginal]="true" /></span>
-                        </li>
-                      }
-                    </ul>
-                  }
-                }
-              </div>
-            } @else {
-              <p class="text-sm text-surface-500 m-0 px-4 py-4">{{ (g.section ? 'notebooks.sections.empty' : 'notebooks.noEntries') | translate }}</p>
-            }
-          </section>
-        }
-
-        <!-- New section -->
-        <form (ngSubmit)="addSection()" class="flex items-center gap-2">
-          <input pInputText pSize="small" name="newSection" [(ngModel)]="newSection" [placeholder]="'notebooks.sections.newPlaceholder' | translate" maxlength="80" class="w-64 max-w-full" />
-          <p-button size="small" type="submit" severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="'notebooks.sections.add' | translate" [disabled]="!newSection.trim()" />
-        </form>
-      </div>
+          }
+        </div>
+      }
+      <form (ngSubmit)="addSection()" class="flex items-center gap-2">
+        <input pInputText pSize="small" name="newSection" [(ngModel)]="newSection" [placeholder]="'notebooks.sections.newPlaceholder' | translate" maxlength="80" class="w-64 max-w-full" />
+        <p-button size="small" type="submit" severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="'notebooks.sections.add' | translate" [disabled]="!newSection.trim()" />
+      </form>
     }
   </div>
+
+  <!-- Advanced filters (as on the purchases list) -->
+  <p-drawer [visible]="showFilters()" (visibleChange)="showFilters.set($event)" position="right" [header]="'purchases.filters.title' | translate" styleClass="!w-[24rem] !max-w-full">
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.section' | translate }}</label>
+        <p-multiselect
+          size="small"
+          appendTo="body"
+          [options]="sectionOptions()"
+          optionLabel="name"
+          optionValue="id"
+          [ngModel]="filters().sections"
+          (ngModelChange)="patchFilters({ sections: $event ?? [] })"
+          [placeholder]="'common.all' | translate"
+          [showToggleAll]="false"
+          styleClass="w-full">
+        </p-multiselect>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.table.status' | translate }}</label>
+        <p-multiselect
+          size="small"
+          appendTo="body"
+          [options]="statusOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="filters().statuses"
+          (ngModelChange)="patchFilters({ statuses: $event ?? [] })"
+          [placeholder]="'common.all' | translate"
+          [showToggleAll]="false"
+          styleClass="w-full" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.brand' | translate }}</label>
+        <p-select size="small" appendTo="body" [options]="refs.brands()" optionLabel="name" optionValue="id" [ngModel]="filters().brandId" (ngModelChange)="patchFilters({ brandId: $event ?? null })" [showClear]="true" [filter]="true" [placeholder]="'common.all' | translate" styleClass="w-full">
+          <ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="brand" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
+          <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-reference-logo size="xs" kind="brand" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
+        </p-select>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.platform' | translate }}</label>
+        <p-select size="small" appendTo="body" [options]="refs.platforms()" optionLabel="name" optionValue="id" [ngModel]="filters().platformId" (ngModelChange)="patchFilters({ platformId: $event ?? null })" [showClear]="true" [filter]="true" [placeholder]="'common.all' | translate" styleClass="w-full">
+          <ng-template #item let-o><span class="flex items-center gap-2"><app-reference-logo size="sm" kind="platform" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
+          <ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-reference-logo size="xs" kind="platform" [refId]="o.id" [name]="o.name" [hasLogo]="o.hasLogo" [version]="o.updatedAt" />{{ o.name }}</span></ng-template>
+        </p-select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.dateFrom' | translate }}</label>
+          <p-datepicker appendTo="body" [ngModel]="filters().dateFrom" (ngModelChange)="patchFilters({ dateFrom: $event ?? null })" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.dateTo' | translate }}</label>
+          <p-datepicker appendTo="body" [ngModel]="filters().dateTo" (ngModelChange)="patchFilters({ dateTo: $event ?? null })" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.minPrice' | translate }}</label>
+          <p-inputnumber [ngModel]="filters().minPrice" (ngModelChange)="patchFilters({ minPrice: $event ?? null })" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.maxPrice' | translate }}</label>
+          <p-inputnumber [ngModel]="filters().maxPrice" (ngModelChange)="patchFilters({ maxPrice: $event ?? null })" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+        </div>
+      </div>
+      <label class="flex items-center gap-2 text-sm">
+        <p-checkbox [ngModel]="filters().withCashback" (ngModelChange)="patchFilters({ withCashback: $event })" [binary]="true" />
+        {{ 'notebooks.filtersPanel.withCashback' | translate }}
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <p-checkbox [ngModel]="filters().refunded" (ngModelChange)="patchFilters({ refunded: $event })" [binary]="true" />
+        {{ 'notebooks.filtersPanel.refunded' | translate }}
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <p-checkbox [ngModel]="filters().resold" (ngModelChange)="patchFilters({ resold: $event })" [binary]="true" />
+        {{ 'notebooks.filtersPanel.resold' | translate }}
+      </label>
+
+      <div class="flex items-center justify-between gap-2 border-t border-surface-200 dark:border-surface-800 pt-4 mt-2">
+        <p-button [text]="true" severity="secondary" size="small" icon="pi pi-times" [label]="'purchases.filters.clear' | translate" (onClick)="clearAdvanced()" />
+        <p-button size="small" icon="pi pi-check" [label]="'common.close' | translate" (onClick)="showFilters.set(false)" />
+      </div>
+    </div>
+  </p-drawer>
+
+  <!-- Status / section of a line -->
+  <p-popover #editPop appendTo="body">
+    @if (editLine(); as l) {
+      <div class="flex flex-col gap-3 w-64 text-sm">
+        @if (l.itemId) {
+          <p class="m-0 text-xs text-surface-500">{{ 'notebooks.line.wholePurchaseHint' | translate: { purchase: l.purchaseLabel || l.entry.purchaseLabel } }}</p>
+        }
+        <div class="flex flex-col gap-1.5">
+          <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'notebooks.table.status' | translate }}</span>
+          <div class="flex flex-wrap gap-1.5">
+            @for (s of statuses; track s) {
+              <button type="button" class="text-[11px] px-2 py-0.5 rounded-full font-medium transition-opacity" [class]="statusTone[s] + (l.status === s ? ' ring-1 ring-current' : ' opacity-60 hover:opacity-100')" (click)="setStatus(l.entry, s); editPop.hide()">
+                {{ 'notebooks.status.' + s | translate }}
+              </button>
+            }
+          </div>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <span class="text-xs font-medium uppercase tracking-wide text-surface-500 mb-1">{{ 'notebooks.section' | translate }}</span>
+          @for (o of sectionOptions(); track o.id) {
+            <button type="button" class="flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-surface-100 dark:hover:bg-surface-800" [class.text-primary-500]="l.sectionKey === o.id" (click)="moveEntry(l.entry, o.id || null); editPop.hide()">
+              <span class="flex-1 truncate">{{ o.name }}</span>
+              @if (l.sectionKey === o.id) {
+                <i class="pi pi-check text-xs"></i>
+              }
+            </button>
+          }
+        </div>
+        <button type="button" class="self-start text-xs text-surface-400 hover:text-red-500 inline-flex items-center gap-1" (click)="editPop.hide(); removeEntry(l.entry)">
+          <i class="pi pi-times text-[10px]"></i>{{ 'notebooks.line.remove' | translate }}
+        </button>
+      </div>
+    }
+  </p-popover>
+
+  <!-- Shared fragments -->
+  <ng-template #cards let-lines>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3">
+      @for (l of lines; track l.key) {
+        <article class="relative rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden flex flex-col hover:border-primary-300 dark:hover:border-primary-800 transition-colors" [class.opacity-60]="l.status !== 'in_use'">
+          <a [routerLink]="entryLink(l.entry)" class="block">
+            <ng-container *ngTemplateOutlet="thumb; context: { $implicit: l, size: 'w-full h-32 !rounded-none', large: true }" />
+          </a>
+          <span class="absolute top-2 left-2"><ng-container *ngTemplateOutlet="statusBadge; context: { $implicit: l }" /></span>
+          <div class="p-3 flex flex-col gap-1 flex-1">
+            <a [routerLink]="entryLink(l.entry)" class="text-sm font-medium leading-snug line-clamp-2 hover:text-primary-500" [attr.title]="l.label">
+              @if (l.entry.subscription) {
+                <i class="pi pi-sync text-[10px] text-surface-400 mr-0.5"></i>
+              }
+              {{ l.label || '—' }}
+              @if (l.quantity > 1) {
+                <span class="text-surface-400 font-normal">×{{ l.quantity }}</span>
+              }
+            </a>
+            <ng-container *ngTemplateOutlet="subline; context: { $implicit: l }" />
+            @if (!showSections() && sectionOf(l); as s) {
+              <span class="inline-flex items-center gap-1.5 text-xs text-surface-500"><i class="pi pi-folder text-[10px]"></i>{{ s.name }}</span>
+            }
+            <div class="mt-auto pt-2 flex items-end justify-between gap-2">
+              <div class="text-[11px] leading-tight text-surface-400 flex flex-col">
+                <span>
+                  {{ l.date | localDate: 'shortDate' }} ·
+                  <ng-container *ngTemplateOutlet="money; context: { $implicit: l, f: 'priceCents' }" />
+                  @if ((l.amounts?.retailCents ?? 0) > (l.amounts?.priceCents ?? 0)) {
+                    <span class="line-through ml-1"><ng-container *ngTemplateOutlet="money; context: { $implicit: l, f: 'retailCents' }" /></span>
+                  }
+                </span>
+                @if (l.amounts?.cashbackCents) {
+                  <span class="text-green-600 dark:text-green-400">{{ 'notebooks.table.cashback' | translate }} <ng-container *ngTemplateOutlet="minus; context: { $implicit: l, f: 'cashbackCents' }" /></span>
+                }
+                @if (l.amounts?.refundedCents) {
+                  <span class="text-teal-600 dark:text-teal-400">{{ 'notebooks.table.refunded' | translate }} <ng-container *ngTemplateOutlet="minus; context: { $implicit: l, f: 'refundedCents' }" /></span>
+                }
+                @if (l.amounts?.resaleProceedsCents) {
+                  <span class="text-sky-600 dark:text-sky-400">{{ 'notebooks.table.resale' | translate }} <ng-container *ngTemplateOutlet="minus; context: { $implicit: l, f: 'resaleProceedsCents' }" /></span>
+                }
+              </div>
+              <div class="text-base font-semibold whitespace-nowrap"><ng-container *ngTemplateOutlet="money; context: { $implicit: l, f: 'netCostCents' }" /></div>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  </ng-template>
+
+  <ng-template #statusBadge let-l>
+    <button type="button" class="group/status inline-flex items-center gap-1 text-[11px] pl-2 pr-1.5 py-0.5 rounded-full font-medium whitespace-nowrap backdrop-blur" [class]="$any(statusTone)[l.status]" (click)="openEdit(editPop, $event, l)" [attr.aria-label]="'notebooks.line.edit' | translate">
+      {{ 'notebooks.status.' + l.status | translate }}
+      <i class="pi pi-chevron-down text-[8px] opacity-40 group-hover/status:opacity-100"></i>
+    </button>
+  </ng-template>
+
+  <ng-template #thumb let-l let-size="size" let-large="large">
+    @if (l.imageId) {
+      <app-attachment-image [size]="size" [purchaseId]="l.entry.purchaseId" [attachmentId]="l.imageId" [alt]="l.label" />
+    } @else {
+      <span class="inline-flex items-center justify-center shrink-0 rounded-md bg-surface-50 dark:bg-surface-800/60 border border-surface-200/70 dark:border-surface-700/60" [class]="size">
+        <app-purchase-logo [size]="large ? 'md' : 'sm'" [brandId]="l.entry.brandId" [platformId]="l.entry.platformId" [label]="l.label" />
+      </span>
+    }
+  </ng-template>
+
+  <ng-template #subline let-l>
+    <div class="flex items-center gap-1.5 text-xs text-surface-500 min-w-0">
+      @if (brandRef(l.entry.brandId); as r) {
+        <span class="inline-flex items-center gap-1 shrink-0"><app-reference-logo size="xs" kind="brand" [refId]="r.id" [name]="r.name" [hasLogo]="r.hasLogo" [version]="r.updatedAt" />{{ r.name }}</span>
+      }
+      @if (platformRef(l.entry.platformId); as r) {
+        <span class="inline-flex items-center gap-1 shrink-0"><app-reference-logo size="xs" kind="platform" [refId]="r.id" [name]="r.name" [hasLogo]="r.hasLogo" [version]="r.updatedAt" />{{ r.name }}</span>
+      }
+      @if (l.purchaseLabel && l.entry.purchaseId) {
+        <a [routerLink]="purchaseLink(l.entry)" class="truncate text-surface-400 hover:text-primary-500" [attr.title]="l.purchaseLabel">· {{ l.purchaseLabel }}</a>
+      }
+      @if (l.entry.subscription; as s) {
+        <span class="truncate text-surface-400">· {{ s.amountCents | money: s.currency }} / {{ ((s.intervalCount ?? 1) > 1 ? 'notebooks.everyN.' : 'notebooks.every.') + s.intervalUnit | translate: { count: s.intervalCount } }} · {{ 'notebooks.entries.charges' | translate: { count: s.occurrenceCount ?? 0 } }}</span>
+      }
+      @if (l.entry.note) {
+        <i class="pi pi-comment text-[10px] text-surface-400" [attr.title]="l.entry.note"></i>
+      }
+    </div>
+  </ng-template>
+
+  <ng-template #money let-l let-f="f">
+    <app-fx-money [cents]="$any(l.amounts)?.[f]" [currency]="l.amounts?.currency" [baseCents]="$any(l.baseAmounts)?.[f]" [baseCurrency]="l.baseAmounts?.currency" [hideOriginal]="true" />
+  </ng-template>
+
+  <ng-template #minus let-l let-f="f">
+    @if ($any(l.amounts)?.[f]) {
+      &minus;<ng-container *ngTemplateOutlet="money; context: { $implicit: l, f: f }" />
+    } @else {
+      <span class="text-surface-300 dark:text-surface-600">—</span>
+    }
+  </ng-template>
+
+  <ng-template #sectionHeader let-g>
+    <div class="flex items-center justify-between gap-3 min-h-8">
+      <div class="flex items-center gap-2 min-w-0">
+        <button type="button" class="w-6 h-6 inline-flex items-center justify-center rounded-md text-surface-400 hover:text-primary-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-30" [disabled]="!g?.lines?.length" (click)="toggleCollapsed(g.key)" [attr.aria-label]="'notebooks.sections.toggle' | translate" [attr.aria-expanded]="!isCollapsed(g.key)">
+          <i class="pi text-[10px] transition-transform" [class]="isCollapsed(g.key) ? 'pi-chevron-right' : 'pi-chevron-down'"></i>
+        </button>
+        @if (g?.section; as s) {
+          @if (editingSection() === s.id) {
+            <input pInputText pSize="small" [(ngModel)]="editingName" (keydown.enter)="rename(s)" (keydown.escape)="editingSection.set(null)" (blur)="rename(s)" class="w-48" maxlength="80" autofocus />
+          } @else {
+            <h2 class="text-sm font-semibold m-0 truncate cursor-text leading-none" (dblclick)="startRename(s)" [attr.title]="'notebooks.sections.renameHint' | translate">{{ s.name }}</h2>
+          }
+        } @else {
+          <h2 class="text-sm font-semibold m-0 text-surface-500 italic leading-none">{{ 'notebooks.noSection' | translate }}</h2>
+        }
+        <span class="text-[11px] leading-none px-1.5 py-1 rounded-full bg-surface-200/70 dark:bg-surface-800 text-surface-500">{{ g?.lines?.length ?? 0 }}</span>
+      </div>
+      <div class="flex items-center gap-3">
+        @if (g?.subtotal; as h) {
+          <span class="inline-flex items-baseline gap-2 leading-none">
+            @if (h.priceCents !== h.netCostCents) {
+              <span class="text-xs text-surface-400 line-through">{{ h.priceCents | money: h.currency }}</span>
+            }
+            <span class="text-sm font-semibold">{{ h.netCostCents | money: h.currency }}</span>
+          </span>
+        }
+        @if (g?.section; as s) {
+          <span class="inline-flex items-center gap-0.5 text-surface-400">
+            <button type="button" class="w-6 h-6 inline-flex items-center justify-center rounded-md hover:text-primary-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-30 disabled:pointer-events-none" [disabled]="isFirstSection(s)" (click)="moveSection(s, -1)" [attr.aria-label]="'notebooks.sections.moveUp' | translate"><i class="pi pi-arrow-up text-[10px]"></i></button>
+            <button type="button" class="w-6 h-6 inline-flex items-center justify-center rounded-md hover:text-primary-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-30 disabled:pointer-events-none" [disabled]="isLastSection(s)" (click)="moveSection(s, 1)" [attr.aria-label]="'notebooks.sections.moveDown' | translate"><i class="pi pi-arrow-down text-[10px]"></i></button>
+            <button type="button" class="w-6 h-6 inline-flex items-center justify-center rounded-md hover:text-red-500 hover:bg-surface-100 dark:hover:bg-surface-800" (click)="deleteSection(s)" [attr.aria-label]="'common.delete' | translate"><i class="pi pi-trash text-[10px]"></i></button>
+          </span>
+        }
+      </div>
+    </div>
+  </ng-template>
+
   <app-notebook-form-dialog [(visible)]="showEdit" [notebook]="n" (saved)="onSaved($event)" />
   <app-notebook-file-dialog [(visible)]="showFile" [notebookId]="n.id ?? null" (filed)="onSaved($event)" />
 } @else {

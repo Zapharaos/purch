@@ -16,6 +16,7 @@ api/notebooks.service.ts
 api/notifications.service.ts
 api/payments.service.ts
 api/permission.service.ts
+api/publicWishlists.service.ts
 api/purchases.service.ts
 api/references.service.ts
 api/refunds.service.ts
@@ -25,6 +26,7 @@ api/sSO.service.ts
 api/security.service.ts
 api/subscriptions.service.ts
 api/users.service.ts
+api/wishlists.service.ts
 configuration.ts
 encoder.ts
 git_push.sh
@@ -65,6 +67,8 @@ model/handlersSharedReferenceNameInput.ts
 model/handlersSubscriptionCancelInput.ts
 model/handlersSubscriptionDateInput.ts
 model/handlersUnreadCountResponse.ts
+model/handlersWishlistLinkPreview.ts
+model/handlersWishlistLinkPreviewInput.ts
 model/householdDetail.ts
 model/householdInvitation.ts
 model/householdMember.ts
@@ -79,6 +83,7 @@ model/notebooksAmounts.ts
 model/notebooksDetail.ts
 model/notebooksEntryDetail.ts
 model/notebooksEntryInput.ts
+model/notebooksEntryItem.ts
 model/notebooksEntryPatch.ts
 model/notebooksEntryResale.ts
 model/notebooksEntrySubscription.ts
@@ -109,6 +114,7 @@ model/purchaseimportRow.ts
 model/purchaseimportRowError.ts
 model/purchasesAffectedPurchase.ts
 model/purchasesAttachment.ts
+model/purchasesAttachmentPatch.ts
 model/purchasesBaseStats.ts
 model/purchasesBreakdown.ts
 model/purchasesBreakdownBucket.ts
@@ -121,6 +127,7 @@ model/purchasesGenerateResult.ts
 model/purchasesListResult.ts
 model/purchasesNotebookRef.ts
 model/purchasesOccurrence.ts
+model/purchasesPaymentSplit.ts
 model/purchasesPurchaseAdjustment.ts
 model/purchasesPurchaseAdjustmentInput.ts
 model/purchasesPurchaseInput.ts
@@ -166,6 +173,23 @@ model/usersUserFormSignIn.ts
 model/usersUserSession.ts
 model/usersUserUpdateSelf.ts
 model/usersUserWithRoles.ts
+model/wishlistsContribution.ts
+model/wishlistsDetail.ts
+model/wishlistsFromPurchaseInput.ts
+model/wishlistsInput.ts
+model/wishlistsItemInput.ts
+model/wishlistsItemOrder.ts
+model/wishlistsOwnerItem.ts
+model/wishlistsPublicItem.ts
+model/wishlistsPublicWishlist.ts
+model/wishlistsPurchaseResult.ts
+model/wishlistsReleaseInput.ts
+model/wishlistsReservation.ts
+model/wishlistsReserveInput.ts
+model/wishlistsSection.ts
+model/wishlistsSectionInput.ts
+model/wishlistsSectionOrder.ts
+model/wishlistsWishlist.ts
 param.ts
 provide-api.ts
 query.params.ts

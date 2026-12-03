@@ -241,7 +241,7 @@ export class PurchaseFormComponent implements OnInit {
   }
 
   protected stageResale(): void {
-    if (this.resaleAmount == null || this.resaleAmount <= 0) {
+    if (this.resaleAmount == null) {
       return;
     }
     this.stagedResales.update((l) => [...l, { amount: this.resaleAmount!, date: this.resaleDate, buyer: this.resaleBuyer.trim() }]);

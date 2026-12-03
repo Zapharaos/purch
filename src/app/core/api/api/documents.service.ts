@@ -432,7 +432,7 @@ export class DocumentsService extends BaseService {
      * Lists every attachment of your purchases (invoices, payment and cashback proofs…), newest purchase first. q searches the extracted document text (PDF text layer or OCR), the file name and the purchase label; with q, each item carries a highlighted snippet of the matching text.
      * @endpoint get /api/v1/user/documents
      * @param q free-text search
-     * @param type attachment type: invoice, payment_proof, cashback_proof, other
+     * @param type attachment types, comma-separated (any of them): invoice, receipt, delivery_note, payment_proof, cashback_proof, warranty, dispute, image, other
      * @param limit page size (default 25, max 100)
      * @param offset page offset
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

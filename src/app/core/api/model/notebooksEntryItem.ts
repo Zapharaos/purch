@@ -14,6 +14,10 @@ export interface NotebooksEntryItem {
     amounts?: NotebooksAmounts;
     baseAmounts?: NotebooksAmounts;
     id?: string;
+    /**
+     * ImageID is the item\'s picture (an attachment of its purchase).
+     */
+    imageId?: string;
     label?: string;
     link?: string;
     quantity?: number;
