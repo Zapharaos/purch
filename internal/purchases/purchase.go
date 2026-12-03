@@ -208,6 +208,10 @@ type Purchase struct {
 	// Margin/ROI above, which assume a resale at retail price).
 	RealizedMarginCents int64   `json:"realizedMarginCents" db:"-"`
 	RealizedROI         float64 `json:"realizedRoi" db:"-"`
+	// FullyRefunded: the whole price came back (typically a return). The item is
+	// no longer owned, so there is no potential resale at retail: the margin is
+	// just what was kept (cashback).
+	FullyRefunded bool `json:"fullyRefunded" db:"-"`
 }
 
 // fillComputed derives the read-only financial indicators from the stored cents.
@@ -217,7 +221,11 @@ type Purchase struct {
 //   - ROI          = margin / FinalCost (percentage, 2 decimals)
 func (p *Purchase) fillComputed() {
 	p.FinalCostCents = p.PriceCents - p.CashbackCents - p.RefundedCents
+	p.FullyRefunded = p.PriceCents > 0 && p.RefundedCents >= p.PriceCents
 	p.MarginCents = p.RetailPriceCents - p.FinalCostCents
+	if p.FullyRefunded {
+		p.MarginCents = -p.FinalCostCents
+	}
 	p.CashbackRate = pct(p.CashbackCents, p.PriceCents)
 	p.ROI = pct(p.MarginCents, p.FinalCostCents)
 	// Realized: what the actual resale(s) yielded against the real cost. Equals the
@@ -231,9 +239,11 @@ func (p *Purchase) fillComputed() {
 	}
 }
 
-// pct returns num/den as a percentage rounded to 2 decimals, guarding div-by-zero.
+// pct returns num/den as a percentage rounded to 2 decimals. A non-positive base
+// (e.g. a final cost below zero once refunded with a cashback kept) has no
+// meaningful ratio: 0 is returned.
 func pct(num, den int64) float64 {
-	if den == 0 {
+	if den <= 0 {
 		return 0
 	}
 	v := float64(num) / float64(den) * 100
