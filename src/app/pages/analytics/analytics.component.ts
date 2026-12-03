@@ -2,9 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { DatePicker } from 'primeng/datepicker';
 import { Select } from 'primeng/select';
 
 import { PurchasesBreakdownBucket, PurchasesConcentration, PurchasesCurrencyStats, PurchasesStats } from '@core/api';
+import { DateFormatService } from '@core/i18n/date-format.service';
 import { PurchaseFacade } from '@core/purchases';
 import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
 import { StatCardsSkeletonComponent } from '@shared/components/stat-cards-skeleton/stat-cards-skeleton.component';
@@ -31,15 +33,24 @@ const TOP_N = 6;
 const BASE_VIEW = 'base';
 
 
-/** Quick date ranges; `custom` means dates picked by hand, `all` means no bound. */
-type PeriodPreset = 'all' | 'thisMonth' | 'last3Months' | 'last12Months' | 'yearToDate' | 'custom';
+/**
+ * Quick date ranges: fixed presets, a calendar year (`year:2025`), `custom`
+ * (dates picked by hand) or `all` (no bound).
+ */
+type PeriodPreset = 'all' | 'thisMonth' | 'last3Months' | 'last12Months' | 'yearToDate' | 'custom' | `year:${number}`;
 const PERIOD_PRESETS: PeriodPreset[] = ['all', 'thisMonth', 'last3Months', 'last12Months', 'yearToDate'];
+/** Calendar years offered, counting back from the current one. */
+const YEAR_COUNT = 6;
 
 /** [from, to] for a preset, relative to today (both inclusive), or null for no bound. */
 function presetRange(preset: PeriodPreset, today = new Date()): [Date, Date] | null {
   const y = today.getFullYear();
   const m = today.getMonth();
   const end = new Date(y, m, today.getDate());
+  if (preset.startsWith('year:')) {
+    const year = Number(preset.slice(5));
+    return [new Date(year, 0, 1), new Date(year, 11, 31)];
+  }
   switch (preset) {
     case 'thisMonth':
       return [new Date(y, m, 1), end];
@@ -75,6 +86,7 @@ type DeltaKey = 'count' | 'totalSpentCents' | 'netCostCents' | 'savingsCents' | 
     MoneyPipe,
     ButtonModule,
     Select,
+    DatePicker,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './analytics.component.html',
@@ -89,9 +101,20 @@ export class AnalyticsComponent implements OnInit {
   private readonly previous = signal<PurchasesStats | null>(null);
   protected readonly period = signal<PeriodPreset>('all');
   protected readonly periodOptions = computed(() => {
-    const opts: PeriodPreset[] = this.period() === 'custom' ? [...PERIOD_PRESETS, 'custom'] : PERIOD_PRESETS;
-    return opts.map((value) => ({ value, label: this.translate.instant('analytics.period.' + value) }));
+    const label = (value: PeriodPreset) => ({ value, label: this.translate.instant('analytics.period.' + value) });
+    const year = new Date().getFullYear();
+    const years = Array.from({ length: YEAR_COUNT }, (_, i) => {
+      const y = year - i;
+      return { value: `year:${y}` as PeriodPreset, label: String(y) };
+    });
+    return [...PERIOD_PRESETS.map(label), ...years, label('custom')];
   });
+  /** [from, to] of the custom range picker, mirrored from the filter dates. */
+  protected readonly customRange = computed<Date[] | null>(() => {
+    const f = this.filters();
+    return f.dateFrom || f.dateTo ? ([f.dateFrom, f.dateTo].filter(Boolean) as Date[]) : null;
+  });
+  protected readonly dateFormat = inject(DateFormatService);
   protected readonly failed = signal(false);
   private readonly stats = signal<PurchasesStats | null>(null);
 
@@ -194,6 +217,16 @@ export class AnalyticsComponent implements OnInit {
       this.filters.update((f) => ({ ...f, dateFrom, dateTo }));
       this.load();
     }
+  }
+
+  /** Custom range picked inline: applied once both ends are chosen (or cleared). */
+  protected setCustomRange(range: (Date | null)[] | null): void {
+    const [dateFrom, dateTo] = range ?? [null, null];
+    if (dateFrom && !dateTo) {
+      return; // first click of the range: wait for the second one
+    }
+    this.filters.update((f) => ({ ...f, dateFrom: dateFrom ?? null, dateTo: dateTo ?? null }));
+    this.load();
   }
 
   /** A date edited by hand no longer matches a preset. */

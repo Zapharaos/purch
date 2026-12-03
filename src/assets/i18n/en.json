@@ -1315,6 +1315,8 @@
   },
   "analytics": {
     "period": {
+      "range": "Dates",
+      "rangePlaceholder": "From … to …",
       "label": "Period",
       "all": "All time",
       "thisMonth": "This month",
