@@ -54,6 +54,8 @@ model/handlersCreateMCPTokenResponse.ts
 model/handlersDashboardList.ts
 model/handlersDashboardResponse.ts
 model/handlersDraftListResponse.ts
+model/handlersExportColumn.ts
+model/handlersExportColumns.ts
 model/handlersHouseholdInviteRequest.ts
 model/handlersHouseholdNameRequest.ts
 model/handlersHouseholdPreferencesRequest.ts
