@@ -577,14 +577,20 @@ func (r *PostgresRepository) Delete(userID, id uuid.UUID) error {
 // projections (NULL-safe) and count converted vs missing (un-projected) purchases.
 var baseSumCols = []string{
 	"COALESCE(SUM(price_base_cents), 0)",
-	"COALESCE(SUM(retail_base_cents), 0)",
+	"COALESCE(SUM(CASE WHEN " + fullyRefundedSQL + " THEN 0 ELSE retail_base_cents END), 0)",
 	"COALESCE(SUM(cashback_base_cents), 0)",
 	"COALESCE(SUM(refunded_base_cents), 0)",
 	"COALESCE(SUM(resale_proceeds_base_cents), 0)",
-	"COALESCE(SUM(CASE WHEN retail_base_cents > 0 THEN retail_base_cents - price_base_cents ELSE 0 END), 0)",
+	"COALESCE(SUM(CASE WHEN retail_base_cents > 0 AND NOT " + fullyRefundedSQL + " THEN retail_base_cents - price_base_cents ELSE 0 END), 0)",
 	"COALESCE(SUM(CASE WHEN price_base_cents IS NOT NULL THEN 1 ELSE 0 END), 0)",
 	"COALESCE(SUM(CASE WHEN price_base_cents IS NULL THEN 1 ELSE 0 END), 0)",
 }
+
+// fullyRefundedSQL matches a purchase whose whole price came back (a return): it
+// is no longer owned, so its retail value and discount are left out of the
+// potential margin and savings, while its kept cashback still counts (net cost).
+// Mirrors Purchase.FullyRefunded.
+const fullyRefundedSQL = "(price_cents > 0 AND refunded_cents >= price_cents)"
 
 // baseScanTargets returns the Scan destinations for baseSumCols, filling bc.
 func baseScanTargets(bc *baseContribution) []interface{} {
@@ -603,11 +609,11 @@ func aggregateCols(keys ...string) []string {
 		"currency",
 		"count(*)",
 		"COALESCE(SUM(price_cents), 0)",
-		"COALESCE(SUM(retail_price_cents), 0)",
+		"COALESCE(SUM(CASE WHEN "+fullyRefundedSQL+" THEN 0 ELSE retail_price_cents END), 0)",
 		"COALESCE(SUM(cashback_cents), 0)",
 		"COALESCE(SUM(refunded_cents), 0)",
 		"COALESCE(SUM(resale_proceeds_cents), 0)",
-		"COALESCE(SUM(CASE WHEN retail_price_cents > 0 THEN retail_price_cents - price_cents ELSE 0 END), 0)",
+		"COALESCE(SUM(CASE WHEN retail_price_cents > 0 AND NOT "+fullyRefundedSQL+" THEN retail_price_cents - price_cents ELSE 0 END), 0)",
 	)
 	return append(cols, baseSumCols...)
 }

@@ -83,6 +83,32 @@ func (b *totalsBuilder) add(a Amounts, base *Amounts) {
 	}
 }
 
+// addGain adds money earned on an entry left out of the totals (a cashback kept
+// after a full refund) without counting the entry itself.
+func (b *totalsBuilder) addGain(a Amounts, base *Amounts) {
+	cur, ok := b.byCurrency[a.Currency]
+	if !ok {
+		cur = &Amounts{Currency: a.Currency}
+		b.byCurrency[a.Currency] = cur
+	}
+	cur.add(a)
+	if base != nil && b.base != nil && b.base.Currency == base.Currency {
+		b.base.add(*base)
+	}
+}
+
+// keptGain returns what an entry still earns once it no longer costs anything:
+// a negative final cost (refunded in full, cashback kept) as a cashback-only
+// amount. nil when there is nothing kept.
+func keptGain(a *Amounts) *Amounts {
+	if a == nil || a.FinalCostCents >= 0 {
+		return nil
+	}
+	g := Amounts{Currency: a.Currency, CashbackCents: -a.FinalCostCents}
+	g.finalize()
+	return &g
+}
+
 func (b *totalsBuilder) build() Totals {
 	t := Totals{EntryCount: b.count, ByCurrency: make([]Amounts, 0, len(b.byCurrency)), BaseMissing: b.baseMissing}
 	for _, a := range b.byCurrency {
@@ -530,6 +556,10 @@ func BuildDetail(nb Notebook, sections []Section, entries []Entry,
 
 		if excludedFromTotals(e, ed) {
 			// Refunded / returned / cancelled: listed, but costs nothing any more.
+			// A cashback kept on top of a full refund is still money earned.
+			if g := keptGain(&ed.Amounts); g != nil {
+				total.addGain(*g, keptGain(ed.BaseAmounts))
+			}
 			continue
 		}
 		total.add(ed.Amounts, ed.BaseAmounts)
