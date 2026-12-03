@@ -71,7 +71,7 @@ func (r *PostgresRepository) ListDocuments(userID uuid.UUID, f DocumentFilter) (
 
 	args = append(args, f.Limit, f.Offset)
 	rows := []Document{}
-	err := r.conn.Select(&rows, `SELECT a.id, a.purchase_id, a.type, a.file_name, a.mime_type, a.size_bytes,
+	err := r.conn.Select(&rows, `SELECT a.id, a.purchase_id, a.type, a.label, a.file_name, a.mime_type, a.size_bytes,
 			a.text_status, a.created_at, p.label AS purchase_label, p.purchased_at,
 			coalesce(pl.name, '') AS platform, `+snippet+` AS snippet`+from+`
 		ORDER BY p.purchased_at DESC, a.created_at DESC

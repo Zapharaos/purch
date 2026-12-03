@@ -109,9 +109,11 @@ func (s *Suggestion) Scan(src any) error {
 // Document is an attachment of one of the user's purchases, as listed by the
 // document library.
 type Document struct {
-	ID            uuid.UUID  `json:"id" db:"id"`
-	PurchaseID    uuid.UUID  `json:"purchaseId" db:"purchase_id"`
-	Type          string     `json:"type" db:"type"`
+	ID         uuid.UUID `json:"id" db:"id"`
+	PurchaseID uuid.UUID `json:"purchaseId" db:"purchase_id"`
+	Type       string    `json:"type" db:"type"`
+	// Label names the document (free text, mostly for "other" documents).
+	Label         string     `json:"label,omitempty" db:"label"`
 	FileName      string     `json:"fileName" db:"file_name"`
 	MimeType      string     `json:"mimeType" db:"mime_type"`
 	SizeBytes     int64      `json:"sizeBytes" db:"size_bytes"`
