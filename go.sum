@@ -13,6 +13,8 @@ github.com/Masterminds/squirrel v1.5.4 h1:uUcX/aBc8O7Fg9kaISIUsHXdKuqehiXAMQTYX8
 github.com/Masterminds/squirrel v1.5.4/go.mod h1:NNaOrjSoIDfDA40n7sr2tPNZRfjzjA400rg+riTZj10=
 github.com/Zapharaos/go-spit v1.1.1 h1:obRD1dX3AWyNbk5haVyogPlewEM6Ez6G29whWsNN7CM=
 github.com/Zapharaos/go-spit v1.1.1/go.mod h1:0oRx068CqQedw+sdxrBG17PbYzPCUpeUY5BhW4J6N5E=
+github.com/Zapharaos/go-spit v1.2.1 h1:ZaQTog1aPbJxOSaFVZ6U5/A9XxBrvfCapFjaJ4SDEc4=
+github.com/Zapharaos/go-spit v1.2.1/go.mod h1:0oRx068CqQedw+sdxrBG17PbYzPCUpeUY5BhW4J6N5E=
 github.com/Zapharaos/lingo v1.0.0 h1:LFwpjrj34ASOsjYD2gubkvQGWHq57fwpKswH435ba74=
 github.com/Zapharaos/lingo v1.0.0/go.mod h1:5bJikWHJrXZ0eqZaoDlWhkbr5Uo3uWxuY5XdNQxM6nU=
 github.com/alicebob/miniredis/v2 v2.38.0 h1:nZAzCR+Lj+Vxk4ZXzm2NuKq2O33RXj1XxJ2e2uP9jiw=
