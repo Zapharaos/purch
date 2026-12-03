@@ -903,7 +903,9 @@
       "deleteConfirm": "Supprimer cette revente ?",
       "deleteConfirmHeader": "Supprimer la revente",
       "buyer": "Vendu à / plateforme",
-      "gift": "Donné"
+      "gift": "Donné",
+      "items": "Articles vendus",
+      "wholeOrder": "Tout l'achat"
     },
     "attachments": {
       "title": "Pièces jointes",
@@ -1072,6 +1074,12 @@
       "deleteConfirmHeader": "Supprimer",
       "deleteConfirm": "Supprimer cette dette ?",
       "none": "Personne ne vous doit rien sur cet achat."
+    },
+    "images": {
+      "title": "Photos de l’achat",
+      "add": "Ajouter une photo",
+      "view": "Voir la photo",
+      "uploaded": "Photo ajoutée."
     }
   },
   "subscriptions": {
@@ -1373,7 +1381,9 @@
     "purchasesCount": "{{ count }} achats",
     "chart": {
       "spend": "Dépenses",
-      "count": "Nombre d'achats"
+      "count": "Nombre d'achats",
+      "othersCount": "Autres ({{count}})",
+      "unknownExcluded": "Non renseigné, exclu du graphique : {{amount}}"
     },
     "currency": {
       "label": "Devise",
@@ -1862,7 +1872,6 @@
       "date": "Date",
       "status": "État",
       "net": "Net",
-      "link": "Ouvrir le lien",
       "retail": "Prix public",
       "paid": "Payé",
       "cashback": "Cashback",
@@ -1905,7 +1914,13 @@
     "line": {
       "remove": "Retirer du carnet",
       "edit": "Changer l’état ou la section",
-      "wholePurchaseHint": "S’applique à tout l’achat « {{purchase}} »."
+      "wholePurchaseHint": "S’applique à tout l’achat « {{purchase}} ».",
+      "scopeItem": "Cet article",
+      "scopeWhole": "Tout l’achat",
+      "scopeItemHint": "Uniquement « {{item}} ».",
+      "sectionSearch": "Filtrer les sections…",
+      "sectionNone": "Aucune section.",
+      "removeItem": "Retirer cet article du carnet"
     },
     "clearFilters": "Réinitialiser",
     "noMatch": "Aucun article ne correspond aux filtres.",

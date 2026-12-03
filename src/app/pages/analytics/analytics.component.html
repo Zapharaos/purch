@@ -150,7 +150,7 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       @for (section of breakdowns(); track section.title) {
-        <app-money-bar-chart [title]="section.title" [bars]="section.bars" [currency]="currency()" [horizontal]="true" />
+        <app-money-bar-chart [title]="section.title" [bars]="section.bars" [currency]="currency()" [horizontal]="true" [topN]="12" />
       }
     </div>
 
