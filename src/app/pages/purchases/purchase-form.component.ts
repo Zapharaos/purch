@@ -355,10 +355,6 @@ export class PurchaseFormComponent implements OnInit {
     return itemId ? this.notebookEntries().filter((e) => e.itemId === itemId) : [];
   }
 
-  protected notebookName(id: string): string {
-    return this.notebookStore.notebooks().find((n) => n.id === id)?.name ?? '';
-  }
-
   private loadNotebookEntries(id: string): void {
     this.notebooksApi.getPurchaseNotebooks(id).subscribe({ next: (l) => this.notebookEntries.set(l ?? []), error: () => {} });
   }

@@ -511,11 +511,12 @@
     }
     <p-multiselect size="small" appendTo="body" [options]="notebookOptions()" optionLabel="name" optionValue="id" [(ngModel)]="notebookPick" [ngModelOptions]="{ standalone: true }" [placeholder]="'purchases.form.notebooksPlaceholder' | translate" [emptyMessage]="'common.empty' | translate" display="chip" styleClass="w-full">
       <ng-template #item let-o><span class="flex items-center gap-2"><app-notebook-cover size="w-4 h-4" rounded="" iconClass="!text-xs" [notebook]="o" />{{ o.name }}</span></ng-template>
-      <ng-template #selecteditems let-ids>
-        @if (ids?.length) {
+      <!-- PrimeNG passes the selected option objects (not the ids) to this template. -->
+      <ng-template #selecteditems let-opts>
+        @if (opts?.length) {
           <span class="flex flex-wrap gap-1">
-            @for (nid of ids; track nid) {
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-surface-100 dark:bg-surface-800"><app-notebook-cover size="w-3.5 h-3.5" rounded="" iconClass="!text-[10px]" [notebookId]="nid" />{{ notebookName(nid) }}</span>
+            @for (o of opts; track o.id) {
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-surface-100 dark:bg-surface-800"><app-notebook-cover size="w-3.5 h-3.5" rounded="" iconClass="!text-[10px]" [notebook]="o" />{{ o.name }}</span>
             }
           </span>
         } @else {
