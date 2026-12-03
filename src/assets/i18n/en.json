@@ -190,7 +190,8 @@
     "household": "Household",
     "notebooks": "Notebooks",
     "wishlists": "Wishlists",
-    "main": "Main navigation"
+    "main": "Main navigation",
+    "debts": "Debts"
   },
   "toast": {
     "success": "Success",
@@ -822,7 +823,10 @@
         "reimb": "Someone owes me",
         "refund": "Refund",
         "resale": "Resale"
-      }
+      },
+      "netGain": "Net gain",
+      "fullyRefunded": "Fully refunded: nothing left to resell, so no potential margin.",
+      "fullyRefundedCashback": "Fully refunded: the cashback is kept and is your gain."
     },
     "items": {
       "title": "Items",
@@ -932,9 +936,28 @@
     },
     "export": {
       "label": "Export",
-      "csv": "Export CSV",
-      "xlsx": "Export XLSX",
-      "started": "Your export is downloading."
+      "started": "Your export is downloading.",
+      "title": "Export purchases",
+      "summary": "{{count}} purchase(s) will be exported",
+      "summaryFiltered": "— the ones matching the {{count}} active filter(s), in the list's sort order.",
+      "summaryAll": "— no filter: all your purchases.",
+      "capped": "The export is limited to the first {{max}} rows.",
+      "format": "File type",
+      "formatXlsx": "Excel",
+      "formatCsv": "CSV",
+      "formatHtml": "HTML",
+      "rows": "One row per",
+      "mode": {
+        "purchases": "Purchase",
+        "items": "Item"
+      },
+      "separator": "CSV separator",
+      "sepAuto": "Auto",
+      "columns": "Columns",
+      "all": "All",
+      "none": "None",
+      "noColumn": "Pick at least one column.",
+      "run": "Export"
     },
     "form": {
       "createTitle": "New purchase",
@@ -994,7 +1017,8 @@
         "return": "return until {{date}}",
         "warranty": "warranty until {{date}}"
       },
-      "labelPlaceholder": "E.g. Bluetooth headset, weekly groceries…"
+      "labelPlaceholder": "E.g. Bluetooth headset, weekly groceries…",
+      "cashbackFromItems": "Sum of the items' cashbacks."
     },
     "created": "Purchase created.",
     "updated": "Purchase updated.",
@@ -2177,5 +2201,34 @@
     "releaseMine": "Cancel my reservation",
     "releaseConfirmHeader": "Cancel your reservation",
     "releaseConfirm": "You will no longer reserve \"{{name}}\" and other guests can take it."
+  },
+  "debts": {
+    "title": "Debts",
+    "subtitle": "Money people still owe you, per person.",
+    "kpi": {
+      "owed": "Total owed",
+      "count": "{{count}} pending reimbursement(s)",
+      "overdue": "Overdue",
+      "overdueHint": "Expected date passed",
+      "debtors": "People"
+    },
+    "search": "Person or purchase…",
+    "overdueOnly": "Overdue only",
+    "empty": "Nobody owes you anything",
+    "emptyHint": "Add an expected reimbursement from a purchase page.",
+    "noMatch": "No debt matches",
+    "group": {
+      "count": "{{count}} purchase(s)",
+      "since": "for {{days}} d",
+      "overdue": "{{count}} overdue"
+    },
+    "receiveAll": "Mark all received",
+    "receiveAllTitle": "Mark all received",
+    "receiveAllConfirm": "Mark the {{count}} reimbursements from {{debtor}} as received today?",
+    "receive": "Received",
+    "received": "Reimbursement marked received",
+    "lateBy": "{{days}} d late",
+    "expected": "Expected {{date}}",
+    "noDate": "No expected date"
   }
 }

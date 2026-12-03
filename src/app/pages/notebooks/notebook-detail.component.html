@@ -80,7 +80,7 @@
           <div class="text-xs text-surface-500">{{ 'notebooks.totals.current' | translate: { count: kpiCurrentLines().length } }}</div>
           <div class="mt-2 flex flex-col gap-0.5 text-xs">
             <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.price' | translate }}</span><span>{{ (kpiCurrent()?.priceCents ?? 0) | money: (kpiCurrent()?.currency ?? t.currency) }}</span></div>
-            <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.shareOfNet' | translate }}</span><span>{{ pct(kpiCurrent()?.finalCostCents, t.netCostCents) }}</span></div>
+            <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.shareOfNet' | translate }}</span><span>{{ pct(kpiCurrent()?.finalCostCents, kpiShareBase()) }}</span></div>
             <div class="flex justify-between gap-2 text-surface-400"><span>{{ 'notebooks.totals.replacedCount' | translate }}</span><span>{{ (filtered() ? visible().length : lines().length) - kpiCurrentLines().length }}</span></div>
           </div>
         </div>

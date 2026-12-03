@@ -43,6 +43,7 @@ import {
   EntryStatus,
   headlineAmounts,
   NOTEBOOK_DEFAULT_COLOR,
+  excludedFromTotals,
   sumAmounts,
 } from '@shared/notebooks/notebook-totals';
 import { ReferenceStore } from '@shared/references/reference-store.service';
@@ -264,14 +265,25 @@ export class NotebookDetailComponent implements OnInit {
   protected readonly kpiCurrent = computed(() =>
     this.filtered() ? sumAmounts(this.kpiCurrentLines().map((l) => l.sum)) : this.current(),
   );
+  /**
+   * Net cost the current build is a share of: only the lines that count as costs,
+   * so a cashback kept on a returned item (a gain) does not push the share past 100 %.
+   */
+  protected readonly kpiShareBase = computed(
+    () => sumAmounts((this.filtered() ? this.visible() : this.lines()).filter((l) => !excludedFromTotals(l.sum)).map((l) => l.sum))?.netCostCents,
+  );
   /** Resold lines among those the KPIs cover. */
   protected readonly kpiResoldCount = computed(() => (this.filtered() ? this.visible() : this.lines()).filter((l) => l.resale > 0).length);
   protected pct(part: number | null | undefined, whole: number | null | undefined): string {
-    return whole ? `${Math.round(((part ?? 0) / whole) * 100)} %` : '—';
+    // A share of a non-positive total (gains outweigh costs) means nothing.
+    return whole && whole > 0 ? `${Math.round(((part ?? 0) / whole) * 100)} %` : '—';
   }
   /** Saved vs retail, only over lines bought below their public price. */
   protected readonly kpiSavingsCents = computed(() =>
     (this.filtered() ? this.visible() : this.lines()).reduce((acc, l) => {
+      if (excludedFromTotals(l.sum)) {
+        return acc; // returned / refunded: no item left to have saved on
+      }
       const a = l.baseAmounts ?? l.amounts;
       const d = (a?.retailCents ?? 0) - (a?.priceCents ?? 0);
       return acc + (a?.retailCents && d > 0 ? d : 0);

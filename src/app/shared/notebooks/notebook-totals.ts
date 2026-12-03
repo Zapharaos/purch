@@ -39,7 +39,10 @@ export function headlineAmounts(t: NotebooksTotals | undefined | null): Notebook
  * entries mix currencies and all have one; null when they cannot be summed.
  */
 export function sumAmounts(all: NotebooksEntryDetail[]): NotebooksAmounts | null {
-  const entries = all.filter((e) => !excludedFromTotals(e));
+  // Entries out of the totals still count for a cashback kept after a full refund.
+  const entries = all
+    .map((e) => (excludedFromTotals(e) ? keptGainEntry(e) : e))
+    .filter((e): e is NotebooksEntryDetail => e != null);
   if (!entries.length) {
     return null;
   }
@@ -74,8 +77,15 @@ export function sumAmounts(all: NotebooksEntryDetail[]): NotebooksAmounts | null
   return out;
 }
 
-/** Refunded / returned entries and refunded / cancelled purchases cost nothing (as on the server). */
+/**
+ * Refunded / returned entries, refunded / cancelled purchases and entries refunded
+ * in full cost nothing (as on the server).
+ */
 export function excludedFromTotals(e: NotebooksEntryDetail): boolean {
+  const a = e.amounts;
+  if ((a?.priceCents ?? 0) > 0 && (a?.refundedCents ?? 0) >= (a?.priceCents ?? 0)) {
+    return true;
+  }
   return e.status === 'refunded' || e.status === 'returned' || e.purchaseStatus === 'refunded' || e.purchaseStatus === 'cancelled';
 }
 
@@ -85,4 +95,21 @@ export function budgetPercent(budgetCents?: number, spentCents?: number): number
     return null;
   }
   return Math.round((spentCents / budgetCents) * 100);
+}
+
+/** What an excluded entry still earns: a negative final cost, as a cashback-only amount. */
+function keptGain(a: NotebooksAmounts | undefined): NotebooksAmounts | undefined {
+  const fc = a?.finalCostCents ?? 0;
+  if (!a || fc >= 0) {
+    return undefined;
+  }
+  return {
+    currency: a.currency, retailCents: 0, priceCents: 0, cashbackCents: -fc, refundedCents: 0,
+    resaleProceedsCents: 0, finalCostCents: fc, netCostCents: fc,
+  };
+}
+
+function keptGainEntry(e: NotebooksEntryDetail): NotebooksEntryDetail | null {
+  const amounts = keptGain(e.amounts);
+  return amounts ? { ...e, amounts, baseAmounts: keptGain(e.baseAmounts) } : null;
 }
