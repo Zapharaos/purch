@@ -118,7 +118,7 @@ func registerTools(s *mcpsdk.Server) {
 	// Resales (sale events)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "resale_add",
-		Description: "Record a resale on a purchase (optionally scoped to a single item via itemId). amountCents is the gross sale price (>= 0; 0 for an item given away); commissionCents and feesCents (>= 0) are deducted to get net proceeds; buyer records who bought it or the platform it was sold on. Resales accumulate; the purchase's resaleProceedsCents is the sum of net proceeds, driving realizedMargin. soldAt defaults to today.",
+		Description: "Record a resale on a purchase (optionally scoped to one or several items via itemIds). amountCents is the gross sale price (>= 0; 0 for an item given away); commissionCents and feesCents (>= 0) are deducted to get net proceeds; buyer records who bought it or the platform it was sold on. Resales accumulate; the purchase's resaleProceedsCents is the sum of net proceeds, driving realizedMargin. soldAt defaults to today.",
 	}, toolResaleAdd)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "resale_list",
