@@ -267,7 +267,8 @@ export class NotebookDetailComponent implements OnInit {
   /** Resold lines among those the KPIs cover. */
   protected readonly kpiResoldCount = computed(() => (this.filtered() ? this.visible() : this.lines()).filter((l) => l.resale > 0).length);
   protected pct(part: number | null | undefined, whole: number | null | undefined): string {
-    return whole ? `${Math.round(((part ?? 0) / whole) * 100)} %` : '—';
+    // A share of a non-positive total (gains outweigh costs) means nothing.
+    return whole && whole > 0 ? `${Math.round(((part ?? 0) / whole) * 100)} %` : '—';
   }
   /** Saved vs retail, only over lines bought below their public price. */
   protected readonly kpiSavingsCents = computed(() =>
