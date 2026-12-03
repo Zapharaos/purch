@@ -19,7 +19,10 @@ export interface PurchasesPurchaseResale {
     createdAt?: string;
     feesCents?: number;
     id?: string;
-    itemId?: string;
+    /**
+     * ItemIDs are the items the sale covers (stored in purchase_resale_items); empty = the whole purchase.
+     */
+    itemIds?: Array<string>;
     /**
      * NetProceedsCents = Amount − Commission − Fees. Derived at read time.
      */
