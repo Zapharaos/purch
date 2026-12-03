@@ -905,8 +905,34 @@ export class PurchaseFormComponent implements OnInit {
     return this.stagedImages().get(g) ?? [];
   }
 
-  /** Purchase-level documents (item pictures are shown on their item). */
-  protected readonly documents = computed(() => this.attachments().filter((a) => !a.itemId));
+  /** Pictures of the purchase itself (an image attachment tied to no item). */
+  protected readonly purchaseImages = computed(() => this.attachments().filter((a) => isPurchaseImage(a)));
+  /** Purchase pictures picked before the purchase exists (uploaded on save). */
+  protected readonly stagedPurchaseImages = signal<File[]>([]);
+  /** Purchase-level documents (pictures are shown on their item or in the photo strip). */
+  protected readonly documents = computed(() => this.attachments().filter((a) => !a.itemId && !isPurchaseImage(a)));
+
+  protected onPurchaseImagesSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = input.files ? Array.from(input.files) : [];
+    input.value = '';
+    if (!files.length) {
+      return;
+    }
+    const purchaseId = this.id();
+    if (purchaseId) {
+      forkJoin(files.map((f) => this.api.uploadAttachment(purchaseId, f, 'image'))).subscribe({
+        next: (added) => this.attachments.update((l) => [...l, ...added]),
+        error: (err: ApiError) => this.error(err),
+      });
+      return;
+    }
+    this.stagedPurchaseImages.update((l) => [...l, ...files]);
+  }
+
+  protected removeStagedPurchaseImage(i: number): void {
+    this.stagedPurchaseImages.update((l) => l.filter((_, j) => j !== i));
+  }
 
   protected onItemImagesSelected(g: FormGroup, event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -931,11 +957,16 @@ export class PurchaseFormComponent implements OnInit {
     this.stagedImages.update((m) => new Map(m).set(g, (m.get(g) ?? []).filter((_, j) => j !== i)));
   }
 
-  /** Uploads staged item pictures, matching rows to the saved items by position. */
+  /** Uploads staged purchase pictures and item pictures (rows matched to the saved items by position). */
   private uploadItemImages(p: PurchasesPurchaseWithRelations): Observable<unknown> {
     const saved = p.items ?? [];
     const rows = this.items.controls.filter((g) => (g.controls['label'].value as string)?.trim());
     const calls: Observable<unknown>[] = [];
+    if (p.id) {
+      for (const f of this.stagedPurchaseImages()) {
+        calls.push(this.api.uploadAttachment(p.id, f, 'image'));
+      }
+    }
     rows.forEach((g, i) => {
       const itemId = saved[i]?.id;
       if (p.id && itemId) {
@@ -1382,4 +1413,9 @@ export class PurchaseFormComponent implements OnInit {
       detail: apiErrorMessage(this.translate, err),
     });
   }
+}
+
+/** A picture of the purchase itself: an image attachment tied to no item. */
+function isPurchaseImage(a: PurchasesAttachment): boolean {
+  return !a.itemId && a.type === 'image' && !!a.mimeType?.startsWith('image/');
 }

@@ -27,6 +27,16 @@
     (ngModelChange)="set('cashbackStatus', $event)"
     [placeholder]="'vocab.field.cashbackStatus' | translate"
     styleClass="w-44" />
+  <p-select
+    size="small"
+    [options]="kindOptions()"
+    optionLabel="label"
+    optionValue="value"
+    [ngModel]="state().kind"
+    (ngModelChange)="set('kind', $event)"
+    [showClear]="true"
+    [placeholder]="'purchases.filters.kind' | translate"
+    styleClass="w-40" />
   <ng-content select="[filtersToolbar]" />
   <p-button
     [outlined]="true"
@@ -53,6 +63,8 @@
   [visible]="showDrawer()"
   (visibleChange)="showDrawer.set($event)"
   position="right"
+  [modal]="true"
+  [blockScroll]="true"
   [header]="'purchases.filters.title' | translate"
   styleClass="!w-[24rem] !max-w-full">
   <div class="flex flex-col gap-4">
@@ -125,6 +137,37 @@
       {{ 'purchases.filters.returnOpen' | translate }}
     </label>
     }
+
+    @for (f of ['hasDocument', 'hasResale', 'hasDebt']; track f) {
+    <label class="flex items-center gap-2 text-sm">
+      <p-checkbox [ngModel]="$any(state())[f] === true" (ngModelChange)="set($any(f), $event ? true : null)" [binary]="true" />
+      {{ 'purchases.filters.' + f | translate }}
+    </label>
+    }
+
+    <!-- Payment -->
+    <div class="flex flex-col gap-3 border-t border-surface-200 dark:border-surface-800 pt-4">
+      <span class="text-sm font-semibold">{{ 'purchases.filters.payment' | translate }}</span>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.paymentAccounts' | translate }}</label>
+        <p-multiselect size="small" appendTo="body" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" [ngModel]="state().paymentAccountIds" (ngModelChange)="set('paymentAccountIds', $event)" [placeholder]="'common.all' | translate" styleClass="w-full">
+          <ng-template #item let-o><span [class.pl-4]="o.child" class="flex items-center gap-2">@if (o.child) {<i class="pi pi-credit-card text-xs text-surface-400"></i>} @else {<i class="pi pi-building-columns text-xs text-surface-400"></i>}{{ o.label }}</span></ng-template>
+        </p-multiselect>
+        <span class="text-[11px] text-surface-400">{{ 'purchases.filters.paymentAccountsHint' | translate }}</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'payments.channelLabel' | translate }}</label>
+        <p-multiselect size="small" appendTo="body" [options]="channelOptions()" optionLabel="label" optionValue="value" [ngModel]="state().paymentChannels" (ngModelChange)="set('paymentChannels', $event)" [placeholder]="'common.all' | translate" styleClass="w-full" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.paymentMethods' | translate }}</label>
+        <p-multiselect size="small" appendTo="body" [options]="refs.paymentMethods()" optionLabel="name" optionValue="id" [filter]="true" [ngModel]="state().paymentMethodIds" (ngModelChange)="set('paymentMethodIds', $event)" [placeholder]="'common.all' | translate" styleClass="w-full" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.currencies' | translate }}</label>
+        <p-multiselect size="small" appendTo="body" [options]="currencyOptions()" optionLabel="label" optionValue="value" [filter]="true" [ngModel]="state().currencies" (ngModelChange)="set('currencies', $event)" [placeholder]="'common.all' | translate" styleClass="w-full" />
+      </div>
+    </div>
 
     <div class="flex items-center justify-between gap-2 border-t border-surface-200 dark:border-surface-800 pt-4 mt-2">
       <p-button [text]="true" severity="secondary" size="small" icon="pi pi-times" [label]="'purchases.filters.clear' | translate" (onClick)="clear()" />

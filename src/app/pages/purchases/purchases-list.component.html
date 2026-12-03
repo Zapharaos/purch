@@ -10,14 +10,13 @@
         severity="secondary"
         [outlined]="true"
         [label]="'purchases.export.label' | translate"
-        (onClick)="exportMenu.toggle($event)" />
+        (onClick)="showExport.set(true)" />
       <p-button
         icon="pi pi-upload"
         severity="secondary"
         [outlined]="true"
         [label]="'import.button' | translate"
         (onClick)="showImport.set(true)" />
-      <p-menu #exportMenu [model]="exportItems()" [popup]="true" appendTo="body" />
       <p-button icon="pi pi-sparkles" severity="secondary" [outlined]="true" [label]="'documents.fromInvoice' | translate" routerLink="/app/documents" />
       <p-button icon="pi pi-plus" [label]="'purchases.create' | translate" routerLink="/app/purchases/new" />
     </div>
@@ -131,5 +130,6 @@
   @if (!loading() && total() > pageSizeOptions[0]) {
     <p-paginator [rows]="pageSize()" [rowsPerPageOptions]="pageSizeOptions" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
   }
+  <app-purchase-export-dialog [(visible)]="showExport" [query]="exportQuery()" [total]="total()" [activeFilters]="activeFilterCount()" />
   <app-purchase-import-dialog [(visible)]="showImport" (imported)="applyFilters()" />
 </div>

@@ -5,20 +5,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, si
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { Menu } from 'primeng/menu';
-import { MenuItem } from 'primeng/api';
 import { Paginator, PaginatorState } from 'primeng/paginator';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 
 import { PurchasesCurrencyStats, PurchasesPurchaseWithRelations, PurchasesStats } from '@core/api';
-import { ApiError } from '@core/auth';
-import { apiErrorMessage } from '@core/i18n/error-message';
-import { LanguageService } from '@core/i18n/language.service';
-import { ExportFormat, PurchaseFacade, PurchaseQuery } from '@core/purchases';
+import { PurchaseFacade, PurchaseQuery } from '@core/purchases';
 import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
@@ -27,9 +21,8 @@ import { ReferenceStore } from '@shared/references/reference-store.service';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { VocabService } from '@shared/vocab/vocab.service';
-import { downloadResponse } from '@shared/utils/download';
 import { PurchaseFiltersComponent } from '@shared/purchases/purchase-filters/purchase-filters.component';
-import { emptyFilterState, filterStateToQuery, PurchaseFilterState } from '@shared/purchases/purchase-filters/purchase-filter-state';
+import { advancedFilterCount, emptyFilterState, filterStateToQuery, PurchaseFilterState } from '@shared/purchases/purchase-filters/purchase-filter-state';
 
 const PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -44,6 +37,7 @@ function readPageSize(): number {
   }
 }
 
+import { PurchaseExportDialogComponent } from './purchase-export-dialog.component';
 import { PurchaseImportDialogComponent } from './purchase-import-dialog.component';
 
 @Component({
@@ -53,6 +47,7 @@ import { PurchaseImportDialogComponent } from './purchase-import-dialog.componen
     PurchaseLogoComponent,
     ReferenceLogoComponent,
     ListSkeletonComponent,
+    PurchaseExportDialogComponent,
     PurchaseImportDialogComponent,
     PurchaseFiltersComponent,
     LocalDatePipe,
@@ -61,7 +56,6 @@ import { PurchaseImportDialogComponent } from './purchase-import-dialog.componen
     TranslatePipe,
     MoneyPipe, FxMoneyComponent,
     ButtonModule,
-    Menu,
     Paginator,
     Select,
     TableModule,
@@ -74,8 +68,6 @@ export class PurchasesListComponent implements OnInit {
   private readonly facade = inject(PurchaseFacade);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
-  private readonly messages = inject(MessageService);
-  private readonly language = inject(LanguageService);
   protected readonly vocab = inject(VocabService);
   protected readonly refs = inject(ReferenceStore);
   protected readonly notebookStore = inject(NotebookStore);
@@ -107,10 +99,14 @@ export class PurchasesListComponent implements OnInit {
     ).map(([value, key]) => ({ value, label: this.vocab.label('', key) || this.translate.instant(key) })),
   );
 
-  protected readonly exportItems = computed<MenuItem[]>(() => [
-    { label: this.translate.instant('purchases.export.csv'), icon: 'pi pi-file', command: () => this.export('csv') },
-    { label: this.translate.instant('purchases.export.xlsx'), icon: 'pi pi-file-excel', command: () => this.export('xlsx') },
-  ]);
+  protected readonly showExport = signal(false);
+  /** The list's filters and sort, for the export (no pagination). */
+  protected readonly exportQuery = computed(() => this.query(false));
+  /** Filters currently set (toolbar + drawer), for the export summary. */
+  protected readonly activeFilterCount = computed(() => {
+    const f = this.filters();
+    return advancedFilterCount(f) + f.status.length + f.cashbackStatus.length + (f.search.trim() ? 1 : 0) + (f.kind ? 1 : 0);
+  });
 
   /** Deep-link filters (`?status=ordered,paid`, `?cashbackStatus=…`, `?refundOverdue=true`, `?warrantyActive=true`, `?returnOpen=true`), read once on init. */
   readonly status = input<string>();
@@ -221,22 +217,4 @@ export class PurchasesListComponent implements OnInit {
     this.facade.stats(q).subscribe({ next: (s) => this.stats.set(s), error: () => {} });
   }
 
-  private export(format: ExportFormat): void {
-    this.facade.export(this.query(false), format, 'purchases', this.language.current()).subscribe({
-      next: (res) => {
-        downloadResponse(res, `purchases.${format}`);
-        this.messages.add({
-          severity: 'success',
-          summary: this.translate.instant('toast.success'),
-          detail: this.translate.instant('purchases.export.started'),
-        });
-      },
-      error: (err: ApiError) =>
-        this.messages.add({
-          severity: 'error',
-          summary: this.translate.instant('toast.error'),
-          detail: apiErrorMessage(this.translate, err),
-        }),
-    });
-  }
 }

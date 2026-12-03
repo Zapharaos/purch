@@ -728,7 +728,18 @@
       "clear": "Clear filters",
       "refundOverdue": "Refund overdue",
       "warrantyActive": "Under warranty",
-      "returnOpen": "Return still possible"
+      "returnOpen": "Return still possible",
+      "kind": "Type",
+      "kindStandard": "Purchases",
+      "kindSubscription": "Subscriptions",
+      "payment": "Payment",
+      "paymentAccounts": "Banks and cards",
+      "paymentAccountsHint": "A bank includes its cards.",
+      "currencies": "Currencies",
+      "hasDocument": "With a document",
+      "hasResale": "With a resale",
+      "hasDebt": "With a debt",
+      "paymentMethods": "Payment methods"
     },
     "sort": {
       "label": "Sort",
@@ -893,7 +904,9 @@
       "deleteConfirm": "Delete this resale?",
       "deleteConfirmHeader": "Delete resale",
       "buyer": "Sold to / platform",
-      "gift": "Given away"
+      "gift": "Given away",
+      "items": "Items sold",
+      "wholeOrder": "Whole purchase"
     },
     "attachments": {
       "title": "Attachments",
@@ -920,9 +933,28 @@
     },
     "export": {
       "label": "Export",
-      "csv": "Export CSV",
-      "xlsx": "Export XLSX",
-      "started": "Your export is downloading."
+      "started": "Your export is downloading.",
+      "title": "Export purchases",
+      "summary": "{{count}} purchase(s) will be exported",
+      "summaryFiltered": "— the ones matching the {{count}} active filter(s), in the list's sort order.",
+      "summaryAll": "— no filter: all your purchases.",
+      "capped": "The export is limited to the first {{max}} rows.",
+      "format": "File type",
+      "formatXlsx": "Excel",
+      "formatCsv": "CSV",
+      "formatHtml": "HTML",
+      "rows": "One row per",
+      "mode": {
+        "purchases": "Purchase",
+        "items": "Item"
+      },
+      "separator": "CSV separator",
+      "sepAuto": "Auto",
+      "columns": "Columns",
+      "all": "All",
+      "none": "None",
+      "noColumn": "Pick at least one column.",
+      "run": "Export"
     },
     "form": {
       "createTitle": "New purchase",
@@ -1062,6 +1094,12 @@
       "deleteConfirmHeader": "Delete",
       "deleteConfirm": "Delete this debt?",
       "none": "Nobody owes you anything on this purchase."
+    },
+    "images": {
+      "title": "Purchase photos",
+      "add": "Add a photo",
+      "view": "View photo",
+      "uploaded": "Photo added."
     }
   },
   "subscriptions": {
@@ -1363,7 +1401,9 @@
     "purchasesCount": "{{ count }} purchases",
     "chart": {
       "spend": "Spend",
-      "count": "Purchases"
+      "count": "Purchases",
+      "othersCount": "Others ({{count}})",
+      "unknownExcluded": "Not set, left out of the chart: {{amount}}"
     },
     "currency": {
       "label": "Currency",
@@ -1852,7 +1892,6 @@
       "date": "Date",
       "status": "Status",
       "net": "Net",
-      "link": "Open link",
       "retail": "Retail price",
       "paid": "Paid",
       "cashback": "Cashback",
@@ -1895,7 +1934,13 @@
     "line": {
       "remove": "Remove from notebook",
       "edit": "Change status or section",
-      "wholePurchaseHint": "Applies to the whole purchase “{{purchase}}”."
+      "wholePurchaseHint": "Applies to the whole purchase “{{purchase}}”.",
+      "scopeItem": "This item",
+      "scopeWhole": "Whole purchase",
+      "scopeItemHint": "Only “{{item}}”.",
+      "sectionSearch": "Filter sections…",
+      "sectionNone": "No section.",
+      "removeItem": "Remove this item from the notebook"
     },
     "clearFilters": "Reset",
     "noMatch": "No item matches the filters.",

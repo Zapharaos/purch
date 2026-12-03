@@ -21,6 +21,15 @@ export interface PurchaseFilterState {
   minPrice: number | null;
   maxPrice: number | null;
   refunded: boolean;
+  kind: 'standard' | 'subscription' | null;
+  paymentMethodIds: string[];
+  paymentAccountIds: string[];
+  paymentChannels: string[];
+  currencies: string[];
+  /** true: with, false: without, null: either. */
+  hasDocument: boolean | null;
+  hasResale: boolean | null;
+  hasDebt: boolean | null;
   // List only.
   notebookIds: string[];
   refundOverdue: boolean;
@@ -43,6 +52,14 @@ export function emptyFilterState(): PurchaseFilterState {
     minPrice: null,
     maxPrice: null,
     refunded: false,
+    kind: null,
+    paymentMethodIds: [],
+    paymentAccountIds: [],
+    paymentChannels: [],
+    currencies: [],
+    hasDocument: null,
+    hasResale: null,
+    hasDebt: null,
     notebookIds: [],
     refundOverdue: false,
     warrantyActive: false,
@@ -64,6 +81,13 @@ export function advancedFilterCount(s: PurchaseFilterState): number {
     (s.minPrice != null ? 1 : 0) +
     (s.maxPrice != null ? 1 : 0) +
     (s.refunded ? 1 : 0) +
+    s.paymentMethodIds.length +
+    s.paymentAccountIds.length +
+    s.paymentChannels.length +
+    s.currencies.length +
+    (s.hasDocument != null ? 1 : 0) +
+    (s.hasResale != null ? 1 : 0) +
+    (s.hasDebt != null ? 1 : 0) +
     (s.refundOverdue ? 1 : 0) +
     (s.warrantyActive ? 1 : 0) +
     (s.returnOpen ? 1 : 0)
@@ -95,6 +119,14 @@ export function filterStateToQuery(s: PurchaseFilterState): PurchaseQuery {
     minPrice: cents(s.minPrice),
     maxPrice: cents(s.maxPrice),
     refunded: s.refunded || undefined,
+    kind: s.kind ?? undefined,
+    paymentMethodIds: s.paymentMethodIds,
+    paymentAccountIds: s.paymentAccountIds,
+    paymentChannels: s.paymentChannels,
+    currencies: s.currencies,
+    hasDocument: s.hasDocument ?? undefined,
+    hasResale: s.hasResale ?? undefined,
+    hasDebt: s.hasDebt ?? undefined,
     refundOverdue: s.refundOverdue || undefined,
     warrantyUntilFrom: s.warrantyActive ? now : undefined,
     returnDeadlineFrom: s.returnOpen ? now : undefined,

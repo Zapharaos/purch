@@ -20,7 +20,7 @@ export interface NotebooksEntryDetail {
     createdAt?: string;
     id?: string;
     /**
-     * ImageID is the picture of an item entry (an attachment of its purchase).
+     * ImageID is the entry\'s picture (an attachment of its purchase): the item\'s own for an item entry, else the purchase\'s.
      */
     imageId?: string;
     itemId?: string;
