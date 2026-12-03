@@ -169,6 +169,10 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'app/debts',
+        loadComponent: () => import('@pages/debts/debts.component').then((m) => m.DebtsComponent),
+      },
+      {
         path: 'app/references',
         loadComponent: () =>
           import('@pages/references/references.component').then((m) => m.ReferencesComponent),
