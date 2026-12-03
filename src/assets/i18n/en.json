@@ -727,7 +727,18 @@
       "clear": "Clear filters",
       "refundOverdue": "Refund overdue",
       "warrantyActive": "Under warranty",
-      "returnOpen": "Return still possible"
+      "returnOpen": "Return still possible",
+      "kind": "Type",
+      "kindStandard": "Purchases",
+      "kindSubscription": "Subscriptions",
+      "payment": "Payment",
+      "paymentAccounts": "Banks and cards",
+      "paymentAccountsHint": "A bank includes its cards.",
+      "currencies": "Currencies",
+      "hasDocument": "With a document",
+      "hasResale": "With a resale",
+      "hasDebt": "With a debt",
+      "paymentMethods": "Payment methods"
     },
     "sort": {
       "label": "Sort",
