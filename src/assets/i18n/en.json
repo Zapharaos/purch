@@ -1578,10 +1578,16 @@
     "allTypes": "All types",
     "libraryEmpty": "No documents yet: add invoices to your purchases.",
     "noMatch": "No document matches this search.",
+    "thumbnails": "Thumbnails",
     "types": {
       "invoice": "Invoice",
+      "receipt": "Receipt",
+      "delivery_note": "Delivery note",
       "payment_proof": "Payment proof",
       "cashback_proof": "Cashback proof",
+      "warranty": "Warranty",
+      "dispute": "Dispute",
+      "image": "Image",
       "other": "Other"
     },
     "text": {
