@@ -1435,6 +1435,12 @@
       "title": "Bienvenue sur Purch",
       "body": "Ajoutez un premier achat (ou un abonnement) pour suivre vos cashbacks, remboursements et dépenses."
     },
+    "charts": {
+      "trend": "Dépenses sur 12 mois",
+      "seeAnalytics": "Voir les statistiques",
+      "categories": "Catégories ce mois-ci",
+      "noCategories": "Aucun achat ce mois-ci."
+    },
     "kpi": {
       "thisMonth": "Dépensé ce mois-ci",
       "vsLastMonth": "vs le mois dernier",

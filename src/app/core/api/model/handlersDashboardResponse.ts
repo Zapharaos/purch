@@ -7,6 +7,8 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { PurchasesConcentration } from './purchasesConcentration';
+import { PurchasesBreakdown } from './purchasesBreakdown';
 import { PurchasesPurchaseWithRelations } from './purchasesPurchaseWithRelations';
 import { HandlersDashboardList } from './handlersDashboardList';
 import { PurchasesSubscription } from './purchasesSubscription';
@@ -45,9 +47,17 @@ export interface HandlersDashboardResponse {
      */
     returnsClosingSoon?: HandlersDashboardList;
     /**
+     * SpendTrend: spend per month over the last 12 months (current one included). Months without purchases inside the range may be missing at its edges.
+     */
+    spendTrend?: PurchasesBreakdown;
+    /**
      * ThisMonth / LastMonth: purchases dated in the current / previous calendar month.
      */
     thisMonth?: PurchasesStats;
+    /**
+     * ThisMonthByCategory: this month\'s top categories by spend plus a remainder.
+     */
+    thisMonthByCategory?: PurchasesConcentration;
     unreadNotifications?: number;
     upcomingSubscriptions?: Array<PurchasesSubscription>;
     /**

@@ -29,6 +29,7 @@ import { formatMoney, localeForLang } from '@shared/money/money';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { baseAsCurrencyStats } from '@shared/stats/totals';
 
 /** Number of top entries kept per concentration (Pareto) dimension. */
 const TOP_N = 6;
@@ -164,8 +165,7 @@ export class AnalyticsComponent implements OnInit {
   protected readonly agg = computed<PurchasesCurrencyStats | null>(() => {
     const s = this.stats();
     if (this.isBaseView() && s?.base) {
-      const { convertedCount, missingCount: _missing, ...totals } = s.base;
-      return { ...totals, count: convertedCount };
+      return baseAsCurrencyStats(s.base);
     }
     return this.currencies().find((c) => c.currency === this.view()) ?? this.currencies()[0] ?? null;
   });
@@ -180,8 +180,7 @@ export class AnalyticsComponent implements OnInit {
       if (!p.base) {
         return null;
       }
-      const { convertedCount, missingCount: _missing, ...totals } = p.base;
-      return { ...totals, count: convertedCount };
+      return baseAsCurrencyStats(p.base);
     }
     return (p.byCurrency ?? []).find((c) => c.currency === this.view()) ?? null;
   });

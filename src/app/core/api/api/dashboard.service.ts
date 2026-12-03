@@ -41,14 +41,56 @@ export class DashboardService extends BaseService {
      * Get the home dashboard
      * Aggregates the authenticated user\&#39;s home screen in one call: spend this month vs last month, pending cashback totals, purchases needing attention (overdue refunds, awaiting delivery, oldest pending cashbacks, return deadlines within 14 days, warranties ending within 60 days), recent purchases, subscriptions due in the next 30 days and the unread-notification count.
      * @endpoint get /api/v1/user/dashboard
+     * @param limit items per list (1-20, default 5)
+     * @param upcomingDays horizon of upcoming subscriptions in days (1-365, default 30)
+     * @param returnDays horizon of return deadlines in days (1-365, default 14)
+     * @param warrantyDays horizon of expiring warranties in days (1-365, default 60)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getDashboard(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersDashboardResponse>;
-    public getDashboard(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersDashboardResponse>>;
-    public getDashboard(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersDashboardResponse>>;
-    public getDashboard(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getDashboard(limit?: number, upcomingDays?: number, returnDays?: number, warrantyDays?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersDashboardResponse>;
+    public getDashboard(limit?: number, upcomingDays?: number, returnDays?: number, warrantyDays?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersDashboardResponse>>;
+    public getDashboard(limit?: number, upcomingDays?: number, returnDays?: number, warrantyDays?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersDashboardResponse>>;
+    public getDashboard(limit?: number, upcomingDays?: number, returnDays?: number, warrantyDays?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'limit',
+            <any>limit,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'upcomingDays',
+            <any>upcomingDays,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'returnDays',
+            <any>returnDays,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'warrantyDays',
+            <any>warrantyDays,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -83,6 +125,7 @@ export class DashboardService extends BaseService {
         return this.httpClient.request<HandlersDashboardResponse>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
