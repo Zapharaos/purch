@@ -172,7 +172,8 @@
     "group": {
       "spending": "Spending",
       "organize": "Organize",
-      "setup": "Setup"
+      "setup": "Setup",
+      "paperwork": "Paperwork"
     },
     "menu": "Menu",
     "short": {
@@ -1601,7 +1602,8 @@
       "hint": "Details read automatically: check them before saving. The document will be attached to the purchase."
     },
     "typeFilter": "Filter by type",
-    "typesSelected": "{0} types"
+    "typesSelected": "{0} types",
+    "capture": "Capture a receipt"
   },
   "capture": {
     "title": "Capture a receipt",

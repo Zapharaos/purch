@@ -15,24 +15,27 @@ export interface NavGroup {
   items: readonly NavItem[];
 }
 
+/**
+ * Quick capture: not in the sidebar (rarely used on desktop) but surfaced in the
+ * mobile tab bar, the command palette and the Documents page.
+ */
+export const CAPTURE_ITEM: NavItem = {
+  path: '/app/capture',
+  icon: 'pi pi-camera',
+  labelKey: 'nav.capture',
+  shortLabelKey: 'nav.short.capture',
+};
+
 /** Primary app features, grouped by intent (top of the sidebar). */
 export const MAIN_GROUPS: readonly NavGroup[] = [
   {
-    id: 'pinned',
+    id: 'home',
     items: [
       {
         path: '/app/dashboard',
         icon: 'pi pi-home',
         labelKey: 'nav.dashboard',
         shortLabelKey: 'nav.short.dashboard',
-      },
-      { path: '/app/documents', icon: 'pi pi-inbox', labelKey: 'nav.documents' },
-      { path: '/app/analytics', icon: 'pi pi-chart-bar', labelKey: 'nav.analytics' },
-      {
-        path: '/app/capture',
-        icon: 'pi pi-camera',
-        labelKey: 'nav.capture',
-        shortLabelKey: 'nav.short.capture',
       },
     ],
   },
@@ -47,7 +50,13 @@ export const MAIN_GROUPS: readonly NavGroup[] = [
         labelKey: 'nav.subscriptions',
         shortLabelKey: 'nav.short.subscriptions',
       },
+      { path: '/app/analytics', icon: 'pi pi-chart-bar', labelKey: 'nav.analytics' },
     ],
+  },
+  {
+    id: 'paperwork',
+    labelKey: 'nav.group.paperwork',
+    items: [{ path: '/app/documents', icon: 'pi pi-inbox', labelKey: 'nav.documents' }],
   },
   {
     id: 'organize',
@@ -90,7 +99,7 @@ export const MOBILE_PRIMARY_PATHS: readonly string[] = [
 ];
 
 /** All navigable entries, for lookups. */
-export const ALL_NAV_ITEMS: readonly NavItem[] = MAIN_GROUPS.flatMap((g) => g.items);
+export const ALL_NAV_ITEMS: readonly NavItem[] = [CAPTURE_ITEM, ...MAIN_GROUPS.flatMap((g) => g.items)];
 
 /** Shared Tailwind classes so every nav link has the same look and active state. */
 export const NAV_LINK_CLASS =
