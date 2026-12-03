@@ -79,6 +79,7 @@ export * from './purchaseimportResult';
 export * from './purchaseimportRow';
 export * from './purchaseimportRowError';
 export * from './purchasesAffectedPurchase';
+export * from './purchasesAnalytics';
 export * from './purchasesAttachment';
 export * from './purchasesAttachmentPatch';
 export * from './purchasesBaseStats';

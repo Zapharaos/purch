@@ -234,7 +234,7 @@
         </div>
       </div>
 
-      @if (isBaseView() && concentrationCurrency()) {
+      @if (paretoFallback()) {
         <p class="text-xs text-surface-500 m-0">
           {{ 'analytics.currency.concentrationOnly' | translate: { currency: concentrationCurrency() } }}
         </p>

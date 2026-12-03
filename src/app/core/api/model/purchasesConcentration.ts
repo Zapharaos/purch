@@ -11,6 +11,10 @@ import { PurchasesConcentrationCurrency } from './purchasesConcentrationCurrency
 
 
 export interface PurchasesConcentration { 
+    /**
+     * Base ranks every purchase by its base-currency amount (FX enabled only).
+     */
+    base?: PurchasesConcentrationCurrency;
     byCurrency?: Array<PurchasesConcentrationCurrency>;
     dimension?: string;
     topN?: number;

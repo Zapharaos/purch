@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { ButtonModule } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
@@ -144,13 +143,6 @@ export class AnalyticsComponent implements OnInit {
   /** Purchases that could not be converted (no FX rate yet): left out of the base view. */
   protected readonly missingCount = computed(() => (this.isBaseView() ? (this.stats()?.base?.missingCount ?? 0) : 0));
 
-  /**
-   * The backend has no base-currency projection for concentration, so in the base
-   * view the Pareto chart falls back to the biggest single currency.
-   */
-  protected readonly concentrationCurrency = computed(() =>
-    this.isBaseView() ? this.currencies()[0]?.currency : this.currency(),
-  );
 
   protected readonly byMonth = signal<PurchasesBreakdownBucket[]>([]);
   protected readonly byBrand = signal<PurchasesBreakdownBucket[]>([]);
@@ -260,32 +252,26 @@ export class AnalyticsComponent implements OnInit {
     this.failed.set(false);
     this.loading.set(true);
     const q = this.query();
-    forkJoin({
-      stats: this.facade.stats(q),
-      byMonth: this.facade.statsByMonth(q),
-      byBrand: this.facade.statsByBrand(q),
-      byPlatform: this.facade.statsByPlatform(q),
-      byCategory: this.facade.statsByCategory(q),
-      byCashback: this.facade.statsByCashbackStatus(q),
-      histogram: this.facade.statsHistogram(q),
-      cBroker: this.facade.concentrationByBroker(q, TOP_N),
-      cBrand: this.facade.concentrationByBrand(q, TOP_N),
-      cCategory: this.facade.concentrationByCategory(q, TOP_N),
-    }).subscribe({
+    this.facade.analytics(q, TOP_N).subscribe({
       next: (r) => {
-        this.stats.set(r.stats);
+        const stats = r.stats ?? {};
+        this.stats.set(stats);
         // Keep a single-currency view only while that currency is still in the results.
         const view = this.view();
-        if (view !== BASE_VIEW && !(r.stats.byCurrency ?? []).some((c) => c.currency === view)) {
+        if (view !== BASE_VIEW && !(stats.byCurrency ?? []).some((c) => c.currency === view)) {
           this.view.set(BASE_VIEW);
         }
-        this.byMonth.set(r.byMonth.buckets ?? []);
-        this.byBrand.set(r.byBrand.buckets ?? []);
-        this.byPlatform.set(r.byPlatform.buckets ?? []);
-        this.byCategory.set(r.byCategory.buckets ?? []);
-        this.byCashback.set(r.byCashback.buckets ?? []);
-        this.histogram.set(r.histogram.buckets ?? []);
-        this.concentrations.set({ broker: r.cBroker, brand: r.cBrand, category: r.cCategory });
+        this.byMonth.set(r.byMonth?.buckets ?? []);
+        this.byBrand.set(r.byBrand?.buckets ?? []);
+        this.byPlatform.set(r.byPlatform?.buckets ?? []);
+        this.byCategory.set(r.byCategory?.buckets ?? []);
+        this.byCashback.set(r.byCashbackStatus?.buckets ?? []);
+        this.histogram.set(r.histogram?.buckets ?? []);
+        this.concentrations.set({
+          broker: r.concentrationByBroker ?? null,
+          brand: r.concentrationByBrand ?? null,
+          category: r.concentrationByCategory ?? null,
+        });
         this.loading.set(false);
       },
       error: () => {
@@ -449,10 +435,24 @@ export class AnalyticsComponent implements OnInit {
     this.concentrationDim.set(dim);
   }
 
-  private readonly paretoPoints = computed<ParetoPoint[]>(() => {
+  /** Base view: the base-currency ranking; otherwise the selected currency's own. */
+  private readonly paretoEntry = computed(() => {
     const conc = this.concentrations()[this.concentrationDim()];
-    const cur = this.concentrationCurrency();
-    const entry = (conc?.byCurrency ?? []).find((c) => c.currency === cur) ?? conc?.byCurrency?.[0];
+    return this.isBaseView()
+      ? (conc?.base ?? conc?.byCurrency?.[0])
+      : (conc?.byCurrency ?? []).find((c) => c.currency === this.currency());
+  });
+
+  /** Currency of the Pareto amounts. */
+  protected readonly concentrationCurrency = computed(() => this.paretoEntry()?.currency);
+
+  /** Base view without a base ranking (FX off): the chart shows one currency only. */
+  protected readonly paretoFallback = computed(
+    () => this.isBaseView() && !this.concentrations()[this.concentrationDim()]?.base && !!this.paretoEntry(),
+  );
+
+  private readonly paretoPoints = computed<ParetoPoint[]>(() => {
+    const entry = this.paretoEntry();
     const slices: PurchasesConcentrationSlice[] = entry?.slices ?? [];
     const total = entry?.totalSpentCents ?? 0;
     if (!slices.length || total <= 0) {
