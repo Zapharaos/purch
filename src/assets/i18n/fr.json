@@ -1598,7 +1598,9 @@
       "title": "Pré-rempli à partir de « {{ file }} »",
       "manualTitle": "Achat à créer depuis « {{ file }} »",
       "hint": "Informations lues automatiquement : vérifiez-les avant d’enregistrer. Le document sera joint à l’achat."
-    }
+    },
+    "typeFilter": "Filtrer par type",
+    "typesSelected": "{0} types"
   },
   "capture": {
     "title": "Capturer un ticket",

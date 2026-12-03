@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MultiSelect } from 'primeng/multiselect';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Paginator, PaginatorState } from 'primeng/paginator';
-import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { Subscription, debounceTime, distinctUntilChanged, interval } from 'rxjs';
 
@@ -56,12 +56,12 @@ const THUMBNAILS_KEY = 'purch.documents.thumbnails';
     DocumentViewerComponent,
     FormsModule,
     ReactiveFormsModule,
+    MultiSelect,
     RouterLink,
     TranslatePipe,
     ButtonModule,
     InputText,
     Paginator,
-    Select,
     Tag,
     ListSkeletonComponent,
     LocalDatePipe,
@@ -98,9 +98,13 @@ export class DocumentsPageComponent implements OnInit {
   // ── Library ─────────────────────────────────────────────────────────────────
   protected readonly pageSize = PAGE_SIZE;
   protected readonly search = new FormControl('', { nonNullable: true });
-  protected typeFilter: string | null = null;
+  protected typeFilter: string[] = [];
   protected readonly typeOptions = computed(() =>
-    ATTACHMENT_TYPES.map((t) => ({ value: t, label: this.translate.instant(`documents.types.${t}`) })),
+    ATTACHMENT_TYPES.map((t) => ({
+      value: t,
+      label: this.translate.instant(`documents.types.${t}`),
+      icon: ATTACHMENT_ICONS[t] ?? 'pi-file',
+    })),
   );
   protected readonly documents = signal<DocumentsDocument[]>([]);
   protected readonly total = signal(0);
@@ -328,7 +332,7 @@ export class DocumentsPageComponent implements OnInit {
   private loadLibrary(): void {
     this.libraryLoading.set(this.documents().length === 0);
     this.api
-      .listDocuments(this.search.value.trim() || undefined, this.typeFilter ?? undefined, this.pageSize, this.offset())
+      .listDocuments(this.search.value.trim() || undefined, this.typeFilter?.length ? this.typeFilter.join(',') : undefined, this.pageSize, this.offset())
       .subscribe({
         next: (page) => {
           this.documents.set(page.items ?? []);

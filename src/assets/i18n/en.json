@@ -1598,7 +1598,9 @@
       "title": "Pre-filled from “{{ file }}”",
       "manualTitle": "Purchase to create from “{{ file }}”",
       "hint": "Details read automatically: check them before saving. The document will be attached to the purchase."
-    }
+    },
+    "typeFilter": "Filter by type",
+    "typesSelected": "{0} types"
   },
   "capture": {
     "title": "Capture a receipt",
