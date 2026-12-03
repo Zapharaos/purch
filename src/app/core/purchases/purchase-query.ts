@@ -136,16 +136,35 @@ export function concentrationArgs(q: PurchaseQuery, topN?: number) {
   return [topN, ...filterArgs(q)] as const;
 }
 
+/** Export options besides the filters. */
+export interface ExportOptions {
+  format: string;
+  mode: string;
+  lang?: string;
+  sep?: string;
+  /** Column keys to include, in order (all when empty). */
+  columns?: string[];
+}
+
 /**
- * Argument tuple for the export endpoint (format/mode/lang/sep, then filters +
- * sort; pagination is ignored server-side).
+ * Argument tuple for the export endpoint: format/columns/mode/lang/sep, then
+ * the shared filters, the list-only ones (so the export matches the list
+ * exactly) and the sort; pagination is ignored server-side.
  */
-export function exportArgs(
-  q: PurchaseQuery,
-  format: string,
-  mode: string,
-  lang?: string,
-  sep?: string,
-) {
-  return [format, mode, lang, sep, ...filterArgs(q), q.sortBy, q.sortDir] as const;
+export function exportArgs(q: PurchaseQuery, o: ExportOptions) {
+  return [
+    o.format,
+    csv(o.columns),
+    o.mode,
+    o.lang,
+    o.sep,
+    ...filterArgs(q),
+    q.refundOverdue,
+    q.returnDeadlineFrom,
+    q.returnDeadlineTo,
+    q.warrantyUntilFrom,
+    q.warrantyUntilTo,
+    q.sortBy,
+    q.sortDir,
+  ] as const;
 }

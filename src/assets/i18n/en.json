@@ -933,9 +933,28 @@
     },
     "export": {
       "label": "Export",
-      "csv": "Export CSV",
-      "xlsx": "Export XLSX",
-      "started": "Your export is downloading."
+      "started": "Your export is downloading.",
+      "title": "Export purchases",
+      "summary": "{{count}} purchase(s) will be exported",
+      "summaryFiltered": "— the ones matching the {{count}} active filter(s), in the list's sort order.",
+      "summaryAll": "— no filter: all your purchases.",
+      "capped": "The export is limited to the first {{max}} rows.",
+      "format": "File type",
+      "formatXlsx": "Excel",
+      "formatCsv": "CSV",
+      "formatHtml": "HTML",
+      "rows": "One row per",
+      "mode": {
+        "purchases": "Purchase",
+        "items": "Item"
+      },
+      "separator": "CSV separator",
+      "sepAuto": "Auto",
+      "columns": "Columns",
+      "all": "All",
+      "none": "None",
+      "noColumn": "Pick at least one column.",
+      "run": "Export"
     },
     "form": {
       "createTitle": "New purchase",

@@ -933,9 +933,28 @@
     },
     "export": {
       "label": "Exporter",
-      "csv": "Exporter en CSV",
-      "xlsx": "Exporter en XLSX",
-      "started": "Votre export est en cours de téléchargement."
+      "started": "Votre export est en cours de téléchargement.",
+      "title": "Exporter les achats",
+      "summary": "{{count}} achat(s) seront exportés",
+      "summaryFiltered": "— ceux qui correspondent aux {{count}} filtre(s) en cours, dans l'ordre de tri de la liste.",
+      "summaryAll": "— aucun filtre : tous tes achats.",
+      "capped": "L'export est limité aux {{max}} premières lignes.",
+      "format": "Type de fichier",
+      "formatXlsx": "Excel",
+      "formatCsv": "CSV",
+      "formatHtml": "HTML",
+      "rows": "Une ligne par",
+      "mode": {
+        "purchases": "Achat",
+        "items": "Article"
+      },
+      "separator": "Séparateur CSV",
+      "sepAuto": "Auto",
+      "columns": "Colonnes",
+      "all": "Tout",
+      "none": "Aucune",
+      "noColumn": "Choisis au moins une colonne.",
+      "run": "Exporter"
     },
     "form": {
       "createTitle": "Nouvel achat",

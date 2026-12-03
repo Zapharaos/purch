@@ -20,12 +20,13 @@ import {
   statsArgs,
 } from './purchase-query';
 
-export type ExportFormat = 'csv' | 'xlsx';
+export type ExportFormat = 'csv' | 'xlsx' | 'html';
 export type ExportMode = 'purchases' | 'items';
 
 const EXPORT_ACCEPT = {
   csv: 'text/csv',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  html: 'text/html',
 } as const;
 
 /**
@@ -95,12 +96,10 @@ export class PurchaseFacade {
    */
   export(
     q: PurchaseQuery,
-    format: ExportFormat,
-    mode: ExportMode = 'purchases',
-    lang?: string,
+    o: { format: ExportFormat; mode: ExportMode; lang?: string; sep?: string; columns?: string[] },
   ): Observable<HttpResponse<Blob>> {
-    return this.purchases.exportPurchases(...exportArgs(q, format, mode, lang), 'response', false, {
-      httpHeaderAccept: EXPORT_ACCEPT[format],
+    return this.purchases.exportPurchases(...exportArgs(q, o), 'response', false, {
+      httpHeaderAccept: EXPORT_ACCEPT[o.format],
     });
   }
 }
