@@ -593,10 +593,12 @@ func baseScanTargets(bc *baseContribution) []interface{} {
 	}
 }
 
-// Stats returns aggregated financial totals over the filtered set.
-func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, error) {
-	conds := filter.aggregateConditions(userID)
-	cols := append([]string{
+// aggregateCols returns the SELECT list shared by every aggregate query: the
+// optional leading group-key expressions, then currency, count, the per-currency
+// sums and baseSumCols. Scan it with the keys' targets + aggregateScanTargets.
+func aggregateCols(keys ...string) []string {
+	cols := append([]string{}, keys...)
+	cols = append(cols,
 		"currency",
 		"count(*)",
 		"COALESCE(SUM(price_cents), 0)",
@@ -604,7 +606,21 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 		"COALESCE(SUM(cashback_cents), 0)",
 		"COALESCE(SUM(refunded_cents), 0)",
 		"COALESCE(SUM(resale_proceeds_cents), 0)",
-	}, baseSumCols...)
+	)
+	return append(cols, baseSumCols...)
+}
+
+// aggregateScanTargets returns the Scan destinations matching aggregateCols
+// (without the group keys), filling c and bc.
+func aggregateScanTargets(c *CurrencyStats, bc *baseContribution) []interface{} {
+	return append([]interface{}{&c.Currency, &c.Count, &c.TotalSpentCents, &c.TotalRetailCents,
+		&c.TotalCashbackCents, &c.TotalRefundedCents, &c.TotalResaleProceedsCents}, baseScanTargets(bc)...)
+}
+
+// Stats returns aggregated financial totals over the filtered set.
+func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, error) {
+	conds := filter.aggregateConditions(userID)
+	cols := aggregateCols()
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(cols...).
 		From(table).
@@ -623,8 +639,7 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 	for rows.Next() {
 		var c CurrencyStats
 		var bc baseContribution
-		dest := append([]interface{}{&c.Currency, &c.Count, &c.TotalSpentCents, &c.TotalRetailCents,
-			&c.TotalCashbackCents, &c.TotalRefundedCents, &c.TotalResaleProceedsCents}, baseScanTargets(&bc)...)
+		dest := aggregateScanTargets(&c, &bc)
 		if err := rows.Scan(dest...); err != nil {
 			return Stats{}, err
 		}
@@ -681,16 +696,7 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 	}
 
 	conds := filter.aggregateConditions(userID)
-	cols := append([]string{
-		keyExpr + " AS bkey",
-		"currency",
-		"count(*)",
-		"COALESCE(SUM(price_cents), 0)",
-		"COALESCE(SUM(retail_price_cents), 0)",
-		"COALESCE(SUM(cashback_cents), 0)",
-		"COALESCE(SUM(refunded_cents), 0)",
-		"COALESCE(SUM(resale_proceeds_cents), 0)",
-	}, baseSumCols...)
+	cols := aggregateCols(keyExpr + " AS bkey")
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(cols...).
 		From(table).
@@ -710,9 +716,7 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 		var key sql.NullString
 		var c CurrencyStats
 		var bc baseContribution
-		dest := append([]interface{}{&key, &c.Currency, &c.Count, &c.TotalSpentCents,
-			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents,
-			&c.TotalResaleProceedsCents}, baseScanTargets(&bc)...)
+		dest := append([]interface{}{&key}, aggregateScanTargets(&c, &bc)...)
 		if err := rows.Scan(dest...); err != nil {
 			return Breakdown{}, err
 		}
@@ -839,16 +843,7 @@ func amountTierCase() string {
 // with Dimension "amountRange"; bucket keys are the tier labels, in ascending order.
 func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter) (Breakdown, error) {
 	conds := filter.aggregateConditions(userID)
-	cols := append([]string{
-		amountTierCase() + " AS tier",
-		"currency",
-		"count(*)",
-		"COALESCE(SUM(price_cents), 0)",
-		"COALESCE(SUM(retail_price_cents), 0)",
-		"COALESCE(SUM(cashback_cents), 0)",
-		"COALESCE(SUM(refunded_cents), 0)",
-		"COALESCE(SUM(resale_proceeds_cents), 0)",
-	}, baseSumCols...)
+	cols := aggregateCols(amountTierCase() + " AS tier")
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(cols...).
 		From(table).
@@ -868,9 +863,7 @@ func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter
 		var tier int
 		var c CurrencyStats
 		var bc baseContribution
-		dest := append([]interface{}{&tier, &c.Currency, &c.Count, &c.TotalSpentCents,
-			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents,
-			&c.TotalResaleProceedsCents}, baseScanTargets(&bc)...)
+		dest := append([]interface{}{&tier}, aggregateScanTargets(&c, &bc)...)
 		if err := rows.Scan(dest...); err != nil {
 			return Breakdown{}, err
 		}

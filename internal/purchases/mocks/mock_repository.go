@@ -931,6 +931,21 @@ func (mr *MockRepositoryMockRecorder) SubscriptionSuggestions(userID any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionSuggestions", reflect.TypeOf((*MockRepository)(nil).SubscriptionSuggestions), userID)
 }
 
+// UpcomingSubscriptions mocks base method.
+func (m *MockRepository) UpcomingSubscriptions(userID uuid.UUID, from, to utils.Date, limit int) ([]purchases.Subscription, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpcomingSubscriptions", userID, from, to, limit)
+	ret0, _ := ret[0].([]purchases.Subscription)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpcomingSubscriptions indicates an expected call of UpcomingSubscriptions.
+func (mr *MockRepositoryMockRecorder) UpcomingSubscriptions(userID, from, to, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpcomingSubscriptions", reflect.TypeOf((*MockRepository)(nil).UpcomingSubscriptions), userID, from, to, limit)
+}
+
 // UpdateReference mocks base method.
 func (m *MockRepository) UpdateReference(userID uuid.UUID, ref purchases.Reference) error {
 	m.ctrl.T.Helper()
