@@ -190,7 +190,8 @@
     "household": "Household",
     "notebooks": "Notebooks",
     "wishlists": "Wishlists",
-    "main": "Main navigation"
+    "main": "Main navigation",
+    "debts": "Debts"
   },
   "toast": {
     "success": "Success",
@@ -2196,5 +2197,34 @@
     "releaseMine": "Cancel my reservation",
     "releaseConfirmHeader": "Cancel your reservation",
     "releaseConfirm": "You will no longer reserve \"{{name}}\" and other guests can take it."
+  },
+  "debts": {
+    "title": "Debts",
+    "subtitle": "Money people still owe you, per person.",
+    "kpi": {
+      "owed": "Total owed",
+      "count": "{{count}} pending reimbursement(s)",
+      "overdue": "Overdue",
+      "overdueHint": "Expected date passed",
+      "debtors": "People"
+    },
+    "search": "Person or purchase…",
+    "overdueOnly": "Overdue only",
+    "empty": "Nobody owes you anything",
+    "emptyHint": "Add an expected reimbursement from a purchase page.",
+    "noMatch": "No debt matches",
+    "group": {
+      "count": "{{count}} purchase(s)",
+      "since": "for {{days}} d",
+      "overdue": "{{count}} overdue"
+    },
+    "receiveAll": "Mark all received",
+    "receiveAllTitle": "Mark all received",
+    "receiveAllConfirm": "Mark the {{count}} reimbursements from {{debtor}} as received today?",
+    "receive": "Received",
+    "received": "Reimbursement marked received",
+    "lateBy": "{{days}} d late",
+    "expected": "Expected {{date}}",
+    "noDate": "No expected date"
   }
 }

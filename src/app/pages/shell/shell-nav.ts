@@ -50,6 +50,7 @@ export const MAIN_GROUPS: readonly NavGroup[] = [
         labelKey: 'nav.subscriptions',
         shortLabelKey: 'nav.short.subscriptions',
       },
+      { path: '/app/debts', icon: 'pi pi-users', labelKey: 'nav.debts' },
       { path: '/app/analytics', icon: 'pi pi-chart-bar', labelKey: 'nav.analytics' },
     ],
   },

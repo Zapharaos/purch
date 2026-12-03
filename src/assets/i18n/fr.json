@@ -190,7 +190,8 @@
     "household": "Foyer",
     "notebooks": "Carnets",
     "wishlists": "Wishlists",
-    "main": "Navigation principale"
+    "main": "Navigation principale",
+    "debts": "Dettes"
   },
   "toast": {
     "success": "Succès",
@@ -2196,5 +2197,34 @@
     "releaseMine": "Annuler ma réservation",
     "releaseConfirmHeader": "Annuler ta réservation",
     "releaseConfirm": "Tu ne réserveras plus « {{name}} » et d'autres invités pourront le prendre."
+  },
+  "debts": {
+    "title": "Dettes",
+    "subtitle": "L'argent qu'on te doit encore, par personne.",
+    "kpi": {
+      "owed": "Total dû",
+      "count": "{{count}} remboursement(s) en attente",
+      "overdue": "En retard",
+      "overdueHint": "Date prévue dépassée",
+      "debtors": "Personnes"
+    },
+    "search": "Personne ou achat…",
+    "overdueOnly": "En retard uniquement",
+    "empty": "Personne ne te doit rien",
+    "emptyHint": "Ajoute un remboursement attendu depuis la fiche d'un achat.",
+    "noMatch": "Aucune dette ne correspond",
+    "group": {
+      "count": "{{count}} achat(s)",
+      "since": "depuis {{days}} j",
+      "overdue": "{{count}} en retard"
+    },
+    "receiveAll": "Tout marquer reçu",
+    "receiveAllTitle": "Tout marquer reçu",
+    "receiveAllConfirm": "Marquer les {{count}} remboursements de {{debtor}} comme reçus aujourd'hui ?",
+    "receive": "Reçu",
+    "received": "Remboursement marqué reçu",
+    "lateBy": "En retard de {{days}} j",
+    "expected": "Prévu le {{date}}",
+    "noDate": "Pas de date prévue"
   }
 }
