@@ -161,6 +161,37 @@ func (r *PostgresRepository) ListSubscriptions(userID uuid.UUID) ([]Subscription
 	return subs, nil
 }
 
+// UpcomingSubscriptions returns the user's active subscriptions whose next
+// occurrence falls in [from, to] and is not past their end date, soonest first,
+// capped at limit (<= 0 means no cap).
+func (r *PostgresRepository) UpcomingSubscriptions(userID uuid.UUID, from, to utils.Date, limit int) ([]Subscription, error) {
+	stmt := dbutils.NewStatement(r.conn).
+		Select(subscriptionFields...).
+		From(subscriptionTable).
+		Where(sq.Eq{"user_id": userID, "active": true}).
+		Where(sq.GtOrEq{"next_occurrence_at": from}).
+		Where(sq.LtOrEq{"next_occurrence_at": to}).
+		Where("(end_at IS NULL OR end_at >= next_occurrence_at)").
+		OrderBy("next_occurrence_at asc")
+	if limit > 0 {
+		stmt = stmt.Limit(uint64(limit))
+	}
+	rows, err := stmt.Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	subs, err := dbutils.ScanAllStruct[Subscription](rows)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.loadSubRelations(subs); err != nil {
+		return nil, err
+	}
+	r.fillSubscriptionFX(userID, subs)
+	return subs, nil
+}
+
 // fillSubscriptionFX sets the base-currency estimate (today's rate) on every
 // foreign-currency subscription. Best-effort: FX off or a missing rate simply
 // leaves the estimate unset. Rates are resolved once per currency.

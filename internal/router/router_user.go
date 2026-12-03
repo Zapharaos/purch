@@ -216,6 +216,7 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 			r.Get("/by-category", handlers.GetPurchaseStatsByCategory)
 			r.Get("/by-cashback-status", handlers.GetPurchaseStatsByCashbackStatus)
 			r.Get("/histogram", handlers.GetPurchaseStatsHistogram)
+			r.Get("/analytics", handlers.GetPurchaseAnalytics)
 			r.Route("/concentration", func(r chi.Router) {
 				r.Get("/by-broker", handlers.GetPurchaseConcentrationByBroker)
 				r.Get("/by-brand", handlers.GetPurchaseConcentrationByBrand)

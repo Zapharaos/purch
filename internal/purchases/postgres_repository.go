@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
+	"time"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/purch-backend/internal/utils"
@@ -580,6 +580,7 @@ var baseSumCols = []string{
 	"COALESCE(SUM(cashback_base_cents), 0)",
 	"COALESCE(SUM(refunded_base_cents), 0)",
 	"COALESCE(SUM(resale_proceeds_base_cents), 0)",
+	"COALESCE(SUM(CASE WHEN retail_base_cents > 0 THEN retail_base_cents - price_base_cents ELSE 0 END), 0)",
 	"COALESCE(SUM(CASE WHEN price_base_cents IS NOT NULL THEN 1 ELSE 0 END), 0)",
 	"COALESCE(SUM(CASE WHEN price_base_cents IS NULL THEN 1 ELSE 0 END), 0)",
 }
@@ -588,14 +589,16 @@ var baseSumCols = []string{
 func baseScanTargets(bc *baseContribution) []interface{} {
 	return []interface{}{
 		&bc.spent, &bc.retail, &bc.cashback, &bc.refunded, &bc.resale,
-		&bc.converted, &bc.missing,
+		&bc.savings, &bc.converted, &bc.missing,
 	}
 }
 
-// Stats returns aggregated financial totals over the filtered set.
-func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, error) {
-	conds := filter.aggregateConditions(userID)
-	cols := append([]string{
+// aggregateCols returns the SELECT list shared by every aggregate query: the
+// optional leading group-key expressions, then currency, count, the per-currency
+// sums and baseSumCols. Scan it with the keys' targets + aggregateScanTargets.
+func aggregateCols(keys ...string) []string {
+	cols := append([]string{}, keys...)
+	cols = append(cols,
 		"currency",
 		"count(*)",
 		"COALESCE(SUM(price_cents), 0)",
@@ -603,7 +606,22 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 		"COALESCE(SUM(cashback_cents), 0)",
 		"COALESCE(SUM(refunded_cents), 0)",
 		"COALESCE(SUM(resale_proceeds_cents), 0)",
-	}, baseSumCols...)
+		"COALESCE(SUM(CASE WHEN retail_price_cents > 0 THEN retail_price_cents - price_cents ELSE 0 END), 0)",
+	)
+	return append(cols, baseSumCols...)
+}
+
+// aggregateScanTargets returns the Scan destinations matching aggregateCols
+// (without the group keys), filling c and bc.
+func aggregateScanTargets(c *CurrencyStats, bc *baseContribution) []interface{} {
+	return append([]interface{}{&c.Currency, &c.Count, &c.TotalSpentCents, &c.TotalRetailCents,
+		&c.TotalCashbackCents, &c.TotalRefundedCents, &c.TotalResaleProceedsCents, &c.SavingsCents}, baseScanTargets(bc)...)
+}
+
+// Stats returns aggregated financial totals over the filtered set.
+func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, error) {
+	conds := filter.aggregateConditions(userID)
+	cols := aggregateCols()
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(cols...).
 		From(table).
@@ -622,8 +640,7 @@ func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, 
 	for rows.Next() {
 		var c CurrencyStats
 		var bc baseContribution
-		dest := append([]interface{}{&c.Currency, &c.Count, &c.TotalSpentCents, &c.TotalRetailCents,
-			&c.TotalCashbackCents, &c.TotalRefundedCents, &c.TotalResaleProceedsCents}, baseScanTargets(&bc)...)
+		dest := aggregateScanTargets(&c, &bc)
 		if err := rows.Scan(dest...); err != nil {
 			return Stats{}, err
 		}
@@ -680,16 +697,7 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 	}
 
 	conds := filter.aggregateConditions(userID)
-	cols := append([]string{
-		keyExpr + " AS bkey",
-		"currency",
-		"count(*)",
-		"COALESCE(SUM(price_cents), 0)",
-		"COALESCE(SUM(retail_price_cents), 0)",
-		"COALESCE(SUM(cashback_cents), 0)",
-		"COALESCE(SUM(refunded_cents), 0)",
-		"COALESCE(SUM(resale_proceeds_cents), 0)",
-	}, baseSumCols...)
+	cols := aggregateCols(keyExpr + " AS bkey")
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(cols...).
 		From(table).
@@ -709,9 +717,7 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 		var key sql.NullString
 		var c CurrencyStats
 		var bc baseContribution
-		dest := append([]interface{}{&key, &c.Currency, &c.Count, &c.TotalSpentCents,
-			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents,
-			&c.TotalResaleProceedsCents}, baseScanTargets(&bc)...)
+		dest := append([]interface{}{&key}, aggregateScanTargets(&c, &bc)...)
 		if err := rows.Scan(dest...); err != nil {
 			return Breakdown{}, err
 		}
@@ -723,6 +729,9 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 	if withBase {
 		finalizeBreakdownBase(&b, r.baseCurrencyFor(userID))
 	}
+	if dim == BreakdownByMonth {
+		fillMissingMonths(&b)
+	}
 
 	if src, ok := breakdownRefSource[dim]; ok {
 		if err := r.labelBreakdownBuckets(userID, b.Buckets, src); err != nil {
@@ -730,6 +739,42 @@ func (r *PostgresRepository) Breakdown(userID uuid.UUID, filter ListFilter, dim 
 		}
 	}
 	return b, nil
+}
+
+// fillMissingMonths inserts zero buckets for the months without any purchase
+// between the first and last month present, so a time series has no gaps. Bucket
+// keys are "YYYY-MM" in ascending order; a NULL ("") key is left untouched.
+func fillMissingMonths(b *Breakdown) {
+	var first, last time.Time
+	byKey := map[string]BreakdownBucket{}
+	var others []BreakdownBucket
+	for _, bk := range b.Buckets {
+		t, err := time.Parse("2006-01", bk.Key)
+		if err != nil {
+			others = append(others, bk)
+			continue
+		}
+		byKey[bk.Key] = bk
+		if first.IsZero() || t.Before(first) {
+			first = t
+		}
+		if t.After(last) {
+			last = t
+		}
+	}
+	if first.IsZero() {
+		return
+	}
+	filled := make([]BreakdownBucket, 0, len(b.Buckets))
+	for t := first; !t.After(last); t = t.AddDate(0, 1, 0) {
+		key := t.Format("2006-01")
+		if bk, ok := byKey[key]; ok {
+			filled = append(filled, bk)
+		} else {
+			filled = append(filled, BreakdownBucket{Key: key, ByCurrency: []CurrencyStats{}})
+		}
+	}
+	b.Buckets = append(filled, others...)
 }
 
 // accumulateBucket appends a scanned per-currency row to the bucket identified by
@@ -799,16 +844,7 @@ func amountTierCase() string {
 // with Dimension "amountRange"; bucket keys are the tier labels, in ascending order.
 func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter) (Breakdown, error) {
 	conds := filter.aggregateConditions(userID)
-	cols := append([]string{
-		amountTierCase() + " AS tier",
-		"currency",
-		"count(*)",
-		"COALESCE(SUM(price_cents), 0)",
-		"COALESCE(SUM(retail_price_cents), 0)",
-		"COALESCE(SUM(cashback_cents), 0)",
-		"COALESCE(SUM(refunded_cents), 0)",
-		"COALESCE(SUM(resale_proceeds_cents), 0)",
-	}, baseSumCols...)
+	cols := aggregateCols(amountTierCase() + " AS tier")
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(cols...).
 		From(table).
@@ -828,9 +864,7 @@ func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter
 		var tier int
 		var c CurrencyStats
 		var bc baseContribution
-		dest := append([]interface{}{&tier, &c.Currency, &c.Count, &c.TotalSpentCents,
-			&c.TotalRetailCents, &c.TotalCashbackCents, &c.TotalRefundedCents,
-			&c.TotalResaleProceedsCents}, baseScanTargets(&bc)...)
+		dest := append([]interface{}{&tier}, aggregateScanTargets(&c, &bc)...)
 		if err := rows.Scan(dest...); err != nil {
 			return Breakdown{}, err
 		}
@@ -850,72 +884,18 @@ func (r *PostgresRepository) AmountHistogram(userID uuid.UUID, filter ListFilter
 }
 
 // Concentration returns a per-currency Pareto view of spending along a
-// reference-based dimension (broker or brand): the top-N references by total spend,
-// each with its share of the currency total, plus an aggregated "others" remainder.
-// Built on top of Breakdown, so the same filters apply.
+// reference-based dimension (broker, brand or category): the top-N references by
+// total spend, each with its share of the currency total, plus an aggregated
+// "others" remainder. Built on top of Breakdown, so the same filters apply.
 func (r *PostgresRepository) Concentration(userID uuid.UUID, filter ListFilter, dim BreakdownDimension, topN int) (Concentration, error) {
 	if _, ok := breakdownRefSource[dim]; !ok {
 		return Concentration{}, ErrBreakdownDimensionInvalid
-	}
-	if topN <= 0 {
-		topN = 5
 	}
 	b, err := r.Breakdown(userID, filter, dim)
 	if err != nil {
 		return Concentration{}, err
 	}
-
-	// Invert the breakdown (bucket -> currency) into (currency -> ranked entries).
-	type entry struct {
-		key, label   string
-		count, spent int64
-	}
-	perCur := map[string][]entry{}
-	for _, bk := range b.Buckets {
-		for _, cs := range bk.ByCurrency {
-			perCur[cs.Currency] = append(perCur[cs.Currency],
-				entry{bk.Key, bk.Label, cs.Count, cs.TotalSpentCents})
-		}
-	}
-
-	currencies := make([]string, 0, len(perCur))
-	for cur := range perCur {
-		currencies = append(currencies, cur)
-	}
-	sort.Strings(currencies)
-
-	result := Concentration{Dimension: string(dim), TopN: topN, ByCurrency: []ConcentrationCurrency{}}
-	for _, cur := range currencies {
-		items := perCur[cur]
-		sort.Slice(items, func(i, j int) bool { return items[i].spent > items[j].spent })
-
-		var total int64
-		for _, it := range items {
-			total += it.spent
-		}
-		cc := ConcentrationCurrency{Currency: cur, TotalSpentCents: total, Slices: []ConcentrationSlice{}}
-
-		var othersSpent, othersCount int64
-		for i, it := range items {
-			if i < topN {
-				cc.Slices = append(cc.Slices, ConcentrationSlice{
-					Key: it.key, Label: it.label, Count: it.count,
-					TotalSpentCents: it.spent, Share: pct(it.spent, total),
-				})
-				continue
-			}
-			othersSpent += it.spent
-			othersCount += it.count
-		}
-		if othersCount > 0 {
-			cc.Slices = append(cc.Slices, ConcentrationSlice{
-				Label: "Autres", Count: othersCount,
-				TotalSpentCents: othersSpent, Share: pct(othersSpent, total),
-			})
-		}
-		result.ByCurrency = append(result.ByCurrency, cc)
-	}
-	return result, nil
+	return ConcentrationFromBreakdown(b, topN), nil
 }
 
 // labelBreakdownBuckets fills the Label of reference-keyed buckets with the

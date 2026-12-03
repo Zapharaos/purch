@@ -730,6 +730,11 @@ type CurrencyStats struct {
 	// totalCashback / totalSpent as a percentage (2 decimals). Weighted by amount,
 	// not an average of per-purchase rates.
 	CashbackRate float64 `json:"cashbackRate"`
+	// SavingsCents is the discount obtained versus the retail price, summed over the
+	// purchases that have one: Σ(retail − price) where retail > 0.
+	SavingsCents int64 `json:"savingsCents"`
+	// AverageCents is the average basket: totalSpent / count (0 when empty).
+	AverageCents int64 `json:"averageCents"`
 }
 
 // finalize derives NetCost, Margin, RealizedMargin and the effective CashbackRate
@@ -739,6 +744,18 @@ func (c *CurrencyStats) finalize() {
 	c.MarginCents = c.TotalRetailCents - c.NetCostCents
 	c.RealizedMarginCents = c.TotalResaleProceedsCents - c.NetCostCents
 	c.CashbackRate = pct(c.TotalCashbackCents, c.TotalSpentCents)
+	c.AverageCents = average(c.TotalSpentCents, c.Count)
+}
+
+// average is total / count rounded to the nearest cent, 0 when count is 0.
+func average(total, count int64) int64 {
+	if count <= 0 {
+		return 0
+	}
+	if total < 0 {
+		return -average(-total, count)
+	}
+	return (total + count/2) / count
 }
 
 // BaseStats is the unified total expressed in a single base currency, obtained by
@@ -760,6 +777,11 @@ type BaseStats struct {
 	MarginCents              int64   `json:"marginCents"`
 	RealizedMarginCents      int64   `json:"realizedMarginCents"`
 	CashbackRate             float64 `json:"cashbackRate"`
+	// SavingsCents is the discount obtained versus the retail price, summed over the
+	// purchases that have one: Σ(retail − price) where retail > 0.
+	SavingsCents int64 `json:"savingsCents"`
+	// AverageCents is the average basket: totalSpent / count (0 when empty).
+	AverageCents int64 `json:"averageCents"`
 }
 
 // baseContribution is one scanned row's contribution to a BaseStats accumulator. The
@@ -767,6 +789,7 @@ type BaseStats struct {
 // per-currency rows the aggregation query returns.
 type baseContribution struct {
 	spent, retail, cashback, refunded, resale int64
+	savings                                   int64
 	converted, missing                        int64
 }
 
@@ -779,6 +802,7 @@ func (s *BaseStats) add(bc baseContribution) {
 	s.TotalCashbackCents += bc.cashback
 	s.TotalRefundedCents += bc.refunded
 	s.TotalResaleProceedsCents += bc.resale
+	s.SavingsCents += bc.savings
 }
 
 // finalize derives NetCost/Margin/RealizedMargin/CashbackRate once accumulation is done.
@@ -787,6 +811,7 @@ func (s *BaseStats) finalize() {
 	s.MarginCents = s.TotalRetailCents - s.NetCostCents
 	s.RealizedMarginCents = s.TotalResaleProceedsCents - s.NetCostCents
 	s.CashbackRate = pct(s.TotalCashbackCents, s.TotalSpentCents)
+	s.AverageCents = average(s.TotalSpentCents, s.ConvertedCount)
 }
 
 // Stats aggregates the financial totals over a filtered set of purchases, grouped
@@ -843,7 +868,8 @@ type Breakdown struct {
 // the aggregated "others" bucket) with its share of the currency's total spend.
 type ConcentrationSlice struct {
 	Key             string  `json:"key"`             // shared-reference id, or "" for the aggregated remainder
-	Label           string  `json:"label,omitempty"` // reference name (or "Autres" for the remainder)
+	Label           string  `json:"label,omitempty"` // reference name (empty for the remainder)
+	Others          bool    `json:"others,omitempty"` // true for the aggregated remainder beyond the top-N
 	Count           int64   `json:"count"`
 	TotalSpentCents int64   `json:"totalSpentCents"`
 	Share           float64 `json:"share"` // % of the currency total spend (2 decimals)
@@ -862,6 +888,8 @@ type Concentration struct {
 	Dimension  string                  `json:"dimension"`
 	TopN       int                     `json:"topN"`
 	ByCurrency []ConcentrationCurrency `json:"byCurrency"`
+	// Base ranks every purchase by its base-currency amount (FX enabled only).
+	Base *ConcentrationCurrency `json:"base,omitempty"`
 }
 
 // ListResult is a page of purchases together with the total match count.

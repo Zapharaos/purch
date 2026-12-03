@@ -139,6 +139,7 @@ type Repository interface {
 	CreateSubscription(userID uuid.UUID, in SubscriptionInput) (uuid.UUID, error)
 	GetSubscription(userID, id uuid.UUID) (Subscription, bool, error)
 	ListSubscriptions(userID uuid.UUID) ([]Subscription, error)
+	UpcomingSubscriptions(userID uuid.UUID, from, to utils.Date, limit int) ([]Subscription, error)
 	UpdateSubscription(userID, id uuid.UUID, in SubscriptionInput) error
 	DeleteSubscription(userID, id uuid.UUID, deletePurchases bool) error
 	// GenerateDueSubscriptions creates purchases for all due occurrences across all
