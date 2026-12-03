@@ -6,6 +6,7 @@ import (
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 // Default and maximum page sizes for the list endpoint.
@@ -65,6 +66,25 @@ type ListFilter struct {
 	// ExcludeSubscriptions drops purchases generated from a subscription (no
 	// delivery workflow: they never belong to the "awaiting delivery" list).
 	ExcludeSubscriptions bool
+	// Kind keeps only standard purchases (KindStandard) or the ones generated
+	// by a subscription (KindSubscription). "" = both.
+	Kind string
+	// PaymentAccountIDs keeps purchases with a payment on one of these accounts
+	// (a bank also matches the cards attached to it).
+	PaymentAccountIDs []uuid.UUID
+	// PaymentChannels keeps purchases with a payment made this way (card,
+	// direct_debit, transfer, wallet, cash, other).
+	PaymentChannels []string
+	// Currencies keeps purchases in one of these currencies (ISO codes).
+	Currencies []string
+	// HasDocument: true keeps purchases with at least one document (any
+	// attachment but pictures), false the ones without.
+	HasDocument *bool
+	// HasResale: true keeps purchases with at least one resale, false without.
+	HasResale *bool
+	// HasDebt: true keeps purchases someone still owes money on (a reimbursement
+	// not received yet), false the ones without any pending reimbursement.
+	HasDebt *bool
 
 	Limit   uint64
 	Offset  uint64
@@ -171,13 +191,77 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 		conds = append(conds, linkSubquery("purchase_tag_links", f.TagIDs))
 	}
 	if len(f.PaymentMethodIDs) > 0 {
-		conds = append(conds, linkSubquery("purchase_payment_method_links", f.PaymentMethodIDs))
+		// The purchase-level methods, or the method of one of its payments.
+		conds = append(conds, sq.Or{
+			linkSubquery("purchase_payment_method_links", f.PaymentMethodIDs),
+			idInSubquery(paymentTable, "method_id", f.PaymentMethodIDs),
+		})
 	}
+	switch f.Kind {
+	case KindStandard:
+		conds = append(conds, sq.Eq{"subscription_id": nil})
+	case KindSubscription:
+		conds = append(conds, sq.NotEq{"subscription_id": nil})
+	}
+	if len(f.PaymentAccountIDs) > 0 {
+		conds = append(conds, paymentAccountSubquery(f.PaymentAccountIDs))
+	}
+	if len(f.PaymentChannels) > 0 {
+		conds = append(conds, sq.Expr("id IN (SELECT purchase_id FROM "+paymentTable+" WHERE channel = ANY(?))",
+			pq.Array(f.PaymentChannels)))
+	}
+	if len(f.Currencies) > 0 {
+		conds = append(conds, sq.Eq{"currency": f.Currencies})
+	}
+	conds = appendExists(conds, f.HasDocument,
+		"SELECT 1 FROM "+attachmentTable+" a WHERE a.purchase_id = "+table+".id AND a.type <> 'image'")
+	conds = appendExists(conds, f.HasResale,
+		"SELECT 1 FROM "+resaleTable+" rs WHERE rs.purchase_id = "+table+".id")
+	conds = appendExists(conds, f.HasDebt,
+		"SELECT 1 FROM "+reimbursementTable+" rb WHERE rb.purchase_id = "+table+".id AND rb.received_at IS NULL")
 	if len(f.NotebookIDs) > 0 {
 		conds = append(conds, notebookSubquery(f.NotebookIDs))
 	}
 
 	return conds
+}
+
+// Purchase kinds for ListFilter.Kind.
+const (
+	KindStandard     = "standard"
+	KindSubscription = "subscription"
+)
+
+// Payment channels accepted by ListFilter.PaymentChannels (purchase_payments.channel).
+var PaymentChannels = map[string]struct{}{
+	"card": {}, "direct_debit": {}, "transfer": {}, "wallet": {}, "cash": {}, "other": {},
+}
+
+// Tables of the payment details (owned by the payments package).
+const (
+	paymentTable        = "purchase_payments"
+	paymentAccountTable = "payment_accounts"
+	reimbursementTable  = "purchase_reimbursements"
+)
+
+// appendExists adds "EXISTS (sub)" when want is true, "NOT EXISTS (sub)" when
+// false, nothing when nil. sub is an internal constant, never user input.
+func appendExists(conds sq.And, want *bool, sub string) sq.And {
+	if want == nil {
+		return conds
+	}
+	if *want {
+		return append(conds, sq.Expr("EXISTS ("+sub+")"))
+	}
+	return append(conds, sq.Expr("NOT EXISTS ("+sub+")"))
+}
+
+// paymentAccountSubquery matches purchases paid (at least partly) with one of the
+// accounts, a bank matching the cards attached to it too.
+func paymentAccountSubquery(ids []uuid.UUID) sq.Sqlizer {
+	arr := pq.Array(uuidStrings(ids))
+	return sq.Expr("id IN (SELECT pp.purchase_id FROM "+paymentTable+" pp JOIN "+paymentAccountTable+
+		" pa ON pa.id = pp.account_id WHERE pa.id = ANY(?::uuid[]) OR pa.parent_id = ANY(?::uuid[]))", arr, arr)
 }
 
 // itemLabelSubquery matches purchases having an item whose label contains the

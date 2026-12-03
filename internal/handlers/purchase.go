@@ -135,6 +135,14 @@ func GetPurchase(w http.ResponseWriter, r *http.Request) {
 //	@Param			warrantyUntilFrom	query	string	false	"warranty end from (YYYY-MM-DD) — e.g. today for \"still under warranty\""
 //	@Param			warrantyUntilTo	query	string	false	"warranty end to (YYYY-MM-DD)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Param			sortBy		query		string	false	"sort field: purchasedAt, createdAt, priceCents, cashbackCents, status, returnDeadline, warrantyUntil"
 //	@Param			sortDir		query		string	false	"asc or desc"
 //	@Param			limit		query		integer	false	"page size (default 25, max 200)"
@@ -290,6 +298,14 @@ func DeletePurchase(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Stats			"aggregated stats"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
@@ -362,6 +378,14 @@ func getPurchaseBreakdown(w http.ResponseWriter, r *http.Request, dim purchases.
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Breakdown		"monthly breakdown"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -392,6 +416,14 @@ func GetPurchaseStatsByMonth(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Breakdown		"broker breakdown"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -422,6 +454,14 @@ func GetPurchaseStatsByBroker(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Breakdown		"brand breakdown"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -452,6 +492,14 @@ func GetPurchaseStatsByBrand(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Breakdown		"platform breakdown"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -482,6 +530,14 @@ func GetPurchaseStatsByPlatform(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Breakdown		"category breakdown"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -512,6 +568,14 @@ func GetPurchaseStatsByCategory(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Breakdown		"cashback status breakdown"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -542,6 +606,14 @@ func GetPurchaseStatsByCashbackStatus(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Breakdown		"amount histogram"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -588,6 +660,14 @@ func GetPurchaseStatsHistogram(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Analytics		"analytics"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
@@ -679,6 +759,14 @@ func getConcentration(w http.ResponseWriter, r *http.Request, dim purchases.Brea
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Concentration	"broker concentration"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
@@ -711,6 +799,14 @@ func GetPurchaseConcentrationByBroker(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Concentration	"brand concentration"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
@@ -743,6 +839,14 @@ func GetPurchaseConcentrationByBrand(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxPrice	query		integer	false	"maximum price in cents"
 //	@Param			refunded	query		boolean	false	"filter by refunded (refunded_cents > 0)"
 //	@Param			q			query		string	false	"free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text"
+//	@Param			kind				query		string	false	"purchase kind"	Enums(standard, subscription)
+//	@Param			paymentMethodIds	query		string	false	"comma-separated payment method ids (purchase methods or a payment's method)"
+//	@Param			paymentAccountIds	query		string	false	"comma-separated payment account ids (a bank matches its cards)"
+//	@Param			paymentChannels		query		string	false	"comma-separated payment channels (card, direct_debit, transfer, wallet, cash, other)"
+//	@Param			currencies			query		string	false	"comma-separated ISO currency codes"
+//	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
+//	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
+//	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
 //	@Success		200	{object}	purchases.Concentration	"category concentration"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
@@ -846,6 +950,41 @@ func parseListFilter(r *http.Request) (purchases.ListFilter, error) {
 		}
 	}
 
+	if v := q.Get("kind"); v != "" {
+		if v != purchases.KindStandard && v != purchases.KindSubscription {
+			return f, errors.New("invalid kind: " + v)
+		}
+		f.Kind = v
+	}
+	if f.PaymentMethodIDs, err = parseUUIDList(q.Get("paymentMethodIds")); err != nil {
+		return f, err
+	}
+	if f.PaymentAccountIDs, err = parseUUIDList(q.Get("paymentAccountIds")); err != nil {
+		return f, err
+	}
+	for _, c := range splitList(q.Get("paymentChannels")) {
+		if _, ok := purchases.PaymentChannels[c]; !ok {
+			return f, errors.New("invalid payment channel: " + c)
+		}
+		f.PaymentChannels = append(f.PaymentChannels, c)
+	}
+	for _, c := range splitList(q.Get("currencies")) {
+		c = strings.ToUpper(c)
+		if len(c) != 3 {
+			return f, errors.New("invalid currency: " + c)
+		}
+		f.Currencies = append(f.Currencies, c)
+	}
+	for name, dst := range map[string]**bool{"hasDocument": &f.HasDocument, "hasResale": &f.HasResale, "hasDebt": &f.HasDebt} {
+		if v := q.Get(name); v != "" {
+			b, perr := strconv.ParseBool(v)
+			if perr != nil {
+				return f, errors.New("invalid " + name)
+			}
+			*dst = &b
+		}
+	}
+
 	f.Search = q.Get("q")
 	f.SortBy = q.Get("sortBy")
 	f.SortDir = q.Get("sortDir")
@@ -866,6 +1005,17 @@ func parseListFilter(r *http.Request) (purchases.ListFilter, error) {
 	}
 
 	return f, nil
+}
+
+// splitList splits a comma-separated query value, dropping blank entries.
+func splitList(raw string) []string {
+	var out []string
+	for _, p := range strings.Split(raw, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func parseUUIDList(raw string) ([]uuid.UUID, error) {
