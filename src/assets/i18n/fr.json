@@ -1314,9 +1314,25 @@
     "deleteConfirmHeader": "Supprimer la référence"
   },
   "analytics": {
+    "period": {
+      "range": "Dates",
+      "rangePlaceholder": "Du … au …",
+      "label": "Période",
+      "all": "Tout",
+      "thisMonth": "Ce mois-ci",
+      "last3Months": "3 derniers mois",
+      "last12Months": "12 derniers mois",
+      "yearToDate": "Depuis janvier",
+      "custom": "Personnalisée"
+    },
+    "error": "Impossible de charger les statistiques.",
+    "retry": "Réessayer",
     "title": "Statistiques",
     "subtitle": "Analyses de vos dépenses.",
     "cards": {
+      "average": "Panier moyen",
+      "savings": "Économies",
+      "vsPrevious": "Par rapport à la période précédente",
       "count": "Achats",
       "totalSpent": "Total dépensé",
       "netCost": "Coût net",
@@ -1420,6 +1436,12 @@
     "empty": {
       "title": "Bienvenue sur Purch",
       "body": "Ajoutez un premier achat (ou un abonnement) pour suivre vos cashbacks, remboursements et dépenses."
+    },
+    "charts": {
+      "trend": "Dépenses sur 12 mois",
+      "seeAnalytics": "Voir les statistiques",
+      "categories": "Catégories ce mois-ci",
+      "noCategories": "Aucun achat ce mois-ci."
     },
     "kpi": {
       "thisMonth": "Dépensé ce mois-ci",

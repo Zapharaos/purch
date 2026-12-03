@@ -16,9 +16,13 @@ export interface PurchasesConcentrationSlice {
      */
     key?: string;
     /**
-     * reference name (or \"Autres\" for the remainder)
+     * reference name (empty for the remainder)
      */
     label?: string;
+    /**
+     * true for the aggregated remainder beyond the top-N
+     */
+    others?: boolean;
     /**
      * % of the currency total spend (2 decimals)
      */

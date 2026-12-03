@@ -2,19 +2,11 @@ import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebo
 import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
 import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { DateFormatService } from '@core/i18n/date-format.service';
-import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { Checkbox } from 'primeng/checkbox';
-import { DatePicker } from 'primeng/datepicker';
-import { Drawer } from 'primeng/drawer';
-import { InputNumber } from 'primeng/inputnumber';
-import { InputText } from 'primeng/inputtext';
-import { MultiSelect } from 'primeng/multiselect';
 import { Menu } from 'primeng/menu';
 import { MenuItem } from 'primeng/api';
 import { Paginator, PaginatorState } from 'primeng/paginator';
@@ -36,7 +28,8 @@ import { NotebookStore } from '@shared/notebooks/notebook-store.service';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { downloadResponse } from '@shared/utils/download';
-import { toCalendarDate, today } from '@shared/utils/calendar-date';
+import { PurchaseFiltersComponent } from '@shared/purchases/purchase-filters/purchase-filters.component';
+import { emptyFilterState, filterStateToQuery, PurchaseFilterState } from '@shared/purchases/purchase-filters/purchase-filter-state';
 
 const PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -61,19 +54,13 @@ import { PurchaseImportDialogComponent } from './purchase-import-dialog.componen
     ReferenceLogoComponent,
     ListSkeletonComponent,
     PurchaseImportDialogComponent,
+    PurchaseFiltersComponent,
     LocalDatePipe,
     FormsModule,
-    ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
     MoneyPipe, FxMoneyComponent,
     ButtonModule,
-    Checkbox,
-    DatePicker,
-    Drawer,
-    InputNumber,
-    InputText,
-    MultiSelect,
     Menu,
     Paginator,
     Select,
@@ -84,7 +71,6 @@ import { PurchaseImportDialogComponent } from './purchase-import-dialog.componen
   templateUrl: './purchases-list.component.html',
 })
 export class PurchasesListComponent implements OnInit {
-  protected readonly dateFormat = inject(DateFormatService);
   private readonly facade = inject(PurchaseFacade);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -102,29 +88,9 @@ export class PurchasesListComponent implements OnInit {
   protected readonly total = signal(0);
   protected readonly offset = signal(0);
   protected readonly loading = signal(false);
-  protected readonly showFilters = signal(false);
   protected readonly showImport = signal(false);
 
-  protected readonly search = new FormControl('', { nonNullable: true });
-  protected statusFilter: string[] = [];
-  protected cashbackStatusFilter: string[] = [];
-  protected categoryFilter: string[] = [];
-  protected tagFilter: string[] = [];
-  protected notebookFilter: string[] = [];
-  protected brandFilter: string | null = null;
-  protected platformFilter: string | null = null;
-  protected brokerFilter: string | null = null;
-  protected dateFrom: Date | null = null;
-  protected dateTo: Date | null = null;
-  protected minPrice: number | null = null;
-  protected maxPrice: number | null = null;
-  protected refundedOnly = false;
-  /** "Expected refund date passed" filter (set from the dashboard via ?refundOverdue=true). */
-  protected refundOverdue = false;
-  /** Warranty end is today or later (?warrantyActive=true). */
-  protected warrantyActive = false;
-  /** Return deadline is today or later (?returnOpen=true). */
-  protected returnOpen = false;
+  protected readonly filters = signal<PurchaseFilterState>(emptyFilterState());
   protected sort = 'purchasedAt:desc';
 
   protected readonly sortOptions = computed(() =>
@@ -161,51 +127,25 @@ export class PurchasesListComponent implements OnInit {
     this.refs.load();
     this.notebookStore.load();
     const split = (v?: string) => (v ? v.split(',').filter(Boolean) : []);
-    this.statusFilter = split(this.status());
-    this.cashbackStatusFilter = split(this.cashbackStatus());
-    this.notebookFilter = split(this.notebookParam());
-    this.refundOverdue = this.refundOverdueParam() === 'true';
-    this.warrantyActive = this.warrantyActiveParam() === 'true';
-    this.returnOpen = this.returnOpenParam() === 'true';
+    this.filters.set({
+      ...emptyFilterState(),
+      status: split(this.status()),
+      cashbackStatus: split(this.cashbackStatus()),
+      notebookIds: split(this.notebookParam()),
+      refundOverdue: this.refundOverdueParam() === 'true',
+      warrantyActive: this.warrantyActiveParam() === 'true',
+      returnOpen: this.returnOpenParam() === 'true',
+    });
     const sort = this.sortParam();
     if (sort && this.sortOptions().some((o) => o.value === sort)) {
       this.sort = sort;
     }
     this.load();
-    this.search.valueChanges
-      .pipe(debounceTime(300), distinctUntilChanged())
-      .subscribe(() => this.applyFilters());
   }
 
   protected applyFilters(): void {
     this.offset.set(0);
     this.load();
-  }
-
-  protected clearFilters(): void {
-    this.statusFilter = [];
-    this.cashbackStatusFilter = [];
-    this.categoryFilter = [];
-    this.tagFilter = [];
-    this.notebookFilter = [];
-    this.brandFilter = null;
-    this.platformFilter = null;
-    this.brokerFilter = null;
-    this.dateFrom = null;
-    this.dateTo = null;
-    this.minPrice = null;
-    this.maxPrice = null;
-    this.refundedOnly = false;
-    this.refundOverdue = false;
-    this.warrantyActive = false;
-    this.returnOpen = false;
-    this.search.setValue('');
-    this.applyFilters();
-  }
-
-  protected clearRefundOverdue(): void {
-    this.refundOverdue = false;
-    this.applyFilters();
   }
 
   protected onPage(e: PaginatorState): void {
@@ -256,55 +196,10 @@ export class PurchasesListComponent implements OnInit {
     return byCurrency;
   }
 
-  /** Number of advanced filters currently applied (for the Filters button badge). */
-  protected activeFilterCount(): number {
-    return (
-      this.categoryFilter.length +
-      this.tagFilter.length +
-      this.notebookFilter.length +
-      (this.brandFilter ? 1 : 0) +
-      (this.platformFilter ? 1 : 0) +
-      (this.brokerFilter ? 1 : 0) +
-      (this.dateFrom ? 1 : 0) +
-      (this.dateTo ? 1 : 0) +
-      (this.minPrice != null ? 1 : 0) +
-      (this.maxPrice != null ? 1 : 0) +
-      (this.refundedOnly ? 1 : 0) +
-      (this.refundOverdue ? 1 : 0) +
-      (this.warrantyActive ? 1 : 0) +
-      (this.returnOpen ? 1 : 0)
-    );
-  }
-
-  private toDate(d: Date | null): string | undefined {
-    if (!d) {
-      return undefined;
-    }
-    // Local YYYY-MM-DD (the API expects a calendar date, not a UTC instant).
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  }
-
   private query(paginated = true): PurchaseQuery {
     const [sortBy, sortDir] = this.sort.split(':');
     return {
-      q: this.search.value.trim() || undefined,
-      status: this.statusFilter,
-      cashbackStatus: this.cashbackStatusFilter,
-      categoryIds: this.categoryFilter,
-      tagIds: this.tagFilter,
-      notebookIds: this.notebookFilter,
-      brandId: this.brandFilter ?? undefined,
-      platformId: this.platformFilter ?? undefined,
-      brokerId: this.brokerFilter ?? undefined,
-      dateFrom: this.toDate(this.dateFrom),
-      dateTo: this.toDate(this.dateTo),
-      minPrice: this.minPrice != null ? Math.round(this.minPrice * 100) : undefined,
-      maxPrice: this.maxPrice != null ? Math.round(this.maxPrice * 100) : undefined,
-      refunded: this.refundedOnly || undefined,
-      refundOverdue: this.refundOverdue || undefined,
-      warrantyUntilFrom: this.warrantyActive ? toCalendarDate(today()) : undefined,
-      returnDeadlineFrom: this.returnOpen ? toCalendarDate(today()) : undefined,
+      ...filterStateToQuery(this.filters()),
       sortBy,
       sortDir,
       limit: paginated ? this.pageSize() : undefined,

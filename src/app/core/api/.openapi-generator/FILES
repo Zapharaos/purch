@@ -113,6 +113,7 @@ model/purchaseimportResult.ts
 model/purchaseimportRow.ts
 model/purchaseimportRowError.ts
 model/purchasesAffectedPurchase.ts
+model/purchasesAnalytics.ts
 model/purchasesAttachment.ts
 model/purchasesAttachmentPatch.ts
 model/purchasesBaseStats.ts

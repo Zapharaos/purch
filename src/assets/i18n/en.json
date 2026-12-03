@@ -1314,9 +1314,25 @@
     "deleteConfirmHeader": "Delete reference"
   },
   "analytics": {
+    "period": {
+      "range": "Dates",
+      "rangePlaceholder": "From … to …",
+      "label": "Period",
+      "all": "All time",
+      "thisMonth": "This month",
+      "last3Months": "Last 3 months",
+      "last12Months": "Last 12 months",
+      "yearToDate": "Year to date",
+      "custom": "Custom"
+    },
+    "error": "Couldn't load your statistics.",
+    "retry": "Retry",
     "title": "Analytics",
     "subtitle": "Spending insights across your purchases.",
     "cards": {
+      "average": "Average basket",
+      "savings": "Savings",
+      "vsPrevious": "Compared with the previous period",
       "count": "Purchases",
       "totalSpent": "Total spent",
       "netCost": "Net cost",
@@ -1420,6 +1436,12 @@
     "empty": {
       "title": "Welcome to Purch",
       "body": "Add a first purchase (or a subscription) to track your cashbacks, refunds and spending."
+    },
+    "charts": {
+      "trend": "Spend over 12 months",
+      "seeAnalytics": "See analytics",
+      "categories": "Categories this month",
+      "noCategories": "No purchase this month."
     },
     "kpi": {
       "thisMonth": "Spent this month",

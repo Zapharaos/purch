@@ -27,6 +27,8 @@ import { NotebooksPurchaseEntry } from '../model/notebooksPurchaseEntry';
 // @ts-ignore
 import { PurchaseimportResult } from '../model/purchaseimportResult';
 // @ts-ignore
+import { PurchasesAnalytics } from '../model/purchasesAnalytics';
+// @ts-ignore
 import { PurchasesAttachment } from '../model/purchasesAttachment';
 // @ts-ignore
 import { PurchasesAttachmentPatch } from '../model/purchasesAttachmentPatch';
@@ -1035,6 +1037,215 @@ export class PurchasesService extends BaseService {
         return this.httpClient.request<PurchasesPurchaseWithRelations>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * All analytics charts in one call
+     * Totals, the monthly/brand/platform/category/cashback-status breakdowns, the amount histogram and the broker/brand/category Pareto views for one filter set. Accepts the same filters as the list endpoint.
+     * @endpoint get /api/v1/user/purchases/stats/analytics
+     * @param topN number of top entries (default 5)
+     * @param status comma-separated statuses
+     * @param cashbackStatus comma-separated cashback statuses (none, expected, waiting, paid, rejected)
+     * @param categoryIds comma-separated category reference ids
+     * @param tagIds comma-separated tag reference ids
+     * @param notebookIds comma-separated notebook ids (purchases filed in any of them)
+     * @param brandId brand reference id
+     * @param platformId platform reference id
+     * @param brokerId broker reference id
+     * @param dateFrom purchased_at from (YYYY-MM-DD)
+     * @param dateTo purchased_at to (YYYY-MM-DD)
+     * @param minPrice minimum price in cents
+     * @param maxPrice maximum price in cents
+     * @param refunded filter by refunded (refunded_cents &gt; 0)
+     * @param q free-text search across label, order number, note, link, payment method, reference names (brand/platform/broker/category/tag), item labels and attached document text
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getPurchaseAnalytics(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PurchasesAnalytics>;
+    public getPurchaseAnalytics(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PurchasesAnalytics>>;
+    public getPurchaseAnalytics(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PurchasesAnalytics>>;
+    public getPurchaseAnalytics(topN?: number, status?: string, cashbackStatus?: string, categoryIds?: string, tagIds?: string, notebookIds?: string, brandId?: string, platformId?: string, brokerId?: string, dateFrom?: string, dateTo?: string, minPrice?: number, maxPrice?: number, refunded?: boolean, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'topN',
+            <any>topN,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'status',
+            <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cashbackStatus',
+            <any>cashbackStatus,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'categoryIds',
+            <any>categoryIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'tagIds',
+            <any>tagIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'notebookIds',
+            <any>notebookIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brandId',
+            <any>brandId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'platformId',
+            <any>platformId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'brokerId',
+            <any>brokerId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateFrom',
+            <any>dateFrom,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'dateTo',
+            <any>dateTo,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'minPrice',
+            <any>minPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'maxPrice',
+            <any>maxPrice,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'refunded',
+            <any>refunded,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/purchases/stats/analytics`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<PurchasesAnalytics>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

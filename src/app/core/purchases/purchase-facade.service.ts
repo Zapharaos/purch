@@ -3,6 +3,7 @@ import { HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import {
+  PurchasesAnalytics,
   PurchasesBreakdown,
   PurchasesConcentration,
   PurchasesListResult,
@@ -67,6 +68,12 @@ export class PurchaseFacade {
 
   statsHistogram(q: PurchaseQuery): Observable<PurchasesBreakdown> {
     return this.purchases.getPurchaseStatsHistogram(...breakdownArgs(q));
+  }
+
+  /** Every analytics chart for one filter set, in a single request. */
+  analytics(q: PurchaseQuery, topN?: number): Observable<PurchasesAnalytics> {
+    // Same parameters as the concentration endpoints: topN, then the filters.
+    return this.purchases.getPurchaseAnalytics(...concentrationArgs(q, topN));
   }
 
   // ── Concentration (Pareto): filters + topN ─────────────────────────────────
