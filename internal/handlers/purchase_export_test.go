@@ -3,8 +3,10 @@ package handlers
 import (
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	lingo "github.com/Zapharaos/lingo"
@@ -96,10 +98,10 @@ func TestExportPurchases(t *testing.T) {
 		if records[0][0] != "Purchase date" {
 			t.Fatalf("header[0] = %q, want English fallback", records[0][0])
 		}
-		if got := records[1][10]; got != "12.34" { // price, dot decimal
+		if got := records[1][11]; got != "12.34" { // price, dot decimal
 			t.Fatalf("price = %q, want 12.34", got)
 		}
-		if got := records[1][3]; got != "Nike" { // brand resolved by name
+		if got := records[1][4]; got != "Nike" { // brand resolved by name
 			t.Fatalf("brand = %q, want Nike", got)
 		}
 	})
@@ -120,7 +122,7 @@ func TestExportPurchases(t *testing.T) {
 		if len(records) != 2 {
 			t.Fatalf("expected header + 1 row, got %d rows", len(records))
 		}
-		if got := records[1][10]; got != "12,34" {
+		if got := records[1][11]; got != "12,34" {
 			t.Fatalf("price = %q, want 12,34", got)
 		}
 	})
@@ -139,7 +141,7 @@ func TestExportPurchases(t *testing.T) {
 		ExportPurchases(rec, exportRequest(userID, "format=csv&sep=,", "fr-FR"))
 
 		records := readCSV(t, rec, ',')
-		if got := records[1][10]; got != "12.34" {
+		if got := records[1][11]; got != "12.34" {
 			t.Fatalf("price = %q, want 12.34 (dot decimal with comma sep)", got)
 		}
 	})
@@ -163,11 +165,11 @@ func TestExportPurchases(t *testing.T) {
 		if len(records[0]) != len(itemColumns) {
 			t.Fatalf("header has %d columns, want %d", len(records[0]), len(itemColumns))
 		}
-		if records[0][9] != "Item" { // English fallback label for the item column
-			t.Fatalf("items header[9] = %q, want Item", records[0][9])
+		if records[0][10] != "Item" { // English fallback label for the item column
+			t.Fatalf("items header[10] = %q, want Item", records[0][10])
 		}
 		// item label, quantity, line total (2 * 6.17 = 12.34).
-		if records[1][9] != "Air Max" || records[1][10] != "2" || records[1][13] != "12.34" {
+		if records[1][10] != "Air Max" || records[1][11] != "2" || records[1][14] != "12.34" {
 			t.Fatalf("unexpected item row: %v", records[1])
 		}
 	})
@@ -219,4 +221,66 @@ func TestExportPurchases(t *testing.T) {
 			t.Fatalf("en header[0] = %q, want \"Purchase date\"", en[0][0])
 		}
 	})
+
+	t.Run("selected columns, in the requested order", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		defer ctrl.Finish()
+		mock := mocks.NewMockRepository(ctrl)
+		defer purchases.ReplaceGlobals(mock)()
+
+		rows, names := sampleExportData()
+		mock.EXPECT().ListForExport(userID, gomock.Any()).Return(rows, names, nil)
+
+		rec := httptest.NewRecorder()
+		ExportPurchases(rec, exportRequest(userID, "format=csv&columns=price,label,kind", ""))
+		records := readCSV(t, rec, ',')
+		if len(records[0]) != 3 || records[0][0] != "Price" || records[0][1] != "Label" || records[0][2] != "Type" {
+			t.Fatalf("header = %v", records[0])
+		}
+		if records[1][0] != "12.34" || records[1][1] != "Sneakers" || records[1][2] != "Purchase" {
+			t.Fatalf("row = %v", records[1])
+		}
+	})
+
+	t.Run("unknown column is rejected", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		defer ctrl.Finish()
+		mock := mocks.NewMockRepository(ctrl)
+		defer purchases.ReplaceGlobals(mock)()
+
+		rec := httptest.NewRecorder()
+		ExportPurchases(rec, exportRequest(userID, "columns=label,bogus", ""))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", rec.Code)
+		}
+	})
+
+	t.Run("html export", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		defer ctrl.Finish()
+		mock := mocks.NewMockRepository(ctrl)
+		defer purchases.ReplaceGlobals(mock)()
+
+		rows, names := sampleExportData()
+		mock.EXPECT().ListForExport(userID, gomock.Any()).Return(rows, names, nil)
+
+		rec := httptest.NewRecorder()
+		ExportPurchases(rec, exportRequest(userID, "format=html", ""))
+		body := rec.Body.String()
+		if !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") || !strings.Contains(body, "<table") || !strings.Contains(body, "Sneakers") {
+			t.Fatalf("unexpected html export: %s %q", rec.Header().Get("Content-Type"), body[:min(len(body), 200)])
+		}
+	})
+}
+
+func TestListExportColumns(t *testing.T) {
+	rec := httptest.NewRecorder()
+	ListExportColumns(rec, exportRequest(uuid.New(), "", ""))
+	var got ExportColumns
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Purchases) != len(purchaseColumns) || len(got.Items) != len(itemColumns) || got.Purchases[0].Key != "purchasedAt" {
+		t.Fatalf("columns = %+v", got)
+	}
 }
