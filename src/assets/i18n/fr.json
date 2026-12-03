@@ -823,7 +823,10 @@
         "reimb": "Quelqu'un me doit",
         "refund": "Remboursement",
         "resale": "Revente"
-      }
+      },
+      "netGain": "Gain net",
+      "fullyRefunded": "Intégralement remboursé : plus de revente possible, donc pas de marge potentielle.",
+      "fullyRefundedCashback": "Intégralement remboursé : le cashback reste acquis et constitue ton gain."
     },
     "items": {
       "title": "Articles",
@@ -1014,7 +1017,8 @@
         "return": "retour jusqu’au {{date}}",
         "warranty": "garantie jusqu’au {{date}}"
       },
-      "labelPlaceholder": "Ex. Casque Bluetooth, courses de la semaine…"
+      "labelPlaceholder": "Ex. Casque Bluetooth, courses de la semaine…",
+      "cashbackFromItems": "Somme des cashbacks des articles."
     },
     "created": "Achat créé.",
     "updated": "Achat mis à jour.",

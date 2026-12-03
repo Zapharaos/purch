@@ -98,7 +98,10 @@
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.cashback' | translate }}</label>
-      <p-inputnumber formControlName="cashbackCents" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [suffix]="' ' + (form.controls.currency.value || '')" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+      <p-inputnumber formControlName="cashbackCents" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [suffix]="' ' + (form.controls.currency.value || '')" [readonly]="itemCashbackSum() != null" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+      @if (itemCashbackSum() != null) {
+        <span class="text-[11px] text-surface-400">{{ 'purchases.form.cashbackFromItems' | translate }}</span>
+      }
     </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.cashbackStatus' | translate }}</label>
