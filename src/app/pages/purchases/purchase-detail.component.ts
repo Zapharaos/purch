@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { visibleItems } from '@shared/purchases/implicit-item';
 import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
@@ -88,6 +89,7 @@ const ATTACHMENT_ICONS: Record<string, string> = {
     Select,
     Tag,
     AccountLogoComponent,
+    NgTemplateOutlet,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-detail.component.html',

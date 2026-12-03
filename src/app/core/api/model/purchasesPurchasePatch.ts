@@ -13,16 +13,13 @@ export interface PurchasesPurchasePatch {
     adjustments?: Array<object>;
     brandId?: string;
     brokerId?: string;
-    /**
-     * Prices are computed from the items/adjustments breakdown, and refunded is the sum of the refunds sub-resource; neither is directly patchable. Only cashback remains a header scalar here.
-     */
     cashbackCents?: number;
     cashbackStatus?: string;
     categoryId?: string;
     currency?: string;
     expectedRefundAt?: string;
     /**
-     * Items replace the purchase\'s items (an item sent with its id is updated in place). Adjustments, when present, replace all adjustments; their ItemIndex references Items in the same payload, so Items must be present too (and non-empty). Omitted while Items is sent, the existing adjustments are kept (those of removed items go with them); send [] to clear them.
+     * Items replace the purchase\'s items (an item sent with its id is updated in place). Adjustments, when present, replace all adjustments; their ItemIndex references Items in the same payload. Without Items (or with []), only order-level adjustments are allowed, on a purchase without articles. Omitted while Items is sent, the existing adjustments are kept (those of removed items go with them); send [] to clear them.
      */
     items?: Array<object>;
     label?: string;
@@ -35,8 +32,13 @@ export interface PurchasesPurchasePatch {
      * PriceBaseCents sets the actual price in the user\'s base currency (manual, never overwritten by FX re-projection); an explicit null reverts to the estimate.
      */
     priceBaseCents?: number;
+    /**
+     * Prices are computed from the items/adjustments breakdown, and refunded is the sum of the refunds sub-resource. PriceCents / RetailPriceCents are a shorthand for a purchase without articles: they reprice its single implicit item (rejected when the purchase has several items and Items is omitted).
+     */
+    priceCents?: number;
     purchasedAt?: string;
     refundedAt?: string;
+    retailPriceCents?: number;
     returnDeadline?: string;
     status?: string;
     tagIds?: Array<string>;

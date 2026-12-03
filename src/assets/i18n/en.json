@@ -981,7 +981,6 @@
       "paymentMethods": "Payment methods",
       "link": "Link",
       "note": "Note",
-      "priceLockedHint": "Price and retail price can only be set when creating the purchase.",
       "returnDeadline": "Return deadline",
       "warrantyUntil": "Warranty until",
       "preset": {

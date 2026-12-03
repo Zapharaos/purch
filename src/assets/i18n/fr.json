@@ -981,7 +981,6 @@
       "paymentMethods": "Moyens de paiement",
       "link": "Lien",
       "note": "Note",
-      "priceLockedHint": "Le prix et le prix retail ne peuvent être définis qu'à la création de l'achat.",
       "returnDeadline": "Retour possible jusqu’au",
       "warrantyUntil": "Garantie jusqu’au",
       "preset": {
