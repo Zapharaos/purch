@@ -518,6 +518,11 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch PurchasePatch) er
 		if err := recomputeCachedTotals(tx, id); err != nil {
 			return err
 		}
+	} else if patch.CashbackCents.Present {
+		// Per-item cashbacks, when there are any, still define the total.
+		if err := syncItemCashback(tx, id); err != nil {
+			return err
+		}
 	}
 
 	if patch.TagIDs.Present {
@@ -577,14 +582,20 @@ func (r *PostgresRepository) Delete(userID, id uuid.UUID) error {
 // projections (NULL-safe) and count converted vs missing (un-projected) purchases.
 var baseSumCols = []string{
 	"COALESCE(SUM(price_base_cents), 0)",
-	"COALESCE(SUM(retail_base_cents), 0)",
+	"COALESCE(SUM(CASE WHEN " + fullyRefundedSQL + " THEN 0 ELSE retail_base_cents END), 0)",
 	"COALESCE(SUM(cashback_base_cents), 0)",
 	"COALESCE(SUM(refunded_base_cents), 0)",
 	"COALESCE(SUM(resale_proceeds_base_cents), 0)",
-	"COALESCE(SUM(CASE WHEN retail_base_cents > 0 THEN retail_base_cents - price_base_cents ELSE 0 END), 0)",
+	"COALESCE(SUM(CASE WHEN retail_base_cents > 0 AND NOT " + fullyRefundedSQL + " THEN retail_base_cents - price_base_cents ELSE 0 END), 0)",
 	"COALESCE(SUM(CASE WHEN price_base_cents IS NOT NULL THEN 1 ELSE 0 END), 0)",
 	"COALESCE(SUM(CASE WHEN price_base_cents IS NULL THEN 1 ELSE 0 END), 0)",
 }
+
+// fullyRefundedSQL matches a purchase whose whole price came back (a return): it
+// is no longer owned, so its retail value and discount are left out of the
+// potential margin and savings, while its kept cashback still counts (net cost).
+// Mirrors Purchase.FullyRefunded.
+const fullyRefundedSQL = "(price_cents > 0 AND refunded_cents >= price_cents)"
 
 // baseScanTargets returns the Scan destinations for baseSumCols, filling bc.
 func baseScanTargets(bc *baseContribution) []interface{} {
@@ -603,11 +614,11 @@ func aggregateCols(keys ...string) []string {
 		"currency",
 		"count(*)",
 		"COALESCE(SUM(price_cents), 0)",
-		"COALESCE(SUM(retail_price_cents), 0)",
+		"COALESCE(SUM(CASE WHEN "+fullyRefundedSQL+" THEN 0 ELSE retail_price_cents END), 0)",
 		"COALESCE(SUM(cashback_cents), 0)",
 		"COALESCE(SUM(refunded_cents), 0)",
 		"COALESCE(SUM(resale_proceeds_cents), 0)",
-		"COALESCE(SUM(CASE WHEN retail_price_cents > 0 THEN retail_price_cents - price_cents ELSE 0 END), 0)",
+		"COALESCE(SUM(CASE WHEN retail_price_cents > 0 AND NOT "+fullyRefundedSQL+" THEN retail_price_cents - price_cents ELSE 0 END), 0)",
 	)
 	return append(cols, baseSumCols...)
 }
@@ -2373,8 +2384,22 @@ func recomputeCachedTotals(tx *sql.Tx, purchaseID uuid.UUID) error {
 	}
 
 	price, retail := computeTotals(items, adjustments)
-	_, err = tx.Exec(
+	if _, err = tx.Exec(
 		`UPDATE `+table+` SET price_cents=$1, retail_price_cents=$2 WHERE id=$3`,
-		price, retail, purchaseID)
+		price, retail, purchaseID); err != nil {
+		return err
+	}
+	return syncItemCashback(tx, purchaseID)
+}
+
+// syncItemCashback makes the purchase cashback the sum of its items' cashbacks
+// when at least one item has its own (items without one count for 0). With no
+// per-item cashback, the purchase-level amount is left as entered.
+func syncItemCashback(tx *sql.Tx, purchaseID uuid.UUID) error {
+	_, err := tx.Exec(
+		`UPDATE `+table+` p SET cashback_cents = s.total
+		 FROM (SELECT SUM(cashback_cents) AS total FROM `+itemTable+`
+		       WHERE purchase_id = $1 AND cashback_cents IS NOT NULL HAVING COUNT(*) > 0) s
+		 WHERE p.id = $1`, purchaseID)
 	return err
 }

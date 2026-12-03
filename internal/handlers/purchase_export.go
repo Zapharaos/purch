@@ -57,6 +57,7 @@ type exportColumn struct {
 var purchaseColumns = []exportColumn{
 	{"purchasedAt", "export.col.purchasedAt", "Purchase date"},
 	{"label", "export.col.label", "Label"},
+	{"kind", "export.col.kind", "Type"},
 	{"status", "export.col.status", "Status"},
 	{"brand", "export.col.brand", "Brand"},
 	{"platform", "export.col.platform", "Platform"},
@@ -90,6 +91,7 @@ var purchaseColumns = []exportColumn{
 var itemColumns = []exportColumn{
 	{"purchasedAt", "export.col.purchasedAt", "Purchase date"},
 	{"purchase", "export.col.purchase", "Purchase"},
+	{"kind", "export.col.kind", "Type"},
 	{"status", "export.col.status", "Status"},
 	{"brand", "export.col.brand", "Brand"},
 	{"platform", "export.col.platform", "Platform"},
@@ -114,8 +116,10 @@ var itemColumns = []exportColumn{
 //	@Tags			Purchases
 //	@Produce		text/csv
 //	@Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+//	@Produce		text/html
 //	@Security		Bearer
-//	@Param			format		query		string	false	"export format: csv (default) or xlsx"
+//	@Param			format		query		string	false	"export format: csv (default), xlsx or html"
+//	@Param			columns		query		string	false	"comma-separated column keys to include, in this order (see GET /purchases/export/columns); default: every column of the mode"
 //	@Param			mode		query		string	false	"row granularity: purchases (default) or items"
 //	@Param			lang		query		string	false	"language for column labels and CSV locale (e.g. en, fr); defaults from Accept-Language"
 //	@Param			sep			query		string	false	"CSV separator override: ',' or ';' (defaults from the negotiated locale)"
@@ -141,6 +145,11 @@ var itemColumns = []exportColumn{
 //	@Param			hasDocument			query		boolean	false	"with (true) or without (false) a document (attachment other than a picture)"
 //	@Param			hasResale			query		boolean	false	"with (true) or without (false) a resale"
 //	@Param			hasDebt				query		boolean	false	"with (true) or without (false) money still owed by someone"
+//	@Param			refundOverdue		query		boolean	false	"only purchases whose expected refund date has passed and that are not settled yet"
+//	@Param			returnDeadlineFrom	query		string	false	"return deadline from (YYYY-MM-DD)"
+//	@Param			returnDeadlineTo	query		string	false	"return deadline to (YYYY-MM-DD)"
+//	@Param			warrantyUntilFrom	query		string	false	"warranty end from (YYYY-MM-DD)"
+//	@Param			warrantyUntilTo		query		string	false	"warranty end to (YYYY-MM-DD)"
 //	@Param			sortBy		query		string	false	"sort field: purchasedAt, createdAt, priceCents, cashbackCents, status"
 //	@Param			sortDir		query		string	false	"asc or desc"
 //	@Success		200	{file}		binary					"exported file"
@@ -161,6 +170,8 @@ func ExportPurchases(w http.ResponseWriter, r *http.Request) {
 		format = spit.FormatCSV
 	case "xlsx":
 		format = spit.FormatXSLX
+	case "html":
+		format = spit.FormatHTML
 	default:
 		render.BadRequest(w, r, nil)
 		return
@@ -173,6 +184,16 @@ func ExportPurchases(w http.ResponseWriter, r *http.Request) {
 	case exportModeItems:
 		mode = exportModeItems
 	default:
+		render.BadRequest(w, r, nil)
+		return
+	}
+
+	layout := purchaseColumns
+	if mode == exportModeItems {
+		layout = itemColumns
+	}
+	layout, ok = selectColumns(layout, r.URL.Query().Get("columns"))
+	if !ok {
 		render.BadRequest(w, r, nil)
 		return
 	}
@@ -200,13 +221,13 @@ func ExportPurchases(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var columns spit.Columns
 	var data spit.DataSlice
 	if mode == exportModeItems {
-		columns, data = buildColumns(itemColumns, tr), purchaseItemExportRows(rows, names, num)
+		data = purchaseItemExportRows(rows, names, num, tr)
 	} else {
-		columns, data = buildColumns(purchaseColumns, tr), purchaseExportRows(rows, names, num)
+		data = purchaseExportRows(rows, names, num, tr)
 	}
+	columns := buildColumns(layout, tr)
 
 	table := spit.NewTable(data, columns, true)
 	filename := "purchases_" + time.Now().Format(utils.DateLayout)
@@ -215,6 +236,13 @@ func ExportPurchases(w http.ResponseWriter, r *http.Request) {
 	var result *spit.FileWriteResult
 	var contentType string
 	switch format {
+	case spit.FormatHTML:
+		result, err = spit.ExportHTML(table, spit.HTMLOptions{
+			Title: tr.T("export.sheet.purchases", "Purchases"),
+			Lang:  lang.String(),
+			Theme: spit.HTMLThemeDefault,
+		}, params)
+		contentType = "text/html; charset=utf-8"
 	case spit.FormatXSLX:
 		sheet := tr.T("export.sheet.purchases", "Purchases")
 		result, err = spit.ExportXLSX(spit.NewSpreadsheetExcelize(sheet, table), params)
@@ -336,14 +364,15 @@ func numberFormatter(format spit.Format, decimalComma bool) numFormatter {
 // purchaseExportRows flattens each purchase (plus its relations) into a single
 // export row: references are rendered by name, multi-valued relations are joined,
 // and every cents amount is converted to a decimal amount in its currency unit.
-func purchaseExportRows(list []purchases.PurchaseWithRelations, names map[uuid.UUID]string, num numFormatter) spit.DataSlice {
+func purchaseExportRows(list []purchases.PurchaseWithRelations, names map[uuid.UUID]string, num numFormatter, tr exportTranslator) spit.DataSlice {
 	data := make(spit.DataSlice, 0, len(list))
 	for i := range list {
 		p := list[i]
 		data = append(data, spit.Data{
 			"purchasedAt":      exportDate(p.PurchasedAt),
 			"label":            p.Label,
-			"status":           p.Status,
+			"kind":             exportKind(p.Purchase, tr),
+			"status":           tr.T("export.value.status."+p.Status, p.Status),
 			"brand":            refName(names, p.BrandID),
 			"platform":         refName(names, p.PlatformID),
 			"broker":           refName(names, p.BrokerID),
@@ -354,7 +383,7 @@ func purchaseExportRows(list []purchases.PurchaseWithRelations, names map[uuid.U
 			"price":            num(cents(p.PriceCents)),
 			"retailPrice":      num(cents(p.RetailPriceCents)),
 			"cashback":         num(cents(p.CashbackCents)),
-			"cashbackStatus":   p.CashbackStatus,
+			"cashbackStatus":   tr.T("export.value.cashbackStatus."+p.CashbackStatus, p.CashbackStatus),
 			"refunded":         num(cents(p.RefundedCents)),
 			"resaleProceeds":   num(cents(p.ResaleProceedsCents)),
 			"finalCost":        num(cents(p.FinalCostCents)),
@@ -377,14 +406,15 @@ func purchaseExportRows(list []purchases.PurchaseWithRelations, names map[uuid.U
 // purchaseItemExportRows expands each purchase into one row per item, repeating the
 // purchase context on every row. A purchase with no item still yields one row so it
 // is not silently dropped.
-func purchaseItemExportRows(list []purchases.PurchaseWithRelations, names map[uuid.UUID]string, num numFormatter) spit.DataSlice {
+func purchaseItemExportRows(list []purchases.PurchaseWithRelations, names map[uuid.UUID]string, num numFormatter, tr exportTranslator) spit.DataSlice {
 	data := make(spit.DataSlice, 0, len(list))
 	for i := range list {
 		p := list[i]
 		context := spit.Data{
 			"purchasedAt": exportDate(p.PurchasedAt),
 			"purchase":    p.Label,
-			"status":      p.Status,
+			"kind":        exportKind(p.Purchase, tr),
+			"status":      tr.T("export.value.status."+p.Status, p.Status),
 			"brand":       refName(names, p.BrandID),
 			"platform":    refName(names, p.PlatformID),
 			"broker":      refName(names, p.BrokerID),
@@ -412,6 +442,81 @@ func purchaseItemExportRows(list []purchases.PurchaseWithRelations, names map[uu
 		}
 	}
 	return data
+}
+
+// exportKind labels a purchase as standard or generated by a subscription.
+func exportKind(p purchases.Purchase, tr exportTranslator) string {
+	if p.SubscriptionID != nil {
+		return tr.T("export.value.kind.subscription", "Subscription")
+	}
+	return tr.T("export.value.kind.standard", "Purchase")
+}
+
+// selectColumns keeps the requested columns (comma-separated keys) of a layout,
+// in the requested order. An empty request keeps the whole layout; an unknown
+// key or an empty selection is invalid.
+func selectColumns(layout []exportColumn, raw string) ([]exportColumn, bool) {
+	keys := splitList(raw)
+	if len(keys) == 0 {
+		return layout, true
+	}
+	byName := make(map[string]exportColumn, len(layout))
+	for _, c := range layout {
+		byName[c.name] = c
+	}
+	out := make([]exportColumn, 0, len(keys))
+	seen := map[string]bool{}
+	for _, k := range keys {
+		c, ok := byName[k]
+		if !ok {
+			return nil, false
+		}
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, c)
+		}
+	}
+	return out, true
+}
+
+// ExportColumn is one column the export can include.
+type ExportColumn struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
+// ExportColumns lists the columns of each export mode.
+type ExportColumns struct {
+	Purchases []ExportColumn `json:"purchases"`
+	Items     []ExportColumn `json:"items"`
+}
+
+// ListExportColumns godoc
+//
+//	@ID				ListExportColumns
+//	@Summary		List the export columns
+//	@Description	The columns each export mode can include (keys for the export's columns parameter), with labels localized like the export (?lang or Accept-Language).
+//	@Tags			Purchases
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			lang	query		string	false	"language for the labels (e.g. en, fr)"
+//	@Success		200		{object}	handlers.ExportColumns
+//	@Failure		401		{string}	string	"Unauthorized"
+//	@Router			/api/v1/user/purchases/export/columns [get]
+func ListExportColumns(w http.ResponseWriter, r *http.Request) {
+	if _, ok := GetUserIDFromContext(r); !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	tr := newExportTranslator(negotiateExportLanguage(r))
+	list := func(cols []exportColumn) []ExportColumn {
+		out := make([]ExportColumn, len(cols))
+		for i, c := range cols {
+			out[i] = ExportColumn{Key: c.name, Label: tr.T(c.id, c.fallback)}
+		}
+		return out
+	}
+	render.JSON(w, r, ExportColumns{Purchases: list(purchaseColumns), Items: list(itemColumns)})
 }
 
 // cents converts an integer cents amount to a decimal amount in currency units.
