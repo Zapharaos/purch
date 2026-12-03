@@ -15,6 +15,8 @@ import { DatePicker } from 'primeng/datepicker';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
+import { forkJoin } from 'rxjs';
+import { MultiSelect } from 'primeng/multiselect';
 import { Tag } from 'primeng/tag';
 
 import {
@@ -81,6 +83,7 @@ const ATTACHMENT_ICONS: Record<string, string> = {
     DatePicker,
     InputNumber,
     InputText,
+    MultiSelect,
     NotebookFileDialogComponent,
     Select,
     Tag,
@@ -209,6 +212,11 @@ export class PurchaseDetailComponent implements OnInit {
   protected resaleNote = '';
   /** Who bought (or received) the item, or the platform it was sold on. */
   protected resaleBuyer = '';
+  /** Articles sold together (empty = the whole order). */
+  protected resaleItems: string[] = [];
+  protected itemLabels(ids?: string[]): string[] {
+    return (ids ?? []).map((id) => this.itemLabel(id)).filter((l) => !!l);
+  }
 
   // ── Payment details ──────────────────────────────────────────────────────
   private readonly payApi = inject(PaymentsService);
@@ -346,8 +354,10 @@ export class PurchaseDetailComponent implements OnInit {
   protected itemImages(itemId?: string): PurchasesAttachment[] {
     return itemId ? this.attachments().filter((a) => a.itemId === itemId) : [];
   }
-  /** Purchase-level documents (item pictures are shown on their item). */
-  protected readonly documents = computed(() => this.attachments().filter((a) => !a.itemId));
+  /** Pictures of the purchase itself (not tied to an item). */
+  protected readonly purchaseImages = computed(() => this.attachments().filter((a) => isPurchaseImage(a)));
+  /** Purchase-level documents (pictures are shown on their item or in the photo strip). */
+  protected readonly documents = computed(() => this.attachments().filter((a) => !a.itemId && !isPurchaseImage(a)));
 
   /** Deadlines + expected refund shown in the "follow-up" group of the overview. */
   protected readonly followUps = computed(() => {
@@ -655,6 +665,7 @@ export class PurchaseDetailComponent implements OnInit {
         soldAt: toCalendarDate(this.resaleDate),
         buyer: this.resaleBuyer.trim() || undefined,
         note: this.resaleNote.trim() || undefined,
+        itemIds: this.resaleItems.length ? this.resaleItems : undefined,
       })
       .subscribe({
         next: () => {
@@ -664,6 +675,7 @@ export class PurchaseDetailComponent implements OnInit {
           this.resaleDate = null;
           this.resaleNote = '';
           this.resaleBuyer = '';
+          this.resaleItems = [];
           this.toast('purchases.resales.added');
           this.openForm.set(null);
           this.reload();
@@ -922,6 +934,26 @@ export class PurchaseDetailComponent implements OnInit {
     });
   }
 
+  protected onImagesSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    if (!files.length) {
+      return;
+    }
+    forkJoin(files.map((f) => this.api.uploadAttachment(this.id(), f, 'image'))).subscribe({
+      next: () => {
+        input.value = '';
+        this.toast('purchases.images.uploaded');
+        this.reload();
+      },
+      error: (err: ApiError) => {
+        input.value = '';
+        this.error(err);
+        this.reload();
+      },
+    });
+  }
+
   protected download(a: PurchasesAttachment): void {
     if (!a.id) {
       return;
@@ -998,4 +1030,9 @@ export class PurchaseDetailComponent implements OnInit {
       detail: apiErrorMessage(this.translate, err),
     });
   }
+}
+
+/** A picture of the purchase itself: an image attachment tied to no item. */
+function isPurchaseImage(a: PurchasesAttachment): boolean {
+  return !a.itemId && a.type === 'image' && !!a.mimeType?.startsWith('image/');
 }

@@ -24,4 +24,7 @@
   } @else {
     <p class="text-sm text-surface-500 m-0">{{ 'analytics.empty' | translate }}</p>
   }
+  @if (unknownCents() > 0) {
+    <p class="text-xs text-surface-500 m-0">{{ 'analytics.chart.unknownExcluded' | translate: { amount: unknownLabel() } }}</p>
+  }
 </section>

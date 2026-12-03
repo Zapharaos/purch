@@ -14,7 +14,7 @@ import { MultiSelect } from 'primeng/multiselect';
 import { Popover } from 'primeng/popover';
 import { Select } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { Observable } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 
 import {
   NotebooksAmounts,
@@ -73,7 +73,6 @@ export interface NotebookLine {
   sectionKey: string;
   date: string;
   day: Date | null;
-  link?: string;
   amounts?: NotebooksAmounts;
   baseAmounts?: NotebooksAmounts;
   price: number;
@@ -508,8 +507,25 @@ export class NotebookDetailComponent implements OnInit {
 
   protected openEdit(popover: Popover, event: Event, l: NotebookLine): void {
     this.editLine.set(l);
+    this.editScope.set('item');
+    this.sectionFilter.set('');
     popover.toggle(event);
   }
+
+  /**
+   * What the popover edits for an article of a whole-purchase entry: that
+   * article alone (the entry is then filed item by item) or the whole purchase.
+   */
+  protected readonly editScope = signal<'item' | 'whole'>('item');
+  /** True when the line is one article among several of a whole-purchase entry. */
+  protected canScopeItem(l: NotebookLine): boolean {
+    return !!l.itemId && (l.entry.items?.length ?? 0) > 1;
+  }
+  protected readonly sectionFilter = signal('');
+  protected readonly filteredSectionOptions = computed(() => {
+    const q = this.sectionFilter().trim().toLowerCase();
+    return q ? this.sectionOptions().filter((o) => o.name.toLowerCase().includes(q)) : this.sectionOptions();
+  });
 
   // ── Sections ──────────────────────────────────────────────────────────────
   protected addSection(): void {
@@ -584,27 +600,49 @@ export class NotebookDetailComponent implements OnInit {
   }
 
   // ── Entries ───────────────────────────────────────────────────────────────
-  protected moveEntry(e: NotebooksEntryDetail, sectionId: string | null): void {
-    if (!e.id || (e.sectionId ?? null) === sectionId) {
+  protected moveEntry(l: NotebookLine, sectionId: string | null): void {
+    if ((l.entry.sectionId ?? null) === sectionId) {
       return;
     }
     // An explicit null clears the section (absent would leave it untouched).
-    this.apply(this.api.updateNotebookEntry(this.id(), e.id, { sectionId: sectionId as string }));
+    this.onTarget(l, (id) => this.api.updateNotebookEntry(this.id(), id, { sectionId: sectionId as string }));
   }
 
-  protected setStatus(e: NotebooksEntryDetail, status: EntryStatus): void {
-    if (!e.id || statusOf(e) === status) {
+  protected setStatus(l: NotebookLine, status: EntryStatus): void {
+    if (statusOf(l.entry) === status) {
       return;
     }
-    this.apply(this.api.updateNotebookEntry(this.id(), e.id, { status } as NotebooksEntryPatch));
+    this.onTarget(l, (id) => this.api.updateNotebookEntry(this.id(), id, { status } as NotebooksEntryPatch));
   }
 
-  protected removeEntry(e: NotebooksEntryDetail): void {
+  protected removeEntry(l: NotebookLine): void {
+    this.confirm('notebooks.entries.removeConfirm', 'notebooks.entries.removeConfirmHeader', 'common.remove', () =>
+      this.onTarget(l, (id) => this.api.deleteNotebookEntry(this.id(), id), 'notebooks.entries.removed'),
+    );
+  }
+
+  /**
+   * Runs an entry call on what the popover targets: the line's entry, or — for
+   * one article of a whole-purchase entry in "this article" scope — the entry
+   * of that article once the purchase is filed item by item.
+   */
+  private onTarget(l: NotebookLine, call: (entryId: string) => Observable<NotebooksDetail>, toastKey?: string): void {
+    const e = l.entry;
     if (!e.id) {
       return;
     }
-    this.confirm('notebooks.entries.removeConfirm', 'notebooks.entries.removeConfirmHeader', 'common.remove', () =>
-      this.apply(this.api.deleteNotebookEntry(this.id(), e.id!), 'notebooks.entries.removed'),
+    if (!this.canScopeItem(l) || this.editScope() !== 'item') {
+      this.apply(call(e.id), toastKey);
+      return;
+    }
+    this.apply(
+      this.api.splitNotebookEntry(this.id(), e.id).pipe(
+        switchMap((d) => {
+          const own = d.entries?.find((x) => x.itemId === l.itemId);
+          return own?.id ? call(own.id) : of(d);
+        }),
+      ),
+      toastKey,
     );
   }
 
@@ -682,9 +720,8 @@ function toLines(e: NotebooksEntryDetail, known: Map<string, NotebooksSectionDet
       itemId: it.id,
       label: it.label || e.label || '',
       purchaseLabel: items.length > 1 || (it.label && it.label !== e.label) ? e.purchaseLabel || e.label : undefined,
-      imageId: it.imageId,
+      imageId: it.imageId ?? e.imageId,
       quantity: it.quantity ?? 1,
-      link: it.link || e.link,
       sum: { status: e.status, purchaseStatus: e.purchaseStatus, amounts: it.amounts, baseAmounts: it.baseAmounts },
     }));
   }
@@ -697,7 +734,6 @@ function toLines(e: NotebooksEntryDetail, known: Map<string, NotebooksSectionDet
       purchaseLabel: e.itemId && e.purchaseLabel !== e.label ? e.purchaseLabel : undefined,
       imageId: e.imageId,
       quantity: e.subscription ? 1 : (e.quantity ?? 1),
-      link: e.link,
       sum: e,
     },
   ];

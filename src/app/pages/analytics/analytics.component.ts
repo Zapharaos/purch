@@ -68,6 +68,7 @@ function presetRange(preset: PeriodPreset, today = new Date()): [Date, Date] | n
 /** Card keys that get a "vs previous period" delta. */
 type DeltaKey = 'count' | 'totalSpentCents' | 'netCostCents' | 'savingsCents' | 'averageCents';
 
+import { localeForLang } from '@shared/money/money';
 /**
  * Spending analytics. Charts are rendered with PrimeNG `p-chart` (Chart.js),
  * themed from the Aura CSS variables so they follow the light/dark toggle.
@@ -279,7 +280,7 @@ export class AnalyticsComponent implements OnInit {
   }
 
   // ── Chart bars ──────────────────────────────────────────────────────────────
-  private bars(buckets: PurchasesBreakdownBucket[], labelPrefix?: string): Bar[] {
+  private bars(buckets: PurchasesBreakdownBucket[], labelPrefix?: string, unknownAsBucket = false): Bar[] {
     const cur = this.currency();
     const base = this.isBaseView();
     return buckets.map((b) => {
@@ -290,18 +291,32 @@ export class AnalyticsComponent implements OnInit {
           ? this.vocab.label(labelPrefix, b.key) || b.label || b.key || '—'
           : b.label || b.key || '—',
         value: entry?.totalSpentCents ?? 0,
+        unknown: !unknownAsBucket && !b.key,
       };
     });
   }
 
-  protected readonly monthBars = computed(() => this.bars(this.byMonth()));
+  /** Months as "août 24" on the axis, "août 2024" in the tooltip. */
+  protected readonly monthBars = computed(() => {
+    const locale = localeForLang(this.translate.currentLang ?? this.translate.getDefaultLang());
+    const short = new Intl.DateTimeFormat(locale, { month: 'short', year: '2-digit' });
+    const long = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
+    return this.bars(this.byMonth(), undefined, true).map((b) => {
+      const [y, m] = b.label.split('-').map(Number);
+      if (!y || !m) {
+        return b;
+      }
+      const d = new Date(y, m - 1, 1);
+      return { ...b, label: short.format(d), title: long.format(d) };
+    });
+  });
 
   /** The four horizontal breakdown charts, driven from the template. */
   protected readonly breakdowns = computed(() => [
     { title: 'analytics.byBrand', bars: this.bars(this.byBrand()) },
     { title: 'analytics.byPlatform', bars: this.bars(this.byPlatform()) },
     { title: 'analytics.byCategory', bars: this.bars(this.byCategory()) },
-    { title: 'analytics.byCashbackStatus', bars: this.bars(this.byCashback(), 'vocab.cashbackStatus.') },
+    { title: 'analytics.byCashbackStatus', bars: this.bars(this.byCashback(), 'vocab.cashbackStatus.', true) },
   ]);
 
   protected readonly histogramBars = computed<Bar[]>(() =>
