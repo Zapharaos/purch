@@ -17,6 +17,7 @@ import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-ske
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { triggerBlobDownload } from '@shared/utils/download';
+import { AttachmentImageComponent } from '@shared/components/attachment-image/attachment-image.component';
 import { DocumentViewerComponent, ViewerSource } from '@shared/components/document-viewer/document-viewer.component';
 
 type Tab = 'inbox' | 'library';
@@ -24,7 +25,21 @@ type Tab = 'inbox' | 'library';
 const PAGE_SIZE = 25;
 /** Inbox refresh period while a draft is being read. */
 const POLL_MS = 3000;
-const ATTACHMENT_TYPES = ['invoice', 'payment_proof', 'cashback_proof', 'other'] as const;
+/** Document types, in the order offered (mirrors the purchase detail). */
+const ATTACHMENT_TYPES = ['invoice', 'receipt', 'delivery_note', 'payment_proof', 'cashback_proof', 'warranty', 'dispute', 'image', 'other'] as const;
+const ATTACHMENT_ICONS: Record<string, string> = {
+  invoice: 'pi-file-pdf',
+  receipt: 'pi-receipt',
+  delivery_note: 'pi-truck',
+  payment_proof: 'pi-credit-card',
+  cashback_proof: 'pi-percentage',
+  warranty: 'pi-shield',
+  dispute: 'pi-exclamation-triangle',
+  image: 'pi-image',
+  other: 'pi-file',
+};
+/** localStorage key of the "show image thumbnails" preference. */
+const THUMBNAILS_KEY = 'purch.documents.thumbnails';
 
 /**
  * Purchase documents in one place:
@@ -37,6 +52,7 @@ const ATTACHMENT_TYPES = ['invoice', 'payment_proof', 'cashback_proof', 'other']
 @Component({
   selector: 'app-documents-page',
   imports: [
+    AttachmentImageComponent,
     DocumentViewerComponent,
     FormsModule,
     ReactiveFormsModule,
@@ -90,6 +106,24 @@ export class DocumentsPageComponent implements OnInit {
   protected readonly total = signal(0);
   protected readonly offset = signal(0);
   protected readonly libraryLoading = signal(true);
+  /** Show image documents as thumbnails (each one is fetched): a per-device choice. */
+  protected readonly thumbnails = signal(localStorage.getItem(THUMBNAILS_KEY) !== 'off');
+
+  protected toggleThumbnails(): void {
+    this.thumbnails.update((v) => !v);
+    localStorage.setItem(THUMBNAILS_KEY, this.thumbnails() ? 'on' : 'off');
+  }
+
+  protected isImage(mimeType?: string): boolean {
+    return (mimeType || '').startsWith('image/');
+  }
+
+  protected typeIcon(doc: DocumentsDocument): string {
+    if (doc.type && doc.type !== 'other') {
+      return ATTACHMENT_ICONS[doc.type] ?? 'pi-file';
+    }
+    return doc.mimeType === 'application/pdf' ? 'pi-file-pdf' : this.isImage(doc.mimeType) ? 'pi-image' : 'pi-file';
+  }
 
   ngOnInit(): void {
     if (this.tabParam() === 'library') {

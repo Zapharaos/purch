@@ -13,6 +13,10 @@ export interface DocumentsDocument {
     createdAt?: string;
     fileName?: string;
     id?: string;
+    /**
+     * Label names the document (free text, mostly for "other" documents).
+     */
+    label?: string;
     mimeType?: string;
     platform?: string;
     purchaseId?: string;

@@ -1578,10 +1578,16 @@
     "allTypes": "Tous les types",
     "libraryEmpty": "Aucun document pour l’instant : ajoutez des factures à vos achats.",
     "noMatch": "Aucun document ne correspond à cette recherche.",
+    "thumbnails": "Miniatures",
     "types": {
       "invoice": "Facture",
+      "receipt": "Reçu",
+      "delivery_note": "Bon de livraison",
       "payment_proof": "Preuve de paiement",
       "cashback_proof": "Preuve de cashback",
+      "warranty": "Garantie",
+      "dispute": "Litige",
+      "image": "Image",
       "other": "Autre"
     },
     "text": {

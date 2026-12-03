@@ -66,9 +66,9 @@
               <i class="pi" [class]="d.source === 'email' ? 'pi-envelope' : d.mimeType === 'application/pdf' ? 'pi-file-pdf' : 'pi-image'"></i>
             </span>
             <div class="flex flex-col min-w-0 flex-1 gap-0.5">
-              <span class="text-sm font-medium truncate">
+              <button type="button" class="text-sm font-medium truncate text-left p-0 border-0 bg-transparent cursor-pointer text-inherit hover:text-primary-500 hover:underline" (click)="viewFile(d)">
                 {{ d.suggestion?.label || d.fileName }}
-              </span>
+              </button>
               <span class="text-xs text-surface-500 truncate">
                 @if (d.suggestion; as s) {
                   @if (s.platform) { {{ s.platform }} · }
@@ -119,6 +119,14 @@
         [showClear]="true"
         [placeholder]="'documents.allTypes' | translate"
         styleClass="w-48" />
+      <p-button
+        size="small"
+        severity="secondary"
+        [outlined]="!thumbnails()"
+        [icon]="thumbnails() ? 'pi pi-image' : 'pi pi-eye-slash'"
+        [label]="'documents.thumbnails' | translate"
+        [attr.aria-pressed]="thumbnails()"
+        (onClick)="toggleThumbnails()" />
     </div>
 
     @if (libraryLoading()) {
@@ -127,11 +135,19 @@
       <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 rounded-xl border border-surface-200 dark:border-surface-800 m-0 p-0 list-none">
         @for (doc of documents(); track doc.id) {
           <li class="flex items-start gap-3 p-4">
-            <span class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center bg-surface-100 dark:bg-surface-800 text-surface-500">
-              <i class="pi" [class]="doc.mimeType === 'application/pdf' ? 'pi-file-pdf' : (doc.mimeType || '').startsWith('image/') ? 'pi-image' : 'pi-file'"></i>
-            </span>
+            @if (thumbnails() && isImage(doc.mimeType)) {
+              <button type="button" class="shrink-0 p-0 border-0 bg-transparent cursor-pointer" [attr.aria-label]="'documents.viewFile' | translate" (click)="view(doc)">
+                <app-attachment-image [purchaseId]="doc.purchaseId" [attachmentId]="doc.id" [alt]="doc.fileName || ''" size="w-9 h-9" />
+              </button>
+            } @else {
+              <span class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center bg-surface-100 dark:bg-surface-800 text-surface-500">
+                <i class="pi" [class]="typeIcon(doc)"></i>
+              </span>
+            }
             <div class="flex flex-col min-w-0 flex-1 gap-0.5">
-              <span class="text-sm font-medium truncate">{{ doc.fileName }}</span>
+              <button type="button" class="text-sm font-medium truncate text-left p-0 border-0 bg-transparent cursor-pointer text-inherit hover:text-primary-500 hover:underline" [title]="doc.fileName" (click)="view(doc)">
+                {{ doc.label || doc.fileName }}
+              </button>
               <span class="text-xs text-surface-500">
                 <a [routerLink]="['/app/purchases', doc.purchaseId]" class="hover:text-primary-500">{{ doc.purchaseLabel }}</a>
                 @if (doc.platform) { · {{ doc.platform }} }
