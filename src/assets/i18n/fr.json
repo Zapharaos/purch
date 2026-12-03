@@ -1017,7 +1017,8 @@
         "return": "retour jusqu’au {{date}}",
         "warranty": "garantie jusqu’au {{date}}"
       },
-      "labelPlaceholder": "Ex. Casque Bluetooth, courses de la semaine…"
+      "labelPlaceholder": "Ex. Casque Bluetooth, courses de la semaine…",
+      "cashbackFromItems": "Somme des cashbacks des articles."
     },
     "created": "Achat créé.",
     "updated": "Achat mis à jour.",

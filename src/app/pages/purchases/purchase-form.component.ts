@@ -687,6 +687,18 @@ export class PurchaseFormComponent implements OnInit {
     return out;
   }
 
+  /** Sum of the items' own cashbacks (in units), or null when no item has one. */
+  protected itemCashbackSum(): number | null {
+    this.formTick(); // re-evaluated in the template on every form change
+    if (!this.hasItems()) {
+      return null;
+    }
+    const set = this.items.controls
+      .map((g) => g.get('cashback')?.value as number | null | undefined)
+      .filter((v): v is number => v != null);
+    return set.length ? Math.round(set.reduce((a, b) => a + b, 0) * 100) / 100 : null;
+  }
+
   get items(): FormArray<FormGroup> {
     return this.form.controls.items;
   }
@@ -709,6 +721,11 @@ export class PurchaseFormComponent implements OnInit {
         if (c.retailPriceCents.value !== t.retail / 100) {
           c.retailPriceCents.setValue(t.retail / 100, { emitEvent: false });
         }
+      }
+      // Per-item cashbacks define the purchase cashback (as the API does).
+      const cb = this.itemCashbackSum();
+      if (cb != null && this.form.controls.cashbackCents.value !== cb) {
+        this.form.controls.cashbackCents.setValue(cb, { emitEvent: false });
       }
     });
     this.refs.load();

@@ -1017,7 +1017,8 @@
         "return": "return until {{date}}",
         "warranty": "warranty until {{date}}"
       },
-      "labelPlaceholder": "E.g. Bluetooth headset, weekly groceries…"
+      "labelPlaceholder": "E.g. Bluetooth headset, weekly groceries…",
+      "cashbackFromItems": "Sum of the items' cashbacks."
     },
     "created": "Purchase created.",
     "updated": "Purchase updated.",
