@@ -79,15 +79,15 @@ type purchaseRefundDTO struct {
 }
 
 type purchaseResaleDTO struct {
-	ID               string `json:"id"`
-	ItemID           string `json:"itemId,omitempty"`
-	AmountCents      int64  `json:"amountCents"`
-	CommissionCents  int64  `json:"commissionCents"`
-	FeesCents        int64  `json:"feesCents"`
-	NetProceedsCents int64  `json:"netProceedsCents"`
-	SoldAt           string `json:"soldAt,omitempty"`
-	Buyer            string `json:"buyer,omitempty"`
-	Note             string `json:"note,omitempty"`
+	ID               string   `json:"id"`
+	ItemIDs          []string `json:"itemIds"`
+	AmountCents      int64    `json:"amountCents"`
+	CommissionCents  int64    `json:"commissionCents"`
+	FeesCents        int64    `json:"feesCents"`
+	NetProceedsCents int64    `json:"netProceedsCents"`
+	SoldAt           string   `json:"soldAt,omitempty"`
+	Buyer            string   `json:"buyer,omitempty"`
+	Note             string   `json:"note,omitempty"`
 }
 
 type purchaseItemDTO struct {
@@ -208,9 +208,7 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 			ID: rs.ID.String(), AmountCents: rs.AmountCents,
 			CommissionCents: rs.CommissionCents, FeesCents: rs.FeesCents,
 			NetProceedsCents: rs.NetProceedsCents, SoldAt: fmtDate(rs.SoldAt), Buyer: rs.Buyer, Note: rs.Note,
-		}
-		if rs.ItemID != nil {
-			d.ItemID = rs.ItemID.String()
+			ItemIDs: uuidStrings(rs.ItemIDs),
 		}
 		resales = append(resales, d)
 	}
@@ -345,4 +343,13 @@ func parseDate(s string) (utils.Date, error) {
 		return d, err
 	}
 	return d, nil
+}
+
+// uuidStrings formats ids as strings (always a non-nil slice).
+func uuidStrings(ids []uuid.UUID) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, id.String())
+	}
+	return out
 }

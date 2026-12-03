@@ -192,6 +192,7 @@ func (router *Router) buildNotebooks() func(r chi.Router) {
 			r.Delete("/sections/{sectionId}", handlers.DeleteNotebookSection)
 			r.Post("/entries", handlers.AddNotebookEntries)
 			r.Patch("/entries/{entryId}", handlers.UpdateNotebookEntry)
+			r.Post("/entries/{entryId}/split", handlers.SplitNotebookEntry)
 			r.Delete("/entries/{entryId}", handlers.DeleteNotebookEntry)
 		})
 	}

@@ -53,24 +53,24 @@ func IsValidStatus(s string) bool {
 }
 
 var (
-	ErrNotFound           = errors.New("notebook-not-found")
-	ErrNameRequired       = errors.New("notebook-name-required")
-	ErrNameTooLong        = errors.New("notebook-name-too-long")
-	ErrDescriptionLong    = errors.New("notebook-description-too-long")
-	ErrColorInvalid       = errors.New("notebook-color-invalid")
-	ErrIconInvalid        = errors.New("notebook-icon-invalid")
-	ErrCurrencyInvalid    = errors.New("notebook-currency-invalid")
-	ErrBudgetNegative     = errors.New("notebook-budget-negative")
-	ErrSectionNotFound    = errors.New("notebook-section-not-found")
-	ErrSectionNameTaken   = errors.New("notebook-section-name-taken")
-	ErrSectionOrder       = errors.New("notebook-section-order-invalid")
-	ErrEntryNotFound      = errors.New("notebook-entry-not-found")
-	ErrPurchaseNotFound   = errors.New("notebook-purchase-not-found")
-	ErrItemInvalid        = errors.New("notebook-item-invalid")
-	ErrEntryConflict      = errors.New("notebook-entry-conflict")
-	ErrNoteTooLong        = errors.New("notebook-note-too-long")
-	ErrPurchaseRequired   = errors.New("notebook-purchase-required")
-	ErrStatusInvalid      = errors.New("notebook-entry-status-invalid")
+	ErrNotFound         = errors.New("notebook-not-found")
+	ErrNameRequired     = errors.New("notebook-name-required")
+	ErrNameTooLong      = errors.New("notebook-name-too-long")
+	ErrDescriptionLong  = errors.New("notebook-description-too-long")
+	ErrColorInvalid     = errors.New("notebook-color-invalid")
+	ErrIconInvalid      = errors.New("notebook-icon-invalid")
+	ErrCurrencyInvalid  = errors.New("notebook-currency-invalid")
+	ErrBudgetNegative   = errors.New("notebook-budget-negative")
+	ErrSectionNotFound  = errors.New("notebook-section-not-found")
+	ErrSectionNameTaken = errors.New("notebook-section-name-taken")
+	ErrSectionOrder     = errors.New("notebook-section-order-invalid")
+	ErrEntryNotFound    = errors.New("notebook-entry-not-found")
+	ErrPurchaseNotFound = errors.New("notebook-purchase-not-found")
+	ErrItemInvalid      = errors.New("notebook-item-invalid")
+	ErrEntryConflict    = errors.New("notebook-entry-conflict")
+	ErrNoteTooLong      = errors.New("notebook-note-too-long")
+	ErrPurchaseRequired = errors.New("notebook-purchase-required")
+	ErrStatusInvalid    = errors.New("notebook-entry-status-invalid")
 
 	ErrSubscriptionNotFound = errors.New("notebook-subscription-not-found")
 	ErrTargetInvalid        = errors.New("notebook-entry-target-invalid")
@@ -298,13 +298,21 @@ type Repository interface {
 	// filed in a way that would count it twice.
 	AddEntries(userID, notebookID uuid.UUID, in EntryInput) ([]uuid.UUID, error)
 	UpdateEntry(userID, notebookID, entryID uuid.UUID, patch EntryPatch) error
+	// SplitEntry replaces a whole-purchase entry by one entry per item of the
+	// purchase, each keeping the entry's section, status and note, so items can
+	// then be filed under different sections. ErrEntryNotFound when the entry is
+	// not the notebook's, ErrTargetInvalid when it is not a whole-purchase entry
+	// or the purchase has no item.
+	SplitEntry(userID, notebookID, entryID uuid.UUID) error
 	DeleteEntry(userID, notebookID, entryID uuid.UUID) error
 	// PurchaseEntries lists where a purchase of the user is filed.
 	PurchaseEntries(userID, purchaseID uuid.UUID) ([]PurchaseEntry, error)
 	// SubscriptionEntries lists where a subscription of the user is filed.
 	SubscriptionEntries(userID, subscriptionID uuid.UUID) ([]PurchaseEntry, error)
 
-	// ItemImages returns, per purchase item, its first picture (an image attachment).
+	// ItemImages returns, per purchase item, its first picture (an image
+	// attachment), and, keyed by purchase id, the purchase's own first picture
+	// (an image attachment tied to no item).
 	ItemImages(userID uuid.UUID, purchaseIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 
 	// BaseAmounts returns the base-currency projection of the user's purchases.

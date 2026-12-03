@@ -200,7 +200,7 @@ func TestNotebookLifecycle(t *testing.T) {
 	}
 	must(t, repo.UpdateEntry(alice, id, entries[0].ID, EntryPatch{Status: utils.Optional[string]{Present: true, Value: StatusSold}}))
 	must(t, prepo.CreateResale(purchases.PurchaseResale{
-		PurchaseID: order.ID, UserID: alice, ItemID: &cpuItem, AmountCents: 0, Buyer: "Cécile",
+		PurchaseID: order.ID, UserID: alice, ItemIDs: []uuid.UUID{cpuItem}, AmountCents: 0, Buyer: "Cécile",
 		SoldAt: utils.NewDate(2026, 11, 1),
 	}))
 	detail, _, err = LoadDetail(alice, id)
