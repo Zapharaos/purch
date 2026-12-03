@@ -823,7 +823,10 @@
         "reimb": "Quelqu'un me doit",
         "refund": "Remboursement",
         "resale": "Revente"
-      }
+      },
+      "netGain": "Gain net",
+      "fullyRefunded": "Intégralement remboursé : plus de revente possible, donc pas de marge potentielle.",
+      "fullyRefundedCashback": "Intégralement remboursé : le cashback reste acquis et constitue ton gain."
     },
     "items": {
       "title": "Articles",

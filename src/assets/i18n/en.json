@@ -823,7 +823,10 @@
         "reimb": "Someone owes me",
         "refund": "Refund",
         "resale": "Resale"
-      }
+      },
+      "netGain": "Net gain",
+      "fullyRefunded": "Fully refunded: nothing left to resell, so no potential margin.",
+      "fullyRefundedCashback": "Fully refunded: the cashback is kept and is your gain."
     },
     "items": {
       "title": "Items",
