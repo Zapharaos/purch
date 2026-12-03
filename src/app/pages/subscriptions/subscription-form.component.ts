@@ -1,3 +1,5 @@
+import { Location } from '@angular/common';
+import { BackLinkDirective, InAppHistory, leaveForm } from '../../shared/utils/back-link.directive';
 import { FormBlockComponent } from '@shared/components/form-block/form-block.component';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
@@ -60,6 +62,7 @@ interface ResolvedRefs {
 @Component({
   selector: 'app-subscription-form',
   imports: [
+    BackLinkDirective,
     FormBlockComponent,
     ReactiveFormsModule,
     FormsModule,
@@ -84,6 +87,8 @@ export class SubscriptionFormComponent implements OnInit {
   protected readonly dateFormat = inject(DateFormatService);
   private readonly refApi = inject(ReferencesService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly inAppHistory = inject(InAppHistory);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
@@ -380,7 +385,7 @@ export class SubscriptionFormComponent implements OnInit {
         this.saving.set(false);
         this.refs.load(true);
         this.toast(id ? 'subscriptions.updated' : 'subscriptions.created');
-        void this.router.navigate(s.id ? ['/app/subscriptions', s.id] : ['/app/subscriptions']);
+        leaveForm(this.inAppHistory, this.location, this.router, !!id, s.id ? ['/app/subscriptions', s.id] : ['/app/subscriptions']);
       },
       error: (err: ApiError) => {
         this.saving.set(false);

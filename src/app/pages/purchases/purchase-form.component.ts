@@ -1,3 +1,5 @@
+import { Location } from '@angular/common';
+import { BackLinkDirective, InAppHistory, leaveForm } from '../../shared/utils/back-link.directive';
 import { FormBlockComponent } from '@shared/components/form-block/form-block.component';
 import { isImplicitItem } from '@shared/purchases/implicit-item';
 import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
@@ -112,6 +114,7 @@ interface ResolvedRefs {
 @Component({
   selector: 'app-purchase-form',
   imports: [
+    BackLinkDirective,
     FormBlockComponent,
     NotebookCoverComponent,
     NotebookFileDialogComponent,
@@ -144,6 +147,8 @@ export class PurchaseFormComponent implements OnInit {
   private readonly householdsApi = inject(HouseholdsService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly inAppHistory = inject(InAppHistory);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly payApi = inject(PaymentsService);
@@ -1151,7 +1156,7 @@ export class PurchaseFormComponent implements OnInit {
         const done = (): void => {
           this.saving.set(false);
           this.toast(id ? 'purchases.updated' : 'purchases.created');
-          void this.router.navigate(['/app/purchases', p.id]);
+          leaveForm(this.inAppHistory, this.location, this.router, !!id, ['/app/purchases', p.id]);
         };
         // Created from a draft: attach its document to the purchase and close the draft.
         const finish = (): void => {
@@ -1325,8 +1330,8 @@ export class PurchaseFormComponent implements OnInit {
   }
 
   /**
-   * The backend PATCH contract does not expose priceCents/retailPriceCents, so
-   * those amounts are only editable at creation time (see handoff notes).
+   * Without articles, the price / retail fields and the order-level fees are
+   * sent as the implicit item's shorthand (the API reprices that item in place).
    */
   private buildPatch(ids: ResolvedRefs): PurchasesPurchasePatch {
     const items = this.itemInputs(ids.itemBrandIds);
@@ -1349,8 +1354,10 @@ export class PurchaseFormComponent implements OnInit {
       priceBaseCents: this.basePriceToSend() as number | undefined,
       // [] removes every article (back to the implicit item); omitted = unchanged.
       items: items.length ? items : this.hadItems ? [] : undefined,
+      priceCents: items.length ? undefined : (unitToCents(v.priceCents) ?? 0),
+      retailPriceCents: items.length ? undefined : (unitToCents(v.retailPriceCents) ?? 0),
       // The breakdown is replaced as a unit (all adjustments are loaded in the form).
-      adjustments: items.length ? this.adjustmentInputs() : undefined,
+      adjustments: this.adjustmentInputs(),
     };
   }
 
@@ -1408,6 +1415,15 @@ export class PurchaseFormComponent implements OnInit {
       this.items.push(this.newItem(it));
     }
     this.hadItems = real.length > 0;
+    if (!real.length && p.items?.length) {
+      // Without articles the header fields hold the goods amount, before fees.
+      const goods = (f: (it: PurchasesPurchaseItem) => number | undefined) =>
+        p.items!.reduce((sum, it) => sum + (it.quantity ?? 1) * (f(it) ?? 0), 0) / 100;
+      this.form.patchValue({
+        priceCents: goods((it) => it.unitPriceCents),
+        retailPriceCents: goods((it) => it.retailUnitPriceCents),
+      });
+    }
     this.adjustments.clear();
     for (const a of p.adjustments ?? []) {
       const idx = (p.items ?? []).findIndex((it) => it.id === a.itemId);

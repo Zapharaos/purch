@@ -1,7 +1,7 @@
 <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-6">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex flex-col gap-2">
-      <a [routerLink]="id() ? ['/app/purchases', id()] : '/app/purchases'" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit"><i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
+      <a [appBackLink]="id() ? ['/app/purchases', id()] : '/app/purchases'" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit"><i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
       </a>
       <h1 class="text-xl font-semibold tracking-tight m-0">
         {{ (isEdit ? 'purchases.form.editTitle' : 'purchases.form.createTitle') | translate }}
@@ -40,8 +40,6 @@
       </div>
       @if (hasItems()) {
         <span class="text-[11px] text-surface-400">{{ 'purchases.form.priceFromItemsHint' | translate }}</span>
-      } @else if (isEdit) {
-        <span class="text-[11px] text-surface-400">{{ 'purchases.form.priceLockedHint' | translate }}</span>
       }
     </div>
     <div class="flex flex-col gap-1.5">
@@ -522,8 +520,6 @@
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-surface-100 dark:bg-surface-800"><app-notebook-cover size="w-3.5 h-3.5" rounded="" iconClass="!text-[10px]" [notebook]="o" />{{ o.name }}</span>
             }
           </span>
-        } @else {
-          <span class="text-surface-400">{{ 'purchases.form.notebooksPlaceholder' | translate }}</span>
         }
       </ng-template>
     </p-multiselect>
