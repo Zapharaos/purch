@@ -735,12 +735,9 @@
       "paymentAccounts": "Banques et cartes",
       "paymentAccountsHint": "Une banque inclut ses cartes.",
       "currencies": "Devises",
-      "presence": "Avec ou sans",
-      "with": "Avec",
-      "without": "Sans",
-      "hasDocument": "Document",
-      "hasResale": "Revente",
-      "hasDebt": "Dette",
+      "hasDocument": "Avec document",
+      "hasResale": "Avec revente",
+      "hasDebt": "Avec dette",
       "paymentMethods": "Moyens de paiement"
     },
     "sort": {

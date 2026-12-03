@@ -63,6 +63,8 @@
   [visible]="showDrawer()"
   (visibleChange)="showDrawer.set($event)"
   position="right"
+  [modal]="true"
+  [blockScroll]="true"
   [header]="'purchases.filters.title' | translate"
   styleClass="!w-[24rem] !max-w-full">
   <div class="flex flex-col gap-4">
@@ -136,6 +138,13 @@
     </label>
     }
 
+    @for (f of ['hasDocument', 'hasResale', 'hasDebt']; track f) {
+    <label class="flex items-center gap-2 text-sm">
+      <p-checkbox [ngModel]="$any(state())[f] === true" (ngModelChange)="set($any(f), $event ? true : null)" [binary]="true" />
+      {{ 'purchases.filters.' + f | translate }}
+    </label>
+    }
+
     <!-- Payment -->
     <div class="flex flex-col gap-3 border-t border-surface-200 dark:border-surface-800 pt-4">
       <span class="text-sm font-semibold">{{ 'purchases.filters.payment' | translate }}</span>
@@ -157,19 +166,6 @@
       <div class="flex flex-col gap-1.5">
         <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.currencies' | translate }}</label>
         <p-multiselect size="small" appendTo="body" [options]="currencyOptions()" optionLabel="label" optionValue="value" [filter]="true" [ngModel]="state().currencies" (ngModelChange)="set('currencies', $event)" [placeholder]="'common.all' | translate" styleClass="w-full" />
-      </div>
-    </div>
-
-    <!-- With / without -->
-    <div class="flex flex-col gap-3 border-t border-surface-200 dark:border-surface-800 pt-4">
-      <span class="text-sm font-semibold">{{ 'purchases.filters.presence' | translate }}</span>
-      <div class="grid grid-cols-3 gap-2">
-        @for (f of ['hasDocument', 'hasResale', 'hasDebt']; track f) {
-          <div class="flex flex-col gap-1.5 min-w-0">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500 truncate">{{ 'purchases.filters.' + f | translate }}</label>
-            <p-select size="small" appendTo="body" [options]="presenceOptions()" optionLabel="label" optionValue="value" [ngModel]="$any(state())[f]" (ngModelChange)="set($any(f), $event ?? null)" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full" />
-          </div>
-        }
       </div>
     </div>
 

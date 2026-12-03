@@ -84,11 +84,6 @@ export class PurchaseFiltersComponent {
     const locale = localeForLang(this.translate.currentLang ?? this.translate.getDefaultLang());
     return BASE_CURRENCIES.map((c) => ({ value: c, label: currencyLabel(c, locale) }));
   });
-  /** Options of the with / without filters (null = either). */
-  protected readonly presenceOptions = computed(() => [
-    { value: true, label: this.translate.instant('purchases.filters.with') },
-    { value: false, label: this.translate.instant('purchases.filters.without') },
-  ]);
 
   readonly state = model.required<PurchaseFilterState>();
   readonly listExtras = input(false);
