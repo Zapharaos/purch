@@ -58,7 +58,10 @@
     },
     "remote": {
       "purchase": "Achats",
-      "subscription": "Abonnements"
+      "subscription": "Abonnements",
+      "notebook": "Carnets",
+      "wishlist": "Wishlists",
+      "debt": "Dettes"
     },
     "lang": {
       "fr": "français french langue",
@@ -159,6 +162,22 @@
     "notebooks": {
       "label": "Carnets",
       "keywords": "carnets projets regroupement pc montage"
+    },
+    "debts": {
+      "label": "Dettes",
+      "keywords": "dettes on me doit remboursements argent prêté"
+    },
+    "wishlists": {
+      "label": "Wishlists",
+      "keywords": "listes envies cadeaux souhaits"
+    },
+    "amounts-hide": {
+      "label": "Masquer les montants",
+      "keywords": "cacher montants prix confidentialité privé discret"
+    },
+    "amounts-show": {
+      "label": "Afficher les montants",
+      "keywords": "montrer montants prix confidentialité"
     }
   },
   "nav": {
@@ -1353,7 +1372,9 @@
     "deleted": "Référence supprimée.",
     "resolved": "Référence prête.",
     "deleteConfirm": "Supprimer « {{ name }} » ?",
-    "deleteConfirmHeader": "Supprimer la référence"
+    "deleteConfirmHeader": "Supprimer la référence",
+    "search": "Rechercher…",
+    "noMatch": "Aucun résultat"
   },
   "analytics": {
     "period": {
@@ -2229,5 +2250,12 @@
     "lateBy": "En retard de {{days}} j",
     "expected": "Prévu le {{date}}",
     "noDate": "Pas de date prévue"
+  },
+  "privacy": {
+    "hideAll": "Masquer les montants",
+    "showAll": "Afficher les montants",
+    "hideAllDesc": "Remplace tous les montants de l'app par •••• (sur cet appareil).",
+    "hideNotebook": "Masquer les montants de ce carnet",
+    "showNotebook": "Afficher les montants de ce carnet"
   }
 }

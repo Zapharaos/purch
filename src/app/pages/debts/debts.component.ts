@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -91,6 +92,15 @@ export class DebtsComponent {
   protected readonly debtorCount = computed(() => new Set(this.rows().map((r) => (r.debtor ?? '').toLowerCase())).size);
 
   constructor() {
+    // Deep-link from the global search: /app/debts?q=<debtor>.
+    inject(ActivatedRoute)
+      .queryParamMap.pipe(takeUntilDestroyed())
+      .subscribe((p) => {
+        const q = p.get('q');
+        if (q !== null) {
+          this.search.set(q);
+        }
+      });
     this.load();
   }
 

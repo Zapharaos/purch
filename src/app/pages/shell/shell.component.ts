@@ -4,6 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { AuthService } from '@core/auth';
 import { CommandPaletteService } from '@core/search';
+import { AmountPrivacyService } from '@shared/money/amount-privacy.service';
 import { NotificationNavComponent } from '@pages/notifications/notification-nav.component';
 import { CommandPaletteComponent } from '@shared/components/command-palette/command-palette.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
@@ -36,6 +37,7 @@ import {
 export class ShellComponent {
   private readonly auth = inject(AuthService);
   protected readonly palette = inject(CommandPaletteService);
+  protected readonly privacy = inject(AmountPrivacyService);
 
   protected readonly mainGroups = MAIN_GROUPS;
   protected readonly linkClass = NAV_LINK_CLASS;

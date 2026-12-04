@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, OnInit, signal, WritableSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -35,6 +35,7 @@ import { ReferenceLogoComponent } from '@shared/components/reference-logo/refere
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { AmountPrivacyService, MONEY_MASK, provideMoneyMask } from '@shared/money/amount-privacy.service';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
 import {
   budgetPercent,
@@ -166,6 +167,8 @@ function emptyFilters(): LineFilters {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notebook-detail.component.html',
+  // Hides every amount on the page (and its child components) when this notebook's amounts are hidden.
+  providers: [provideMoneyMask()],
 })
 export class NotebookDetailComponent implements OnInit {
   private readonly api = inject(NotebooksService);
@@ -178,6 +181,12 @@ export class NotebookDetailComponent implements OnInit {
   protected readonly refs = inject(ReferenceStore);
 
   readonly id = input.required<string>();
+
+  protected readonly privacy = inject(AmountPrivacyService);
+  private readonly moneyMask = inject(MONEY_MASK, { self: true }) as WritableSignal<boolean>;
+  /** This notebook's amounts are hidden (per-notebook switch). */
+  protected readonly amountsHidden = computed(() => this.privacy.isNotebookHidden(this.id()));
+  private readonly syncMask = effect(() => this.moneyMask.set(this.amountsHidden()));
 
   protected readonly notebook = signal<NotebooksDetail | null>(null);
   protected readonly loading = signal(true);

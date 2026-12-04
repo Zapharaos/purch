@@ -69,5 +69,15 @@
               styleClass="w-full" />
           </div>
         </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 sm:p-6">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-sm font-medium">{{ 'privacy.hideAll' | translate }}</span>
+            <span class="text-xs text-surface-500 dark:text-surface-400">
+              {{ 'privacy.hideAllDesc' | translate }}
+            </span>
+          </div>
+          <p-toggleswitch [ngModel]="privacy.hideAll()" (ngModelChange)="privacy.setHideAll($event)" />
+        </div>
       </section>
     </div>

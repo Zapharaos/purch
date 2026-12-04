@@ -67,22 +67,28 @@
         [loading]="saving()" />
     </div>
 
+    <!-- Search -->
+    <div class="relative">
+      <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 !text-xs"></i>
+      <input pInputText pSize="small" type="search" class="w-full !pl-8" [placeholder]="'references.search' | translate" [ngModel]="filter()" (ngModelChange)="filter.set($event)" />
+    </div>
+
     <!-- List -->
     @if (isPrivate()) {
       <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
-        @for (ref of privateItems(); track ref.id) {
+        @for (ref of filteredPrivate(); track ref.id) {
           <li class="flex items-center gap-3 py-3 first:pt-0">
             <span class="w-4 h-4 rounded-full shrink-0 border border-surface-200 dark:border-surface-700" [style.background]="ref.color || defaultColor"></span>
             <span class="flex-1 text-sm">{{ ref.name }}</span>
             <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deletePrivate(ref)"><i class="pi pi-trash"></i></button>
           </li>
         } @empty {
-          <li class="py-6 text-center text-sm text-surface-500">{{ 'references.empty' | translate }}</li>
+          <li class="py-6 text-center text-sm text-surface-500">{{ (filter().trim() ? 'references.noMatch' : 'references.empty') | translate }}</li>
         }
       </ul>
     } @else {
       <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
-        @for (ref of sharedItems(); track ref.id) {
+        @for (ref of filteredShared(); track ref.id) {
           <li class="flex items-center gap-3 py-3 first:pt-0">
             <app-reference-logo [kind]="$any(kind())" [refId]="ref.id" [name]="ref.name" [hasLogo]="ref.hasLogo" [version]="ref.updatedAt" />
             <span class="flex-1 text-sm flex items-center gap-2">
@@ -97,7 +103,7 @@
             </label>
           </li>
         } @empty {
-          <li class="py-6 text-center text-sm text-surface-500">{{ 'references.empty' | translate }}</li>
+          <li class="py-6 text-center text-sm text-surface-500">{{ (filter().trim() ? 'references.noMatch' : 'references.empty') | translate }}</li>
         }
       </ul>
     }
