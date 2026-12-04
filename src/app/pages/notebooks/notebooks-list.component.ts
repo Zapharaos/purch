@@ -9,6 +9,7 @@ import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebo
 import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { NotebookStore } from '@shared/notebooks/notebook-store.service';
+import { AmountPrivacyService } from '@shared/money/amount-privacy.service';
 import { budgetPercent, headlineAmounts, NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 
 import { NotebookFormDialogComponent } from './notebook-form-dialog.component';
@@ -23,6 +24,7 @@ import { NotebookFormDialogComponent } from './notebook-form-dialog.component';
 export class NotebooksListComponent implements OnInit {
   private readonly router = inject(Router);
   protected readonly store = inject(NotebookStore);
+  protected readonly privacy = inject(AmountPrivacyService);
 
   protected readonly showForm = signal(false);
   protected readonly showArchived = signal(false);

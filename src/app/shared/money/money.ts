@@ -1,3 +1,4 @@
+import { amountsHidden, MASKED_AMOUNT } from './amount-privacy.service';
 /**
  * Money helpers. All monetary amounts are integer **cents** on the API
  * (`priceCents`, `cashbackCents`, `finalCostCents`, …) paired with an ISO
@@ -25,6 +26,9 @@ export function formatMoney(
   currency: string | undefined | null,
   locale: string,
 ): string {
+  if (amountsHidden()) {
+    return MASKED_AMOUNT;
+  }
   const value = (cents ?? 0) / 100;
   try {
     return new Intl.NumberFormat(locale, {

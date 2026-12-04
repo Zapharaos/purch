@@ -21,6 +21,7 @@ import { PurchasesSharedReferenceWithUsage, ReferencesService } from '@core/api'
 import { PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { normalize } from '@core/search/command-match';
 import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { SHARED_REFERENCE_KINDS, SharedReferenceKind } from '@shared/vocab/vocab';
@@ -60,6 +61,12 @@ export class AdminReferencesComponent {
 
   protected readonly items = signal<PurchasesSharedReferenceWithUsage[]>([]);
   protected readonly loading = signal(false);
+  /** Free-text filter over the current catalogue (accent/case-insensitive). */
+  protected readonly filter = signal('');
+  protected readonly filtered = computed(() => {
+    const q = normalize(this.filter()).trim();
+    return q ? this.items().filter((r) => normalize(r.name ?? '').includes(q)) : this.items();
+  });
   protected readonly busyId = signal<string | null>(null);
 
   // Rename dialog
@@ -83,6 +90,7 @@ export class AdminReferencesComponent {
     // Reload whenever the route's kind changes (component is reused across kinds).
     effect(() => {
       this.currentKind();
+      this.filter.set('');
       this.load();
     });
   }

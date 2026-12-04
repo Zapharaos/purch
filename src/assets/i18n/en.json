@@ -58,7 +58,10 @@
     },
     "remote": {
       "purchase": "Purchases",
-      "subscription": "Subscriptions"
+      "subscription": "Subscriptions",
+      "notebook": "Notebooks",
+      "wishlist": "Wishlists",
+      "debt": "Debts"
     },
     "lang": {
       "fr": "french français language",
@@ -159,6 +162,22 @@
     "notebooks": {
       "label": "Notebooks",
       "keywords": "notebooks projects group pc build"
+    },
+    "debts": {
+      "label": "Debts",
+      "keywords": "debts owed reimbursements lent money"
+    },
+    "wishlists": {
+      "label": "Wishlists",
+      "keywords": "wish list gifts"
+    },
+    "amounts-hide": {
+      "label": "Hide amounts",
+      "keywords": "hide amounts prices privacy private discreet"
+    },
+    "amounts-show": {
+      "label": "Show amounts",
+      "keywords": "show amounts prices privacy"
     }
   },
   "nav": {
@@ -1353,7 +1372,9 @@
     "deleted": "Reference deleted.",
     "resolved": "Reference ready.",
     "deleteConfirm": "Delete “{{ name }}”?",
-    "deleteConfirmHeader": "Delete reference"
+    "deleteConfirmHeader": "Delete reference",
+    "search": "Search…",
+    "noMatch": "No match"
   },
   "analytics": {
     "period": {
@@ -2229,5 +2250,12 @@
     "lateBy": "{{days}} d late",
     "expected": "Expected {{date}}",
     "noDate": "No expected date"
+  },
+  "privacy": {
+    "hideAll": "Hide amounts",
+    "showAll": "Show amounts",
+    "hideAllDesc": "Replaces every amount in the app with •••• (on this device).",
+    "hideNotebook": "Hide this notebook's amounts",
+    "showNotebook": "Show this notebook's amounts"
   }
 }

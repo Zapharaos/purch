@@ -10,6 +10,7 @@ import { Tag } from 'primeng/tag';
 import { PurchasesReference, PurchasesSharedReference, ReferencesService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { normalize } from '@core/search/command-match';
 import { ReferenceLogoComponent } from '@shared/components/reference-logo/reference-logo.component';
 import { PaymentAccountsComponent } from './payment-accounts.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
@@ -68,6 +69,10 @@ export class ReferencesComponent implements OnInit {
   protected readonly privateItems = signal<PurchasesReference[]>([]);
   protected readonly sharedItems = signal<PurchasesSharedReference[]>([]);
   protected readonly saving = signal(false);
+  /** Free-text filter over the current tab's list (accent/case-insensitive). */
+  protected readonly filter = signal('');
+  protected readonly filteredPrivate = computed(() => filterByName(this.privateItems(), this.filter()));
+  protected readonly filteredShared = computed(() => filterByName(this.sharedItems(), this.filter()));
 
   protected newName = '';
   protected newColor = DEFAULT_COLOR;
@@ -87,6 +92,7 @@ export class ReferencesComponent implements OnInit {
   protected selectKind(kind: ReferenceKind): void {
     const wasAccounts = this.showAccounts();
     this.showAccounts.set(false);
+    this.filter.set('');
     if (this.kind() === kind && !wasAccounts) {
       return;
     }
@@ -206,4 +212,9 @@ export class ReferencesComponent implements OnInit {
       detail: apiErrorMessage(this.translate, err),
     });
   }
+}
+
+function filterByName<T extends { name?: string }>(items: T[], query: string): T[] {
+  const q = normalize(query).trim();
+  return q ? items.filter((i) => normalize(i.name ?? '').includes(q)) : items;
 }

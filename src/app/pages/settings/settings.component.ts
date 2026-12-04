@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { Select } from 'primeng/select';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
@@ -12,6 +13,7 @@ import { ThemePreference, ThemeService } from '@core/theme/theme.service';
 import { LanguageSelectorComponent } from '@shared/components/language-selector/language-selector.component';
 import { BASE_CURRENCIES, currencyLabel } from '@shared/money/currencies';
 import { localeForLang } from '@shared/money/money';
+import { AmountPrivacyService } from '@shared/money/amount-privacy.service';
 
 interface ThemeOption {
   value: ThemePreference;
@@ -27,7 +29,7 @@ const THEME_OPTIONS: readonly ThemeOption[] = [
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, TranslatePipe, Select, LanguageSelectorComponent],
+  imports: [FormsModule, TranslatePipe, Select, ToggleSwitch, LanguageSelectorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings.component.html',
 })
@@ -38,6 +40,7 @@ export class SettingsComponent {
   private readonly lang = inject(LanguageService).current;
 
   protected readonly theme = inject(ThemeService);
+  protected readonly privacy = inject(AmountPrivacyService);
   protected readonly themeOptions = THEME_OPTIONS;
 
   protected readonly savingCurrency = signal(false);

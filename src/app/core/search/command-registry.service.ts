@@ -5,6 +5,7 @@ import { PERM } from '@core/admin';
 import { AuthService } from '@core/auth';
 import { LANGUAGES, LanguageService } from '@core/i18n/language.service';
 import { ThemeService } from '@core/theme/theme.service';
+import { AmountPrivacyService } from '@shared/money/amount-privacy.service';
 
 import { Command, CommandGroup } from './command';
 
@@ -22,6 +23,7 @@ export class CommandRegistryService {
   private readonly auth = inject(AuthService);
   private readonly theme = inject(ThemeService);
   private readonly language = inject(LanguageService);
+  private readonly privacy = inject(AmountPrivacyService);
 
   private readonly all: readonly Command[] = this.build();
 
@@ -68,6 +70,8 @@ export class CommandRegistryService {
       nav('purchase-new', 'nav', 'pi pi-plus', '/app/purchases/new'),
       nav('notebooks', 'nav', 'pi pi-book', '/app/notebooks', 'notebook carnet projet project pc build'),
       nav('subscriptions', 'nav', 'pi pi-sync', '/app/subscriptions'),
+      nav('debts', 'nav', 'pi pi-wallet', '/app/debts', 'debt dette iou'),
+      nav('wishlists', 'nav', 'pi pi-heart', '/app/wishlists', 'wishlist'),
       nav('documents', 'nav', 'pi pi-inbox', '/app/documents', 'invoice facture pdf receipt'),
       nav('capture', 'nav', 'pi pi-camera', '/app/capture', 'photo ticket receipt camera scan'),
       nav('household', 'nav', 'pi pi-users', '/app/household', 'family famille foyer partage share'),
@@ -117,6 +121,24 @@ export class CommandRegistryService {
         keywordsKey: 'cmd.theme-system.keywords',
         when: () => this.theme.preference() !== 'system',
         run: () => this.theme.set('system'),
+      },
+      {
+        id: 'amounts-hide',
+        group: 'actions',
+        icon: 'pi pi-eye-slash',
+        labelKey: 'cmd.amounts-hide.label',
+        keywordsKey: 'cmd.amounts-hide.keywords',
+        when: () => !this.privacy.hideAll(),
+        run: () => this.privacy.setHideAll(true),
+      },
+      {
+        id: 'amounts-show',
+        group: 'actions',
+        icon: 'pi pi-eye',
+        labelKey: 'cmd.amounts-show.label',
+        keywordsKey: 'cmd.amounts-show.keywords',
+        when: () => this.privacy.hideAll(),
+        run: () => this.privacy.setHideAll(false),
       },
       ...languages,
 

@@ -59,13 +59,13 @@
 
       @if (headline(n.totals); as h) {
         <div>
-          <div class="text-2xl font-semibold">{{ h.netCostCents | money: h.currency }}</div>
+          <div class="text-2xl font-semibold">{{ h.netCostCents | money: h.currency : privacy.isNotebookHidden(n.id) }}</div>
           <div class="text-xs text-surface-500">{{ 'notebooks.totals.netCost' | translate }}</div>
         </div>
       } @else if (n.totals?.byCurrency?.length) {
         <div class="flex flex-col gap-0.5">
           @for (a of n.totals.byCurrency; track a.currency) {
-            <div class="text-lg font-semibold">{{ a.netCostCents | money: a.currency }}</div>
+            <div class="text-lg font-semibold">{{ a.netCostCents | money: a.currency : privacy.isNotebookHidden(n.id) }}</div>
           }
           <div class="text-xs text-surface-500">{{ 'notebooks.totals.netCost' | translate }}</div>
         </div>
@@ -83,9 +83,9 @@
           </div>
           <div class="text-xs text-surface-500">
             @if (budgetPercent(n) != null) {
-              {{ 'notebooks.budget.ofBudget' | translate: { percent: budgetPercent(n), budget: (n.budgetCents | money: n.currency) } }}
+              {{ 'notebooks.budget.ofBudget' | translate: { percent: budgetPercent(n), budget: (n.budgetCents | money: n.currency : privacy.isNotebookHidden(n.id)) } }}
             } @else {
-              {{ 'notebooks.budget.label' | translate }} {{ n.budgetCents | money: n.currency }}
+              {{ 'notebooks.budget.label' | translate }} {{ n.budgetCents | money: n.currency : privacy.isNotebookHidden(n.id) }}
             }
           </div>
         </div>
