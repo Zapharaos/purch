@@ -347,7 +347,10 @@
     "wishlist-image-too-large": "Image is too large.",
     "wishlist-image-type-not-allowed": "Unsupported image format (JPEG, PNG, WebP, GIF).",
     "link-preview-fetch-failed": "Couldn't fetch this link's details.",
-    "link-preview-url-invalid": "Invalid link."
+    "link-preview-url-invalid": "Invalid link.",
+    "purchase-quantity-invalid": "The quantity must be at least 1.",
+    "reimbursement-item-invalid": "The debt references an invalid item.",
+    "reimbursement-quantity-invalid": "The quantity must be at least 1."
   },
   "auth": {
     "login": {
@@ -909,7 +912,8 @@
       "deleteConfirmHeader": "Delete refund",
       "wholeOrder": "Whole order",
       "item": "Item",
-      "expectedOn": "expected on {{date}}"
+      "expectedOn": "expected on {{date}}",
+      "updated": "Refund updated."
     },
     "resales": {
       "title": "Resales",
@@ -928,7 +932,8 @@
       "buyer": "Sold to / platform",
       "gift": "Given away",
       "items": "Items sold",
-      "wholeOrder": "Whole purchase"
+      "wholeOrder": "Whole purchase",
+      "updated": "Resale updated."
     },
     "attachments": {
       "title": "Attachments",
@@ -1015,7 +1020,6 @@
         "frequency": "Frequency",
         "amountDefault": "Purchase price",
         "dateDefault": "Purchase date",
-        "manageOnDetail": "Manage existing payments on the detail page →",
         "stagedHint": "Saved with the purchase.",
         "savedWithPurchase": "Saved with the purchase."
       },
@@ -1054,9 +1058,7 @@
     },
     "payments": {
       "updated": "Payment updated",
-      "edit": "Edit amount and date",
-      "save": "Save",
-      "cancelEdit": "Cancel",
+      "edit": "Edit",
       "dueDate": "Due date",
       "total": "Total",
       "title": "Payments",
@@ -1093,7 +1095,8 @@
       "baseRemaining": "left",
       "fxGap": "FX gap",
       "fxGapHint": "Difference between what the payments really cost and the purchase price in your currency (rate, bank fees).",
-      "none": "No payment."
+      "none": "No payment.",
+      "planEditHint": "Editing a plan recomputes it entirely (equal instalments)."
     },
     "reimbursements": {
       "title": "Owed to me",
@@ -1115,13 +1118,19 @@
       "markedPending": "Back to pending",
       "deleteConfirmHeader": "Delete",
       "deleteConfirm": "Delete this debt?",
-      "none": "Nobody owes you anything on this purchase."
+      "none": "Nobody owes you anything on this purchase.",
+      "updated": "Updated"
     },
     "images": {
       "title": "Purchase photos",
       "add": "Add a photo",
       "view": "View photo",
       "uploaded": "Photo added."
+    },
+    "money": {
+      "quantity": "Quantity (of {{max}})",
+      "allUnits": "All",
+      "pending": "unsaved"
     }
   },
   "subscriptions": {

@@ -1,0 +1,8 @@
+@if (item(); as it) {
+  <span class="inline-flex items-center gap-1.5 min-w-0 text-xs text-surface-500">
+    @if (it.imageId) {
+      <app-attachment-image size="w-5 h-5" class="shrink-0 rounded overflow-hidden" [purchaseId]="it.purchaseId" [attachmentId]="it.imageId" [alt]="it.label" />
+    }
+    <span class="truncate">@if (quantity()) {<span class="font-medium">{{ quantity() }} × </span>}{{ it.label }}</span>
+  </span>
+}

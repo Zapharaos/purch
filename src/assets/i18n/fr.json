@@ -347,7 +347,10 @@
     "wishlist-image-too-large": "L'image est trop lourde.",
     "wishlist-image-type-not-allowed": "Format d'image non pris en charge (JPEG, PNG, WebP, GIF).",
     "link-preview-fetch-failed": "Impossible de récupérer les infos de ce lien.",
-    "link-preview-url-invalid": "Lien invalide."
+    "link-preview-url-invalid": "Lien invalide.",
+    "purchase-quantity-invalid": "La quantité doit être d'au moins 1.",
+    "reimbursement-item-invalid": "La dette référence un article invalide.",
+    "reimbursement-quantity-invalid": "La quantité doit être d'au moins 1."
   },
   "auth": {
     "login": {
@@ -909,7 +912,8 @@
       "deleteConfirmHeader": "Supprimer le remboursement",
       "wholeOrder": "Toute la commande",
       "item": "Article",
-      "expectedOn": "attendu le {{date}}"
+      "expectedOn": "attendu le {{date}}",
+      "updated": "Remboursement modifié."
     },
     "resales": {
       "title": "Reventes",
@@ -928,7 +932,8 @@
       "buyer": "Vendu à / plateforme",
       "gift": "Donné",
       "items": "Articles vendus",
-      "wholeOrder": "Tout l'achat"
+      "wholeOrder": "Tout l'achat",
+      "updated": "Revente modifiée."
     },
     "attachments": {
       "title": "Pièces jointes",
@@ -1015,7 +1020,6 @@
         "frequency": "Fréquence",
         "amountDefault": "Prix de l'achat",
         "dateDefault": "Date d'achat",
-        "manageOnDetail": "Gérer les paiements existants sur la fiche →",
         "stagedHint": "Enregistré avec l'achat.",
         "savedWithPurchase": "Enregistré avec l'achat."
       },
@@ -1054,9 +1058,7 @@
     },
     "payments": {
       "updated": "Paiement modifié",
-      "edit": "Modifier le montant et la date",
-      "save": "Enregistrer",
-      "cancelEdit": "Annuler",
+      "edit": "Modifier",
       "dueDate": "Échéance",
       "total": "Total",
       "title": "Paiements",
@@ -1093,7 +1095,8 @@
       "baseRemaining": "reste",
       "fxGap": "Écart de change",
       "fxGapHint": "Différence entre ce que les paiements ont réellement coûté et le prix de l'achat dans votre devise (taux, frais bancaires).",
-      "none": "Aucun paiement."
+      "none": "Aucun paiement.",
+      "planEditHint": "Modifier un échéancier le recalcule entièrement (échéances à parts égales)."
     },
     "reimbursements": {
       "title": "On me doit",
@@ -1115,13 +1118,19 @@
       "markedPending": "Remis en attente",
       "deleteConfirmHeader": "Supprimer",
       "deleteConfirm": "Supprimer cette dette ?",
-      "none": "Personne ne vous doit rien sur cet achat."
+      "none": "Personne ne vous doit rien sur cet achat.",
+      "updated": "Modifié"
     },
     "images": {
       "title": "Photos de l’achat",
       "add": "Ajouter une photo",
       "view": "Voir la photo",
       "uploaded": "Photo ajoutée."
+    },
+    "money": {
+      "quantity": "Quantité (sur {{max}})",
+      "allUnits": "Toutes",
+      "pending": "à enregistrer"
     }
   },
   "subscriptions": {
