@@ -15,7 +15,15 @@ export interface PaymentsReimbursement {
     debtor?: string;
     expectedAt?: string;
     id?: string;
+    /**
+     * ItemID: the article of the purchase the debt is for (nil = the whole order).
+     */
+    itemId?: string;
     note?: string;
+    /**
+     * Quantity: units of the article owed (nil = the whole article / order).
+     */
+    quantity?: number;
     purchaseCurrency?: string;
     purchaseId?: string;
     /**
