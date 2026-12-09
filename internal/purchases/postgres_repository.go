@@ -51,12 +51,12 @@ var adjustmentFields = []string{
 }
 
 var refundFields = []string{
-	"id", "purchase_id", "user_id", "amount_cents",
+	"id", "purchase_id", "user_id", "item_id", "quantity", "amount_cents",
 	"refunded_at", "note", "position", "created_at",
 }
 
 var resaleFields = []string{
-	"id", "purchase_id", "user_id", "amount_cents", "commission_cents",
+	"id", "purchase_id", "user_id", "quantity", "amount_cents", "commission_cents",
 	"fees_cents", "sold_at", "buyer", "note", "position", "created_at",
 }
 
@@ -1580,13 +1580,18 @@ func (r *PostgresRepository) CreateRefund(refund PurchaseRefund) error {
 			return ErrRefundItemInvalid
 		}
 	}
+	if refund.ItemID == nil {
+		refund.Quantity = nil
+	} else if err := checkUnits(tx, *refund.ItemID, refund.ID, refund.Quantity); err != nil {
+		return err
+	}
 
 	if _, err := tx.Exec(
-		`INSERT INTO `+refundTable+` (id, purchase_id, user_id, item_id, amount_cents, refunded_at, note, amount_base_cents, fx_rate)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		`INSERT INTO `+refundTable+` (id, purchase_id, user_id, item_id, amount_cents, refunded_at, note, amount_base_cents, fx_rate, quantity)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
 		refund.ID, refund.PurchaseID, refund.UserID, refund.ItemID,
 		refund.AmountCents, refund.RefundedAt, refund.Note,
-		conv.centsNullable(refund.AmountCents), conv.rateNullable(),
+		conv.centsNullable(refund.AmountCents), conv.rateNullable(), refund.Quantity,
 	); err != nil {
 		return err
 	}
@@ -1635,6 +1640,94 @@ func (r *PostgresRepository) DeleteRefund(userID, refundID uuid.UUID) (uuid.UUID
 		return uuid.Nil, err
 	}
 	return purchaseID, tx.Commit()
+}
+
+// UpdateRefund replaces the editable fields of a refund (amount, date, item,
+// quantity, note) owned by the user, re-resolves its FX projection at the new
+// date and refreshes the cached refunded_cents. The refund must belong to
+// refund.PurchaseID (ErrRefundNotFound otherwise).
+func (r *PostgresRepository) UpdateRefund(refund PurchaseRefund) error {
+	if refund.RefundedAt.IsZero() {
+		now := utils.GetNowTZ()
+		refund.RefundedAt = utils.NewDate(now.Year(), now.Month(), now.Day())
+	}
+	conv := r.eventConversion(refund.PurchaseID, refund.UserID, refund.RefundedAt)
+
+	tx, err := r.conn.BeginTx(context.Background(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if refund.ItemID != nil {
+		if err := checkItemInPurchase(tx, *refund.ItemID, refund.PurchaseID, ErrRefundItemInvalid); err != nil {
+			return err
+		}
+		if err := checkUnits(tx, *refund.ItemID, refund.ID, refund.Quantity); err != nil {
+			return err
+		}
+	} else {
+		refund.Quantity = nil
+	}
+	res, err := tx.Exec(
+		`UPDATE `+refundTable+` SET item_id=$4, quantity=$5, amount_cents=$6, refunded_at=$7, note=$8,
+			amount_base_cents=$9, fx_rate=$10
+		 WHERE id=$1 AND user_id=$2 AND purchase_id=$3`,
+		refund.ID, refund.UserID, refund.PurchaseID, refund.ItemID, refund.Quantity,
+		refund.AmountCents, refund.RefundedAt, refund.Note,
+		conv.centsNullable(refund.AmountCents), conv.rateNullable(),
+	)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return ErrRefundNotFound
+	}
+	if err := recomputeRefundedTotal(tx, refund.PurchaseID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// checkUnits rejects a quantity that, added to the explicit quantities of the
+// article's other refunds and single-article resales, exceeds its quantity.
+func checkUnits(tx *sql.Tx, itemID, skipEvent uuid.UUID, quantity *int) error {
+	if quantity == nil {
+		return nil
+	}
+	var itemQty, others int
+	if err := tx.QueryRow(`SELECT quantity FROM `+itemTable+` WHERE id=$1`, itemID).Scan(&itemQty); err != nil {
+		return err
+	}
+	if err := tx.QueryRow(`SELECT
+			(SELECT COALESCE(SUM(quantity), 0) FROM `+refundTable+` WHERE item_id=$1 AND id<>$2 AND quantity IS NOT NULL) +
+			(SELECT COALESCE(SUM(rs.quantity), 0) FROM `+resaleTable+` rs JOIN `+resaleItemTable+` ri ON ri.resale_id = rs.id
+				WHERE ri.item_id=$1 AND rs.id<>$2 AND rs.quantity IS NOT NULL
+				AND (SELECT COUNT(*) FROM `+resaleItemTable+` x WHERE x.resale_id = rs.id) = 1)`,
+		itemID, skipEvent).Scan(&others); err != nil {
+		return err
+	}
+	if others+*quantity > itemQty {
+		return ErrQuantityExceeded
+	}
+	return nil
+}
+
+// checkItemInPurchase returns invalid unless the item belongs to the purchase.
+func checkItemInPurchase(tx *sql.Tx, itemID, purchaseID uuid.UUID, invalid error) error {
+	var ok bool
+	if err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM `+itemTable+` WHERE id=$1 AND purchase_id=$2)`,
+		itemID, purchaseID,
+	).Scan(&ok); err != nil {
+		return err
+	}
+	if !ok {
+		return invalid
+	}
+	return nil
 }
 
 // recomputeRefundedTotal refreshes the cached refunded_cents column from the sum
@@ -1702,13 +1795,18 @@ func (r *PostgresRepository) CreateResale(resale PurchaseResale) error {
 			return ErrResaleItemInvalid
 		}
 	}
+	if len(resale.ItemIDs) != 1 {
+		resale.Quantity = nil
+	} else if err := checkUnits(tx, resale.ItemIDs[0], resale.ID, resale.Quantity); err != nil {
+		return err
+	}
 
 	if _, err := tx.Exec(
-		`INSERT INTO `+resaleTable+` (id, purchase_id, user_id, amount_cents, commission_cents, fees_cents, sold_at, buyer, note, net_proceeds_base_cents, fx_rate)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+		`INSERT INTO `+resaleTable+` (id, purchase_id, user_id, amount_cents, commission_cents, fees_cents, sold_at, buyer, note, net_proceeds_base_cents, fx_rate, quantity)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
 		resale.ID, resale.PurchaseID, resale.UserID,
 		resale.AmountCents, resale.CommissionCents, resale.FeesCents, resale.SoldAt, resale.Buyer, resale.Note,
-		conv.centsNullable(netProceeds), conv.rateNullable(),
+		conv.centsNullable(netProceeds), conv.rateNullable(), resale.Quantity,
 	); err != nil {
 		return err
 	}
@@ -1828,6 +1926,68 @@ func (r *PostgresRepository) DeleteResale(userID, resaleID uuid.UUID) (uuid.UUID
 	return purchaseID, tx.Commit()
 }
 
+// UpdateResale replaces the editable fields of a resale owned by the user
+// (amounts, date, buyer, note, quantity and covered items), re-resolves its FX
+// projection and refreshes the cached resale_proceeds_cents. The resale must
+// belong to resale.PurchaseID (ErrResaleNotFound otherwise).
+func (r *PostgresRepository) UpdateResale(resale PurchaseResale) error {
+	if resale.SoldAt.IsZero() {
+		now := utils.GetNowTZ()
+		resale.SoldAt = utils.NewDate(now.Year(), now.Month(), now.Day())
+	}
+	netProceeds := resale.AmountCents - resale.CommissionCents - resale.FeesCents
+	conv := r.eventConversion(resale.PurchaseID, resale.UserID, resale.SoldAt)
+
+	tx, err := r.conn.BeginTx(context.Background(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	resale.ItemIDs = dedupeUUIDs(resale.ItemIDs)
+	for _, itemID := range resale.ItemIDs {
+		if err := checkItemInPurchase(tx, itemID, resale.PurchaseID, ErrResaleItemInvalid); err != nil {
+			return err
+		}
+	}
+	if len(resale.ItemIDs) != 1 {
+		resale.Quantity = nil
+	} else if err := checkUnits(tx, resale.ItemIDs[0], resale.ID, resale.Quantity); err != nil {
+		return err
+	}
+	res, err := tx.Exec(
+		`UPDATE `+resaleTable+` SET amount_cents=$4, commission_cents=$5, fees_cents=$6, sold_at=$7, buyer=$8, note=$9,
+			net_proceeds_base_cents=$10, fx_rate=$11, quantity=$12
+		 WHERE id=$1 AND user_id=$2 AND purchase_id=$3`,
+		resale.ID, resale.UserID, resale.PurchaseID,
+		resale.AmountCents, resale.CommissionCents, resale.FeesCents, resale.SoldAt, resale.Buyer, resale.Note,
+		conv.centsNullable(netProceeds), conv.rateNullable(), resale.Quantity,
+	)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return ErrResaleNotFound
+	}
+	if _, err := tx.Exec(`DELETE FROM `+resaleItemTable+` WHERE resale_id=$1`, resale.ID); err != nil {
+		return err
+	}
+	for _, itemID := range resale.ItemIDs {
+		if _, err := tx.Exec(
+			`INSERT INTO `+resaleItemTable+` (resale_id, item_id) VALUES ($1,$2)`,
+			resale.ID, itemID,
+		); err != nil {
+			return err
+		}
+	}
+	if err := recomputeResaleTotal(tx, resale.PurchaseID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // recomputeResaleTotal refreshes the cached resale_proceeds_cents column from the
 // sum of net proceeds (amount − commission − fees) of a purchase's resales, and
 // likewise the frozen base-currency sum (resale_proceeds_base_cents = Σ
@@ -1905,6 +2065,7 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		result[i].Adjustments = adjustments[result[i].ID]
 		result[i].Refunds = refunds[result[i].ID]
 		result[i].Resales = resales[result[i].ID]
+		FillItemUnits(&result[i])
 		if result[i].Items == nil {
 			result[i].Items = []PurchaseItem{}
 		}

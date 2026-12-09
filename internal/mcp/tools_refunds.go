@@ -17,6 +17,7 @@ type refundAddInput struct {
 	AmountCents int64  `json:"amountCents" jsonschema:"Refunded amount in cents (must be > 0)"`
 	RefundedAt  string `json:"refundedAt,omitempty" jsonschema:"Refund date, YYYY-MM-DD (default today)"`
 	ItemID      string `json:"itemId,omitempty" jsonschema:"Optional item id (UUID) this refund applies to; omit for a whole-purchase refund"`
+	Quantity    *int   `json:"quantity,omitempty" jsonschema:"Optional number of units of the item refunded (needs itemId; omit = every unit still held). The amount stays the amount entered."`
 	Note        string `json:"note,omitempty" jsonschema:"Optional note / reason"`
 }
 
@@ -39,7 +40,7 @@ type refundOutput struct {
 func toRefundDTO(rf purchases.PurchaseRefund) purchaseRefundDTO {
 	d := purchaseRefundDTO{
 		ID: rf.ID.String(), AmountCents: rf.AmountCents,
-		RefundedAt: fmtDate(rf.RefundedAt), Note: rf.Note,
+		RefundedAt: fmtDate(rf.RefundedAt), Note: rf.Note, Quantity: rf.Quantity,
 	}
 	if rf.ItemID != nil {
 		d.ItemID = rf.ItemID.String()
@@ -59,9 +60,9 @@ func toolRefundAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in refundAddI
 
 	refund := purchases.PurchaseRefund{
 		ID: uuid.New(), PurchaseID: purchaseID, UserID: user.ID,
-		AmountCents: in.AmountCents, Note: in.Note,
+		AmountCents: in.AmountCents, Note: in.Note, Quantity: in.Quantity,
 	}
-	if ok, err := (purchases.PurchaseRefundInput{AmountCents: in.AmountCents}).IsValid(); !ok {
+	if ok, err := (purchases.PurchaseRefundInput{AmountCents: in.AmountCents, Quantity: in.Quantity}).IsValid(); !ok {
 		return nil, refundOutput{}, err
 	}
 	if in.ItemID != "" {
@@ -82,12 +83,17 @@ func toolRefundAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in refundAddI
 		refund.RefundedAt = utils.NewDate(now.Year(), now.Month(), now.Day())
 	}
 
+	if refund.ItemID == nil {
+		refund.Quantity = nil
+	}
 	if err := purchases.R().CreateRefund(refund); err != nil {
 		switch {
 		case errors.Is(err, purchases.ErrNotFound):
 			return nil, refundOutput{}, errors.New("purchase not found")
 		case errors.Is(err, purchases.ErrRefundItemInvalid):
 			return nil, refundOutput{}, errors.New("item does not belong to the purchase")
+		case errors.Is(err, purchases.ErrQuantityExceeded):
+			return nil, refundOutput{}, errors.New("refunded + resold units would exceed the item's quantity")
 		default:
 			return nil, refundOutput{}, toolErr(err, "refund_add")
 		}

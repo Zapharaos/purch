@@ -40,7 +40,7 @@ type attachmentReadOutput struct {
 type attachmentUploadInput struct {
 	PurchaseID    string `json:"purchaseId" jsonschema:"The purchase id (UUID) to attach the file to"`
 	FileName      string `json:"fileName" jsonschema:"Original file name, e.g. invoice.pdf"`
-	Type          string `json:"type,omitempty" jsonschema:"Attachment type: invoice, payment_proof, cashback_proof or other (default other)"`
+	Type          string `json:"type,omitempty" jsonschema:"Attachment type: invoice, payment_proof, cashback_proof or other (default invoice)"`
 	MimeType      string `json:"mimeType,omitempty" jsonschema:"MIME type, e.g. application/pdf"`
 	ContentBase64 string `json:"contentBase64" jsonschema:"Base64-encoded file bytes"`
 }
@@ -117,7 +117,7 @@ func toolAttachmentUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in att
 
 	attType := in.Type
 	if attType == "" {
-		attType = purchases.AttachmentOther
+		attType = purchases.AttachmentInvoice
 	}
 	if !purchases.IsValidAttachmentType(attType) {
 		return nil, attachmentOutput{}, fmt.Errorf("invalid attachment type %q", attType)

@@ -73,6 +73,7 @@ type purchaseDTO struct {
 type purchaseRefundDTO struct {
 	ID          string `json:"id"`
 	ItemID      string `json:"itemId,omitempty"`
+	Quantity    *int   `json:"quantity,omitempty"`
 	AmountCents int64  `json:"amountCents"`
 	RefundedAt  string `json:"refundedAt,omitempty"`
 	Note        string `json:"note,omitempty"`
@@ -81,6 +82,7 @@ type purchaseRefundDTO struct {
 type purchaseResaleDTO struct {
 	ID               string   `json:"id"`
 	ItemIDs          []string `json:"itemIds"`
+	Quantity         *int     `json:"quantity,omitempty"`
 	AmountCents      int64    `json:"amountCents"`
 	CommissionCents  int64    `json:"commissionCents"`
 	FeesCents        int64    `json:"feesCents"`
@@ -96,6 +98,8 @@ type purchaseItemDTO struct {
 	Quantity             int    `json:"quantity"`
 	UnitPriceCents       int64  `json:"unitPriceCents"`
 	RetailUnitPriceCents int64  `json:"retailUnitPriceCents"`
+	// Units still held once refunds and resales scoped to the item are counted.
+	RemainingQuantity int `json:"remainingQuantity"`
 }
 
 type purchaseAdjustmentDTO struct {
@@ -177,7 +181,7 @@ func toPurchaseDTO(p purchases.PurchaseWithRelations, names map[uuid.UUID]string
 	for _, it := range p.Items {
 		items = append(items, purchaseItemDTO{
 			ID: it.ID.String(), Label: it.Label, Quantity: it.Quantity,
-			UnitPriceCents: it.UnitPriceCents, RetailUnitPriceCents: it.RetailUnitPriceCents,
+			UnitPriceCents: it.UnitPriceCents, RetailUnitPriceCents: it.RetailUnitPriceCents, RemainingQuantity: it.RemainingQuantity,
 		})
 	}
 	adjustments := make([]purchaseAdjustmentDTO, 0, len(p.Adjustments))

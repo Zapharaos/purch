@@ -245,18 +245,21 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 		r.Route("/{id}/refunds", func(r chi.Router) {
 			r.Get("/", handlers.ListRefunds)
 			r.Post("/", handlers.AddRefund)
+			r.Put("/{refundId}", handlers.UpdateRefund)
 			r.Delete("/{refundId}", handlers.DeleteRefund)
 		})
 
 		r.Route("/{id}/resales", func(r chi.Router) {
 			r.Get("/", handlers.ListResales)
 			r.Post("/", handlers.AddResale)
+			r.Put("/{resaleId}", handlers.UpdateResale)
 			r.Delete("/{resaleId}", handlers.DeleteResale)
 		})
 
 		r.Route("/{id}/payments", func(r chi.Router) {
 			r.Get("/", handlers.ListPurchasePayments)
 			r.Post("/", handlers.AddPurchasePayment)
+			r.Put("/{paymentId}", handlers.ReplacePurchasePayment)
 			r.Patch("/{paymentId}", handlers.PatchPurchasePayment)
 			r.Delete("/{paymentId}", handlers.DeletePurchasePayment)
 		})
@@ -264,6 +267,7 @@ func (router *Router) buildPurchases() func(r chi.Router) {
 		r.Route("/{id}/reimbursements", func(r chi.Router) {
 			r.Get("/", handlers.ListPurchaseReimbursements)
 			r.Post("/", handlers.AddPurchaseReimbursement)
+			r.Put("/{reimbursementId}", handlers.UpdatePurchaseReimbursement)
 			r.Patch("/{reimbursementId}", handlers.PatchPurchaseReimbursement)
 			r.Delete("/{reimbursementId}", handlers.DeletePurchaseReimbursement)
 		})

@@ -366,7 +366,7 @@ func TestBuildDetailSubscription(t *testing.T) {
 
 	entries := []Entry{
 		{ID: uuid.New(), PurchaseID: &nas.ID, Status: StatusInUse},
-		{ID: uuid.New(), SubscriptionID: &sub.ID, Status: StatusInUse},
+		{ID: uuid.New(), SubscriptionID: &sub.ID, Status: StatusInUse, IncludeCharges: true},
 		// The 2027 charge is also filed on its own: it must not count twice.
 		{ID: uuid.New(), PurchaseID: &o3.ID, Status: StatusInUse},
 	}

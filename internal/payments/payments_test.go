@@ -62,3 +62,15 @@ func TestAccountKindsNormalize(t *testing.T) {
 		t.Fatalf("channel: %v", err)
 	}
 }
+
+func TestReimbursementInputQuantity(t *testing.T) {
+	zero, one := 0, 1
+	in := ReimbursementInput{Debtor: "Alex", AmountCents: 100, Quantity: &zero}
+	if err := in.Normalize(); err != ErrQuantityInvalid {
+		t.Errorf("qty 0: %v", err)
+	}
+	in.Quantity = &one
+	if err := in.Normalize(); err != nil {
+		t.Errorf("qty 1: %v", err)
+	}
+}

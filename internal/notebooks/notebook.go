@@ -115,7 +115,11 @@ type Entry struct {
 	SubscriptionID *uuid.UUID `json:"subscriptionId,omitempty" db:"subscription_id"`
 	ItemID         *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
 	SectionID      *uuid.UUID `json:"sectionId,omitempty" db:"section_id"`
-	Note           string     `json:"note" db:"note"`
+	// IncludeCharges (subscription entries): true = the entry sums every
+	// purchase the subscription generated; false = a single line for the
+	// subscription itself (only its running monthly cost counts).
+	IncludeCharges bool   `json:"includeCharges" db:"include_charges"`
+	Note           string `json:"note" db:"note"`
 	// Status is one of in_use, replaced, sold, lost, returned, refunded.
 	Status    string    `json:"status" db:"status" enums:"in_use,replaced,sold,lost,returned,refunded"`
 	Position  int       `json:"position" db:"position"`
@@ -210,7 +214,10 @@ type EntryInput struct {
 	SubscriptionID *uuid.UUID  `json:"subscriptionId"`
 	ItemIDs        []uuid.UUID `json:"itemIds"`
 	SectionID      *uuid.UUID  `json:"sectionId"`
-	Note           string      `json:"note"`
+	// IncludeCharges (subscription only): sum the generated purchases (default
+	// false: the entry is a single line for the subscription).
+	IncludeCharges bool   `json:"includeCharges"`
+	Note           string `json:"note"`
 	// Status of the new entries (default in_use).
 	Status string `json:"status" enums:"in_use,replaced,sold,lost,returned,refunded"`
 }
@@ -241,6 +248,9 @@ type EntryPatch struct {
 	SectionID utils.Optional[*uuid.UUID] `json:"sectionId" swaggertype:"string" format:"uuid"`
 	Note      utils.Optional[string]     `json:"note" swaggertype:"string"`
 	Status    utils.Optional[string]     `json:"status" swaggertype:"string" enums:"in_use,replaced,sold,lost,returned,refunded"`
+	// IncludeCharges switches a subscription entry between summing its charges
+	// and a single subscription line.
+	IncludeCharges utils.Optional[bool] `json:"includeCharges" swaggertype:"boolean"`
 }
 
 // IsValid checks an entry patch.

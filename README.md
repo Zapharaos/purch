@@ -21,8 +21,8 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
   status workflow, brand/platform/broker, single category & multiple tags,
   attachments) with CRUD, PATCH, filtered/paginated listing, aggregate stats and
   analytics (breakdown by month/reference/status, Pareto concentration, histogram).
-- **Refunds & resales** — sub-resources on a purchase: refunds (partial, optionally
-  per item) and resale events (gross − commission − fees = net proceeds), feeding
+- **Refunds & resales** — sub-resources on a purchase, all editable (PUT): refunds
+  (partial, optionally per item with a quantity) and resale events (per item(s), with a quantity) (gross − commission − fees = net proceeds), feeding
   *realized* margin/ROI alongside the *potential* retail-based figures.
 - **Subscriptions** — recurring purchase templates; a background job generates one
   purchase per due occurrence and advances the schedule.
