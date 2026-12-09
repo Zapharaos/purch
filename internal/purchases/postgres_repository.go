@@ -1580,6 +1580,11 @@ func (r *PostgresRepository) CreateRefund(refund PurchaseRefund) error {
 			return ErrRefundItemInvalid
 		}
 	}
+	if refund.ItemID == nil {
+		refund.Quantity = nil
+	} else if err := checkUnits(tx, *refund.ItemID, refund.ID, refund.Quantity); err != nil {
+		return err
+	}
 
 	if _, err := tx.Exec(
 		`INSERT INTO `+refundTable+` (id, purchase_id, user_id, item_id, amount_cents, refunded_at, note, amount_base_cents, fx_rate, quantity)
@@ -1658,6 +1663,11 @@ func (r *PostgresRepository) UpdateRefund(refund PurchaseRefund) error {
 		if err := checkItemInPurchase(tx, *refund.ItemID, refund.PurchaseID, ErrRefundItemInvalid); err != nil {
 			return err
 		}
+		if err := checkUnits(tx, *refund.ItemID, refund.ID, refund.Quantity); err != nil {
+			return err
+		}
+	} else {
+		refund.Quantity = nil
 	}
 	res, err := tx.Exec(
 		`UPDATE `+refundTable+` SET item_id=$4, quantity=$5, amount_cents=$6, refunded_at=$7, note=$8,
@@ -1679,6 +1689,30 @@ func (r *PostgresRepository) UpdateRefund(refund PurchaseRefund) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// checkUnits rejects a quantity that, added to the explicit quantities of the
+// article's other refunds and single-article resales, exceeds its quantity.
+func checkUnits(tx *sql.Tx, itemID, skipEvent uuid.UUID, quantity *int) error {
+	if quantity == nil {
+		return nil
+	}
+	var itemQty, others int
+	if err := tx.QueryRow(`SELECT quantity FROM `+itemTable+` WHERE id=$1`, itemID).Scan(&itemQty); err != nil {
+		return err
+	}
+	if err := tx.QueryRow(`SELECT
+			(SELECT COALESCE(SUM(quantity), 0) FROM `+refundTable+` WHERE item_id=$1 AND id<>$2 AND quantity IS NOT NULL) +
+			(SELECT COALESCE(SUM(rs.quantity), 0) FROM `+resaleTable+` rs JOIN `+resaleItemTable+` ri ON ri.resale_id = rs.id
+				WHERE ri.item_id=$1 AND rs.id<>$2 AND rs.quantity IS NOT NULL
+				AND (SELECT COUNT(*) FROM `+resaleItemTable+` x WHERE x.resale_id = rs.id) = 1)`,
+		itemID, skipEvent).Scan(&others); err != nil {
+		return err
+	}
+	if others+*quantity > itemQty {
+		return ErrQuantityExceeded
+	}
+	return nil
 }
 
 // checkItemInPurchase returns invalid unless the item belongs to the purchase.
@@ -1760,6 +1794,11 @@ func (r *PostgresRepository) CreateResale(resale PurchaseResale) error {
 		if !itemInPurchase {
 			return ErrResaleItemInvalid
 		}
+	}
+	if len(resale.ItemIDs) != 1 {
+		resale.Quantity = nil
+	} else if err := checkUnits(tx, resale.ItemIDs[0], resale.ID, resale.Quantity); err != nil {
+		return err
 	}
 
 	if _, err := tx.Exec(
@@ -1911,6 +1950,11 @@ func (r *PostgresRepository) UpdateResale(resale PurchaseResale) error {
 			return err
 		}
 	}
+	if len(resale.ItemIDs) != 1 {
+		resale.Quantity = nil
+	} else if err := checkUnits(tx, resale.ItemIDs[0], resale.ID, resale.Quantity); err != nil {
+		return err
+	}
 	res, err := tx.Exec(
 		`UPDATE `+resaleTable+` SET amount_cents=$4, commission_cents=$5, fees_cents=$6, sold_at=$7, buyer=$8, note=$9,
 			net_proceeds_base_cents=$10, fx_rate=$11, quantity=$12
@@ -2021,6 +2065,7 @@ func (r *PostgresRepository) attachRelations(list []Purchase) ([]PurchaseWithRel
 		result[i].Adjustments = adjustments[result[i].ID]
 		result[i].Refunds = refunds[result[i].ID]
 		result[i].Resales = resales[result[i].ID]
+		FillItemUnits(&result[i])
 		if result[i].Items == nil {
 			result[i].Items = []PurchaseItem{}
 		}

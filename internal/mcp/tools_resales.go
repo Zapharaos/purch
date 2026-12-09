@@ -20,6 +20,7 @@ type resaleAddInput struct {
 	SoldAt          string   `json:"soldAt,omitempty" jsonschema:"Sale date, YYYY-MM-DD (default today)"`
 	ItemIDs         []string `json:"itemIds,omitempty" jsonschema:"Optional item ids (UUIDs) this resale covers (several for a bundle); omit for a whole-purchase resale"`
 	Buyer           string   `json:"buyer,omitempty" jsonschema:"Who bought or received the item, or the platform it was sold on"`
+	Quantity        *int     `json:"quantity,omitempty" jsonschema:"Optional number of units of the item sold (needs itemId with exactly one item; omit = every unit still held). The amount stays the amount entered."`
 	Note            string   `json:"note,omitempty" jsonschema:"Optional note"`
 }
 
@@ -45,7 +46,7 @@ func toResaleDTO(rs purchases.PurchaseResale) purchaseResaleDTO {
 		CommissionCents: rs.CommissionCents, FeesCents: rs.FeesCents,
 		NetProceedsCents: rs.AmountCents - rs.CommissionCents - rs.FeesCents,
 		SoldAt:           fmtDate(rs.SoldAt), Buyer: rs.Buyer, Note: rs.Note,
-		ItemIDs: uuidStrings(rs.ItemIDs),
+		ItemIDs: uuidStrings(rs.ItemIDs), Quantity: rs.Quantity,
 	}
 	return d
 }
@@ -63,10 +64,11 @@ func toolResaleAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleAddI
 	resale := purchases.PurchaseResale{
 		ID: uuid.New(), PurchaseID: purchaseID, UserID: user.ID,
 		AmountCents: in.AmountCents, CommissionCents: in.CommissionCents,
-		FeesCents: in.FeesCents, Buyer: in.Buyer, Note: in.Note,
+		FeesCents: in.FeesCents, Buyer: in.Buyer, Note: in.Note, Quantity: in.Quantity,
 	}
 	if ok, err := (purchases.PurchaseResaleInput{
 		AmountCents: in.AmountCents, CommissionCents: in.CommissionCents, FeesCents: in.FeesCents, Buyer: in.Buyer,
+		Quantity: in.Quantity,
 	}).IsValid(); !ok {
 		return nil, resaleOutput{}, err
 	}
@@ -88,12 +90,17 @@ func toolResaleAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleAddI
 		resale.SoldAt = utils.NewDate(now.Year(), now.Month(), now.Day())
 	}
 
+	if len(resale.ItemIDs) != 1 {
+		resale.Quantity = nil
+	}
 	if err := purchases.R().CreateResale(resale); err != nil {
 		switch {
 		case errors.Is(err, purchases.ErrNotFound):
 			return nil, resaleOutput{}, errors.New("purchase not found")
 		case errors.Is(err, purchases.ErrResaleItemInvalid):
 			return nil, resaleOutput{}, errors.New("item does not belong to the purchase")
+		case errors.Is(err, purchases.ErrQuantityExceeded):
+			return nil, resaleOutput{}, errors.New("refunded + resold units would exceed the item's quantity")
 		default:
 			return nil, resaleOutput{}, toolErr(err, "resale_add")
 		}

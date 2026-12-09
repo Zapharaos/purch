@@ -136,6 +136,7 @@ var (
 	ErrResaleFeesInvalid   = errors.New("purchase-resale-fees-invalid")   // commission/fees must be >= 0
 	ErrResaleItemInvalid   = errors.New("purchase-resale-item-invalid")   // an item does not belong to the purchase
 	ErrQuantityInvalid     = errors.New("purchase-quantity-invalid")      // quantity must be >= 1 (or omitted)
+	ErrQuantityExceeded    = errors.New("purchase-quantity-exceeded")     // refunded + resold units exceed the article's quantity
 )
 
 // Purchase is a single tracked purchase belonging to a user. Monetary fields are
@@ -282,6 +283,13 @@ type PurchaseItem struct {
 	ExpectedRefundAt utils.Date `json:"expectedRefundAt" db:"expected_refund_at" swaggertype:"string" format:"date"`
 	Link             string     `json:"link" db:"link"`
 	Note             string     `json:"note" db:"note"`
+
+	// Units of the article refunded / resold (derived from the refunds and
+	// resales scoped to it; an event without quantity takes every unit still
+	// held) and the units still held.
+	RefundedQuantity  int `json:"refundedQuantity" db:"-"`
+	ResoldQuantity    int `json:"resoldQuantity" db:"-"`
+	RemainingQuantity int `json:"remainingQuantity" db:"-"`
 }
 
 // PurchaseAdjustment is a shipping fee, tax line, discount or gift card applied
@@ -356,10 +364,10 @@ func resolveAdjustment(a PurchaseAdjustment, base int64) int64 {
 // scoped to a single item (ItemID) or the whole purchase (ItemID nil). The sum of
 // a purchase's refunds is cached in Purchase.RefundedCents.
 type PurchaseRefund struct {
-	ID          uuid.UUID  `json:"id" db:"id"`
-	PurchaseID  uuid.UUID  `json:"purchaseId" db:"purchase_id"`
-	UserID      uuid.UUID  `json:"userId" db:"user_id"`
-	ItemID      *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
+	ID         uuid.UUID  `json:"id" db:"id"`
+	PurchaseID uuid.UUID  `json:"purchaseId" db:"purchase_id"`
+	UserID     uuid.UUID  `json:"userId" db:"user_id"`
+	ItemID     *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
 	// Quantity is how many units of the item are refunded (nil = the whole item / order).
 	Quantity    *int       `json:"quantity,omitempty" db:"quantity"`
 	AmountCents int64      `json:"amountCents" db:"amount_cents"`
@@ -412,8 +420,8 @@ type PurchaseResale struct {
 	// Quantity: units sold (nil = the whole items / order).
 	Quantity        *int  `json:"quantity,omitempty" db:"quantity"`
 	AmountCents     int64 `json:"amountCents" db:"amount_cents"`
-	CommissionCents int64       `json:"commissionCents" db:"commission_cents"`
-	FeesCents       int64       `json:"feesCents" db:"fees_cents"`
+	CommissionCents int64 `json:"commissionCents" db:"commission_cents"`
+	FeesCents       int64 `json:"feesCents" db:"fees_cents"`
 	// Buyer is who bought (or received) the item, or the platform it was sold on.
 	Buyer     string     `json:"buyer" db:"buyer"`
 	SoldAt    utils.Date `json:"soldAt" db:"sold_at" swaggertype:"string" format:"date"`

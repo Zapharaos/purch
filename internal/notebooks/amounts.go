@@ -420,6 +420,10 @@ type EntryDetail struct {
 	// UnitPriceCents / RetailUnitPriceCents are set on an item entry.
 	UnitPriceCents       int64 `json:"unitPriceCents"`
 	RetailUnitPriceCents int64 `json:"retailUnitPriceCents"`
+	// RemainingQuantity / UnitNetCostCents (item entries): units still held and
+	// the net cost per unit held.
+	RemainingQuantity int   `json:"remainingQuantity,omitempty"`
+	UnitNetCostCents  int64 `json:"unitNetCostCents,omitempty"`
 	// Items lists the articles of a whole-purchase entry, with their share of
 	// its amounts (they add up to the entry's amounts).
 	Items []EntryItem `json:"items"`
@@ -444,6 +448,18 @@ type EntryItem struct {
 	BaseAmounts          *Amounts  `json:"baseAmounts,omitempty"`
 	// ImageID is the item's picture (an attachment of its purchase).
 	ImageID *uuid.UUID `json:"imageId,omitempty"`
+	// RemainingQuantity: units still held (quantity − refunded − resold units).
+	RemainingQuantity int `json:"remainingQuantity"`
+	// UnitNetCostCents: net cost of the article per unit still held (0 when none is left).
+	UnitNetCostCents int64 `json:"unitNetCostCents"`
+}
+
+// unitNetCost spreads an article's net cost over the units still held.
+func unitNetCost(a Amounts, remaining int) int64 {
+	if remaining <= 0 {
+		return 0
+	}
+	return a.NetCostCents / int64(remaining)
 }
 
 // EntrySubscription describes the subscription behind a subscription entry.
@@ -682,6 +698,8 @@ func purchaseEntry(e Entry, byPurchase map[uuid.UUID]purchases.PurchaseWithRelat
 					ed.Link = it.Link
 				}
 				ed.Quantity = it.Quantity
+				ed.RemainingQuantity = it.RemainingQuantity
+				ed.UnitNetCostCents = unitNetCost(amounts, it.RemainingQuantity)
 				ed.UnitPriceCents = it.UnitPriceCents
 				ed.RetailUnitPriceCents = it.RetailUnitPriceCents
 			}
@@ -702,6 +720,7 @@ func entryItems(p purchases.PurchaseWithRelations, base BaseAmounts) []EntryItem
 			UnitPriceCents: it.UnitPriceCents, RetailUnitPriceCents: it.RetailUnitPriceCents,
 			Link: it.Link, Status: it.Status,
 			Amounts: a, BaseAmounts: BaseEntryAmounts(p, a, base),
+			RemainingQuantity: it.RemainingQuantity, UnitNetCostCents: unitNetCost(a, it.RemainingQuantity),
 		})
 	}
 	return out

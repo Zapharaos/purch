@@ -57,6 +57,16 @@ func TestRefundAndResaleItemScopeAndUpdate(t *testing.T) {
 	if p.RefundedCents != 3000 {
 		t.Errorf("refunded = %d, want 3000", p.RefundedCents)
 	}
+	// 3 refunded + 3 resold > 5 units of the card.
+	if err := repo.CreateResale(PurchaseResale{ID: uuid.New(), PurchaseID: id, UserID: user, ItemIDs: []uuid.UUID{card}, Quantity: &three, AmountCents: 10}); !errors.Is(err, ErrQuantityExceeded) {
+		t.Errorf("exceeding resale err = %v", err)
+	}
+	p, _, _ = repo.Get(user, id)
+	for _, it := range p.Items {
+		if it.ID == card && (it.RefundedQuantity != 3 || it.RemainingQuantity != 2) {
+			t.Errorf("card units = %+v", it)
+		}
+	}
 	other := refund
 	other.UserID = uuid.New()
 	if err := repo.UpdateRefund(other); !errors.Is(err, ErrRefundNotFound) {

@@ -74,7 +74,7 @@ func AddResale(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, purchases.ErrNotFound):
 			w.WriteHeader(http.StatusNotFound)
-		case errors.Is(err, purchases.ErrResaleItemInvalid):
+		case errors.Is(err, purchases.ErrResaleItemInvalid), errors.Is(err, purchases.ErrQuantityExceeded):
 			render.BadRequest(w, r, err)
 		default:
 			render.Error(w, r, err, "Add resale")
@@ -227,7 +227,7 @@ func UpdateResale(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, purchases.ErrResaleNotFound):
 			w.WriteHeader(http.StatusNotFound)
-		case errors.Is(err, purchases.ErrResaleItemInvalid):
+		case errors.Is(err, purchases.ErrResaleItemInvalid), errors.Is(err, purchases.ErrQuantityExceeded):
 			render.BadRequest(w, r, err)
 		default:
 			render.Error(w, r, err, "Update resale")

@@ -70,7 +70,7 @@ func AddRefund(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, purchases.ErrNotFound):
 			w.WriteHeader(http.StatusNotFound)
-		case errors.Is(err, purchases.ErrRefundItemInvalid):
+		case errors.Is(err, purchases.ErrRefundItemInvalid), errors.Is(err, purchases.ErrQuantityExceeded):
 			render.BadRequest(w, r, err)
 		default:
 			render.Error(w, r, err, "Add refund")
@@ -216,7 +216,7 @@ func UpdateRefund(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, purchases.ErrRefundNotFound):
 			w.WriteHeader(http.StatusNotFound)
-		case errors.Is(err, purchases.ErrRefundItemInvalid):
+		case errors.Is(err, purchases.ErrRefundItemInvalid), errors.Is(err, purchases.ErrQuantityExceeded):
 			render.BadRequest(w, r, err)
 		default:
 			render.Error(w, r, err, "Update refund")

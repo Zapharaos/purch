@@ -104,7 +104,7 @@ func registerTools(s *mcpsdk.Server) {
 	// Refunds
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "refund_add",
-		Description: "Record a refund on a purchase (possibly partial, and optionally scoped to a single item via itemId). Refunds accumulate; the purchase's refundedCents is their sum. amountCents must be > 0; refundedAt defaults to today.",
+		Description: "Record a refund on a purchase (possibly partial, and optionally scoped to a single item via itemId, with quantity = how many units of it; the amount stays what is entered). Refunds accumulate; the purchase's refundedCents is their sum. amountCents must be > 0; refundedAt defaults to today.",
 	}, toolRefundAdd)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "refund_list",
@@ -115,10 +115,24 @@ func registerTools(s *mcpsdk.Server) {
 		Description: "Delete a refund by id; the purchase's refundedCents is recomputed.",
 	}, toolRefundDelete)
 
+	// Debts (money a person owes the user for a purchase)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "debt_add",
+		Description: "Record money a person owes the user for a purchase (distinct from merchant refunds), optionally for one item (itemId) and a number of its units (quantity, informational). amountCents must be > 0; receivedAt marks it repaid.",
+	}, toolDebtAdd)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "debt_list",
+		Description: "List what people owe the user for a purchase: debtor, amount, expected / received dates, optional item and quantity.",
+	}, toolDebtList)
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "debt_delete",
+		Description: "Delete a debt by id.",
+	}, toolDebtDelete)
+
 	// Resales (sale events)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "resale_add",
-		Description: "Record a resale on a purchase (optionally scoped to one or several items via itemIds). amountCents is the gross sale price (>= 0; 0 for an item given away); commissionCents and feesCents (>= 0) are deducted to get net proceeds; buyer records who bought it or the platform it was sold on. Resales accumulate; the purchase's resaleProceedsCents is the sum of net proceeds, driving realizedMargin. soldAt defaults to today.",
+		Description: "Record a resale on a purchase (optionally scoped to one or several items via itemIds; with exactly one item, quantity = how many units of it were sold). amountCents is the gross sale price (>= 0; 0 for an item given away); commissionCents and feesCents (>= 0) are deducted to get net proceeds; buyer records who bought it or the platform it was sold on. Resales accumulate; the purchase's resaleProceedsCents is the sum of net proceeds, driving realizedMargin. soldAt defaults to today.",
 	}, toolResaleAdd)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "resale_list",
