@@ -328,44 +328,39 @@
   </section>
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <!-- Payments (same layout as the purchase detail) -->
+    <!-- Payments: same form as on the purchase detail, applied on save -->
     <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold m-0">{{ 'purchases.payments.title' | translate }}</h2>
-        <p-button type="button" size="small" [text]="true" [icon]="addPaymentOpen() ? 'pi pi-times' : 'pi pi-plus'" [label]="(addPaymentOpen() ? 'common.cancel' : 'common.add') | translate" (onClick)="togglePayment()" />
-      </div>
-      @if (existingPayments().length) {
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold m-0">{{ 'purchases.payments.title' | translate }}</h2>
+          <p-button type="button" size="small" [text]="true" [icon]="isAdding('pay') ? 'pi pi-times' : 'pi pi-plus'" [label]="(isAdding('pay') ? 'common.cancel' : 'common.add') | translate" (onClick)="toggleAdd('pay')" />
+        </div>
+      @if (visible(payRows()).length) {
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
-          @for (pm of existingPayments(); track pm.id) {
-            <div class="flex items-center gap-2 py-2 first:pt-0">
-              <i class="pi" [class]="pm.paid ? 'pi-check-circle text-green-500' : 'pi-clock text-amber-500'"></i>
-              <div class="min-w-0 flex-1">
-                <span class="font-medium">{{ pm.amountCents | money: form.controls.currency.value }}</span>
-                @if ((pm.installmentCount ?? 1) > 1) { <span class="text-[11px] ml-1 px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span> }
-                <span class="text-surface-400"> · {{ pm.dueDate | localDate: 'mediumDate' }}</span>
-                @if (pm.accountId) { <span class="text-surface-500 block truncate text-xs"><app-account-logo class="inline-block align-middle" size="w-4 h-4" [account]="accountStore.logoOwner(accountOf(pm.accountId))" /> {{ accountName(pm.accountId) }}</span> }
+          @for (row of visible(payRows()); track row.key) {
+            @if (isEditing('pay', row.key)) {
+              <div class="py-2 first:pt-0"><app-payment-form [currency]="form.controls.currency.value" [baseCurrency]="baseCurrency()" [foreign]="isForeign()" [fxRate]="fxRate()" [value]="paymentValue()" [editing]="true" (save)="saveRow('pay', $event)" (cancel)="moneyEdit.set(null)" /></div>
+            } @else {
+              <div class="flex items-center gap-2 py-2 first:pt-0">
+                <i class="pi" [class]="row.value.paid ? 'pi-check-circle text-green-500' : 'pi-clock text-amber-500'"></i>
+                <div class="min-w-0 flex-1">
+                  <span class="font-medium">{{ row.value.amountCents | money: form.controls.currency.value }}</span>
+                  @if ((row.value.installments ?? 1) > 1) { <span class="text-[11px] ml-1 px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ row.value.installments }}×</span> }
+                  @if (row.value.dueDate) { <span class="text-surface-400"> · {{ row.value.dueDate | localDate: 'mediumDate' }}</span> }
+                  @if (pending(row)) { <span class="text-[10px] ml-1 px-1.5 py-0.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400" [title]="'purchases.form.payment.savedWithPurchase' | translate">{{ 'purchases.money.pending' | translate }}</span> }
+                  @if (row.value.accountId || row.value.note) {
+                    <span class="text-surface-500 block truncate text-xs">@if (row.value.accountId) {<app-account-logo class="inline-block align-middle" size="w-4 h-4" [account]="accountStore.logoOwner(accountOf(row.value.accountId))" /> {{ accountName(row.value.accountId) }}}@if (row.value.note) { — {{ row.value.note }}}</span>
+                  }
+                </div>
+                <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'common.edit' | translate" (click)="editRow('pay', row)"><i class="pi pi-pencil"></i></button><button type="button" class="text-surface-400 hover:text-red-500 px-1" [title]="'common.remove' | translate" (click)="removeRow('pay', row)"><i class="pi pi-trash"></i></button>
               </div>
-            </div>
+            }
           }
         </div>
-        <a [routerLink]="['/app/purchases', id()]" class="text-xs text-primary-500 hover:underline w-fit">{{ 'purchases.form.payment.manageOnDetail' | translate }}</a>
-      } @else if (!addPaymentOpen()) {
+      } @else if (!isAdding('pay')) {
         <p class="text-xs text-surface-500 m-0">{{ 'purchases.payments.none' | translate }}</p>
       }
-      @if (addPaymentOpen()) {
-        <div class="rounded-lg bg-surface-50 dark:bg-surface-900/60 border border-surface-200 dark:border-surface-800 p-3 flex flex-col gap-3">
-          <div class="grid grid-cols-2 gap-3">
-            <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.amount' | translate }}</span><p-inputnumber [(ngModel)]="payAmount" [ngModelOptions]="{ standalone: true }" [suffix]="' ' + (form.controls.currency.value || '')" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [inputStyleClass]="'w-full !py-1.5 !text-sm'" styleClass="w-full" /></label>
-            <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ (payInstallments > 1 ? 'purchases.payments.firstDue' : 'purchases.payments.paidAt') | translate }}</span><p-datepicker [(ngModel)]="payFirstDue" [ngModelOptions]="{ standalone: true }" [dateFormat]="dateFormat.pickerFormat()" appendTo="body" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" /></label>
-            <label class="flex flex-col gap-1 min-w-0 col-span-2"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.account' | translate }}</span><p-select size="small" appendTo="body" [options]="accountOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payAccount" [ngModelOptions]="{ standalone: true }" [showClear]="true" [filter]="true" [emptyMessage]="'purchases.payments.noAccounts' | translate" styleClass="w-full"><ng-template #item let-o><span class="flex items-center gap-2"><app-account-logo size="w-5 h-5" [account]="o.account" />{{ o.label }}</span></ng-template><ng-template #selectedItem let-o><span class="flex items-center gap-2"><app-account-logo size="w-4 h-4" [account]="o.account" />{{ o.label }}</span></ng-template></p-select></label>
-            <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.installments' | translate }}</span><div class="flex gap-2"><p-inputnumber [(ngModel)]="payInstallments" [ngModelOptions]="{ standalone: true }" [min]="1" [max]="48" [showButtons]="true" [prefix]="'×'" styleClass="w-24 shrink-0" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />@if (payInstallments > 1) { <p-select size="small" appendTo="body" [options]="intervalOptions()" optionLabel="label" optionValue="value" [(ngModel)]="payInterval" [ngModelOptions]="{ standalone: true }" styleClass="flex-1 min-w-0" /> }</div></label>
-            @if (isForeign() && payInstallments <= 1) { <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.payments.debitedIn' | translate: { currency: baseCurrency() } }}</span><p-inputnumber [(ngModel)]="payBase" [ngModelOptions]="{ standalone: true }" [suffix]="' ' + baseCurrency()" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [inputStyleClass]="'w-full !py-1.5 !text-sm'" styleClass="w-full" /></label> }
-          </div>
-          @if (installmentPreview(); as each) {
-            <p class="text-xs text-surface-500 m-0">{{ 'purchases.payments.preview' | translate: { count: payInstallments } }} {{ each | money: form.controls.currency.value }}</p>
-          }
-          <p class="text-[11px] text-surface-400 m-0">{{ 'purchases.form.payment.savedWithPurchase' | translate }}</p>
-        </div>
+      @if (isAdding('pay')) {
+        <app-payment-form [currency]="form.controls.currency.value" [baseCurrency]="baseCurrency()" [foreign]="isForeign()" [fxRate]="fxRate()" [value]="paymentValue()" (save)="saveRow('pay', $event)" (cancel)="moneyEdit.set(null)" />
       }
       @if (!accountStore.accounts().length) {
         <a routerLink="/app/references" class="text-xs text-primary-500 hover:underline w-fit">{{ 'purchases.payments.manageAccounts' | translate }}</a>
@@ -374,81 +369,67 @@
 
     <div class="flex flex-col gap-6">
       @if (showSection('owed')) {
-    <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold m-0">{{ 'purchases.reimbursements.title' | translate }}</h2>
-        <p-button type="button" size="small" [text]="true" [icon]="addReimbOpen() ? 'pi pi-times' : 'pi pi-plus'" [label]="(addReimbOpen() ? 'common.cancel' : 'common.add') | translate" (onClick)="addReimbOpen.set(!addReimbOpen())" />
-      </div>
-      @if (existingReimbursements().length || stagedReimbursements().length) {
-        <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
-          @for (rb of existingReimbursements(); track rb.id) {
-            <div class="flex items-center gap-2 py-2 first:pt-0">
-              <i class="pi" [class]="rb.receivedAt ? 'pi-check-circle text-green-500' : 'pi-hourglass text-amber-500'"></i>
-              <span class="font-medium">{{ rb.debtor }}</span>
-              <span>· {{ rb.amountCents | money: form.controls.currency.value }}</span>
-            </div>
-          }
-          @for (rb of stagedReimbursements(); track $index; let i = $index) {
-            <div class="flex items-center gap-2 py-2 first:pt-0">
-              <i class="pi pi-hourglass text-amber-500"></i>
-              <span class="font-medium">{{ rb.debtor }}</span>
-              <span>· {{ rb.amount * 100 | money: form.controls.currency.value }}</span>
-              <span class="flex-1"></span>
-              <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="unstageReimbursement(i)"><i class="pi pi-trash"></i></button>
-            </div>
-          }
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold m-0">{{ 'purchases.reimbursements.title' | translate }}</h2>
+          <p-button type="button" size="small" [text]="true" [icon]="isAdding('debt') ? 'pi pi-times' : 'pi pi-plus'" [label]="(isAdding('debt') ? 'common.cancel' : 'common.add') | translate" (onClick)="toggleAdd('debt')" />
         </div>
-      } @else if (!addReimbOpen()) {
-        <p class="text-xs text-surface-500 m-0">{{ 'purchases.reimbursements.none' | translate }}</p>
-      }
-      @if (addReimbOpen()) {
-        <div class="rounded-lg bg-surface-50 dark:bg-surface-900/60 border border-surface-200 dark:border-surface-800 p-3 flex flex-col gap-3">
-          <div class="grid grid-cols-2 gap-3">
-            <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.reimbursements.debtor' | translate }}</span><input pInputText pSize="small" [(ngModel)]="reimbDebtor" [ngModelOptions]="{ standalone: true }" class="w-full" (keydown.enter)="$event.preventDefault(); stageReimbursement()" /></label>
-            <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.reimbursements.amount' | translate }}</span><p-inputnumber [(ngModel)]="reimbAmount" [ngModelOptions]="{ standalone: true }" [suffix]="' ' + (form.controls.currency.value || '')" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [inputStyleClass]="'w-full !py-1.5 !text-sm'" styleClass="w-full" /></label>
-            <label class="flex flex-col gap-1 min-w-0 "><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.reimbursements.expectedAt' | translate }}</span><p-datepicker [(ngModel)]="reimbExpected" [ngModelOptions]="{ standalone: true }" [dateFormat]="dateFormat.pickerFormat()" appendTo="body" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" /></label>
+        @if (visible(debtRows()).length) {
+          <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+            @for (row of visible(debtRows()); track row.key) {
+              @if (isEditing('debt', row.key)) {
+                <div class="py-2 first:pt-0"><app-debt-form [currency]="form.controls.currency.value" [items]="moneyItems()" [value]="debtValue()" [editing]="true" (save)="saveRow('debt', $event)" (cancel)="moneyEdit.set(null)" /></div>
+              } @else {
+                <div class="flex items-center gap-2 py-2 first:pt-0">
+                  <i class="pi" [class]="row.value.receivedAt ? 'pi-check-circle text-green-500' : 'pi-hourglass text-amber-500'"></i>
+                  <div class="min-w-0 flex-1">
+                    <span class="font-medium">{{ row.value.debtor }}</span>
+                    <span> · {{ row.value.amountCents | money: form.controls.currency.value }}</span>
+                    @if (pending(row)) { <span class="text-[10px] ml-1 px-1.5 py-0.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400" [title]="'purchases.form.payment.savedWithPurchase' | translate">{{ 'purchases.money.pending' | translate }}</span> }
+                    @if (moneyItem(row.value.itemId); as it) { <div class="mt-1"><app-money-item-ref [item]="it" [quantity]="row.value.quantity" /></div> }
+                    @if (row.value.note) { <span class="text-surface-500 block truncate text-xs">{{ row.value.note }}</span> }
+                  </div>
+                  <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'common.edit' | translate" (click)="editRow('debt', row)"><i class="pi pi-pencil"></i></button><button type="button" class="text-surface-400 hover:text-red-500 px-1" [title]="'common.remove' | translate" (click)="removeRow('debt', row)"><i class="pi pi-trash"></i></button>
+                </div>
+              }
+            }
           </div>
-          <div class="flex justify-end gap-2">
-            <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="addReimbOpen.set(false)" />
-            <p-button type="button" size="small" icon="pi pi-check" [label]="'purchases.reimbursements.add' | translate" (onClick)="stageReimbursement()" [disabled]="reimbAmount == null || !reimbDebtor.trim()" />
-          </div>
-        </div>
-      }
-      @if (stagedReimbursements().length) {
-        <p class="text-[11px] text-surface-400 m-0">{{ 'purchases.form.payment.stagedHint' | translate }}</p>
-      }
-    </section>
+        }
+        @if (isAdding('debt')) {
+          <app-debt-form [currency]="form.controls.currency.value" [items]="moneyItems()" (save)="saveRow('debt', $event)" (cancel)="moneyEdit.set(null)" />
+        }
+      </section>
       }
 
       @if (showSection('refunds')) {
       <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-sm font-semibold m-0">{{ 'purchases.refunds.title' | translate }}</h2>
-          <p-button type="button" size="small" [text]="true" [icon]="addRefundOpen() ? 'pi pi-times' : 'pi pi-plus'" [label]="(addRefundOpen() ? 'common.cancel' : 'common.add') | translate" (onClick)="addRefundOpen.set(!addRefundOpen())" />
+          <p-button type="button" size="small" [text]="true" [icon]="isAdding('refund') ? 'pi pi-times' : 'pi pi-plus'" [label]="(isAdding('refund') ? 'common.cancel' : 'common.add') | translate" (onClick)="toggleAdd('refund')" />
         </div>
         <label class="flex flex-col gap-1 max-w-[14rem]"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.form.expectedRefundAt' | translate }}</span><p-datepicker formControlName="expectedRefundAt" [showButtonBar]="true" [dateFormat]="dateFormat.pickerFormat()" appendTo="body" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" /></label>
-        @if (existingRefunds().length || stagedRefunds().length) {
+        @if (visible(refundRows()).length) {
           <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
-            @for (r of existingRefunds(); track r.id) {
-              <div class="flex items-center gap-2 py-2 first:pt-0"><i class="pi pi-check-circle text-green-500"></i><span class="font-medium">{{ r.amountCents | money: form.controls.currency.value }}</span>@if (r.refundedAt) { <span class="text-surface-400">· {{ r.refundedAt | localDate: 'mediumDate' }}</span> }@if (r.note) { <span class="text-surface-500 truncate">· {{ r.note }}</span> }</div>
-            }
-            @for (r of stagedRefunds(); track $index; let i = $index) {
-              <div class="flex items-center gap-2 py-2 first:pt-0"><i class="pi pi-plus-circle text-primary-500"></i><span class="font-medium">{{ r.amount * 100 | money: form.controls.currency.value }}</span>@if (r.note) { <span class="text-surface-500 truncate">· {{ r.note }}</span> }<span class="flex-1"></span><button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="unstageRefund(i)"><i class="pi pi-trash"></i></button></div>
+            @for (row of visible(refundRows()); track row.key) {
+              @if (isEditing('refund', row.key)) {
+                <div class="py-2 first:pt-0"><app-refund-form [currency]="form.controls.currency.value" [items]="moneyItems()" [value]="refundValue()" [editing]="true" (save)="saveRow('refund', $event)" (cancel)="moneyEdit.set(null)" /></div>
+              } @else {
+                <div class="flex items-center gap-2 py-2 first:pt-0">
+                  <div class="min-w-0 flex-1">
+                    <span class="font-medium">{{ row.value.amountCents | money: form.controls.currency.value }}</span>
+                    @if (row.value.refundedAt) { <span class="text-surface-400"> · {{ row.value.refundedAt | localDate: 'mediumDate' }}</span> }
+                    @if (pending(row)) { <span class="text-[10px] ml-1 px-1.5 py-0.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400" [title]="'purchases.form.payment.savedWithPurchase' | translate">{{ 'purchases.money.pending' | translate }}</span> }
+                    @if (moneyItem(row.value.itemId); as it) { <div class="mt-1"><app-money-item-ref [item]="it" [quantity]="row.value.quantity" /></div> }
+                    @if (row.value.note) { <span class="text-surface-500 block truncate text-xs">{{ row.value.note }}</span> }
+                  </div>
+                  <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'common.edit' | translate" (click)="editRow('refund', row)"><i class="pi pi-pencil"></i></button><button type="button" class="text-surface-400 hover:text-red-500 px-1" [title]="'common.remove' | translate" (click)="removeRow('refund', row)"><i class="pi pi-trash"></i></button>
+                </div>
+              }
             }
           </div>
         }
-        @if (addRefundOpen()) {
-          <div class="rounded-lg bg-surface-50 dark:bg-surface-900/60 border border-surface-200 dark:border-surface-800 p-3 flex flex-col gap-3">
-            <div class="grid grid-cols-2 gap-3">
-              <label class="flex flex-col gap-1 min-w-0"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.refunds.amount' | translate }}</span><p-inputnumber [(ngModel)]="refundAmount" [ngModelOptions]="{ standalone: true }" [suffix]="' ' + (form.controls.currency.value || '')" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [inputStyleClass]="'w-full !py-1.5 !text-sm'" styleClass="w-full" /></label>
-              <label class="flex flex-col gap-1 min-w-0"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.refunds.refundedAt' | translate }}</span><p-datepicker [(ngModel)]="refundDate" [ngModelOptions]="{ standalone: true }" [dateFormat]="dateFormat.pickerFormat()" appendTo="body" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" /></label>
-              <label class="flex flex-col gap-1 min-w-0 col-span-2"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.refunds.note' | translate }}</span><input pInputText pSize="small" [(ngModel)]="refundNote" [ngModelOptions]="{ standalone: true }" class="w-full" /></label>
-            </div>
-            <div class="flex justify-end gap-2">
-              <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="addRefundOpen.set(false)" />
-              <p-button type="button" size="small" icon="pi pi-check" [label]="'purchases.refunds.add' | translate" (onClick)="stageRefund()" [disabled]="refundAmount == null" />
-            </div>
-          </div>
+        @if (isAdding('refund')) {
+          <app-refund-form [currency]="form.controls.currency.value" [items]="moneyItems()" (save)="saveRow('refund', $event)" (cancel)="moneyEdit.set(null)" />
         }
       </section>
       }
@@ -457,30 +438,37 @@
       <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-sm font-semibold m-0">{{ 'purchases.resales.title' | translate }}</h2>
-          <p-button type="button" size="small" [text]="true" [icon]="addResaleOpen() ? 'pi pi-times' : 'pi pi-plus'" [label]="(addResaleOpen() ? 'common.cancel' : 'common.add') | translate" (onClick)="addResaleOpen.set(!addResaleOpen())" />
+          <p-button type="button" size="small" [text]="true" [icon]="isAdding('resale') ? 'pi pi-times' : 'pi pi-plus'" [label]="(isAdding('resale') ? 'common.cancel' : 'common.add') | translate" (onClick)="toggleAdd('resale')" />
         </div>
-        @if (existingResales().length || stagedResales().length) {
+        @if (visible(resaleRows()).length) {
           <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
-            @for (r of existingResales(); track r.id) {
-              <div class="flex items-center gap-2 py-2 first:pt-0"><i class="pi pi-check-circle text-green-500"></i><span class="font-medium">{{ r.amountCents | money: form.controls.currency.value }}</span>@if (r.soldAt) { <span class="text-surface-400">· {{ r.soldAt | localDate: 'mediumDate' }}</span> }@if (r.buyer) { <span class="text-surface-500 truncate">· {{ r.buyer }}</span> }</div>
-            }
-            @for (r of stagedResales(); track $index; let i = $index) {
-              <div class="flex items-center gap-2 py-2 first:pt-0"><i class="pi pi-plus-circle text-primary-500"></i><span class="font-medium">{{ r.amount * 100 | money: form.controls.currency.value }}</span>@if (r.buyer) { <span class="text-surface-500 truncate">· {{ r.buyer }}</span> }<span class="flex-1"></span><button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="unstageResale(i)"><i class="pi pi-trash"></i></button></div>
+            @for (row of visible(resaleRows()); track row.key) {
+              @if (isEditing('resale', row.key)) {
+                <div class="py-2 first:pt-0"><app-resale-form [currency]="form.controls.currency.value" [items]="moneyItems()" [value]="resaleValue()" [editing]="true" (save)="saveRow('resale', $event)" (cancel)="moneyEdit.set(null)" /></div>
+              } @else {
+                <div class="flex items-center gap-2 py-2 first:pt-0">
+                  <div class="min-w-0 flex-1">
+                    <span class="font-medium">{{ row.value.amountCents | money: form.controls.currency.value }}</span>
+                    @if (row.value.soldAt) { <span class="text-surface-400"> · {{ row.value.soldAt | localDate: 'mediumDate' }}</span> }
+                    @if (row.value.buyer) { <span class="text-surface-500"> · {{ row.value.buyer }}</span> }
+                    @if (pending(row)) { <span class="text-[10px] ml-1 px-1.5 py-0.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400" [title]="'purchases.form.payment.savedWithPurchase' | translate">{{ 'purchases.money.pending' | translate }}</span> }
+                    @if (row.value.itemIds?.length) {
+                      <div class="flex flex-wrap gap-x-3 gap-y-1 mt-1">
+                        @for (k of row.value.itemIds; track k) {
+                          @if (moneyItem(k); as it) { <app-money-item-ref [item]="it" [quantity]="row.value.itemIds?.length === 1 ? row.value.quantity : null" /> }
+                        }
+                      </div>
+                    }
+                    @if (row.value.note) { <span class="text-surface-500 block truncate text-xs">{{ row.value.note }}</span> }
+                  </div>
+                  <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'common.edit' | translate" (click)="editRow('resale', row)"><i class="pi pi-pencil"></i></button><button type="button" class="text-surface-400 hover:text-red-500 px-1" [title]="'common.remove' | translate" (click)="removeRow('resale', row)"><i class="pi pi-trash"></i></button>
+                </div>
+              }
             }
           </div>
         }
-        @if (addResaleOpen()) {
-          <div class="rounded-lg bg-surface-50 dark:bg-surface-900/60 border border-surface-200 dark:border-surface-800 p-3 flex flex-col gap-3">
-            <div class="grid grid-cols-2 gap-3">
-              <label class="flex flex-col gap-1 min-w-0"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.resales.amount' | translate }}</span><p-inputnumber [(ngModel)]="resaleAmount" [ngModelOptions]="{ standalone: true }" [suffix]="' ' + (form.controls.currency.value || '')" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [inputStyleClass]="'w-full !py-1.5 !text-sm'" styleClass="w-full" /></label>
-              <label class="flex flex-col gap-1 min-w-0"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.resales.soldAt' | translate }}</span><p-datepicker [(ngModel)]="resaleDate" [ngModelOptions]="{ standalone: true }" [dateFormat]="dateFormat.pickerFormat()" appendTo="body" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" /></label>
-              <label class="flex flex-col gap-1 min-w-0 col-span-2"><span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.resales.buyer' | translate }}</span><input pInputText pSize="small" [(ngModel)]="resaleBuyer" [ngModelOptions]="{ standalone: true }" class="w-full" /></label>
-            </div>
-            <div class="flex justify-end gap-2">
-              <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="addResaleOpen.set(false)" />
-              <p-button type="button" size="small" icon="pi pi-check" [label]="'purchases.resales.add' | translate" (onClick)="stageResale()" [disabled]="resaleAmount == null" />
-            </div>
-          </div>
+        @if (isAdding('resale')) {
+          <app-resale-form [currency]="form.controls.currency.value" [items]="moneyItems()" (save)="saveRow('resale', $event)" (cancel)="moneyEdit.set(null)" />
         }
       </section>
       }
@@ -586,7 +574,9 @@
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
           @for (a of documents(); track a.id) {
             <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
-              <span class="inline-flex items-center gap-2 min-w-0"><i class="pi pi-file text-surface-400"></i><span class="truncate">{{ a.fileName }}</span></span>
+              <span class="inline-flex items-center gap-2 min-w-0 flex-1"><i class="pi pi-file text-surface-400"></i><span class="truncate" [title]="a.fileName ?? ''">{{ a.fileName }}</span></span>
+              <p-select size="small" appendTo="body" [options]="attachmentTypeOptions()" optionLabel="label" optionValue="value" [ngModel]="a.type" [ngModelOptions]="{ standalone: true }" (ngModelChange)="setAttachmentType(a, $event)" styleClass="w-40 shrink-0" [attr.aria-label]="'purchases.attachments.typeLabel' | translate" />
+              <input pInputText pSize="small" class="w-40 shrink-0" [value]="a.label ?? ''" (change)="setAttachmentLabel(a, $any($event.target).value)" [placeholder]="'purchases.attachments.labelPlaceholder' | translate" maxlength="120" />
               <span class="flex items-center gap-1">
                 <button type="button" class="text-surface-400 hover:text-primary-500 px-1" (click)="downloadAttachment(a)"><i class="pi pi-download"></i></button>
                 <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteAttachment(a)"><i class="pi pi-trash"></i></button>
@@ -600,9 +590,11 @@
     } @else {
       @if (stagedFiles().length) {
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
-          @for (f of stagedFiles(); track f.name + $index; let i = $index) {
+          @for (d of stagedFiles(); track d.file.name + $index; let i = $index) {
             <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
-              <span class="inline-flex items-center gap-2 min-w-0"><i class="pi pi-file text-surface-400"></i><span class="truncate">{{ f.name }}</span></span>
+              <span class="inline-flex items-center gap-2 min-w-0 flex-1"><i class="pi pi-file text-surface-400"></i><span class="truncate" [title]="d.file.name">{{ d.file.name }}</span></span>
+              <p-select size="small" appendTo="body" [options]="attachmentTypeOptions()" optionLabel="label" optionValue="value" [ngModel]="d.type" [ngModelOptions]="{ standalone: true }" (ngModelChange)="setStaged(i, { type: $event })" styleClass="w-40 shrink-0" [attr.aria-label]="'purchases.attachments.typeLabel' | translate" />
+              <input pInputText pSize="small" class="w-40 shrink-0" [value]="d.label" (input)="setStaged(i, { label: $any($event.target).value })" [placeholder]="'purchases.attachments.labelPlaceholder' | translate" maxlength="120" />
               <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="removeStaged(i)"><i class="pi pi-times"></i></button>
             </div>
           }

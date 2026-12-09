@@ -15,6 +15,10 @@ export interface PaymentsReimbursement {
     debtor?: string;
     expectedAt?: string;
     id?: string;
+    /**
+     * ItemID: the article of the purchase the debt is for (nil = the whole order).
+     */
+    itemId?: string;
     note?: string;
     purchaseCurrency?: string;
     purchaseId?: string;
@@ -22,6 +26,10 @@ export interface PaymentsReimbursement {
      * Purchase context, filled only by the cross-purchase listing.
      */
     purchaseLabel?: string;
+    /**
+     * Quantity: units of the article owed (nil = the whole article / order).
+     */
+    quantity?: number;
     receivedAt?: string;
     userId?: string;
 }

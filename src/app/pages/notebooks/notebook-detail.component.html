@@ -235,6 +235,7 @@
                             @if (l.quantity > 1) {
                               <span class="text-surface-400 font-normal"> ×{{ l.quantity }}</span>
                             }
+                            <ng-container *ngTemplateOutlet="units; context: { $implicit: l }" />
                           </div>
                           <ng-container *ngTemplateOutlet="subline; context: { $implicit: l }" />
                         </div>
@@ -491,6 +492,7 @@
               @if (l.quantity > 1) {
                 <span class="text-surface-400 font-normal">×{{ l.quantity }}</span>
               }
+              <ng-container *ngTemplateOutlet="units; context: { $implicit: l }" />
             </a>
             <ng-container *ngTemplateOutlet="subline; context: { $implicit: l }" />
             @if (!showSections() && sectionOf(l); as s) {
@@ -552,12 +554,21 @@
         <a [routerLink]="purchaseLink(l.entry)" class="truncate text-surface-400 hover:text-primary-500" [attr.title]="l.purchaseLabel">· {{ l.purchaseLabel }}</a>
       }
       @if (l.entry.subscription; as s) {
-        <span class="truncate text-surface-400">· {{ s.amountCents | money: s.currency }} / {{ ((s.intervalCount ?? 1) > 1 ? 'notebooks.everyN.' : 'notebooks.every.') + s.intervalUnit | translate: { count: s.intervalCount } }} · {{ 'notebooks.entries.charges' | translate: { count: s.occurrenceCount ?? 0 } }}</span>
+        <span class="truncate text-surface-400">· {{ s.amountCents | money: s.currency }} / {{ ((s.intervalCount ?? 1) > 1 ? 'notebooks.everyN.' : 'notebooks.every.') + s.intervalUnit | translate: { count: s.intervalCount } }} · {{ l.entry.includeCharges ? ('notebooks.entries.charges' | translate: { count: s.occurrenceCount ?? 0 }) : ('notebooks.entries.subscriptionOnly' | translate) }}</span>
       }
       @if (l.entry.note) {
         <i class="pi pi-comment text-[10px] text-surface-400" [attr.title]="l.entry.note"></i>
       }
     </div>
+  </ng-template>
+
+  <ng-template #units let-l>
+    @if (l.quantity > 1 && l.remaining != null) {
+      <span class="text-[11px] text-surface-400 font-normal ml-1" [attr.title]="'notebooks.entries.unitNetHint' | translate">
+        @if (l.remaining < l.quantity) {{{ 'notebooks.entries.remaining' | translate: { count: l.remaining } }}}
+        @if (l.remaining > 0 && l.unitNetCents) {@if (l.remaining < l.quantity) { · }{{ l.unitNetCents | money: l.entry.amounts?.currency }} / {{ 'notebooks.entries.unit' | translate }}}
+      </span>
+    }
   </ng-template>
 
   <ng-template #money let-l let-f="f">

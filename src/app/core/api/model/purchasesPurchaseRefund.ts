@@ -17,6 +17,10 @@ export interface PurchasesPurchaseRefund {
     note?: string;
     position?: number;
     purchaseId?: string;
+    /**
+     * Quantity is how many units of the item are refunded (nil = the whole item / order).
+     */
+    quantity?: number;
     refundedAt?: string;
     userId?: string;
 }

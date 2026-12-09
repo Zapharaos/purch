@@ -21,8 +21,16 @@ export interface NotebooksEntryItem {
     label?: string;
     link?: string;
     quantity?: number;
+    /**
+     * RemainingQuantity: units still held (quantity − refunded − resold units).
+     */
+    remainingQuantity?: number;
     retailUnitPriceCents?: number;
     status?: string;
+    /**
+     * UnitNetCostCents: net cost of the article per unit still held (0 when none is left).
+     */
+    unitNetCostCents?: number;
     unitPriceCents?: number;
 }
 

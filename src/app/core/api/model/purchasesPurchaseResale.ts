@@ -30,6 +30,10 @@ export interface PurchasesPurchaseResale {
     note?: string;
     position?: number;
     purchaseId?: string;
+    /**
+     * Quantity: units sold (nil = the whole items / order).
+     */
+    quantity?: number;
     soldAt?: string;
     userId?: string;
 }

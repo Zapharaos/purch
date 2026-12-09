@@ -23,6 +23,10 @@ export interface NotebooksEntryDetail {
      * ImageID is the entry\'s picture (an attachment of its purchase): the item\'s own for an item entry, else the purchase\'s.
      */
     imageId?: string;
+    /**
+     * IncludeCharges (subscription entries): true = the entry sums every purchase the subscription generated; false = a single line for the subscription itself (only its running monthly cost counts).
+     */
+    includeCharges?: boolean;
     itemId?: string;
     /**
      * Items lists the articles of a whole-purchase entry, with their share of its amounts (they add up to the entry\'s amounts).
@@ -45,6 +49,10 @@ export interface NotebooksEntryDetail {
     purchaseStatus?: string;
     purchasedAt?: string;
     quantity?: number;
+    /**
+     * RemainingQuantity / UnitNetCostCents (item entries): units still held and the net cost per unit held.
+     */
+    remainingQuantity?: number;
     resales?: Array<NotebooksEntryResale>;
     retailUnitPriceCents?: number;
     sectionId?: string;
@@ -57,6 +65,7 @@ export interface NotebooksEntryDetail {
      */
     subscription?: NotebooksEntrySubscription;
     subscriptionId?: string;
+    unitNetCostCents?: number;
     /**
      * UnitPriceCents / RetailUnitPriceCents are set on an item entry.
      */

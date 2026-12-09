@@ -5,7 +5,7 @@ import { isImplicitItem } from '@shared/purchases/implicit-item';
 import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { NotebookFileDialogComponent } from '../notebooks/notebook-file-dialog.component';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -26,16 +26,17 @@ import {
   DocumentsService,
   DocumentsSuggestion,
   HouseholdsService,
-  PaymentsPayment,
-  PaymentsReimbursement,
+  PaymentsPaymentInput,
+  PaymentsReimbursementInput,
   NotebooksService,
   PaymentsService,
   PurchasesAttachment,
+  PurchasesAttachmentPatch,
   PurchasesPurchaseAdjustmentInput,
   PurchasesPurchaseInput,
   PurchasesPurchaseItem,
-  PurchasesPurchaseRefund,
-  PurchasesPurchaseResale,
+  PurchasesPurchaseRefundInput,
+  PurchasesPurchaseResaleInput,
   PurchasesPurchaseItemInput,
   PurchasesPurchasePatch,
   PurchasesPurchaseWithRelations,
@@ -56,6 +57,12 @@ import { ComboboxComponent } from '@shared/components/combobox/combobox.componen
 import { unitToCents } from '@shared/money/money';
 import { breakdownTotals, PriceAdjustment, PriceItem } from '@shared/purchases/adjustments';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { groupPayments, MoneyFormItem, paymentInputOf, usedUnitsByItem } from '@shared/purchases/money-forms/money-forms';
+import { MoneyItemRefComponent } from '@shared/purchases/money-forms/money-item-ref.component';
+import { PaymentFormComponent } from '@shared/purchases/money-forms/payment-form.component';
+import { RefundFormComponent } from '@shared/purchases/money-forms/refund-form.component';
+import { ResaleFormComponent } from '@shared/purchases/money-forms/resale-form.component';
+import { DebtFormComponent } from '@shared/purchases/money-forms/debt-form.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { triggerBlobDownload } from '@shared/utils/download';
 import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
@@ -64,26 +71,23 @@ import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { addToDate, fromCalendarDate, toCalendarDate, today } from '@shared/utils/calendar-date';
 
-/** A reimbursement typed in the form, created after the purchase is saved. */
-interface StagedReimbursement {
-  debtor: string;
-  amount: number;
-  expectedAt: Date | null;
+/**
+ * A payment / debt / refund / resale in the purchase form. Existing ones (edit
+ * mode) carry their server id; every change (add, edit, delete) is applied when
+ * the purchase is saved, with the same payload as the standalone forms.
+ */
+interface MoneyRow<T> {
+  key: number;
+  /** Server id (first instalment for a plan); absent for a new row. */
+  id?: string;
+  value: T;
+  /** An existing row edited in the form. */
+  dirty?: boolean;
+  /** An existing row removed in the form. */
+  deleted?: boolean;
 }
 
-/** A refund typed in the form, created after the purchase is saved. */
-interface StagedRefund {
-  amount: number;
-  date: Date | null;
-  note: string;
-}
-
-/** A resale typed in the form, created after the purchase is saved. */
-interface StagedResale {
-  amount: number;
-  date: Date | null;
-  buyer: string;
-}
+type MoneyKind = 'pay' | 'debt' | 'refund' | 'resale';
 
 /** Per-item fields that override the order's value when set. */
 const ITEM_DETAIL_KEYS = [
@@ -111,6 +115,16 @@ interface ResolvedRefs {
   paymentMethodIds: string[];
 }
 
+/** Document types a purchase document can take (pictures are handled apart). */
+const DOCUMENT_TYPES = ['invoice', 'receipt', 'delivery_note', 'payment_proof', 'cashback_proof', 'warranty', 'dispute', 'other'] as const;
+
+/** A document staged in create mode, uploaded with its type and label on save. */
+interface StagedDocument {
+  file: File;
+  type: string;
+  label: string;
+}
+
 @Component({
   selector: 'app-purchase-form',
   imports: [
@@ -133,6 +147,11 @@ interface ResolvedRefs {
     Textarea,
     ComboboxComponent,
     AttachmentImageComponent,
+    PaymentFormComponent,
+    RefundFormComponent,
+    ResaleFormComponent,
+    DebtFormComponent,
+    MoneyItemRefComponent,
     MoneyPipe,
     LocalDatePipe,
   ],
@@ -154,53 +173,170 @@ export class PurchaseFormComponent implements OnInit {
   private readonly payApi = inject(PaymentsService);
   protected readonly accountStore = inject(PaymentAccountStore);
 
-  // ── Payment details (saved after the purchase itself) ──────────────────
-  /** Existing rows (edit mode), shown read-only; managed on the detail page. */
-  protected readonly existingPayments = signal<PaymentsPayment[]>([]);
-  protected readonly existingReimbursements = signal<PaymentsReimbursement[]>([]);
-
-  protected readonly accountOptions = computed(() => {
-    const all = this.accountStore.accounts();
-    return all
-      .filter((a) => !a.archived)
-      .map((a) => ({ label: accountLabel(a, all), value: a.id, account: a }))
-      .sort((x, y) => x.label.localeCompare(y.label));
-  });
-  protected readonly intervalOptions = computed(() =>
-    [0, 14, 30].map((d) => ({ label: this.translate.instant('purchases.payments.interval.' + d), value: d })),
-  );
-
-  /** New payment: card + instalments; amount defaults to the price, date to the purchase date. */
-  protected payAccount: string | null = null;
-  protected payAmount: number | null = null;
-  protected payInstallments = 1;
-  protected payInterval = 0;
-  protected payFirstDue: Date | null = null;
-
-  protected readonly stagedReimbursements = signal<StagedReimbursement[]>([]);
-  protected reimbDebtor = '';
-  protected reimbAmount: number | null = null;
-  protected reimbExpected: Date | null = null;
-
-  /** Inline "add" panels (payment / owed), folded by default like on the detail page. */
-  protected readonly addPaymentOpen = signal(false);
-  protected readonly addReimbOpen = signal(false);
-
-  // Refunds / resales: existing ones (edit mode) + staged ones created on save.
-  protected readonly existingRefunds = signal<PurchasesPurchaseRefund[]>([]);
-  protected readonly existingResales = signal<PurchasesPurchaseResale[]>([]);
-  protected readonly stagedRefunds = signal<StagedRefund[]>([]);
-  protected readonly stagedResales = signal<StagedResale[]>([]);
-  protected readonly addRefundOpen = signal(false);
-  protected readonly addResaleOpen = signal(false);
+  // ── Payments / debts / refunds / resales (applied when the purchase is saved) ──
+  private moneyKey = 0;
+  protected readonly payRows = signal<MoneyRow<PaymentsPaymentInput>[]>([]);
+  protected readonly debtRows = signal<MoneyRow<PaymentsReimbursementInput>[]>([]);
+  protected readonly refundRows = signal<MoneyRow<PurchasesPurchaseRefundInput>[]>([]);
+  protected readonly resaleRows = signal<MoneyRow<PurchasesPurchaseResaleInput>[]>([]);
+  /** The form open: adding (key null) or editing a row of a kind. */
+  protected readonly moneyEdit = signal<{ kind: MoneyKind; key: number | null } | null>(null);
+  /** Values the open form starts from (stable while it is open). */
+  protected readonly moneyValue = signal<unknown>(null);
   /** Sections opened from the "Add" bar even though still empty. */
   protected readonly openedSections = signal<Set<string>>(new Set());
-  protected refundAmount: number | null = null;
-  protected refundDate: Date | null = null;
-  protected refundNote = '';
-  protected resaleAmount: number | null = null;
-  protected resaleDate: Date | null = null;
-  protected resaleBuyer = '';
+
+  private rowsOf(kind: MoneyKind): WritableSignal<MoneyRow<unknown>[]> {
+    const map: Record<MoneyKind, unknown> = {
+      pay: this.payRows,
+      debt: this.debtRows,
+      refund: this.refundRows,
+      resale: this.resaleRows,
+    };
+    return map[kind] as WritableSignal<MoneyRow<unknown>[]>;
+  }
+
+  private newRows<T>(values: { id?: string; value: T }[]): MoneyRow<T>[] {
+    return values.map((v) => ({ key: ++this.moneyKey, id: v.id, value: v.value }));
+  }
+
+  /** Rows still shown (deleted ones are hidden until save). */
+  protected visible<T>(rows: MoneyRow<T>[]): MoneyRow<T>[] {
+    return rows.filter((r) => !r.deleted);
+  }
+
+  protected isAdding(kind: MoneyKind): boolean {
+    const e = this.moneyEdit();
+    return !!e && e.kind === kind && e.key == null;
+  }
+
+  protected isEditing(kind: MoneyKind, key: number): boolean {
+    const e = this.moneyEdit();
+    return !!e && e.kind === kind && e.key === key;
+  }
+
+  protected toggleAdd(kind: MoneyKind): void {
+    if (this.isAdding(kind)) {
+      this.moneyEdit.set(null);
+      return;
+    }
+    this.moneyValue.set(kind === 'pay' ? this.paymentPrefill() : null);
+    this.moneyEdit.set({ kind, key: null });
+  }
+
+  protected editRow(kind: MoneyKind, row: MoneyRow<unknown>): void {
+    this.moneyValue.set(row.value);
+    this.moneyEdit.set({ kind, key: row.key });
+  }
+
+  /** Stores what a form emitted: a new row, or the edited values of a row. */
+  protected saveRow(kind: MoneyKind, value: unknown): void {
+    const e = this.moneyEdit();
+    const rows = this.rowsOf(kind);
+    if (e?.key == null) {
+      rows.update((l) => [...l, { key: ++this.moneyKey, value }]);
+    } else {
+      rows.update((l) => l.map((r) => (r.key === e.key ? { ...r, value, dirty: !!r.id } : r)));
+    }
+    this.moneyEdit.set(null);
+  }
+
+  protected removeRow(kind: MoneyKind, row: MoneyRow<unknown>): void {
+    const rows = this.rowsOf(kind);
+    rows.update((l) => (row.id ? l.map((r) => (r.key === row.key ? { ...r, deleted: true } : r)) : l.filter((r) => r.key !== row.key)));
+    if (this.moneyEdit()?.key === row.key) {
+      this.moneyEdit.set(null);
+    }
+  }
+
+  /** A row with unsaved changes (new or edited). */
+  protected pending(row: MoneyRow<unknown>): boolean {
+    return !row.id || !!row.dirty;
+  }
+
+  protected paymentValue(): PaymentsPaymentInput | null {
+    return this.moneyValue() as PaymentsPaymentInput | null;
+  }
+  protected debtValue(): PaymentsReimbursementInput | null {
+    return this.moneyValue() as PaymentsReimbursementInput | null;
+  }
+  protected refundValue(): PurchasesPurchaseRefundInput | null {
+    return this.moneyValue() as PurchasesPurchaseRefundInput | null;
+  }
+  protected resaleValue(): PurchasesPurchaseResaleInput | null {
+    return this.moneyValue() as PurchasesPurchaseResaleInput | null;
+  }
+
+  /** New payment: what is left to pay, on the purchase date for the first one, the only payment method. */
+  private paymentPrefill(): PaymentsPaymentInput {
+    const rows = this.visible(this.payRows());
+    const paid = rows.reduce((sum, r) => sum + (r.value.amountCents ?? 0), 0);
+    const left = this.priceCentsNow() - paid;
+    const method =
+      this.paymentMethodNames.length === 1
+        ? this.refs.paymentMethods().find((m) => (m.name ?? '').toLowerCase() === this.paymentMethodNames[0].toLowerCase())
+        : undefined;
+    return {
+      amountCents: left > 0 ? left : undefined,
+      dueDate: rows.length ? undefined : toCalendarDate(this.form.controls.purchasedAt.value),
+      methodId: method?.id,
+    };
+  }
+
+  /** Key of an article of the form for refunds / resales / debts (its id, or a temporary key). */
+  private readonly itemKeys = new WeakMap<FormGroup, string>();
+  private itemKeySeq = 0;
+  private itemKey(g: FormGroup): string {
+    const id = g.controls['id'].value as string | null;
+    if (id) {
+      return id;
+    }
+    let k = this.itemKeys.get(g);
+    if (!k) {
+      k = `new:${++this.itemKeySeq}`;
+      this.itemKeys.set(g, k);
+    }
+    return k;
+  }
+
+  /** Articles a refund / resale / debt can target (several, or one of several units). */
+  protected readonly moneyItems = computed<MoneyFormItem[]>(() => {
+    this.formTick();
+    this.attachments();
+    const rows = this.items.controls.filter((g) => (g.controls['label'].value as string)?.trim());
+    if (!rows.length || (rows.length === 1 && (Number(rows[0].controls['quantity'].value) || 1) <= 1)) {
+      return [];
+    }
+    const used = usedUnitsByItem(
+      [...this.refundRows(), ...this.resaleRows()].filter((r) => !r.deleted).map((r) => r.value),
+    );
+    return rows.map((g) => ({
+      value: this.itemKey(g),
+      label: (g.controls['label'].value as string).trim(),
+      quantity: Number(g.controls['quantity'].value) || 1,
+      usedUnits: used.get(this.itemKey(g)) ?? 0,
+      purchaseId: this.id(),
+      imageId: this.itemImages(g)[0]?.id,
+    }));
+  });
+
+  protected moneyItem(key?: string): MoneyFormItem | undefined {
+    return key ? this.moneyItems().find((i) => i.value === key) : undefined;
+  }
+
+  /** Real id of an article key once the purchase is saved (new articles by position). */
+  private resolveItem(key: string | undefined, saved: PurchasesPurchaseWithRelations): string | undefined {
+    if (!key) {
+      return undefined;
+    }
+    const savedItems = saved.items ?? [];
+    if (!key.startsWith('new:')) {
+      return savedItems.some((it) => it.id === key) ? key : undefined;
+    }
+    const rows = this.items.controls.filter((g) => (g.controls['label'].value as string)?.trim());
+    const idx = rows.findIndex((g) => this.itemKeys.get(g) === key);
+    return idx >= 0 ? savedItems[idx]?.id : undefined;
+  }
 
   /** Owed / refunds / resales are mostly empty: only shown when used or opened. */
   protected showSection(s: 'owed' | 'refunds' | 'resales'): boolean {
@@ -209,11 +345,11 @@ export class PurchaseFormComponent implements OnInit {
     }
     switch (s) {
       case 'owed':
-        return this.existingReimbursements().length + this.stagedReimbursements().length > 0;
+        return this.visible(this.debtRows()).length > 0;
       case 'refunds':
-        return this.existingRefunds().length + this.stagedRefunds().length > 0 || !!this.form.controls.expectedRefundAt.value;
+        return this.visible(this.refundRows()).length > 0 || !!this.form.controls.expectedRefundAt.value;
       case 'resales':
-        return this.existingResales().length + this.stagedResales().length > 0;
+        return this.visible(this.resaleRows()).length > 0;
     }
   }
 
@@ -227,57 +363,7 @@ export class PurchaseFormComponent implements OnInit {
 
   protected openSection(s: 'owed' | 'refunds' | 'resales'): void {
     this.openedSections.update((set) => new Set(set).add(s));
-    ({ owed: this.addReimbOpen, refunds: this.addRefundOpen, resales: this.addResaleOpen })[s].set(true);
-  }
-
-  protected stageRefund(): void {
-    if (this.refundAmount == null || this.refundAmount <= 0) {
-      return;
-    }
-    this.stagedRefunds.update((l) => [...l, { amount: this.refundAmount!, date: this.refundDate, note: this.refundNote.trim() }]);
-    this.refundAmount = null;
-    this.refundDate = null;
-    this.refundNote = '';
-    this.addRefundOpen.set(false);
-  }
-
-  protected unstageRefund(i: number): void {
-    this.stagedRefunds.update((l) => l.filter((_, j) => j !== i));
-  }
-
-  protected stageResale(): void {
-    if (this.resaleAmount == null) {
-      return;
-    }
-    this.stagedResales.update((l) => [...l, { amount: this.resaleAmount!, date: this.resaleDate, buyer: this.resaleBuyer.trim() }]);
-    this.resaleAmount = null;
-    this.resaleDate = null;
-    this.resaleBuyer = '';
-    this.addResaleOpen.set(false);
-  }
-
-  protected unstageResale(i: number): void {
-    this.stagedResales.update((l) => l.filter((_, j) => j !== i));
-  }
-  /** Real amount debited in the base currency for the new payment (foreign purchase). */
-  protected payBase: number | null = null;
-
-  /** Opens the payment panel pre-filled with what is left to pay and the purchase date. */
-  protected togglePayment(): void {
-    const open = !this.addPaymentOpen();
-    this.addPaymentOpen.set(open);
-    if (!open) {
-      this.payAccount = null;
-      this.payAmount = null;
-      this.payFirstDue = null;
-      this.payInstallments = 1;
-      this.payBase = null;
-      return;
-    }
-    const paid = this.existingPayments().reduce((sum, p) => sum + (p.amountCents ?? 0), 0);
-    const left = this.priceCentsNow() - paid;
-    this.payAmount = left > 0 ? left / 100 : null;
-    this.payFirstDue = this.existingPayments().length ? null : this.form.controls.purchasedAt.value;
+    this.toggleAdd(({ owed: 'debt', refunds: 'refund', resales: 'resale' } as const)[s]);
   }
 
   // ── Notebooks to file the purchase in on save ───────────────────────────────
@@ -393,81 +479,51 @@ export class PurchaseFormComponent implements OnInit {
     return acc?.archived ? `${label} (${this.translate.instant('paymentAccounts.archivedSuffix')})` : label;
   }
 
-  /** Per-instalment amount preview, based on the typed amount or the price. */
-  protected installmentPreview(): number | null {
-    const total = this.payAmount ?? this.form.controls.priceCents.value;
-    if (total == null || this.payInstallments < 2) {
-      return null;
-    }
-    return Math.floor(Math.round(total * 100) / this.payInstallments);
-  }
-
-  protected stageReimbursement(): void {
-    const debtor = this.reimbDebtor.trim();
-    if (!debtor || this.reimbAmount == null || this.reimbAmount <= 0) {
-      return;
-    }
-    this.stagedReimbursements.update((l) => [...l, { debtor, amount: this.reimbAmount!, expectedAt: this.reimbExpected }]);
-    this.reimbDebtor = '';
-    this.reimbAmount = null;
-    this.reimbExpected = null;
-    this.addReimbOpen.set(false);
-  }
-
-  protected unstageReimbursement(i: number): void {
-    this.stagedReimbursements.update((l) => l.filter((_, j) => j !== i));
-  }
-
-  /** True when the payment block will create something on save. */
-  protected hasPendingPayment(): boolean {
-    return this.addPaymentOpen() && this.payAmount != null && this.payAmount > 0;
-  }
-
-  /** Creates the staged payment + reimbursements on the saved purchase. */
-  private savePaymentDetails(purchaseId: string, ids: ResolvedRefs): Observable<unknown> {
+  /**
+   * Applies the payments / debts / refunds / resales typed in the form to the
+   * saved purchase (create, update, delete), then files it in notebooks.
+   */
+  private savePaymentDetails(saved: PurchasesPurchaseWithRelations, ids: ResolvedRefs): Observable<unknown> {
+    const purchaseId = saved.id!;
     const calls: Observable<unknown>[] = [];
-    const amount = this.payAmount ?? this.form.controls.priceCents.value;
-    if (this.hasPendingPayment() && amount != null && amount > 0) {
-      const plan = this.payInstallments > 1;
-      calls.push(
-        this.payApi.addPurchasePayment(purchaseId, {
-          amountCents: Math.round(amount * 100),
-          accountId: this.payAccount ?? undefined,
-          methodId: ids.paymentMethodIds.length === 1 ? ids.paymentMethodIds[0] : undefined,
-          dueDate: toCalendarDate(this.payFirstDue ?? this.form.controls.purchasedAt.value),
-          installments: plan ? this.payInstallments : undefined,
-          intervalDays: plan ? this.payInterval : undefined,
-          baseAmountCents: !plan && this.isForeign() && this.payBase != null ? Math.round(this.payBase * 100) : undefined,
-        }),
-      );
-    }
-    for (const r of this.stagedReimbursements()) {
-      calls.push(
-        this.payApi.addPurchaseReimbursement(purchaseId, {
-          debtor: r.debtor,
-          amountCents: Math.round(r.amount * 100),
-          expectedAt: toCalendarDate(r.expectedAt),
-        }),
-      );
-    }
-    for (const r of this.stagedRefunds()) {
-      calls.push(
-        this.api.addRefund(purchaseId, {
-          amountCents: Math.round(r.amount * 100),
-          refundedAt: toCalendarDate(r.date),
-          note: r.note || undefined,
-        }),
-      );
-    }
-    for (const r of this.stagedResales()) {
-      calls.push(
-        this.api.addResale(purchaseId, {
-          amountCents: Math.round(r.amount * 100),
-          soldAt: toCalendarDate(r.date),
-          buyer: r.buyer || undefined,
-        }),
-      );
-    }
+    const apply = <T>(
+      rows: MoneyRow<T>[],
+      ops: { add: (v: T) => Observable<unknown>; update: (id: string, v: T) => Observable<unknown>; remove: (r: MoneyRow<T>) => Observable<unknown> },
+    ) => {
+      for (const r of rows) {
+        if (r.id && r.deleted) {
+          calls.push(ops.remove(r));
+        } else if (r.id && r.dirty) {
+          calls.push(ops.update(r.id, r.value));
+        } else if (!r.id && !r.deleted) {
+          calls.push(ops.add(r.value));
+        }
+      }
+    };
+    const withMethod = (v: PaymentsPaymentInput): PaymentsPaymentInput =>
+      v.methodId || ids.paymentMethodIds.length !== 1 ? v : { ...v, methodId: ids.paymentMethodIds[0] };
+    apply(this.payRows(), {
+      add: (v) => this.payApi.addPurchasePayment(purchaseId, withMethod(v)),
+      update: (id, v) => this.payApi.replacePurchasePayment(purchaseId, id, v),
+      remove: (r) => this.payApi.deletePurchasePayment(purchaseId, r.id!, (r.value.installments ?? 1) > 1),
+    });
+    apply(this.debtRows(), {
+      add: (v) => this.payApi.addPurchaseReimbursement(purchaseId, { ...v, itemId: this.resolveItem(v.itemId, saved) }),
+      update: (id, v) => this.payApi.updatePurchaseReimbursement(purchaseId, id, { ...v, itemId: this.resolveItem(v.itemId, saved) }),
+      remove: (r) => this.payApi.deletePurchaseReimbursement(purchaseId, r.id!),
+    });
+    apply(this.refundRows(), {
+      add: (v) => this.api.addRefund(purchaseId, { ...v, itemId: this.resolveItem(v.itemId, saved) }),
+      update: (id, v) => this.api.updateRefund(purchaseId, id, { ...v, itemId: this.resolveItem(v.itemId, saved) }),
+      remove: (r) => this.api.deleteRefund(purchaseId, r.id!),
+    });
+    const resaleItems = (v: PurchasesPurchaseResaleInput) =>
+      (v.itemIds ?? []).map((k) => this.resolveItem(k, saved)).filter((x): x is string => !!x);
+    apply(this.resaleRows(), {
+      add: (v) => this.api.addResale(purchaseId, { ...v, itemIds: resaleItems(v) }),
+      update: (id, v) => this.api.updateResale(purchaseId, id, { ...v, itemIds: resaleItems(v) }),
+      remove: (r) => this.api.deleteResale(purchaseId, r.id!),
+    });
     calls.push(this.fileInNotebooks(purchaseId));
     return forkJoin(calls);
   }
@@ -489,7 +545,12 @@ export class PurchaseFormComponent implements OnInit {
 
   // Attachments: existing ones in edit mode; staged (uploaded after save) in create mode.
   protected readonly attachments = signal<PurchasesAttachment[]>([]);
-  protected readonly stagedFiles = signal<File[]>([]);
+  /** Documents picked before the purchase exists, with the type / label to upload them with. */
+  protected readonly stagedFiles = signal<StagedDocument[]>([]);
+  /** Document types offered (invoice first: the default). */
+  protected readonly attachmentTypeOptions = computed(() =>
+    DOCUMENT_TYPES.map((v) => ({ value: v, label: this.translate.instant('purchases.attachments.type.' + v) })),
+  );
 
   // Every reference field is chosen by name (type-to-create); resolved to ids on save.
   protected categoryName = '';
@@ -767,13 +828,47 @@ export class PurchaseFormComponent implements OnInit {
         this.brokerName = this.sharedById(brokers, p.brokerId);
         this.paymentMethodNames = (p.paymentMethods ?? []).map((m) => m.name ?? '').filter(Boolean);
         this.attachments.set(attachments);
-        this.existingRefunds.set(p.refunds ?? []);
-        this.existingResales.set(p.resales ?? []);
+        this.refundRows.set(
+          this.newRows(
+            (p.refunds ?? []).map((r) => ({
+              id: r.id,
+              value: { amountCents: r.amountCents, refundedAt: r.refundedAt, itemId: r.itemId, quantity: r.quantity, note: r.note },
+            })),
+          ),
+        );
+        this.resaleRows.set(
+          this.newRows(
+            (p.resales ?? []).map((r) => ({
+              id: r.id,
+              value: {
+                amountCents: r.amountCents, commissionCents: r.commissionCents, feesCents: r.feesCents, soldAt: r.soldAt,
+                buyer: r.buyer, itemIds: r.itemIds, quantity: r.quantity, note: r.note,
+              },
+            })),
+          ),
+        );
         this.syncBlocks();
       });
-      this.payApi.listPurchasePayments(id).subscribe({ next: (l) => this.existingPayments.set(l ?? []), error: () => {} });
+      this.payApi.listPurchasePayments(id).subscribe({
+        next: (l) => this.payRows.set(this.newRows(groupPayments(l ?? []).map((e) => ({ id: e.id, value: paymentInputOf(e.rows) })))),
+        error: () => {},
+      });
       this.loadNotebookEntries(id);
-      this.payApi.listPurchaseReimbursements(id).subscribe({ next: (l) => this.existingReimbursements.set(l ?? []), error: () => {} });
+      this.payApi.listPurchaseReimbursements(id).subscribe({
+        next: (l) =>
+          this.debtRows.set(
+            this.newRows(
+              (l ?? []).map((r) => ({
+                id: r.id,
+                value: {
+                  debtor: r.debtor, amountCents: r.amountCents, expectedAt: r.expectedAt, receivedAt: r.receivedAt,
+                  itemId: r.itemId, quantity: r.quantity, note: r.note,
+                },
+              })),
+            ),
+          ),
+        error: () => {},
+      });
     }
   }
 
@@ -1010,7 +1105,7 @@ export class PurchaseFormComponent implements OnInit {
     const id = this.id();
     if (id) {
       // Edit mode: upload immediately to the existing purchase.
-      forkJoin(files.map((f) => this.api.uploadAttachment(id, f))).subscribe({
+      forkJoin(files.map((f) => this.api.uploadAttachment(id, f, 'invoice'))).subscribe({
         next: () => {
           input.value = '';
           this.toast('purchases.attachments.uploaded');
@@ -1020,9 +1115,36 @@ export class PurchaseFormComponent implements OnInit {
       });
     } else {
       // Create mode: stage until the purchase exists (uploaded on save).
-      this.stagedFiles.set([...this.stagedFiles(), ...files]);
+      this.stagedFiles.set([...this.stagedFiles(), ...files.map((file) => ({ file, type: 'invoice', label: '' }))]);
       input.value = '';
     }
+  }
+
+  protected setStaged(index: number, patch: Partial<StagedDocument>): void {
+    this.stagedFiles.update((l) => l.map((d, i) => (i === index ? { ...d, ...patch } : d)));
+  }
+
+  protected setAttachmentType(a: PurchasesAttachment, type: string): void {
+    if (a.type !== type) {
+      this.patchAttachment(a, { type: type as PurchasesAttachmentPatch['type'] });
+    }
+  }
+
+  protected setAttachmentLabel(a: PurchasesAttachment, label: string): void {
+    if ((a.label ?? '') !== label.trim()) {
+      this.patchAttachment(a, { label: label.trim() });
+    }
+  }
+
+  private patchAttachment(a: PurchasesAttachment, body: PurchasesAttachmentPatch): void {
+    const id = this.id();
+    if (!id || !a.id) {
+      return;
+    }
+    this.api.patchAttachment(id, a.id, body).subscribe({
+      next: (upd) => this.attachments.update((l) => l.map((x) => (x.id === upd.id ? upd : x))),
+      error: (err: ApiError) => this.error(err),
+    });
   }
 
   protected removeStaged(index: number): void {
@@ -1193,7 +1315,7 @@ export class PurchaseFormComponent implements OnInit {
             share();
             return;
           }
-          this.savePaymentDetails(p.id, ids).subscribe({
+          this.savePaymentDetails(p, ids).subscribe({
             next: share,
             error: (err: ApiError) => {
               this.error(err);
@@ -1214,7 +1336,9 @@ export class PurchaseFormComponent implements OnInit {
         };
         if (staged.length && p.id) {
           const purchaseId = p.id;
-          forkJoin(staged.map((f) => this.api.uploadAttachment(purchaseId, f))).subscribe({
+          forkJoin(
+            staged.map((d) => this.api.uploadAttachment(purchaseId, d.file, d.type, d.label.trim() || undefined)),
+          ).subscribe({
             next: images,
             error: images,
           });

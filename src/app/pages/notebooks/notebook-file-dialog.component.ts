@@ -113,6 +113,8 @@ export class NotebookFileDialogComponent {
   protected readonly search = new FormControl('', { nonNullable: true });
   protected sectionName = '';
   protected note = '';
+  /** Subscription: sum its generated purchases (false = a single subscription line). */
+  protected includeCharges = false;
   protected status: EntryStatus = 'in_use';
 
   protected readonly statusOptions = computed(() =>
@@ -159,6 +161,7 @@ export class NotebookFileDialogComponent {
       this.store.load();
       this.sectionName = '';
       this.note = '';
+      this.includeCharges = false;
       this.status = 'in_use';
       this.selectedItems.set([]);
       this.mode.set('whole');
@@ -280,7 +283,7 @@ export class NotebookFileDialogComponent {
           this.notebooksApi.addNotebookEntries(
             notebookId,
             bySubscription
-              ? { subscriptionId: sub!.id, sectionId, note: this.note.trim() || undefined, status: this.status }
+              ? { subscriptionId: sub!.id, includeCharges: this.includeCharges, sectionId, note: this.note.trim() || undefined, status: this.status }
               : {
                   purchaseId: p!.id,
                   itemIds: this.mode() === 'items' ? this.selectedItems() : [],

@@ -13,6 +13,10 @@ export interface PurchasesPurchaseRefundInput {
     amountCents?: number;
     itemId?: string;
     note?: string;
+    /**
+     * Quantity: units of the item refunded (nil = whole item / order).
+     */
+    quantity?: number;
     refundedAt?: string;
 }
 

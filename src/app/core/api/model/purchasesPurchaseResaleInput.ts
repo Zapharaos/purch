@@ -19,6 +19,10 @@ export interface PurchasesPurchaseResaleInput {
      */
     itemIds?: Array<string>;
     note?: string;
+    /**
+     * Quantity: units sold (nil = the whole items / order).
+     */
+    quantity?: number;
     soldAt?: string;
 }
 

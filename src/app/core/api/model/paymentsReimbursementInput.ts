@@ -13,7 +13,15 @@ export interface PaymentsReimbursementInput {
     amountCents?: number;
     debtor?: string;
     expectedAt?: string;
+    /**
+     * ItemID targets one article of the purchase (nil = the whole order).
+     */
+    itemId?: string;
     note?: string;
+    /**
+     * Quantity: units of the article owed (nil = whole).
+     */
+    quantity?: number;
     receivedAt?: string;
 }
 

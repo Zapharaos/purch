@@ -82,7 +82,11 @@
         </div>
       }
       @if (subscription()) {
-        <p class="text-xs text-surface-500 m-0">{{ 'notebooks.file.subscriptionHint' | translate }}</p>
+        <label class="flex items-start gap-2 text-sm cursor-pointer">
+          <p-checkbox [(ngModel)]="includeCharges" [binary]="true" size="small" inputId="nb-include-charges" />
+          <span>{{ 'notebooks.file.includeCharges' | translate }}</span>
+        </label>
+        <p class="text-xs text-surface-500 m-0">{{ (includeCharges ? 'notebooks.file.subscriptionHint' : 'notebooks.file.subscriptionLineHint') | translate }}</p>
         @if (subscriptionFiled()) {
           <p class="text-sm text-amber-600 dark:text-amber-400 m-0">{{ 'notebooks.file.alreadySubscription' | translate }}</p>
         }

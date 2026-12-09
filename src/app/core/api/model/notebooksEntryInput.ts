@@ -10,6 +10,10 @@
 
 
 export interface NotebooksEntryInput { 
+    /**
+     * IncludeCharges (subscription only): sum the generated purchases (default false: the entry is a single line for the subscription).
+     */
+    includeCharges?: boolean;
     itemIds?: Array<string>;
     note?: string;
     /**

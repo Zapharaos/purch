@@ -26,6 +26,12 @@ export interface PurchasesPurchaseItem {
     position?: number;
     purchaseId?: string;
     quantity?: number;
+    /**
+     * Units of the article refunded / resold (derived from the refunds and resales scoped to it; an event without quantity takes every unit still held) and the units still held.
+     */
+    refundedQuantity?: number;
+    remainingQuantity?: number;
+    resoldQuantity?: number;
     retailUnitPriceCents?: number;
     returnDeadline?: string;
     status?: string;

@@ -1,5 +1,4 @@
 import { BackLinkDirective } from '../../shared/utils/back-link.directive';
-import { NgTemplateOutlet } from '@angular/common';
 import { visibleItems } from '@shared/purchases/implicit-item';
 import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
 import { PurchaseLogoComponent } from '@shared/components/purchase-logo/purchase-logo.component';
@@ -13,12 +12,10 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { DatePicker } from 'primeng/datepicker';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { forkJoin } from 'rxjs';
-import { MultiSelect } from 'primeng/multiselect';
 import { Tag } from 'primeng/tag';
 
 import {
@@ -30,8 +27,12 @@ import {
   PurchasesPurchaseResale,
   PurchasesPurchaseWithRelations,
   PaymentsPayment,
+  PaymentsPaymentInput,
   PaymentsReimbursement,
+  PaymentsReimbursementInput,
   PaymentsService,
+  PurchasesPurchaseRefundInput,
+  PurchasesPurchaseResaleInput,
   PurchasesService,
 } from '@core/api';
 import { ApiError } from '@core/auth';
@@ -42,7 +43,7 @@ import { centsToUnit, formatPercent, localeForLang, unitToCents } from '@shared/
 import { FxMoneyComponent } from '@shared/money/fx-money.component';
 import { ReferenceStore } from '@shared/references/reference-store.service';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
-import { accountLabel, defaultChannel, PAYMENT_CHANNELS, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
+import { accountLabel, PaymentAccountStore } from '@shared/payments/payment-account-store.service';
 import { triggerBlobDownload } from '@shared/utils/download';
 import { DocumentViewerComponent, ViewerSource } from '@shared/components/document-viewer/document-viewer.component';
 import { VocabService } from '@shared/vocab/vocab.service';
@@ -50,6 +51,12 @@ import { daysUntil, fromCalendarDate, toCalendarDate } from '@shared/utils/calen
 import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { AddToWishlistButtonComponent } from '@shared/wishlists/add-to-wishlist-button.component';
+import { MoneyFormItem, groupPayments, paymentInputOf, usedUnitsByItem } from '@shared/purchases/money-forms/money-forms';
+import { MoneyItemRefComponent } from '@shared/purchases/money-forms/money-item-ref.component';
+import { PaymentFormComponent } from '@shared/purchases/money-forms/payment-form.component';
+import { RefundFormComponent } from '@shared/purchases/money-forms/refund-form.component';
+import { ResaleFormComponent } from '@shared/purchases/money-forms/resale-form.component';
+import { DebtFormComponent } from '@shared/purchases/money-forms/debt-form.component';
 import { adjustmentCents, itemSubtotal, shippingCents } from '@shared/purchases/adjustments';
 
 /** Document types, in the order offered. */
@@ -83,15 +90,17 @@ const ATTACHMENT_ICONS: Record<string, string> = {
     TranslatePipe,
     FxMoneyComponent,
     ButtonModule,
-    DatePicker,
     InputNumber,
     InputText,
-    MultiSelect,
     NotebookFileDialogComponent,
     Select,
     Tag,
     AccountLogoComponent,
-    NgTemplateOutlet,
+    PaymentFormComponent,
+    RefundFormComponent,
+    ResaleFormComponent,
+    DebtFormComponent,
+    MoneyItemRefComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-detail.component.html',
@@ -195,31 +204,81 @@ export class PurchaseDetailComponent implements OnInit {
   protected readonly loading = signal(true);
   protected statusModel = '';
 
-  // New refund form
-  protected refundAmount: number | null = null;
-  protected refundDate: Date | null = null;
-  protected refundNote = '';
-  /** Article the refund is for (null = the whole order). */
-  protected refundItem: string | null = null;
-  protected readonly refundItemOptions = computed(() =>
-    (this.purchase()?.items ?? []).map((it) => ({ label: it.label || '—', value: it.id })),
-  );
   protected itemLabel(id?: string): string {
     return (this.purchase()?.items ?? []).find((it) => it.id === id)?.label ?? '';
   }
-
-  // New resale form
-  protected resaleAmount: number | null = null;
-  protected resaleCommission: number | null = null;
-  protected resaleFees: number | null = null;
-  protected resaleDate: Date | null = null;
-  protected resaleNote = '';
-  /** Who bought (or received) the item, or the platform it was sold on. */
-  protected resaleBuyer = '';
-  /** Articles sold together (empty = the whole order). */
-  protected resaleItems: string[] = [];
   protected itemLabels(ids?: string[]): string[] {
     return (ids ?? []).map((id) => this.itemLabel(id)).filter((l) => !!l);
+  }
+
+  /**
+   * Articles a refund / resale / debt can target (with their thumbnail). Offered
+   * when there are several articles, or one article of several units.
+   */
+  protected readonly moneyItems = computed<MoneyFormItem[]>(() => {
+    const p = this.purchase();
+    const items = p?.items ?? [];
+    if (!items.length || (items.length === 1 && (items[0].quantity ?? 1) <= 1)) {
+      return [];
+    }
+    const used = usedUnitsByItem([...(p?.refunds ?? []), ...(p?.resales ?? [])]);
+    return items.map((it) => ({
+      value: it.id!,
+      label: it.label || '—',
+      quantity: it.quantity ?? 1,
+      usedUnits: used.get(it.id!) ?? 0,
+      purchaseId: p?.id,
+      imageId: this.itemImages(it.id)[0]?.id,
+    }));
+  });
+  /** Article reference (thumbnail + name) for the lists, even with a single article. */
+  protected moneyItem(id?: string): MoneyFormItem | undefined {
+    const p = this.purchase();
+    const it = (p?.items ?? []).find((i) => i.id === id);
+    return it ? { value: it.id!, label: it.label || '—', quantity: it.quantity ?? 1, purchaseId: p?.id, imageId: this.itemImages(it.id)[0]?.id } : undefined;
+  }
+
+  /** Row being edited in place ("pay:<id>", "reimb:<id>", "refund:<id>", "resale:<id>"). */
+  protected readonly editKey = signal<string | null>(null);
+  /** Values of the row being edited (kept stable while the form is open). */
+  protected readonly editValue = signal<unknown>(null);
+  protected startEdit(kind: 'pay' | 'reimb' | 'refund' | 'resale', id: string | undefined, value: unknown): void {
+    this.openForm.set(null);
+    this.editValue.set(value);
+    this.editKey.set(id ? `${kind}:${id}` : null);
+  }
+  protected editPaymentValue(): PaymentsPaymentInput | null {
+    return this.editValue() as PaymentsPaymentInput | null;
+  }
+  protected editRefundValue(): PurchasesPurchaseRefundInput | null {
+    return this.editValue() as PurchasesPurchaseRefundInput | null;
+  }
+  protected editResaleValue(): PurchasesPurchaseResaleInput | null {
+    return this.editValue() as PurchasesPurchaseResaleInput | null;
+  }
+  protected editDebtValue(): PaymentsReimbursementInput | null {
+    return this.editValue() as PaymentsReimbursementInput | null;
+  }
+
+  protected refundValue(r: PurchasesPurchaseRefund): PurchasesPurchaseRefundInput {
+    return { amountCents: r.amountCents, refundedAt: r.refundedAt, itemId: r.itemId, quantity: r.quantity, note: r.note };
+  }
+  protected resaleValue(r: PurchasesPurchaseResale): PurchasesPurchaseResaleInput {
+    return {
+      amountCents: r.amountCents, commissionCents: r.commissionCents, feesCents: r.feesCents, soldAt: r.soldAt,
+      buyer: r.buyer, itemIds: r.itemIds, quantity: r.quantity, note: r.note,
+    };
+  }
+  protected debtValue(r: PaymentsReimbursement): PaymentsReimbursementInput {
+    return {
+      debtor: r.debtor, amountCents: r.amountCents, expectedAt: r.expectedAt, receivedAt: r.receivedAt,
+      itemId: r.itemId, quantity: r.quantity, note: r.note,
+    };
+  }
+  /** Creation payload of a payment row's whole plan (edit form values). */
+  protected paymentValue(pm: PaymentsPayment): PaymentsPaymentInput {
+    const rows = pm.planId ? this.payments().filter((x) => x.planId === pm.planId) : [pm];
+    return paymentInputOf(groupPayments(rows)[0]?.rows ?? [pm]);
   }
 
   // ── Payment details ──────────────────────────────────────────────────────
@@ -227,23 +286,6 @@ export class PurchaseDetailComponent implements OnInit {
   protected readonly accountStore = inject(PaymentAccountStore);
   protected readonly payments = signal<PaymentsPayment[]>([]);
   protected readonly reimbursements = signal<PaymentsReimbursement[]>([]);
-
-  protected readonly accountOptions = computed(() => {
-    const all = this.accountStore.accounts();
-    return all
-      .filter((a) => !a.archived)
-      .map((a) => ({ label: accountLabel(a, all), value: a.id, account: a }))
-      .sort((x, y) => x.label.localeCompare(y.label));
-  });
-  protected readonly methodOptions = computed(() =>
-    this.refs.paymentMethods().map((m) => ({ label: m.name ?? '', value: m.id, ref: m })),
-  );
-  protected readonly channelOptions = computed(() =>
-    PAYMENT_CHANNELS.map((c) => ({ label: this.translate.instant('payments.channel.' + c), value: c })),
-  );
-  protected readonly intervalOptions = computed(() =>
-    [0, 14, 30].map((d) => ({ label: this.translate.instant('purchases.payments.interval.' + d), value: d })),
-  );
 
   /** Paid / scheduled totals and what remains uncovered by recorded payments. */
   protected readonly paymentSummary = computed(() => {
@@ -262,23 +304,17 @@ export class PurchaseDetailComponent implements OnInit {
     };
   });
 
-  // New payment form
-  protected payAmount: number | null = null;
-  protected payDate: Date | null = null;
-  protected payAccount: string | null = null;
-  protected payMethod: string | null = null;
-  protected payChannel: string | null = null;
-  protected payInstallments = 1;
-  protected payInterval = 0;
-  protected payNote = '';
-  /** Real amount debited in the base currency (foreign purchase, single payment). */
-  protected payBase: number | null = null;
-
-  // New reimbursement form
-  protected reimbDebtor = '';
-  protected reimbAmount: number | null = null;
-  protected reimbExpected: Date | null = null;
-  protected reimbNote = '';
+  /** New payment pre-filled with what is not yet covered and, for the first one, the purchase date. */
+  protected readonly newPaymentValue = computed<PaymentsPaymentInput>(() => {
+    const first = !this.payments().length;
+    const left = first ? (this.purchase()?.priceCents ?? 0) : this.paymentSummary().uncovered;
+    const methods = this.purchase()?.paymentMethods ?? [];
+    return {
+      amountCents: left > 0 ? left : undefined,
+      dueDate: first ? this.purchase()?.purchasedAt : undefined,
+      methodId: methods.length === 1 ? methods[0].id : undefined,
+    };
+  });
 
   ngOnInit(): void {
     this.refs.load();
@@ -616,29 +652,18 @@ export class PurchaseDetailComponent implements OnInit {
   }
 
   // ── Refunds ─────────────────────────────────────────────────────────────
-  protected addRefund(): void {
-    if (this.refundAmount == null) {
-      return;
-    }
-    this.api
-      .addRefund(this.id(), {
-        amountCents: Math.round(this.refundAmount * 100),
-        refundedAt: toCalendarDate(this.refundDate),
-        note: this.refundNote.trim() || undefined,
-        itemId: this.refundItem ?? undefined,
-      })
-      .subscribe({
-        next: () => {
-          this.refundAmount = null;
-          this.refundDate = null;
-          this.refundNote = '';
-          this.refundItem = null;
-          this.toast('purchases.refunds.added');
-          this.openForm.set(null);
-          this.reload();
-        },
-        error: (err: ApiError) => this.error(err),
-      });
+  /** Creates a refund, or updates refund `id`. */
+  protected saveRefund(body: PurchasesPurchaseRefundInput, id?: string): void {
+    const req = id ? this.api.updateRefund(this.id(), id, body) : this.api.addRefund(this.id(), body);
+    req.subscribe({
+      next: () => {
+        this.toast(id ? 'purchases.refunds.updated' : 'purchases.refunds.added');
+        this.openForm.set(null);
+        this.editKey.set(null);
+        this.reload();
+      },
+      error: (err: ApiError) => this.error(err),
+    });
   }
 
   protected deleteRefund(r: PurchasesPurchaseRefund): void {
@@ -657,35 +682,18 @@ export class PurchaseDetailComponent implements OnInit {
   }
 
   // ── Resales ─────────────────────────────────────────────────────────────
-  protected addResale(): void {
-    if (this.resaleAmount == null) {
-      return;
-    }
-    this.api
-      .addResale(this.id(), {
-        amountCents: Math.round(this.resaleAmount * 100),
-        commissionCents: this.resaleCommission != null ? Math.round(this.resaleCommission * 100) : undefined,
-        feesCents: this.resaleFees != null ? Math.round(this.resaleFees * 100) : undefined,
-        soldAt: toCalendarDate(this.resaleDate),
-        buyer: this.resaleBuyer.trim() || undefined,
-        note: this.resaleNote.trim() || undefined,
-        itemIds: this.resaleItems.length ? this.resaleItems : undefined,
-      })
-      .subscribe({
-        next: () => {
-          this.resaleAmount = null;
-          this.resaleCommission = null;
-          this.resaleFees = null;
-          this.resaleDate = null;
-          this.resaleNote = '';
-          this.resaleBuyer = '';
-          this.resaleItems = [];
-          this.toast('purchases.resales.added');
-          this.openForm.set(null);
-          this.reload();
-        },
-        error: (err: ApiError) => this.error(err),
-      });
+  /** Creates a resale, or updates resale `id`. */
+  protected saveResale(body: PurchasesPurchaseResaleInput, id?: string): void {
+    const req = id ? this.api.updateResale(this.id(), id, body) : this.api.addResale(this.id(), body);
+    req.subscribe({
+      next: () => {
+        this.toast(id ? 'purchases.resales.updated' : 'purchases.resales.added');
+        this.openForm.set(null);
+        this.editKey.set(null);
+        this.reload();
+      },
+      error: (err: ApiError) => this.error(err),
+    });
   }
 
   protected deleteResale(r: PurchasesPurchaseResale): void {
@@ -723,15 +731,6 @@ export class PurchaseDetailComponent implements OnInit {
     return c ? this.translate.instant('payments.channel.' + c) : '';
   }
 
-  /** Picking an account pre-selects its usual channel (card, direct debit, wallet…). */
-  protected onPayAccountChange(id: string | null): void {
-    this.payChannel = defaultChannel(this.accountOf(id ?? undefined)?.kind) || null;
-  }
-
-  protected onEditAccountChange(id: string | null): void {
-    this.editChannel = defaultChannel(this.accountOf(id ?? undefined)?.kind) || null;
-  }
-
   protected methodName(id?: string): string {
     return id ? (this.refs.paymentMethods().find((m) => m.id === id)?.name ?? '') : '';
   }
@@ -739,115 +738,25 @@ export class PurchaseDetailComponent implements OnInit {
   /** Which inline "add" form is open (one at a time). */
   protected readonly openForm = signal<'pay' | 'reimb' | 'refund' | 'resale' | null>(null);
   protected toggleForm(f: 'pay' | 'reimb' | 'refund' | 'resale'): void {
-    const next = this.openForm() === f ? null : f;
-    this.openForm.set(next);
-    if (next === 'pay') {
-      this.prefillPayment();
-    }
+    this.editKey.set(null);
+    this.openForm.set(this.openForm() === f ? null : f);
   }
 
   /**
-   * Pre-fills the amount with what is not yet covered (the full price for the
-   * first payment) and, for the first payment, the purchase date.
+   * Creates a payment (or plan), or replaces payment `id` — the whole plan when
+   * it is an instalment — with the same payload as the creation form.
    */
-  protected prefillPayment(): void {
-    const first = !this.payments().length;
-    if (this.payAmount == null) {
-      const left = first ? (this.purchase()?.priceCents ?? 0) : this.paymentSummary().uncovered;
-      if (left > 0) {
-        this.payAmount = left / 100;
-      }
-    }
-    if (first && !this.payDate) {
-      this.payDate = fromCalendarDate(this.purchase()?.purchasedAt);
-    }
-  }
-
-  protected installmentPreview(): number | null {
-    if (this.payAmount == null || this.payInstallments < 2) {
-      return null;
-    }
-    return Math.floor(Math.round(this.payAmount * 100) / this.payInstallments);
-  }
-
-  protected addPayment(): void {
-    if (this.payAmount == null) {
-      return;
-    }
-    const plan = this.payInstallments > 1;
-    this.payApi
-      .addPurchasePayment(this.id(), {
-        amountCents: Math.round(this.payAmount * 100),
-        dueDate: toCalendarDate(this.payDate),
-        accountId: this.payAccount ?? undefined,
-        methodId: this.payMethod ?? undefined,
-        channel: this.payChannel ?? undefined,
-        installments: plan ? this.payInstallments : undefined,
-        intervalDays: plan ? this.payInterval : undefined,
-        note: this.payNote.trim() || undefined,
-        baseAmountCents: !plan && this.isForeign() && this.payBase != null ? Math.round(this.payBase * 100) : undefined,
-      })
-      .subscribe({
-        next: () => {
-          this.payAmount = null;
-          this.payDate = null;
-          this.payInstallments = 1;
-          this.payInterval = 0;
-          this.payNote = '';
-          this.payBase = null;
-          this.toast('purchases.payments.added');
-          this.openForm.set(null);
-          this.reloadPayments();
-        },
-        error: (err: ApiError) => this.error(err),
-      });
-  }
-
-  // Inline edit of one payment / instalment (amount + due date). Each instalment
-  // is independent: the plan total becomes the sum of its rows (fees allowed),
-  // the purchase price is unchanged and the difference shows as uncovered.
-  protected readonly editingPaymentId = signal<string | null>(null);
-  protected editAmount: number | null = null;
-  protected editDate: Date | null = null;
-  protected editAccount: string | null = null;
-  protected editChannel: string | null = null;
-  protected editBase: number | null = null;
-
-  protected startEditPayment(p: PaymentsPayment): void {
-    this.editAmount = (p.amountCents ?? 0) / 100;
-    this.editAccount = p.accountId ?? null;
-    this.editChannel = p.channel || null;
-    this.editDate = fromCalendarDate(p.dueDate);
-    this.editBase = p.baseAmountCents != null ? p.baseAmountCents / 100 : null;
-    this.editingPaymentId.set(p.id ?? null);
-  }
-
-  protected cancelEditPayment(): void {
-    this.editingPaymentId.set(null);
-  }
-
-  protected saveEditPayment(p: PaymentsPayment): void {
-    if (this.editAmount == null || this.editAmount <= 0 || !this.editDate) {
-      return;
-    }
-    this.payApi
-      .patchPurchasePayment(this.id(), p.id!, {
-        amountCents: Math.round(this.editAmount * 100),
-        dueDate: toCalendarDate(this.editDate),
-        accountId: this.editAccount ?? undefined,
-        clearAccount: !this.editAccount && !!p.accountId,
-        channel: this.editChannel ?? '',
-        baseAmountCents: this.isForeign() && this.editBase != null ? Math.round(this.editBase * 100) : undefined,
-        clearBaseAmount: this.isForeign() && this.editBase == null && p.baseAmountCents != null,
-      })
-      .subscribe({
-        next: () => {
-          this.editingPaymentId.set(null);
-          this.toast('purchases.payments.updated');
-          this.reloadPayments();
-        },
-        error: (err: ApiError) => this.error(err),
-      });
+  protected savePayment(body: PaymentsPaymentInput, id?: string): void {
+    const req = id ? this.payApi.replacePurchasePayment(this.id(), id, body) : this.payApi.addPurchasePayment(this.id(), body);
+    req.subscribe({
+      next: () => {
+        this.toast(id ? 'purchases.payments.updated' : 'purchases.payments.added');
+        this.openForm.set(null);
+        this.editKey.set(null);
+        this.reloadPayments();
+      },
+      error: (err: ApiError) => this.error(err),
+    });
   }
 
   protected togglePaid(p: PaymentsPayment): void {
@@ -874,29 +783,20 @@ export class PurchaseDetailComponent implements OnInit {
   }
 
   // ── Reimbursements (owed by a person) ───────────────────────────────────
-  protected addReimbursement(): void {
-    if (this.reimbAmount == null || !this.reimbDebtor.trim()) {
-      return;
-    }
-    this.payApi
-      .addPurchaseReimbursement(this.id(), {
-        debtor: this.reimbDebtor.trim(),
-        amountCents: Math.round(this.reimbAmount * 100),
-        expectedAt: toCalendarDate(this.reimbExpected),
-        note: this.reimbNote.trim() || undefined,
-      })
-      .subscribe({
-        next: () => {
-          this.reimbDebtor = '';
-          this.reimbAmount = null;
-          this.reimbExpected = null;
-          this.reimbNote = '';
-          this.toast('purchases.reimbursements.added');
-          this.openForm.set(null);
-          this.reloadPayments();
-        },
-        error: (err: ApiError) => this.error(err),
-      });
+  /** Creates a debt, or updates debt `id`. */
+  protected saveDebt(body: PaymentsReimbursementInput, id?: string): void {
+    const req = id
+      ? this.payApi.updatePurchaseReimbursement(this.id(), id, body)
+      : this.payApi.addPurchaseReimbursement(this.id(), body);
+    req.subscribe({
+      next: () => {
+        this.toast(id ? 'purchases.reimbursements.updated' : 'purchases.reimbursements.added');
+        this.openForm.set(null);
+        this.editKey.set(null);
+        this.reloadPayments();
+      },
+      error: (err: ApiError) => this.error(err),
+    });
   }
 
   protected toggleReceived(r: PaymentsReimbursement): void {

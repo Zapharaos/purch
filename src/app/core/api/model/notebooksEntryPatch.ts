@@ -10,6 +10,10 @@
 
 
 export interface NotebooksEntryPatch { 
+    /**
+     * IncludeCharges switches a subscription entry between summing its charges and a single subscription line.
+     */
+    includeCharges?: boolean;
     note?: string;
     sectionId?: string;
     status?: NotebooksEntryPatch.StatusEnum;
