@@ -31,6 +31,7 @@ import {
   NotebooksService,
   PaymentsService,
   PurchasesAttachment,
+  PurchasesAttachmentPatch,
   PurchasesPurchaseAdjustmentInput,
   PurchasesPurchaseInput,
   PurchasesPurchaseItem,
@@ -112,6 +113,16 @@ interface ResolvedRefs {
   platformId?: string;
   brokerId?: string;
   paymentMethodIds: string[];
+}
+
+/** Document types a purchase document can take (pictures are handled apart). */
+const DOCUMENT_TYPES = ['invoice', 'receipt', 'delivery_note', 'payment_proof', 'cashback_proof', 'warranty', 'dispute', 'other'] as const;
+
+/** A document staged in create mode, uploaded with its type and label on save. */
+interface StagedDocument {
+  file: File;
+  type: string;
+  label: string;
 }
 
 @Component({
@@ -534,7 +545,12 @@ export class PurchaseFormComponent implements OnInit {
 
   // Attachments: existing ones in edit mode; staged (uploaded after save) in create mode.
   protected readonly attachments = signal<PurchasesAttachment[]>([]);
-  protected readonly stagedFiles = signal<File[]>([]);
+  /** Documents picked before the purchase exists, with the type / label to upload them with. */
+  protected readonly stagedFiles = signal<StagedDocument[]>([]);
+  /** Document types offered (invoice first: the default). */
+  protected readonly attachmentTypeOptions = computed(() =>
+    DOCUMENT_TYPES.map((v) => ({ value: v, label: this.translate.instant('purchases.attachments.type.' + v) })),
+  );
 
   // Every reference field is chosen by name (type-to-create); resolved to ids on save.
   protected categoryName = '';
@@ -1089,7 +1105,7 @@ export class PurchaseFormComponent implements OnInit {
     const id = this.id();
     if (id) {
       // Edit mode: upload immediately to the existing purchase.
-      forkJoin(files.map((f) => this.api.uploadAttachment(id, f))).subscribe({
+      forkJoin(files.map((f) => this.api.uploadAttachment(id, f, 'invoice'))).subscribe({
         next: () => {
           input.value = '';
           this.toast('purchases.attachments.uploaded');
@@ -1099,9 +1115,36 @@ export class PurchaseFormComponent implements OnInit {
       });
     } else {
       // Create mode: stage until the purchase exists (uploaded on save).
-      this.stagedFiles.set([...this.stagedFiles(), ...files]);
+      this.stagedFiles.set([...this.stagedFiles(), ...files.map((file) => ({ file, type: 'invoice', label: '' }))]);
       input.value = '';
     }
+  }
+
+  protected setStaged(index: number, patch: Partial<StagedDocument>): void {
+    this.stagedFiles.update((l) => l.map((d, i) => (i === index ? { ...d, ...patch } : d)));
+  }
+
+  protected setAttachmentType(a: PurchasesAttachment, type: string): void {
+    if (a.type !== type) {
+      this.patchAttachment(a, { type: type as PurchasesAttachmentPatch['type'] });
+    }
+  }
+
+  protected setAttachmentLabel(a: PurchasesAttachment, label: string): void {
+    if ((a.label ?? '') !== label.trim()) {
+      this.patchAttachment(a, { label: label.trim() });
+    }
+  }
+
+  private patchAttachment(a: PurchasesAttachment, body: PurchasesAttachmentPatch): void {
+    const id = this.id();
+    if (!id || !a.id) {
+      return;
+    }
+    this.api.patchAttachment(id, a.id, body).subscribe({
+      next: (upd) => this.attachments.update((l) => l.map((x) => (x.id === upd.id ? upd : x))),
+      error: (err: ApiError) => this.error(err),
+    });
   }
 
   protected removeStaged(index: number): void {
@@ -1293,7 +1336,9 @@ export class PurchaseFormComponent implements OnInit {
         };
         if (staged.length && p.id) {
           const purchaseId = p.id;
-          forkJoin(staged.map((f) => this.api.uploadAttachment(purchaseId, f))).subscribe({
+          forkJoin(
+            staged.map((d) => this.api.uploadAttachment(purchaseId, d.file, d.type, d.label.trim() || undefined)),
+          ).subscribe({
             next: images,
             error: images,
           });

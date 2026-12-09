@@ -574,7 +574,9 @@
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
           @for (a of documents(); track a.id) {
             <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
-              <span class="inline-flex items-center gap-2 min-w-0"><i class="pi pi-file text-surface-400"></i><span class="truncate">{{ a.fileName }}</span></span>
+              <span class="inline-flex items-center gap-2 min-w-0 flex-1"><i class="pi pi-file text-surface-400"></i><span class="truncate" [title]="a.fileName ?? ''">{{ a.fileName }}</span></span>
+              <p-select size="small" appendTo="body" [options]="attachmentTypeOptions()" optionLabel="label" optionValue="value" [ngModel]="a.type" [ngModelOptions]="{ standalone: true }" (ngModelChange)="setAttachmentType(a, $event)" styleClass="w-40 shrink-0" [attr.aria-label]="'purchases.attachments.typeLabel' | translate" />
+              <input pInputText pSize="small" class="w-40 shrink-0" [value]="a.label ?? ''" (change)="setAttachmentLabel(a, $any($event.target).value)" [placeholder]="'purchases.attachments.labelPlaceholder' | translate" maxlength="120" />
               <span class="flex items-center gap-1">
                 <button type="button" class="text-surface-400 hover:text-primary-500 px-1" (click)="downloadAttachment(a)"><i class="pi pi-download"></i></button>
                 <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteAttachment(a)"><i class="pi pi-trash"></i></button>
@@ -588,9 +590,11 @@
     } @else {
       @if (stagedFiles().length) {
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
-          @for (f of stagedFiles(); track f.name + $index; let i = $index) {
+          @for (d of stagedFiles(); track d.file.name + $index; let i = $index) {
             <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
-              <span class="inline-flex items-center gap-2 min-w-0"><i class="pi pi-file text-surface-400"></i><span class="truncate">{{ f.name }}</span></span>
+              <span class="inline-flex items-center gap-2 min-w-0 flex-1"><i class="pi pi-file text-surface-400"></i><span class="truncate" [title]="d.file.name">{{ d.file.name }}</span></span>
+              <p-select size="small" appendTo="body" [options]="attachmentTypeOptions()" optionLabel="label" optionValue="value" [ngModel]="d.type" [ngModelOptions]="{ standalone: true }" (ngModelChange)="setStaged(i, { type: $event })" styleClass="w-40 shrink-0" [attr.aria-label]="'purchases.attachments.typeLabel' | translate" />
+              <input pInputText pSize="small" class="w-40 shrink-0" [value]="d.label" (input)="setStaged(i, { label: $any($event.target).value })" [placeholder]="'purchases.attachments.labelPlaceholder' | translate" maxlength="120" />
               <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="removeStaged(i)"><i class="pi pi-times"></i></button>
             </div>
           }

@@ -961,7 +961,8 @@
         "dispute": "Dispute",
         "image": "Image",
         "other": "Other"
-      }
+      },
+      "typeLabel": "Document type"
     },
     "export": {
       "label": "Export",
