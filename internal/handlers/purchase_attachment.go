@@ -37,7 +37,7 @@ func maxUploadBytes() int64 {
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			id		path		string	true	"purchase id"	format(uuid)
-//	@Param			type	formData	string	false	"attachment type"	Enums(invoice, receipt, delivery_note, payment_proof, cashback_proof, dispute, warranty, image, other)
+//	@Param			type	formData	string	false	"attachment type (default invoice)"	Enums(invoice, receipt, delivery_note, payment_proof, cashback_proof, dispute, warranty, image, other)
 //	@Param			label	formData	string	false	"free label of the document"
 //	@Param			itemId	formData	string	false	"item of the purchase the file belongs to (e.g. its picture)"	format(uuid)
 //	@Param			file	formData	file	true	"file to upload"
@@ -68,7 +68,7 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 
 	attType := r.FormValue("type")
 	if attType == "" {
-		attType = purchases.AttachmentOther
+		attType = purchases.AttachmentInvoice
 	}
 	if !purchases.IsValidAttachmentType(attType) {
 		render.BadRequest(w, r, errors.New("invalid attachment type"))
