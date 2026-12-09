@@ -349,6 +349,7 @@
     "link-preview-fetch-failed": "Impossible de récupérer les infos de ce lien.",
     "link-preview-url-invalid": "Lien invalide.",
     "purchase-quantity-invalid": "La quantité doit être d'au moins 1.",
+    "purchase-quantity-exceeded": "Les unités remboursées et revendues dépassent la quantité de l'article.",
     "reimbursement-item-invalid": "La dette référence un article invalide.",
     "reimbursement-quantity-invalid": "La quantité doit être d'au moins 1."
   },
@@ -878,7 +879,11 @@
       "refunds": "Remboursements",
       "refunded": "Remboursé",
       "shipping": "Port",
-      "lastItem": "Un achat garde au moins un article"
+      "lastItem": "Un achat garde au moins un article",
+      "unitsLeft": "{{left}} / {{total}} unité(s) restante(s)",
+      "unitsHint": "{{refunded}} remboursée(s), {{resold}} revendue(s)",
+      "retail": "Prix public",
+      "retailHint": "Prix public (avant remise) de l’article"
     },
     "adjustments": {
       "title": "Ajustements",
@@ -1867,7 +1872,11 @@
         "active": "Actif",
         "paused": "En pause",
         "cancelled": "Résilié"
-      }
+      },
+      "subscriptionOnly": "abonnement seul",
+      "remaining": "{{count}} restant(s)",
+      "unit": "u.",
+      "unitNetHint": "Unités encore détenues (quantité − remboursées − revendues) et coût net par unité détenue"
     },
     "file": {
       "title": "Ranger dans un carnet",
@@ -1893,7 +1902,9 @@
       "subscriptionHint": "Tous ses prélèvements, passés et à venir, comptent dans le carnet. Son coût mensuel apparaît à part tant qu’il est actif.",
       "alreadySubscription": "Cet abonnement est déjà rangé dans ce carnet.",
       "inclShipping": "dont port {{amount}}",
-      "itemsHint": "Chaque article rangé compte pour son prix, ses propres frais de port et sa part des frais communs à la commande."
+      "itemsHint": "Chaque article rangé compte pour son prix, ses propres frais de port et sa part des frais communs à la commande.",
+      "includeCharges": "Inclure ses prélèvements (achats générés)",
+      "subscriptionLineHint": "Une seule ligne pour l’abonnement : ses achats ne s’ajoutent pas au carnet. Son coût mensuel apparaît à part tant qu’il est actif."
     },
     "purchase": {
       "title": "Carnets",

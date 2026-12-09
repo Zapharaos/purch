@@ -70,6 +70,10 @@ export interface NotebookLine {
   purchaseLabel?: string;
   imageId?: string;
   quantity: number;
+  /** Units still held (quantity − refunded − resold units), when known. */
+  remaining?: number;
+  /** Net cost per unit still held, in the entry's currency (cents). */
+  unitNetCents?: number;
   status: EntryStatus;
   /** Section id, '' for none (or a section that no longer exists). */
   sectionKey: string;
@@ -743,6 +747,8 @@ function toLines(e: NotebooksEntryDetail, known: Map<string, NotebooksSectionDet
       purchaseLabel: items.length > 1 || (it.label && it.label !== e.label) ? e.purchaseLabel || e.label : undefined,
       imageId: it.imageId ?? e.imageId,
       quantity: it.quantity ?? 1,
+      remaining: it.remainingQuantity,
+      unitNetCents: it.unitNetCostCents,
       sum: { status: e.status, purchaseStatus: e.purchaseStatus, amounts: it.amounts, baseAmounts: it.baseAmounts },
     }));
   }
@@ -755,6 +761,8 @@ function toLines(e: NotebooksEntryDetail, known: Map<string, NotebooksSectionDet
       purchaseLabel: e.itemId && e.purchaseLabel !== e.label ? e.purchaseLabel : undefined,
       imageId: e.imageId,
       quantity: e.subscription ? 1 : (e.quantity ?? 1),
+      remaining: e.itemId ? e.remainingQuantity : undefined,
+      unitNetCents: e.itemId ? e.unitNetCostCents : undefined,
       sum: e,
     },
   ];

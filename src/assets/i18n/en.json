@@ -349,6 +349,7 @@
     "link-preview-fetch-failed": "Couldn't fetch this link's details.",
     "link-preview-url-invalid": "Invalid link.",
     "purchase-quantity-invalid": "The quantity must be at least 1.",
+    "purchase-quantity-exceeded": "Refunded and resold units exceed the article's quantity.",
     "reimbursement-item-invalid": "The debt references an invalid item.",
     "reimbursement-quantity-invalid": "The quantity must be at least 1."
   },
@@ -878,7 +879,11 @@
       "refunds": "Refunds",
       "refunded": "Refunded",
       "shipping": "Shipping",
-      "lastItem": "A purchase keeps at least one item"
+      "lastItem": "A purchase keeps at least one item",
+      "unitsLeft": "{{left}} / {{total}} unit(s) left",
+      "unitsHint": "{{refunded}} refunded, {{resold}} resold",
+      "retail": "Retail",
+      "retailHint": "Retail price (before discount) of the article"
     },
     "adjustments": {
       "title": "Adjustments",
@@ -1867,7 +1872,11 @@
         "active": "Active",
         "paused": "Paused",
         "cancelled": "Cancelled"
-      }
+      },
+      "subscriptionOnly": "subscription only",
+      "remaining": "{{count}} left",
+      "unit": "unit",
+      "unitNetHint": "Units still held (quantity − refunded − resold) and net cost per unit held"
     },
     "file": {
       "title": "File in a notebook",
@@ -1893,7 +1902,9 @@
       "subscriptionHint": "All its charges, past and future, count in the notebook. Its monthly cost is shown apart while it is active.",
       "alreadySubscription": "This subscription is already filed in this notebook.",
       "inclShipping": "incl. shipping {{amount}}",
-      "itemsHint": "Each filed item counts its price, its own shipping and its share of the order-level costs."
+      "itemsHint": "Each filed item counts its price, its own shipping and its share of the order-level costs.",
+      "includeCharges": "Include its charges (generated purchases)",
+      "subscriptionLineHint": "A single line for the subscription: its purchases are not added to the notebook. Its monthly cost is shown apart while it is active."
     },
     "purchase": {
       "title": "Notebooks",
