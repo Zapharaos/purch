@@ -28,12 +28,12 @@ export interface PurchasesPurchaseResale {
      */
     netProceedsCents?: number;
     note?: string;
+    position?: number;
+    purchaseId?: string;
     /**
      * Quantity: units sold (nil = the whole items / order).
      */
     quantity?: number;
-    position?: number;
-    purchaseId?: string;
     soldAt?: string;
     userId?: string;
 }

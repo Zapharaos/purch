@@ -20,16 +20,16 @@ export interface PaymentsReimbursement {
      */
     itemId?: string;
     note?: string;
-    /**
-     * Quantity: units of the article owed (nil = the whole article / order).
-     */
-    quantity?: number;
     purchaseCurrency?: string;
     purchaseId?: string;
     /**
      * Purchase context, filled only by the cross-purchase listing.
      */
     purchaseLabel?: string;
+    /**
+     * Quantity: units of the article owed (nil = the whole article / order).
+     */
+    quantity?: number;
     receivedAt?: string;
     userId?: string;
 }

@@ -239,6 +239,7 @@ export class RefundsService extends BaseService {
 
     /**
      * Edit a refund
+     * Replaces the amount, date, item, quantity and note of one of the authenticated user\&#39;s refunds; the purchase\&#39;s refundedCents is recomputed.
      * @endpoint put /api/v1/user/purchases/{id}/refunds/{refundId}
      * @param id purchase id
      * @param refundId refund id
@@ -313,4 +314,5 @@ export class RefundsService extends BaseService {
             }
         );
     }
+
 }

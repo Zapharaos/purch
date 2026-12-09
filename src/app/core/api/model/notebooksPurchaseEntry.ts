@@ -12,6 +12,10 @@
 export interface NotebooksPurchaseEntry { 
     createdAt?: string;
     id?: string;
+    /**
+     * IncludeCharges (subscription entries): true = the entry sums every purchase the subscription generated; false = a single line for the subscription itself (only its running monthly cost counts).
+     */
+    includeCharges?: boolean;
     itemId?: string;
     note?: string;
     notebookColor?: string;

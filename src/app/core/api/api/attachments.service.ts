@@ -299,7 +299,7 @@ export class AttachmentsService extends BaseService {
      * @endpoint post /api/v1/user/purchases/{id}/attachments
      * @param id purchase id
      * @param file file to upload
-     * @param type attachment type
+     * @param type attachment type (default invoice)
      * @param label free label of the document
      * @param itemId item of the purchase the file belongs to (e.g. its picture)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

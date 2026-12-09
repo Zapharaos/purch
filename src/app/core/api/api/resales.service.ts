@@ -239,6 +239,7 @@ export class ResalesService extends BaseService {
 
     /**
      * Edit a resale
+     * Replaces the amounts, date, buyer, note, quantity and covered items of one of the authenticated user\&#39;s resales; the purchase\&#39;s resaleProceedsCents is recomputed.
      * @endpoint put /api/v1/user/purchases/{id}/resales/{resaleId}
      * @param id purchase id
      * @param resaleId resale id
@@ -313,4 +314,5 @@ export class ResalesService extends BaseService {
             }
         );
     }
+
 }
