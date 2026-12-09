@@ -266,6 +266,9 @@
                   @if (it.warrantyUntil) { <span><i class="pi pi-shield !text-[10px]"></i> {{ it.warrantyUntil | localDate: 'mediumDate' }}</span> }
                   @if (it.expectedRefundAt) { <span>{{ 'purchases.items.expectedRefundAt' | translate }} {{ it.expectedRefundAt | localDate: 'mediumDate' }}</span> }
                   @if (itemRefunded(it.id); as r) { <span class="text-green-600">{{ 'purchases.items.refunded' | translate }} <app-fx-money [cents]="r" [baseCents]="fxBase(r)" [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span> }
+                  @if ((it.refundedQuantity ?? 0) + (it.resoldQuantity ?? 0) > 0) {
+                    <span class="inline-flex items-center gap-1" [title]="'purchases.items.unitsHint' | translate: { refunded: it.refundedQuantity ?? 0, resold: it.resoldQuantity ?? 0 }"><i class="pi pi-box !text-[10px]"></i>{{ 'purchases.items.unitsLeft' | translate: { left: it.remainingQuantity ?? 0, total: it.quantity ?? 1 } }}</span>
+                  }
                   @if (it.note) { <span class="text-surface-400 truncate max-w-[20rem]" [title]="it.note">{{ it.note }}</span> }
                 </div>
               </div>
@@ -279,6 +282,7 @@
               <span class="shrink-0 text-right min-w-[5.5rem]">
                 <span class="font-medium block"><app-fx-money [cents]="(it.unitPriceCents ?? 0) * (it.quantity ?? 1)" [baseCents]="fxBase((it.unitPriceCents ?? 0) * (it.quantity ?? 1))" [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
                 @if ((it.quantity ?? 1) > 1) { <span class="text-[11px] text-surface-400 block">{{ it.quantity }} × <app-fx-money [cents]="it.unitPriceCents" [baseCents]="fxBase(it.unitPriceCents)" [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span> }
+                @if (it.retailUnitPriceCents && it.retailUnitPriceCents !== it.unitPriceCents) { <span class="text-[11px] text-surface-400 block" [title]="'purchases.items.retailHint' | translate">{{ 'purchases.items.retail' | translate }} <span class="line-through"><app-fx-money [cents]="it.retailUnitPriceCents * (it.quantity ?? 1)" [baseCents]="fxBase(it.retailUnitPriceCents * (it.quantity ?? 1))" [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span></span> }
               </span>
             </div>
           }

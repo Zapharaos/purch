@@ -11,7 +11,7 @@ import { PurchasesPurchaseResaleInput } from '@core/api';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
-import { fromCents, MoneyFormItem, toCents } from './money-forms';
+import { fromCents, MoneyFormItem, toCents, unitsLeft } from './money-forms';
 import { MoneyItemRefComponent } from './money-item-ref.component';
 
 /**
@@ -72,6 +72,12 @@ export class ResaleFormComponent {
     return Math.round((this.amount - (this.commission ?? 0) - (this.fees ?? 0)) * 100);
   }
 
+  /** Most units this event may cover on the chosen article. */
+  protected maxUnits(): number {
+    const it = this.single();
+    return it ? unitsLeft(it, this.value()) : 1;
+  }
+
   protected valid(): boolean {
     return this.amount != null && this.amount >= 0;
   }
@@ -88,7 +94,7 @@ export class ResaleFormComponent {
       soldAt: toCalendarDate(this.date),
       buyer: this.buyer.trim() || undefined,
       itemIds: this.itemIds.filter((id) => this.items().some((i) => i.value === id)),
-      quantity: one && one.quantity > 1 && this.quantity ? Math.min(this.quantity, one.quantity) : undefined,
+      quantity: one && one.quantity > 1 && this.quantity ? Math.min(this.quantity, this.maxUnits()) : undefined,
       note: this.note.trim() || undefined,
     });
   }

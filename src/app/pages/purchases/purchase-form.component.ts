@@ -56,7 +56,7 @@ import { ComboboxComponent } from '@shared/components/combobox/combobox.componen
 import { unitToCents } from '@shared/money/money';
 import { breakdownTotals, PriceAdjustment, PriceItem } from '@shared/purchases/adjustments';
 import { MoneyPipe } from '@shared/money/money.pipe';
-import { groupPayments, MoneyFormItem, paymentInputOf } from '@shared/purchases/money-forms/money-forms';
+import { groupPayments, MoneyFormItem, paymentInputOf, usedUnitsByItem } from '@shared/purchases/money-forms/money-forms';
 import { MoneyItemRefComponent } from '@shared/purchases/money-forms/money-item-ref.component';
 import { PaymentFormComponent } from '@shared/purchases/money-forms/payment-form.component';
 import { RefundFormComponent } from '@shared/purchases/money-forms/refund-form.component';
@@ -296,10 +296,14 @@ export class PurchaseFormComponent implements OnInit {
     if (!rows.length || (rows.length === 1 && (Number(rows[0].controls['quantity'].value) || 1) <= 1)) {
       return [];
     }
+    const used = usedUnitsByItem(
+      [...this.refundRows(), ...this.resaleRows()].filter((r) => !r.deleted).map((r) => r.value),
+    );
     return rows.map((g) => ({
       value: this.itemKey(g),
       label: (g.controls['label'].value as string).trim(),
       quantity: Number(g.controls['quantity'].value) || 1,
+      usedUnits: used.get(this.itemKey(g)) ?? 0,
       purchaseId: this.id(),
       imageId: this.itemImages(g)[0]?.id,
     }));

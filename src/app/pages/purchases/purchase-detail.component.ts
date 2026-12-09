@@ -51,7 +51,7 @@ import { daysUntil, fromCalendarDate, toCalendarDate } from '@shared/utils/calen
 import { NotebookFileDialogComponent } from '@pages/notebooks/notebook-file-dialog.component';
 import { NOTEBOOK_DEFAULT_COLOR } from '@shared/notebooks/notebook-totals';
 import { AddToWishlistButtonComponent } from '@shared/wishlists/add-to-wishlist-button.component';
-import { MoneyFormItem, groupPayments, paymentInputOf } from '@shared/purchases/money-forms/money-forms';
+import { MoneyFormItem, groupPayments, paymentInputOf, usedUnitsByItem } from '@shared/purchases/money-forms/money-forms';
 import { MoneyItemRefComponent } from '@shared/purchases/money-forms/money-item-ref.component';
 import { PaymentFormComponent } from '@shared/purchases/money-forms/payment-form.component';
 import { RefundFormComponent } from '@shared/purchases/money-forms/refund-form.component';
@@ -221,10 +221,12 @@ export class PurchaseDetailComponent implements OnInit {
     if (!items.length || (items.length === 1 && (items[0].quantity ?? 1) <= 1)) {
       return [];
     }
+    const used = usedUnitsByItem([...(p?.refunds ?? []), ...(p?.resales ?? [])]);
     return items.map((it) => ({
       value: it.id!,
       label: it.label || '—',
       quantity: it.quantity ?? 1,
+      usedUnits: used.get(it.id!) ?? 0,
       purchaseId: p?.id,
       imageId: this.itemImages(it.id)[0]?.id,
     }));

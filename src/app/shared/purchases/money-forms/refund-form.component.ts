@@ -10,7 +10,7 @@ import { Select } from 'primeng/select';
 import { PurchasesPurchaseRefundInput } from '@core/api';
 import { DateFormatService } from '@core/i18n/date-format.service';
 import { fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
-import { fromCents, MoneyFormItem, toCents } from './money-forms';
+import { fromCents, MoneyFormItem, toCents, unitsLeft } from './money-forms';
 import { MoneyItemRefComponent } from './money-item-ref.component';
 
 /**
@@ -57,6 +57,12 @@ export class RefundFormComponent {
     return this.items().find((i) => i.value === this.itemId);
   }
 
+  /** Most units this event may cover on the chosen article. */
+  protected maxUnits(): number {
+    const it = this.selected();
+    return it ? unitsLeft(it, this.value()) : 1;
+  }
+
   protected valid(): boolean {
     return this.amount != null && this.amount > 0;
   }
@@ -70,7 +76,7 @@ export class RefundFormComponent {
       amountCents: toCents(this.amount),
       refundedAt: toCalendarDate(this.date),
       itemId: it?.value,
-      quantity: it && it.quantity > 1 && this.quantity ? Math.min(this.quantity, it.quantity) : undefined,
+      quantity: it && it.quantity > 1 && this.quantity ? Math.min(this.quantity, this.maxUnits()) : undefined,
       note: this.note.trim() || undefined,
     });
   }

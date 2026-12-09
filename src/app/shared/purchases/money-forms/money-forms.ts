@@ -9,6 +9,8 @@ export interface MoneyFormItem {
   label: string;
   /** Units of the article (quantity picker shown when > 1). */
   quantity: number;
+  /** Units already taken by explicit refund / resale quantities on the article. */
+  usedUnits?: number;
   /** Thumbnail: an image attachment of the item, if any. */
   purchaseId?: string;
   imageId?: string;
@@ -77,4 +79,37 @@ export function paymentInputOf(rows: PaymentsPayment[]): PaymentsPaymentInput {
     baseAmountCents: n === 1 ? first.baseAmountCents : undefined,
     paid: first.paid,
   };
+}
+
+/** A refund / resale as far as article units go. */
+export interface UnitEvent {
+  itemId?: string;
+  itemIds?: string[];
+  quantity?: number;
+}
+
+/** The article an event takes units of (a refund's item, a single-article resale). */
+export function unitItem(e: UnitEvent): string | undefined {
+  return e.itemId ?? (e.itemIds?.length === 1 ? e.itemIds[0] : undefined);
+}
+
+/** Explicit units taken on each article by the given refunds and resales. */
+export function usedUnitsByItem(events: UnitEvent[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const e of events) {
+    const id = unitItem(e);
+    if (id && e.quantity) {
+      out.set(id, (out.get(id) ?? 0) + e.quantity);
+    }
+  }
+  return out;
+}
+
+/**
+ * Most units an event may take on `it`: its quantity minus what the other
+ * refunds / resales already take (the edited event's own units given back).
+ */
+export function unitsLeft(it: MoneyFormItem, editing?: UnitEvent | null): number {
+  const own = editing && unitItem(editing) === it.value ? (editing.quantity ?? 0) : 0;
+  return Math.max(1, it.quantity - (it.usedUnits ?? 0) + own);
 }
