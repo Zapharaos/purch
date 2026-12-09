@@ -22,7 +22,7 @@ func paymentError(w http.ResponseWriter, r *http.Request, err error, msg string)
 		w.WriteHeader(http.StatusNotFound)
 	case errors.Is(err, payments.ErrAccountInvalid), errors.Is(err, payments.ErrAccountNameRequired),
 		errors.Is(err, payments.ErrAmountInvalid), errors.Is(err, payments.ErrInstallmentsInvalid), errors.Is(err, payments.ErrChannelInvalid),
-		errors.Is(err, payments.ErrDebtorRequired):
+		errors.Is(err, payments.ErrDebtorRequired), errors.Is(err, payments.ErrItemInvalid), errors.Is(err, payments.ErrQuantityInvalid):
 		render.BadRequest(w, r, err)
 	case errors.Is(err, payments.ErrAccountInUse):
 		w.Header().Set("Content-Type", "application/json")
@@ -246,6 +246,50 @@ func AddPurchasePayment(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, rows)
 }
 
+// ReplacePurchasePayment godoc
+//
+//	@ID				ReplacePurchasePayment
+//	@Summary		Edit a payment or a whole instalment plan with the creation payload
+//	@Description	Replaces the payment — or, when it belongs to a plan, every instalment of the plan — by the payment(s) built from the payload (installments > 1 makes a new plan). Paid flags follow the same rules as on creation.
+//	@Tags			Payments
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id			path	string					true	"purchase id"	format(uuid)
+//	@Param			paymentId	path	string					true	"payment id"	format(uuid)
+//	@Param			body		body	payments.PaymentInput	true	"payment"
+//	@Success		200			{array}	payments.Payment
+//	@Router			/api/v1/user/purchases/{id}/payments/{paymentId} [put]
+func ReplacePurchasePayment(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	purchaseID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	id, ok := ParseParamUUID(w, r, "paymentId")
+	if !ok {
+		return
+	}
+	var in payments.PaymentInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	rows, err := in.BuildPayments(userID, purchaseID, today())
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	if err := payments.R().ReplacePayment(userID, purchaseID, id, rows); err != nil {
+		paymentError(w, r, err, "Replace payment")
+		return
+	}
+	render.JSON(w, r, rows)
+}
+
 // PatchPurchasePayment godoc
 //
 //	@ID			PatchPurchasePayment
@@ -437,6 +481,49 @@ func PatchPurchaseReimbursement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// UpdatePurchaseReimbursement godoc
+//
+//	@ID			UpdatePurchaseReimbursement
+//	@Summary	Edit a reimbursement (debtor, amount, dates, article, quantity, note)
+//	@Tags		Payments
+//	@Accept		json
+//	@Produce	json
+//	@Security	Bearer
+//	@Param		id				path		string						true	"purchase id"		format(uuid)
+//	@Param		reimbursementId	path		string						true	"reimbursement id"	format(uuid)
+//	@Param		body			body		payments.ReimbursementInput	true	"reimbursement"
+//	@Success	200				{object}	payments.Reimbursement
+//	@Router		/api/v1/user/purchases/{id}/reimbursements/{reimbursementId} [put]
+func UpdatePurchaseReimbursement(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	purchaseID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	id, ok := ParseParamUUID(w, r, "reimbursementId")
+	if !ok {
+		return
+	}
+	var in payments.ReimbursementInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if err := in.Normalize(); err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	rb, err := payments.R().UpdateReimbursement(userID, purchaseID, id, in)
+	if err != nil {
+		paymentError(w, r, err, "Update reimbursement")
+		return
+	}
+	render.JSON(w, r, rb)
 }
 
 // DeletePurchaseReimbursement godoc

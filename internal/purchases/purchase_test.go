@@ -91,3 +91,19 @@ func TestResaleInputValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestQuantityValidation(t *testing.T) {
+	zero, two := 0, 2
+	if _, err := (PurchaseRefundInput{AmountCents: 100, Quantity: &zero}).IsValid(); err != ErrQuantityInvalid {
+		t.Errorf("refund qty 0: %v", err)
+	}
+	if _, err := (PurchaseRefundInput{AmountCents: 100, Quantity: &two}).IsValid(); err != nil {
+		t.Errorf("refund qty 2: %v", err)
+	}
+	if _, err := (PurchaseResaleInput{AmountCents: 100, Quantity: &zero}).IsValid(); err != ErrQuantityInvalid {
+		t.Errorf("resale qty 0: %v", err)
+	}
+	if _, err := (PurchaseResaleInput{AmountCents: 100}).IsValid(); err != nil {
+		t.Errorf("resale qty nil: %v", err)
+	}
+}

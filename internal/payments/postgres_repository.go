@@ -11,7 +11,7 @@ import (
 const (
 	accountCols       = `id, user_id, kind, parent_id, name, network, card_type, last4, color, archived, created_at, updated_at, logo_storage_key, logo_mime_type`
 	paymentCols       = `id, purchase_id, user_id, account_id, method_id, amount_cents, base_amount_cents, due_date, paid, plan_id, installment_index, installment_count, note, channel, auto_generated, created_at`
-	reimbursementCols = `id, purchase_id, user_id, debtor, amount_cents, expected_at, received_at, note, created_at`
+	reimbursementCols = `id, purchase_id, user_id, debtor, amount_cents, expected_at, received_at, note, item_id, quantity, created_at`
 )
 
 // PostgresRepository implements Repository against PostgreSQL.
@@ -230,6 +230,38 @@ func (r *PostgresRepository) PatchPayment(userID, id uuid.UUID, patch PaymentPat
 	return tx.Commit()
 }
 
+func (r *PostgresRepository) ReplacePayment(userID, purchaseID, id uuid.UUID, rows []Payment) error {
+	if err := r.ownsPurchase(userID, purchaseID); err != nil {
+		return err
+	}
+	if len(rows) > 0 {
+		if err := r.checkAccount(userID, rows[0].AccountID); err != nil {
+			return err
+		}
+	}
+	tx, err := r.db.Beginx()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := takeOver(tx, userID, id); err != nil {
+		return err
+	}
+	res, err := tx.Exec(`DELETE FROM purchase_payments WHERE user_id=$2 AND purchase_id=$3
+		AND (id=$1 OR plan_id=(SELECT plan_id FROM purchase_payments WHERE id=$1 AND user_id=$2 AND purchase_id=$3))`, id, userID, purchaseID)
+	if err := affected(res, err, ErrNotFound); err != nil {
+		return err
+	}
+	for _, p := range rows {
+		if _, err := tx.Exec(`INSERT INTO purchase_payments (id, purchase_id, user_id, account_id, method_id, amount_cents, due_date, paid, plan_id, installment_index, installment_count, note, channel, base_amount_cents)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+			p.ID, purchaseID, userID, p.AccountID, p.MethodID, p.AmountCents, p.DueDate, p.Paid, p.PlanID, p.InstallmentIndex, p.InstallmentCount, p.Note, p.Channel, p.BaseAmountCents); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // takeOver flags every payment of the purchase of payment id as user-managed.
 func takeOver(tx *sqlx.Tx, userID, id uuid.UUID) error {
 	_, err := tx.Exec(`UPDATE purchase_payments SET auto_generated=false
@@ -269,7 +301,7 @@ func (r *PostgresRepository) ListReimbursements(userID, purchaseID uuid.UUID) ([
 
 func (r *PostgresRepository) ListPendingReimbursements(userID uuid.UUID) ([]Reimbursement, error) {
 	out := []Reimbursement{}
-	err := r.db.Select(&out, `SELECT rb.id, rb.purchase_id, rb.user_id, rb.debtor, rb.amount_cents, rb.expected_at, rb.received_at, rb.note, rb.created_at,
+	err := r.db.Select(&out, `SELECT rb.id, rb.purchase_id, rb.user_id, rb.debtor, rb.amount_cents, rb.expected_at, rb.received_at, rb.note, rb.item_id, rb.quantity, rb.created_at,
 			p.label AS purchase_label, p.currency AS purchase_currency
 		FROM purchase_reimbursements rb JOIN purchases p ON p.id = rb.purchase_id AND p.deleted_at IS NULL
 		WHERE rb.user_id=$1 AND rb.received_at IS NULL
@@ -281,11 +313,43 @@ func (r *PostgresRepository) CreateReimbursement(userID, purchaseID uuid.UUID, i
 	if err := r.ownsPurchase(userID, purchaseID); err != nil {
 		return Reimbursement{}, err
 	}
+	if err := r.checkItem(purchaseID, in.ItemID); err != nil {
+		return Reimbursement{}, err
+	}
 	var rb Reimbursement
-	err := r.db.Get(&rb, `INSERT INTO purchase_reimbursements (purchase_id, user_id, debtor, amount_cents, expected_at, received_at, note)
-		VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING `+reimbursementCols,
-		purchaseID, userID, in.Debtor, in.AmountCents, in.ExpectedAt, in.ReceivedAt, in.Note)
+	err := r.db.Get(&rb, `INSERT INTO purchase_reimbursements (purchase_id, user_id, debtor, amount_cents, expected_at, received_at, note, item_id, quantity)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING `+reimbursementCols,
+		purchaseID, userID, in.Debtor, in.AmountCents, in.ExpectedAt, in.ReceivedAt, in.Note, in.ItemID, in.Quantity)
 	return rb, err
+}
+
+func (r *PostgresRepository) UpdateReimbursement(userID, purchaseID, id uuid.UUID, in ReimbursementInput) (Reimbursement, error) {
+	if err := r.checkItem(purchaseID, in.ItemID); err != nil {
+		return Reimbursement{}, err
+	}
+	var rb Reimbursement
+	err := r.db.Get(&rb, `UPDATE purchase_reimbursements SET debtor=$4, amount_cents=$5, expected_at=$6, received_at=$7, note=$8, item_id=$9, quantity=$10
+		WHERE id=$1 AND user_id=$2 AND purchase_id=$3 RETURNING `+reimbursementCols,
+		id, userID, purchaseID, in.Debtor, in.AmountCents, in.ExpectedAt, in.ReceivedAt, in.Note, in.ItemID, in.Quantity)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Reimbursement{}, ErrReimbursementNotFound
+	}
+	return rb, err
+}
+
+// checkItem ensures an article belongs to the purchase.
+func (r *PostgresRepository) checkItem(purchaseID uuid.UUID, itemID *uuid.UUID) error {
+	if itemID == nil {
+		return nil
+	}
+	var ok bool
+	if err := r.db.Get(&ok, `SELECT EXISTS(SELECT 1 FROM purchase_items WHERE id=$1 AND purchase_id=$2)`, *itemID, purchaseID); err != nil {
+		return err
+	}
+	if !ok {
+		return ErrItemInvalid
+	}
+	return nil
 }
 
 func (r *PostgresRepository) PatchReimbursement(userID, id uuid.UUID, patch ReimbursementPatch) error {

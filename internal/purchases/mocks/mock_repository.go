@@ -960,6 +960,34 @@ func (mr *MockRepositoryMockRecorder) UpdateReference(userID, ref any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateReference", reflect.TypeOf((*MockRepository)(nil).UpdateReference), userID, ref)
 }
 
+// UpdateRefund mocks base method.
+func (m *MockRepository) UpdateRefund(refund purchases.PurchaseRefund) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateRefund", refund)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateRefund indicates an expected call of UpdateRefund.
+func (mr *MockRepositoryMockRecorder) UpdateRefund(refund any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateRefund", reflect.TypeOf((*MockRepository)(nil).UpdateRefund), refund)
+}
+
+// UpdateResale mocks base method.
+func (m *MockRepository) UpdateResale(resale purchases.PurchaseResale) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateResale", resale)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateResale indicates an expected call of UpdateResale.
+func (mr *MockRepositoryMockRecorder) UpdateResale(resale any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateResale", reflect.TypeOf((*MockRepository)(nil).UpdateResale), resale)
+}
+
 // UpdateSharedReference mocks base method.
 func (m *MockRepository) UpdateSharedReference(ref purchases.SharedReference) error {
 	m.ctrl.T.Helper()

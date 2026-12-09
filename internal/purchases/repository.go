@@ -120,6 +120,11 @@ type Repository interface {
 	// DeleteRefund removes a refund (scoped to the user) and refreshes the cached
 	// refunded_cents. Returns the affected purchase id, or ErrRefundNotFound.
 	DeleteRefund(userID, refundID uuid.UUID) (uuid.UUID, error)
+	// UpdateRefund replaces a refund's amount, date, item, quantity and note and
+	// refreshes the cached refunded_cents. ErrRefundNotFound when the refund is
+	// not the user's (or not on refund.PurchaseID), ErrRefundItemInvalid when the
+	// item does not belong to the purchase.
+	UpdateRefund(refund PurchaseRefund) error
 
 	// --- Resales (per-purchase / per-item sale events) ---
 
@@ -133,6 +138,10 @@ type Repository interface {
 	// DeleteResale removes a resale (scoped to the user) and refreshes the cached
 	// resale_proceeds_cents. Returns the affected purchase id, or ErrResaleNotFound.
 	DeleteResale(userID, resaleID uuid.UUID) (uuid.UUID, error)
+	// UpdateResale replaces a resale's amounts, date, buyer, note, quantity and
+	// covered items and refreshes the cached resale_proceeds_cents.
+	// ErrResaleNotFound / ErrResaleItemInvalid as for UpdateRefund.
+	UpdateResale(resale PurchaseResale) error
 
 	// --- Subscriptions (recurring purchase templates) ---
 

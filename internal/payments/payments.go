@@ -27,6 +27,10 @@ var (
 	ErrAccountInUse          = errors.New("payment-account-in-use")
 	ErrDebtorRequired        = errors.New("reimbursement-debtor-required")
 	ErrReimbursementNotFound = errors.New("reimbursement-not-found")
+	// ErrItemInvalid: the targeted article does not belong to the purchase.
+	ErrItemInvalid = errors.New("reimbursement-item-invalid")
+	// ErrQuantityInvalid: a quantity must be >= 1 (or omitted for "whole").
+	ErrQuantityInvalid = errors.New("reimbursement-quantity-invalid")
 )
 
 const (
@@ -293,20 +297,29 @@ type Reimbursement struct {
 	ExpectedAt  utils.Date `json:"expectedAt" db:"expected_at" swaggertype:"string" format:"date"`
 	ReceivedAt  utils.Date `json:"receivedAt" db:"received_at" swaggertype:"string" format:"date"`
 	Note        string     `json:"note" db:"note"`
-	CreatedAt   time.Time  `json:"createdAt" db:"created_at"`
+	// ItemID: the article of the purchase the debt is for (nil = the whole order).
+	ItemID *uuid.UUID `json:"itemId,omitempty" db:"item_id"`
+	// Quantity: units of the article owed (nil = the whole article / order).
+	Quantity  *int      `json:"quantity,omitempty" db:"quantity"`
+	CreatedAt time.Time `json:"createdAt" db:"created_at"`
 
 	// Purchase context, filled only by the cross-purchase listing.
 	PurchaseLabel    string `json:"purchaseLabel,omitempty" db:"purchase_label"`
 	PurchaseCurrency string `json:"purchaseCurrency,omitempty" db:"purchase_currency"`
 }
 
-// ReimbursementInput creates a reimbursement.
+// ReimbursementInput creates or replaces a reimbursement. On update, an empty
+// receivedAt marks it pending again.
 type ReimbursementInput struct {
 	Debtor      string     `json:"debtor"`
 	AmountCents int64      `json:"amountCents"`
 	ExpectedAt  utils.Date `json:"expectedAt" swaggertype:"string" format:"date"`
 	ReceivedAt  utils.Date `json:"receivedAt" swaggertype:"string" format:"date"`
 	Note        string     `json:"note"`
+	// ItemID targets one article of the purchase (nil = the whole order).
+	ItemID *uuid.UUID `json:"itemId"`
+	// Quantity: units of the article owed (nil = whole).
+	Quantity *int `json:"quantity"`
 }
 
 // Normalize trims and validates the input.
@@ -316,8 +329,11 @@ func (in *ReimbursementInput) Normalize() error {
 	if in.Debtor == "" || len(in.Debtor) > 100 {
 		return ErrDebtorRequired
 	}
-	if in.AmountCents <= 0 {
+	if in.AmountCents <= 0 || in.AmountCents > MaxAmountCents {
 		return ErrAmountInvalid
+	}
+	if in.Quantity != nil && (*in.Quantity < 1 || *in.Quantity > 100000) {
+		return ErrQuantityInvalid
 	}
 	if len(in.Note) > 200 {
 		in.Note = in.Note[:200]
@@ -344,6 +360,10 @@ type Repository interface {
 	ListPayments(userID, purchaseID uuid.UUID) ([]Payment, error)
 	CreatePayments(userID, purchaseID uuid.UUID, rows []Payment) error
 	PatchPayment(userID, id uuid.UUID, patch PaymentPatch) error
+	// ReplacePayment replaces payment id of the purchase — or, when it belongs to
+	// a plan, every instalment of that plan — by rows (a single payment or a new
+	// plan built by PaymentInput.BuildPayments).
+	ReplacePayment(userID, purchaseID, id uuid.UUID, rows []Payment) error
 	// DeletePayment removes a payment; with wholePlan, every instalment of its plan.
 	DeletePayment(userID, id uuid.UUID, wholePlan bool) error
 
@@ -352,6 +372,8 @@ type Repository interface {
 	ListPendingReimbursements(userID uuid.UUID) ([]Reimbursement, error)
 	CreateReimbursement(userID, purchaseID uuid.UUID, in ReimbursementInput) (Reimbursement, error)
 	PatchReimbursement(userID, id uuid.UUID, patch ReimbursementPatch) error
+	// UpdateReimbursement replaces every field of a reimbursement of the purchase.
+	UpdateReimbursement(userID, purchaseID, id uuid.UUID, in ReimbursementInput) (Reimbursement, error)
 	DeleteReimbursement(userID, id uuid.UUID) error
 }
 
