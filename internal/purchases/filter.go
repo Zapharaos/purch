@@ -343,7 +343,7 @@ func notebookSubquery(ids []uuid.UUID) sq.Sqlizer {
 		args = append(args, id)
 	}
 	return sq.Expr("(id IN (SELECT purchase_id FROM "+notebookEntryTable+" WHERE notebook_id IN ("+placeholders+"))"+
-		" OR subscription_id IN (SELECT subscription_id FROM "+notebookEntryTable+" WHERE notebook_id IN ("+placeholders+")))", args...)
+		" OR subscription_id IN (SELECT subscription_id FROM "+notebookEntryTable+" WHERE include_charges AND notebook_id IN ("+placeholders+")))", args...)
 }
 
 // appendDateRange adds inclusive bounds on a nullable date column; any bound also

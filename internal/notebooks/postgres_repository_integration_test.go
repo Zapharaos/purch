@@ -262,7 +262,7 @@ func TestNotebookSubscriptionEntries(t *testing.T) {
 	_, err = repo.AddEntries(bob, bobNb, EntryInput{SubscriptionID: &subID})
 	wantErr(t, err, ErrSubscriptionNotFound)
 
-	_, err = repo.AddEntries(alice, nb, EntryInput{SubscriptionID: &subID})
+	subEntryIDs, err := repo.AddEntries(alice, nb, EntryInput{SubscriptionID: &subID, IncludeCharges: true})
 	must(t, err)
 	_, err = repo.AddEntries(alice, nb, EntryInput{SubscriptionID: &subID})
 	wantErr(t, err, ErrEntryConflict)
@@ -306,6 +306,28 @@ func TestNotebookSubscriptionEntries(t *testing.T) {
 	must(t, err)
 	if len(summaries) != 1 || summaries[0].SubscriptionCount != 1 || summaries[0].PurchaseCount != 1 {
 		t.Fatalf("summaries: %+v", summaries)
+	}
+
+	// As a single subscription line, the charges leave the totals and the
+	// notebook filter; the running monthly cost stays.
+	must(t, repo.UpdateEntry(alice, nb, subEntryIDs[0], EntryPatch{IncludeCharges: utils.Optional[bool]{Present: true, Value: false}}))
+	detail, _, err = LoadDetail(alice, nb)
+	must(t, err)
+	for _, e := range detail.Entries {
+		if e.Subscription != nil && (e.Subscription.OccurrenceCount != 0 || e.Amounts.PriceCents != 0 || e.IncludeCharges) {
+			t.Fatalf("single subscription line: %+v", e)
+		}
+	}
+	if len(detail.Recurring) != 1 || detail.Recurring[0].MonthlyCents != 100 {
+		t.Fatalf("recurring (single line): %+v", detail.Recurring)
+	}
+	if len(detail.Totals.ByCurrency) != 1 || detail.Totals.ByCurrency[0].PriceCents != other.PriceCents {
+		t.Fatalf("totals (single line): %+v", detail.Totals)
+	}
+	list, _, err = prepo.ListForExport(alice, purchases.ListFilter{NotebookIDs: []uuid.UUID{nb}})
+	must(t, err)
+	if len(list) != 1 {
+		t.Fatalf("notebook filter (single line) returned %d purchases, want 1", len(list))
 	}
 
 	// Deleting the subscription removes its entry.

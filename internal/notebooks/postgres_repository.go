@@ -22,7 +22,7 @@ const (
 
 	notebookColumns = `id, user_id, name, description, color, icon, budget_cents, currency, archived_at, image_storage_key, image_mime_type, (image_storage_key <> '') AS has_image, updated_at, created_at`
 	sectionColumns  = `id, notebook_id, name, color, position, created_at`
-	entryColumns    = `e.id, e.notebook_id, e.purchase_id, e.subscription_id, e.item_id, e.section_id, e.note, e.status, e.position, e.created_at`
+	entryColumns    = `e.id, e.notebook_id, e.purchase_id, e.subscription_id, e.item_id, e.section_id, e.include_charges, e.note, e.status, e.position, e.created_at`
 
 	pgUniqueViolation = "23505"
 )
@@ -409,10 +409,10 @@ func (r *PostgresRepository) addSubscriptionEntry(tx *sql.Tx, userID, notebookID
 	}
 	id := uuid.New()
 	_, err = tx.Exec(`INSERT INTO `+entryTable+`
-		(id, notebook_id, subscription_id, section_id, note, status, position, created_at)
+		(id, notebook_id, subscription_id, section_id, note, status, position, created_at, include_charges)
 		VALUES ($1, $2, $3, $4, $5, $6,
-			(SELECT COALESCE(MAX(position) + 1, 0) FROM `+entryTable+` WHERE notebook_id = $2), $7)`,
-		id, notebookID, *in.SubscriptionID, in.SectionID, in.Note, status, utils.GetNowTZ())
+			(SELECT COALESCE(MAX(position) + 1, 0) FROM `+entryTable+` WHERE notebook_id = $2), $7, $8)`,
+		id, notebookID, *in.SubscriptionID, in.SectionID, in.Note, status, utils.GetNowTZ(), in.IncludeCharges)
 	if isUniqueViolation(err) {
 		return uuid.Nil, ErrEntryConflict
 	}
@@ -434,10 +434,11 @@ func (r *PostgresRepository) UpdateEntry(userID, notebookID, entryID uuid.UUID, 
 	res, err := r.conn.Exec(`UPDATE `+entryTable+` SET
 		section_id = CASE WHEN $3::boolean THEN $4::uuid ELSE section_id END,
 		note       = CASE WHEN $5::boolean THEN $6 ELSE note END,
-		status     = CASE WHEN $7::boolean THEN $8 ELSE status END
+		status     = CASE WHEN $7::boolean THEN $8 ELSE status END,
+		include_charges = CASE WHEN $9::boolean AND subscription_id IS NOT NULL THEN $10 ELSE include_charges END
 		WHERE id = $1 AND notebook_id = $2`,
 		entryID, notebookID, patch.SectionID.Present, patch.SectionID.Value, patch.Note.Present, patch.Note.Value,
-		patch.Status.Present, patch.Status.Value)
+		patch.Status.Present, patch.Status.Value, patch.IncludeCharges.Present, patch.IncludeCharges.Value)
 	if err := affected(res, err, ErrEntryNotFound); err != nil {
 		return err
 	}

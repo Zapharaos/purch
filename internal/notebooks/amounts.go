@@ -737,9 +737,11 @@ func subscriptionEntry(e Entry, sub purchases.Subscription, byPurchase map[uuid.
 		ed.Subscription.MonthlyCents = purchases.MonthlyCostCents(sub.AmountCents, sub.IntervalUnit, sub.IntervalCount)
 	}
 
+	// A single subscription line (IncludeCharges false) counts no charge: only
+	// its running monthly cost, in the notebook's recurring total.
 	var occ []purchases.PurchaseWithRelations
 	for id, p := range byPurchase {
-		if p.SubscriptionID != nil && *p.SubscriptionID == sub.ID && !filedDirectly[id] {
+		if e.IncludeCharges && p.SubscriptionID != nil && *p.SubscriptionID == sub.ID && !filedDirectly[id] {
 			occ = append(occ, p)
 		}
 	}
