@@ -177,6 +177,7 @@ export class SubscriptionDetailComponent implements OnInit {
     intervalCount: new FormControl(1, { nonNullable: true }),
     intervalUnit: new FormControl('month', { nonNullable: true }),
     note: new FormControl('', { nonNullable: true }),
+    replacesRenewal: new FormControl(false, { nonNullable: true }),
   });
 
   // Delete-version preview (reuses the affected table)
@@ -454,6 +455,7 @@ export class SubscriptionDetailComponent implements OnInit {
       intervalCount: v?.intervalCount ?? s?.intervalCount ?? 1,
       intervalUnit: v?.intervalUnit ?? s?.intervalUnit ?? 'month',
       note: v?.note ?? '',
+      replacesRenewal: v?.replacesRenewal ?? false,
     });
     this.versionOpen.set(true);
   }
@@ -469,6 +471,7 @@ export class SubscriptionDetailComponent implements OnInit {
       intervalCount: v.intervalCount,
       intervalUnit: v.intervalUnit,
       note: v.note.trim(),
+      replacesRenewal: v.replacesRenewal,
     };
   }
 

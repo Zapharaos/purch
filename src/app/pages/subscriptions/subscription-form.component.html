@@ -28,6 +28,31 @@
       <span class="text-surface-500">{{ 'subscriptions.form.sentence.from' | translate }}</span>
       <p-datepicker formControlName="startAt" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" [ariaLabel]="'subscriptions.form.startAt' | translate" styleClass="w-40" [inputStyleClass]="'!py-1.5 !text-sm'" />
     </div>
+    @if (!isEdit) {
+      <div class="flex flex-col gap-2">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.versions' | translate }}</label>
+        <p class="text-xs text-surface-500 m-0">{{ 'subscriptions.form.versionsHint' | translate }}</p>
+        @for (row of versions(); track $index; let i = $index) {
+          <div class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="text-surface-500">{{ 'subscriptions.form.versionFrom' | translate }}</span>
+            <p-datepicker [ngModel]="row.effectiveFrom" [ngModelOptions]="{ standalone: true }" (ngModelChange)="updateVersion(i, { effectiveFrom: $event })"
+              [minDate]="form.controls.startAt.value ?? undefined" [dateFormat]="dateFormat.pickerFormat()" [ariaLabel]="'subscriptions.form.versionFrom' | translate"
+              styleClass="w-40" [inputStyleClass]="'!py-1.5 !text-sm'" />
+            <p-inputnumber [ngModel]="row.amount" [ngModelOptions]="{ standalone: true }" (ngModelChange)="updateVersion(i, { amount: $event })"
+              mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [suffix]="' ' + form.controls.currency.value"
+              [placeholder]="'subscriptions.form.amount' | translate" [ariaLabel]="'subscriptions.form.amount' | translate" styleClass="w-36" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+            <input pInputText pSize="small" [ngModel]="row.planLabel" [ngModelOptions]="{ standalone: true }" (ngModelChange)="updateVersion(i, { planLabel: $event })"
+              [placeholder]="'subscriptions.form.planLabel' | translate" class="w-40" />
+            <label class="flex items-center gap-2 text-sm cursor-pointer" [title]="'subscriptions.version.replacesRenewalHint' | translate">
+              <p-checkbox [binary]="true" [ngModel]="row.replacesRenewal" [ngModelOptions]="{ standalone: true }" (ngModelChange)="updateVersion(i, { replacesRenewal: $event })" />
+              {{ 'subscriptions.version.replacesRenewal' | translate }}
+            </label>
+            <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="removeVersion(i)" [attr.aria-label]="'common.delete' | translate"><i class="pi pi-trash"></i></button>
+          </div>
+        }
+        <p-button type="button" size="small" icon="pi pi-plus" [text]="true" [label]="'subscriptions.form.addVersion' | translate" (onClick)="addVersion()" styleClass="w-fit" />
+      </div>
+    }
     @if (isEdit) {
       <div class="flex flex-col gap-1.5 max-w-[14rem]">
         <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.nextOccurrence' | translate }}</label>
@@ -90,6 +115,13 @@
     <div class="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-3 pt-1">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.form.paymentSplits' | translate }}</label>
       <p class="text-xs text-surface-500 m-0">{{ 'subscriptions.form.paymentSplitsHint' | translate }}</p>
+      @if (!splits().length) {
+        <p-select size="small" [options]="accountOptions()" optionLabel="label" optionValue="value" [ngModel]="null" [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="pickDefaultAccount($event)" [placeholder]="'subscriptions.form.defaultAccount' | translate"
+          [emptyMessage]="'purchases.payments.noAccounts' | translate" styleClass="w-full max-w-md">
+          <ng-template #item let-o><span class="flex items-center gap-2"><app-account-logo size="w-5 h-5" [account]="o.account" />{{ o.label }}</span></ng-template>
+        </p-select>
+      }
       @for (row of splits(); track $index; let i = $index) {
         <div class="flex flex-wrap items-center gap-2">
           <p-select size="small" [options]="accountOptions()" optionLabel="label" optionValue="value" [ngModel]="row.accountId" [ngModelOptions]="{ standalone: true }"
@@ -109,7 +141,9 @@
       @if (splitsInvalid()) {
         <p class="text-xs text-amber-600 dark:text-amber-400 m-0">{{ 'subscriptions.form.paymentSplitsOneRemaining' | translate }}</p>
       }
-      <p-button type="button" size="small" icon="pi pi-plus" [text]="true" [label]="'subscriptions.form.addPaymentSplit' | translate" (onClick)="addSplit()" styleClass="w-fit" />
+      @if (splits().length) {
+        <p-button type="button" size="small" icon="pi pi-plus" [text]="true" [label]="'subscriptions.form.addPaymentSplit' | translate" (onClick)="addSplit()" styleClass="w-fit" />
+      }
     </div>
   </app-form-block>
 
@@ -145,6 +179,15 @@
     </div>
   </app-form-block>
 
+  @if (!isEdit) {
+    <app-form-block [heading]="'subscriptions.form.notebooks' | translate" icon="pi-book" bodyClass="flex flex-col gap-2">
+      <p-multiselect size="small" appendTo="body" [options]="notebookStore.active()" optionLabel="name" optionValue="id" [(ngModel)]="notebookPick" [ngModelOptions]="{ standalone: true }"
+        [placeholder]="'purchases.form.notebooksPlaceholder' | translate" [emptyMessage]="'common.empty' | translate" display="chip" styleClass="w-full">
+        <ng-template #item let-o><span class="flex items-center gap-2"><app-notebook-cover size="w-4 h-4" rounded="" iconClass="!text-xs" [notebook]="o" />{{ o.name }}</span></ng-template>
+      </p-multiselect>
+    </app-form-block>
+  }
+
   <!-- 6. More details -->
   <app-form-block [heading]="'subscriptions.form.block.more' | translate" icon="pi-sliders-h" [collapsible]="true" [(open)]="moreOpen" [summary]="moreSummary()">
     <div class="flex flex-col gap-1.5">
@@ -163,6 +206,6 @@
 
   <div class="flex justify-end gap-2">
     <p-button type="button" severity="secondary" [text]="true" [label]="'common.cancel' | translate" routerLink="/app/subscriptions" />
-    <p-button type="submit" icon="pi pi-check" [label]="'common.save' | translate" [loading]="saving()" [disabled]="form.invalid || splitsInvalid()" />
+    <p-button type="submit" icon="pi pi-check" [label]="'common.save' | translate" [loading]="saving()" [disabled]="form.invalid || splitsInvalid() || versionsInvalid()" />
   </div>
 </form>

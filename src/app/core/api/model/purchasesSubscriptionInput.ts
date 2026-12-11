@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { PurchasesSubscriptionVersionInput } from './purchasesSubscriptionVersionInput';
 import { PurchasesPaymentSplit } from './purchasesPaymentSplit';
 
 
@@ -35,6 +36,10 @@ export interface PurchasesSubscriptionInput {
      */
     paymentSplits?: Array<PurchasesPaymentSplit>;
     planLabel?: string;
+    /**
+     * Versions (create only): the later price/plan changes, each effective strictly after startAt.
+     */
+    versions?: Array<PurchasesSubscriptionVersionInput>;
     platformId?: string;
     /**
      * RemindDaysBefore: days before each occurrence to remind (0 = off, default 3).
