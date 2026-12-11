@@ -347,6 +347,11 @@
         <p-select size="small" appendTo="body" [options]="vocab.intervalUnitOptions()" optionLabel="label" optionValue="value" formControlName="intervalUnit" styleClass="w-full" (onChange)="versionPreview.set(null)" />
       </div>
     </div>
+    <label class="col-span-2 flex items-start gap-2 text-sm cursor-pointer">
+      <p-checkbox formControlName="replacesRenewal" [binary]="true" (onChange)="versionPreview.set(null)" />
+      <span>{{ 'subscriptions.version.replacesRenewal' | translate }}
+        <span class="block text-xs text-surface-500">{{ 'subscriptions.version.replacesRenewalHint' | translate }}</span></span>
+    </label>
     <div class="flex flex-col gap-1.5 col-span-2">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'subscriptions.version.note' | translate }}</label>
       <input pInputText pSize="small" formControlName="note" class="w-full" />

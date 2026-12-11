@@ -16,6 +16,7 @@ import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
+import { MultiSelect } from 'primeng/multiselect';
 
 import {
   PurchasesReference,
@@ -23,6 +24,7 @@ import {
   PurchasesSubscriptionInput,
   PurchasesSubscriptionPreview,
   PurchasesSharedReference,
+  NotebooksService,
   ReferencesService,
   SubscriptionsService,
 } from '@core/api';
@@ -36,6 +38,8 @@ import { PrivateReferenceKind, SharedReferenceKind } from '@shared/vocab/vocab';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { fromCalendarDate, toCalendarDate } from '@shared/utils/calendar-date';
 import { AccountLogoComponent } from '@shared/components/account-logo/account-logo.component';
+import { NotebookCoverComponent } from '@shared/components/notebook-cover/notebook-cover.component';
+import { NotebookStore } from '@shared/notebooks/notebook-store.service';
 import {
   accountLabel,
   defaultChannel,
@@ -48,6 +52,14 @@ interface SplitRow {
   accountId: string | null;
   channel: string | null;
   amount: number | null;
+}
+
+/** One later price/plan change entered at creation. */
+interface VersionRow {
+  effectiveFrom: Date | null;
+  amount: number | null;
+  planLabel: string;
+  replacesRenewal: boolean;
 }
 
 interface ResolvedRefs {
@@ -78,6 +90,8 @@ interface ResolvedRefs {
     ComboboxComponent,
     MoneyPipe,
     AccountLogoComponent,
+    MultiSelect,
+    NotebookCoverComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './subscription-form.component.html',
@@ -96,6 +110,40 @@ export class SubscriptionFormComponent implements OnInit {
   protected readonly refs = inject(ReferenceStore);
 
   readonly id = input<string>();
+  protected readonly notebookStore = inject(NotebookStore);
+  private readonly notebooksApi = inject(NotebooksService);
+  /** Create only: notebooks the new subscription is filed in. */
+  protected notebookPick: string[] = [];
+
+  /** Create only: later price/plan changes (the base fields are the first version). */
+  protected readonly versions = signal<VersionRow[]>([]);
+
+  protected addVersion(): void {
+    const last = this.versions().at(-1);
+    this.versions.update((l) => [
+      ...l,
+      { effectiveFrom: null, amount: last?.amount ?? this.form.controls.amountCents.value, planLabel: '', replacesRenewal: false },
+    ]);
+  }
+
+  protected removeVersion(i: number): void {
+    this.versions.update((l) => l.filter((_, j) => j !== i));
+    this.refreshPreview();
+  }
+
+  protected updateVersion(i: number, patch: Partial<VersionRow>): void {
+    this.versions.update((l) => l.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+    this.refreshPreview();
+  }
+
+  /** A change needs a date after startAt and an amount. */
+  protected readonly versionsInvalid = computed(() => {
+    const start = this.startAt();
+    return this.versions().some(
+      (v) => !v.effectiveFrom || v.amount == null || (!!start && v.effectiveFrom.getTime() <= start.getTime()),
+    );
+  });
+  private readonly startAt = signal<Date | null>(new Date());
   protected readonly accountStore = inject(PaymentAccountStore);
 
   /** Default payment breakdown applied to each generated occurrence. */
@@ -218,6 +266,14 @@ export class SubscriptionFormComponent implements OnInit {
     return !!this.id();
   }
 
+  /** First default account picked from the empty state: a single "rest" line. */
+  protected pickDefaultAccount(accountId: string | null): void {
+    if (accountId) {
+      this.splits.set([{ accountId, channel: null, amount: null }]);
+      this.updateSplit(0, { accountId });
+    }
+  }
+
   protected addSplit(): void {
     const hasRemaining = this.splits().some((r) => r.amount == null);
     this.splits.update((l) => [...l, { accountId: null, channel: null, amount: hasRemaining ? 0 : null }]);
@@ -241,6 +297,10 @@ export class SubscriptionFormComponent implements OnInit {
   ngOnInit(): void {
     this.refs.load();
     this.accountStore.load();
+    this.notebookStore.load();
+    this.form.controls.startAt.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((d) => this.startAt.set(d));
     const id = this.id();
     if (id) {
       forkJoin({
@@ -305,7 +365,7 @@ export class SubscriptionFormComponent implements OnInit {
   }
 
   protected submit(): void {
-    if (this.form.invalid || this.saving()) {
+    if (this.form.invalid || this.saving() || this.versionsInvalid()) {
       this.form.markAllAsTouched();
       return;
     }
@@ -385,6 +445,9 @@ export class SubscriptionFormComponent implements OnInit {
         this.saving.set(false);
         this.refs.load(true);
         this.toast(id ? 'subscriptions.updated' : 'subscriptions.created');
+        if (!id && s.id) {
+          this.fileInNotebooks(s.id);
+        }
         leaveForm(this.inAppHistory, this.location, this.router, !!id, s.id ? ['/app/subscriptions', s.id] : ['/app/subscriptions']);
       },
       error: (err: ApiError) => {
@@ -392,6 +455,14 @@ export class SubscriptionFormComponent implements OnInit {
         this.error(err);
       },
     });
+  }
+
+  /** Files a newly created subscription in the picked notebooks (best effort). */
+  private fileInNotebooks(subscriptionId: string): void {
+    const calls = this.notebookPick.map((nb) => this.notebooksApi.addNotebookEntries(nb, { subscriptionId }));
+    if (calls.length) {
+      forkJoin(calls).subscribe({ next: () => this.notebookStore.refresh(), error: (err: ApiError) => this.error(err) });
+    }
   }
 
   private buildPayload(ids: ResolvedRefs): PurchasesSubscriptionInput {
@@ -427,6 +498,18 @@ export class SubscriptionFormComponent implements OnInit {
       })),
       link: clean(v.link),
       note: clean(v.note),
+      versions: this.isEdit
+        ? undefined
+        : this.versions()
+            .filter((r) => r.effectiveFrom && r.amount != null)
+            .map((r) => ({
+              effectiveFrom: toCalendarDate(r.effectiveFrom),
+              amountCents: unitToCents(r.amount),
+              planLabel: r.planLabel.trim() || undefined,
+              replacesRenewal: r.replacesRenewal,
+              intervalUnit: v.intervalUnit || undefined,
+              intervalCount: v.intervalCount ?? 1,
+            })),
     };
   }
 
