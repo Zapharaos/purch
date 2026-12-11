@@ -64,9 +64,12 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 	if in.GeneratePast {
 		next = in.StartAt
 	}
+	// An inactive subscription is created paused from today; its past occurrences
+	// (generatePast) are still generated: it was running until now.
+	active := activeOrDefault(in.Active)
 	status := SubStatusActive
 	var pausedAt utils.Date
-	if !activeOrDefault(in.Active) {
+	if !active {
 		status = SubStatusPaused
 		pausedAt = Today()
 	}
@@ -75,14 +78,21 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 		Columns(subscriptionFields...).
 		Values(id, userID, in.Label, in.BrandID, in.PlatformID, in.BrokerID, in.CategoryID, in.Currency,
 			in.AmountCents, in.RetailPriceCents, in.CashbackCents, in.IntervalUnit, in.IntervalCount,
-			next, in.EndAt, status == SubStatusActive, in.Link, in.Note,
+			next, in.EndAt, active, in.Link, in.Note,
 			utils.Date{}, in.StartAt, status, pausedAt, utils.Date{}, "",
 			in.TrialEndAt, remindOrDefault(in.RemindDaysBefore), in.SharePercent, in.PaymentSplits, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
 	}
-	if err := insertVersion(tx, id, in.firstVersion()); err != nil {
-		return uuid.Nil, err
+	for _, v := range in.versions() {
+		if err := insertVersion(tx, id, v); err != nil {
+			return uuid.Nil, err
+		}
+	}
+	if len(in.Versions) > 0 {
+		if err := refreshSubscriptionMirror(tx, id); err != nil {
+			return uuid.Nil, err
+		}
 	}
 	if err := setLinks(tx, subTagLinkTable, "subscription_id", id, userID, in.TagIDs, KindTag); err != nil {
 		return uuid.Nil, err
@@ -93,7 +103,7 @@ func (r *PostgresRepository) CreateSubscription(userID uuid.UUID, in Subscriptio
 	if err := tx.Commit(); err != nil {
 		return uuid.Nil, err
 	}
-	if in.GeneratePast && status == SubStatusActive {
+	if in.GeneratePast {
 		sub, found, err := r.GetSubscription(userID, id)
 		if err != nil {
 			return id, err
@@ -517,29 +527,59 @@ func (r *PostgresRepository) GenerateSubscription(userID, id uuid.UUID) (int, er
 	if !found {
 		return 0, ErrSubscriptionNotFound
 	}
-	// Inactive subscriptions never generate, matching the automatic job which
-	// only lists active ones (see ListDueSubscriptions).
-	if sub.Status != SubStatusActive {
-		return 0, nil
+	// An inactive subscription is caught up to the day before it was paused or
+	// cancelled: the occurrences of the period it was running.
+	until := Today()
+	switch sub.Status {
+	case SubStatusPaused:
+		until = earlierDate(until, dayBefore(sub.PausedAt))
+	case SubStatusCancelled:
+		until = earlierDate(until, dayBefore(sub.CancelledAt))
 	}
-	return r.generateOccurrences(sub, Today(), maxPastOccurrences)
+	// Nothing generated yet (created without its past purchases): catch up from
+	// the start; generation skips occurrences that already have a purchase.
+	if sub.LastGeneratedAt.IsZero() && !sub.StartAt.IsZero() {
+		sub.NextOccurrenceAt = sub.StartAt
+	}
+	return r.generateOccurrences(sub, until, maxPastOccurrences)
+}
+
+// dayBefore returns the day before d (zero stays zero).
+func dayBefore(d utils.Date) utils.Date {
+	if d.IsZero() {
+		return d
+	}
+	return utils.Date{Time: d.AddDate(0, 0, -1)}
+}
+
+// earlierDate returns the earlier of a and b, ignoring a zero b.
+func earlierDate(a, b utils.Date) utils.Date {
+	if b.IsZero() || dateNotAfter(a, b) {
+		return a
+	}
+	return b
 }
 
 // generateOccurrences creates a purchase for each occurrence due on or before
-// today (and within end_at), advancing and persisting the schedule after each so
+// until (and within end_at), advancing and persisting the schedule after each so
 // a mid-run failure never re-creates an already-generated occurrence. Generation is
 // idempotent per (subscription, occurrence date).
-func (r *PostgresRepository) generateOccurrences(sub Subscription, today utils.Date, limit int) (int, error) {
+func (r *PostgresRepository) generateOccurrences(sub Subscription, until utils.Date, limit int) (int, error) {
 	count := 0
 	steps := 0
-	for steps < limit && sub.Status == SubStatusActive && dateNotAfter(sub.NextOccurrenceAt, today) {
+	status := sub.Status
+	for steps < limit && sub.Status == status && dateNotAfter(sub.NextOccurrenceAt, until) {
 		steps++
+		before := sub.NextOccurrenceAt
 		created, err := r.generateOne(&sub)
 		if err != nil {
 			return count, err
 		}
 		if created != uuid.Nil {
 			count++
+		}
+		if sub.NextOccurrenceAt.Equal(before.Time) {
+			break // past end_at: nothing more to generate
 		}
 	}
 	if steps == limit {
