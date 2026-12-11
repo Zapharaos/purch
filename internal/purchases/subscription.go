@@ -3,6 +3,7 @@ package purchases
 import (
 	"errors"
 	"math"
+	"sort"
 
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/internal/utils/dbutils"
@@ -42,6 +43,7 @@ var (
 	ErrVersionLast           = errors.New("subscription-version-last")
 	ErrVersionDateTaken      = errors.New("subscription-version-date-taken")
 	ErrVersionDateRequired   = errors.New("subscription-version-effective-from-required")
+	ErrVersionBeforeStart    = errors.New("subscription-version-before-start")
 	ErrSuggestionPurchases   = errors.New("subscription-suggestion-purchases-invalid")
 )
 
@@ -133,6 +135,9 @@ type SubscriptionInput struct {
 	PaymentSplits PaymentSplits `json:"paymentSplits"`
 	// GeneratePast (create only): generate every occurrence from startAt to today.
 	GeneratePast bool `json:"generatePast"`
+	// Versions (create only): the later price/plan changes, each effective
+	// strictly after startAt. The base fields above describe the first version.
+	Versions []SubscriptionVersionInput `json:"versions"`
 }
 
 // Normalize applies defaults before validation/persistence.
@@ -142,6 +147,14 @@ func (in *SubscriptionInput) Normalize() {
 	}
 	if in.IntervalCount == 0 {
 		in.IntervalCount = 1
+	}
+	for i := range in.Versions {
+		if in.Versions[i].IntervalUnit == "" {
+			in.Versions[i].IntervalUnit = in.IntervalUnit
+		}
+		if in.Versions[i].IntervalCount == 0 {
+			in.Versions[i].IntervalCount = in.IntervalCount
+		}
 	}
 	today := Today()
 	if in.StartAt.IsZero() {
@@ -167,9 +180,17 @@ func (in *SubscriptionInput) Normalize() {
 	}
 }
 
-// versions returns the single version described by the input (effective from startAt).
+// versions returns the versions described by the input: the first one (effective
+// from startAt) then the later changes, sorted by effectiveFrom ascending.
 func (in SubscriptionInput) versions() []SubscriptionVersion {
-	return []SubscriptionVersion{in.firstVersion()}
+	vs := []SubscriptionVersion{in.firstVersion()}
+	for _, v := range in.Versions {
+		vs = append(vs, v.toVersion(uuid.Nil))
+	}
+	sort.SliceStable(vs[1:], func(i, j int) bool {
+		return vs[1+i].EffectiveFrom.Before(vs[1+j].EffectiveFrom.Time)
+	})
+	return vs
 }
 
 // firstVersion is the initial version created along with the subscription.
@@ -210,6 +231,20 @@ func (in SubscriptionInput) IsValid() (bool, error) {
 	}
 	if len(in.PlanLabel) > 120 {
 		return false, ErrPlanLabelTooLong
+	}
+	seen := map[string]bool{}
+	for _, v := range in.Versions {
+		if ok, err := v.IsValid(); !ok {
+			return false, err
+		}
+		if !in.StartAt.IsZero() && dateNotAfter(v.EffectiveFrom, in.StartAt) {
+			return false, ErrVersionBeforeStart
+		}
+		key := v.EffectiveFrom.Format("2006-01-02")
+		if seen[key] {
+			return false, ErrVersionDateTaken
+		}
+		seen[key] = true
 	}
 	return true, nil
 }

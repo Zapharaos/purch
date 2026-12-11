@@ -28,6 +28,9 @@ type SubscriptionVersion struct {
 	IntervalUnit     string     `json:"intervalUnit" db:"interval_unit"`
 	IntervalCount    int        `json:"intervalCount" db:"interval_count"`
 	Note             string     `json:"note" db:"note"`
+	// ReplacesRenewal: this version's date replaces the renewal scheduled just
+	// before it (the renewal moved) instead of coming in addition to it.
+	ReplacesRenewal bool `json:"replacesRenewal" db:"replaces_renewal"`
 	dbutils.ModelTimes
 	// AmountBaseEstimateCents is AmountCents in the user's base currency at today's
 	// rate (foreign-currency subscriptions only).
@@ -44,6 +47,8 @@ type SubscriptionVersionInput struct {
 	IntervalUnit     string     `json:"intervalUnit"`
 	IntervalCount    int        `json:"intervalCount"`
 	Note             string     `json:"note"`
+	// ReplacesRenewal: the date replaces the renewal scheduled just before it.
+	ReplacesRenewal bool `json:"replacesRenewal"`
 	// Apply: also recompute the generated (unlocked) purchases with an occurrence
 	// on or after effectiveFrom.
 	Apply bool `json:"apply"`
@@ -87,6 +92,7 @@ func (in SubscriptionVersionInput) toVersion(id uuid.UUID) SubscriptionVersion {
 		IntervalUnit:     in.IntervalUnit,
 		IntervalCount:    in.IntervalCount,
 		Note:             in.Note,
+		ReplacesRenewal:  in.ReplacesRenewal,
 	}
 }
 
@@ -208,7 +214,8 @@ func occurrenceAt(versions []SubscriptionVersion, trialEnd utils.Date, d utils.D
 }
 
 // nextAfter returns the occurrence following d: d advanced by the interval of the
-// version in force at d, unless a later version takes effect in (d, next]. Each
+// version in force at d, unless a later version takes effect in (d, next] (or in
+// the following period when it replaces that renewal, see ReplacesRenewal). Each
 // version (except the first, which follows start_at) is an anchor: its effective
 // date is itself an occurrence and the walk restarts from it with its interval, so
 // occurrences of the previous version on/after that date are dropped.
@@ -219,9 +226,19 @@ func nextAfter(versions []SubscriptionVersion, d utils.Date) utils.Date {
 		count = 1
 	}
 	next := advanceDate(d, v.IntervalUnit, count)
+	after := advanceDate(next, v.IntervalUnit, count)
 	for i := 1; i < len(versions); i++ {
 		ef := dayOf(versions[i].EffectiveFrom)
-		if !dateNotAfter(ef, d) && dateNotAfter(ef, next) { // d < ef <= next
+		if dateNotAfter(ef, d) {
+			continue
+		}
+		if dateNotAfter(ef, next) { // d < ef <= next
+			return ef
+		}
+		// A version that replaces the renewal skips the one scheduled just before
+		// it: yearly from 28/11/2024, a version on 01/12/2025 renews on 01/12/2025
+		// instead of 28/11/2025 then 01/12/2025.
+		if versions[i].ReplacesRenewal && ef.Before(after.Time) { // next < ef < next + interval
 			return ef
 		}
 	}

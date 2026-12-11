@@ -117,7 +117,7 @@ func (s Subscription) mirrorVersion() SubscriptionVersion {
 
 var versionFields = []string{
 	"id", "subscription_id", "effective_from", "plan_label", "amount_cents", "retail_price_cents",
-	"cashback_cents", "interval_unit", "interval_count", "note", "updated_at", "created_at",
+	"cashback_cents", "interval_unit", "interval_count", "note", "replaces_renewal", "updated_at", "created_at",
 }
 
 type queryer interface {
@@ -131,10 +131,10 @@ func insertVersion(tx *sql.Tx, subID uuid.UUID, v SubscriptionVersion) error {
 	now := utils.GetNowTZ()
 	_, err := tx.Exec(
 		`INSERT INTO `+subVersionTable+` (id, subscription_id, effective_from, plan_label, amount_cents,
-		 retail_price_cents, cashback_cents, interval_unit, interval_count, note, updated_at, created_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)`,
+		 retail_price_cents, cashback_cents, interval_unit, interval_count, note, replaces_renewal, updated_at, created_at)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)`,
 		v.ID, subID, v.EffectiveFrom, v.PlanLabel, v.AmountCents, v.RetailPriceCents, v.CashbackCents,
-		v.IntervalUnit, v.IntervalCount, v.Note, now)
+		v.IntervalUnit, v.IntervalCount, v.Note, v.ReplacesRenewal, now)
 	return err
 }
 
@@ -318,10 +318,10 @@ func (r *PostgresRepository) changeVersion(userID, subID uuid.UUID, in Subscript
 		result = in.toVersion(*in.ID)
 		if _, err := tx.Exec(
 			`UPDATE `+subVersionTable+` SET effective_from=$1, plan_label=$2, amount_cents=$3, retail_price_cents=$4,
-			 cashback_cents=$5, interval_unit=$6, interval_count=$7, note=$8, updated_at=$9
-			 WHERE id=$10 AND subscription_id=$11`,
+			 cashback_cents=$5, interval_unit=$6, interval_count=$7, note=$8, replaces_renewal=$9, updated_at=$10
+			 WHERE id=$11 AND subscription_id=$12`,
 			in.EffectiveFrom, in.PlanLabel, in.AmountCents, in.RetailPriceCents, in.CashbackCents,
-			in.IntervalUnit, in.IntervalCount, in.Note, now, *in.ID, subID); err != nil {
+			in.IntervalUnit, in.IntervalCount, in.Note, in.ReplacesRenewal, now, *in.ID, subID); err != nil {
 			return SubscriptionVersion{}, err
 		}
 	default:
