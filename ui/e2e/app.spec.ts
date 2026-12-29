@@ -40,6 +40,29 @@ function totp(secret: string): string {
   return String(value % 1_000_000).padStart(6, '0');
 }
 
+test('welcomes a visitor in the language of the browser, on a phone too', async ({ browser }) => {
+  for (const [locale, lang, heading, net, signIn] of [
+    ['fr-CH', 'fr', /Payé 429,00\s€/, /257,55\s€/, 'Se connecter'],
+    ['de-DE', 'en', /You paid €429.00/, /€257.55/, 'Sign in'],
+  ] as const) {
+    const visitor = await browser.newContext({
+      locale,
+      viewport: { width: 320, height: 640 },
+      storageState: { cookies: [], origins: [] },
+    });
+    const page = await visitor.newPage();
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+    await page.getByRole('checkbox').last().check();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(net);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole('link', { name: signIn }).first().click();
+    await expect(page).toHaveURL(/\/login/);
+    await visitor.close();
+  }
+});
+
 test('logs in, without contacting another site', async ({ page, baseURL }) => {
   const external: string[] = [];
   page.on('request', (r) => {

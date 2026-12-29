@@ -2561,5 +2561,95 @@
     "hideAllDesc": "Replaces every amount in the app with •••• (on this device).",
     "hideNotebook": "Hide this notebook's amounts",
     "showNotebook": "Show this notebook's amounts"
+  },
+  "landing": {
+    "signIn": "Sign in",
+    "signUp": "Create an account",
+    "hero": {
+      "paid": "You paid {{ amount }}.",
+      "cost": "It really cost",
+      "lead": "Purch keeps what you buy, the money that comes back, and the invoices and warranties that go with it. For you and your household, on your own server.",
+      "host": "Host it yourself"
+    },
+    "example": {
+      "title": "Example: a standing desk",
+      "price": "Price paid",
+      "cashback": "Cashback received",
+      "refund": "Partial refund, late delivery",
+      "resale": "Resold two years later",
+      "net": "Net cost"
+    },
+    "app": {
+      "alt": "The purchase list in Purch, with prices, statuses, cashback and net cost",
+      "title": "Every purchase, with what it cost in the end",
+      "text": "Search, filter, and sort by status or cashback. Already have a spreadsheet? Import it as CSV or Excel, and export it the same way."
+    },
+    "after": {
+      "title": "A purchase isn’t over at the checkout",
+      "buy": {
+        "title": "The day you buy",
+        "text": "Take a photo of the receipt. It stays with the purchase, and its text becomes searchable."
+      },
+      "return": {
+        "title": "Before the return deadline",
+        "text": "Purch reminds you while you can still send the item back."
+      },
+      "money": {
+        "title": "While you wait for money",
+        "text": "A late refund or a cashback still pending: you get a notification."
+      },
+      "warranty": {
+        "title": "Before the warranty ends",
+        "text": "One last reminder to check the item while it is covered. The invoice is already there."
+      },
+      "resale": {
+        "title": "When you resell it",
+        "text": "Enter the sale price, commission and postage. The net cost follows."
+      }
+    },
+    "more": {
+      "title": "Also in Purch",
+      "subscriptions": {
+        "title": "Subscriptions",
+        "text": "Trials, price changes and reminders. Each charge becomes a purchase."
+      },
+      "payments": {
+        "title": "Payments",
+        "text": "Cards and accounts, instalments, and what people owe you."
+      },
+      "analytics": {
+        "title": "Analytics",
+        "text": "Spending by month, brand, shop or category, in your own currency."
+      },
+      "notebooks": {
+        "title": "Notebooks",
+        "text": "The running cost of a project, such as a PC you build or a bike you repair."
+      },
+      "wishlists": {
+        "title": "Wishlists",
+        "text": "Share a link: guests reserve a gift without an account."
+      },
+      "household": {
+        "title": "Household",
+        "text": "See the purchases the others share with you."
+      },
+      "agents": {
+        "title": "AI agents",
+        "text": "With the MCP server, Claude and other clients can read and add your purchases."
+      },
+      "phone": {
+        "title": "On your phone",
+        "text": "Install Purch on the home screen, in English or French."
+      }
+    },
+    "host": {
+      "title": "Your purchases stay on your server",
+      "text": "Purch is open source, under the MIT license. The images are ready to run with Docker Compose, behind your HTTPS reverse proxy.",
+      "security": "Two-factor authentication and single sign-on (OpenID Connect) are included.",
+      "guide": "Read the installation guide",
+      "commands": "Installation commands",
+      "envComment": "fill in the secrets and the public URL"
+    },
+    "footer": "Purch, MIT license"
   }
 }

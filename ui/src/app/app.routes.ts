@@ -5,6 +5,13 @@ import { authGuard, guestGuard } from '@core/auth';
 
 export const routes: Routes = [
   {
+    // Public home page; a signed-in user goes straight to the app.
+    path: '',
+    pathMatch: 'full',
+    canActivate: [guestGuard],
+    loadComponent: () => import('@pages/landing/landing.component').then((m) => m.LandingComponent),
+  },
+  {
     path: 'login',
     canActivate: [guestGuard],
     loadComponent: () => import('@pages/auth/login/login.component').then((m) => m.LoginComponent),
@@ -277,7 +284,6 @@ export const routes: Routes = [
           { path: 'references', pathMatch: 'full', redirectTo: 'references/brand' },
         ],
       },
-      { path: '', pathMatch: 'full', redirectTo: 'app/dashboard' },
     ],
   },
   { path: '**', redirectTo: 'app/dashboard' },

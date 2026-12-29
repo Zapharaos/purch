@@ -14,7 +14,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: 'retain-on-failure',
-    // The app starts in French without a stored language
+    // Whatever the language of the browser
     storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: 'purch_lang', value: 'en' }] }] },
   },
   webServer: [
