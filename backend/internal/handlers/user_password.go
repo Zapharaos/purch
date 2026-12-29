@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/auth"
-	"github.com/Zapharaos/purch-backend/internal/auth/events"
 	"github.com/Zapharaos/purch-backend/internal/auth/twofactor"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
@@ -130,8 +129,6 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 		render.Error(w, r, err, "")
 		return
 	}
-
-	events.LogPasswordChange(r, user.Email, user.ID)
 
 	// Whoever knew the old password must lose every access.
 	if err := auth.SignOutEverywhere(r.Context(), user.ID); err != nil {

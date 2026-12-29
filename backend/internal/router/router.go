@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Zapharaos/purch-backend/internal/audit"
 	"github.com/Zapharaos/purch-backend/internal/auth"
 	"github.com/Zapharaos/purch-backend/internal/handlers"
 	mcpapi "github.com/Zapharaos/purch-backend/internal/mcp"
@@ -70,6 +71,7 @@ func New(auth *auth.Auth) *Router {
 		// Build auth protected groups
 		r.Group(func(r chi.Router) {
 			r.Use(auth.Middleware)
+			r.Use(audit.Middleware)
 
 			r.Route("/admin", func(r chi.Router) {
 				r.Group(router.buildAdmin())

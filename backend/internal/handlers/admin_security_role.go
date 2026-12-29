@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/Zapharaos/purch-backend/internal/audit"
 	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 
@@ -55,6 +56,8 @@ func CreateRole(w http.ResponseWriter, r *http.Request) {
 		render.Error(w, r, err, "Create role")
 		return
 	}
+
+	audit.SetResource(r, roleID)
 
 	newRole, found, err := roles.R().Get(roleID)
 	if err != nil {

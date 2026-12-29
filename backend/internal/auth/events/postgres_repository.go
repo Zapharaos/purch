@@ -1,6 +1,7 @@
 package events
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -191,13 +192,23 @@ func (r *PostgresRepository) ListAuthEvents(userID uuid.UUID, filter AuthEventFi
 }
 
 func (r *PostgresRepository) Log(event AuthEvent) error {
+	var metadata any
+	if len(event.Metadata) > 0 {
+		data, err := json.Marshal(event.Metadata)
+		if err != nil {
+			return err
+		}
+		metadata = string(data)
+	}
 	_, err := r.db.Exec(`
 		INSERT INTO auth_events
-			(id, user_id, email_hash, event_type, ip_raw, ip_hash, user_agent, country_code, occurred_at, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			(id, user_id, email_hash, event_type, ip_raw, ip_hash, user_agent, country_code, occurred_at, expires_at,
+			 status, resource_type, resource_id, metadata)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
 		uuid.New(), event.UserID, event.EmailHash, event.EventType,
 		event.IPRaw, event.IPHash, event.UserAgent, event.CountryCode,
 		time.Now(), time.Now().Add(365*24*time.Hour),
+		event.Status, event.ResourceType, event.ResourceID, metadata,
 	)
 	return err
 }

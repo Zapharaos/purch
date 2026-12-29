@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Zapharaos/purch-backend/internal/audit"
 	"github.com/Zapharaos/purch-backend/internal/auth"
-	"github.com/Zapharaos/purch-backend/internal/auth/events"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/fx"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
@@ -176,7 +176,7 @@ func DeleteUserSelf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, found, err := users.R().Get(userID)
+	user, found, err := users.R().Get(userID)
 	if err != nil || !found {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -187,6 +187,8 @@ func DeleteUserSelf(w http.ResponseWriter, r *http.Request) {
 		render.Error(w, r, err, "")
 		return
 	}
+
+	audit.SetUser(r, nil, user.Email) // the event cannot reference the deleted account
 
 	// Invalidate all JWT tokens for this user so any active sessions are rejected.
 	if err := auth.InvalidateUserTokens(r.Context(), userID.String()); err != nil {
@@ -221,11 +223,6 @@ func LogoutUser(w http.ResponseWriter, r *http.Request) {
 		} else {
 			auth.RevokeSession(r.Context(), jti.String(), time.Until(expiresAt))
 		}
-	}
-
-	// Log the logout event (best-effort, async).
-	if user, found, _ := users.R().Get(userID); found {
-		go events.LogLogout(r, user.Email, userID)
 	}
 
 	render.OK(w, r)

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/Zapharaos/purch-backend/internal/auth/events"
 	"github.com/Zapharaos/purch-backend/internal/auth/twofactor"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
@@ -152,7 +151,6 @@ func ConfirmTwoFactorSetup(w http.ResponseWriter, r *http.Request) {
 		twofactor.RenderError(w, r, err)
 		return
 	}
-	events.LogTwoFactor(r, user.Email, user.ID, true)
 	renderRecoveryCodes(w, r, codes)
 }
 
@@ -185,7 +183,6 @@ func DisableTwoFactor(w http.ResponseWriter, r *http.Request) {
 		twofactor.RenderError(w, r, err)
 		return
 	}
-	events.LogTwoFactor(r, user.Email, user.ID, false)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -290,9 +287,6 @@ func DisableAdminUserTwoFactor(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		twofactor.RenderError(w, r, err)
 		return
-	}
-	if user, found, _ := users.R().Get(userID); found {
-		events.LogTwoFactor(r, user.Email, userID, false)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
