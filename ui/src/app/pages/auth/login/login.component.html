@@ -1,0 +1,90 @@
+    <div class="min-h-screen flex items-center justify-center p-4 relative">
+      <div class="absolute top-4 right-4">
+        <app-language-selector />
+      </div>
+      <p-card styleClass="w-full max-w-md">
+        <div class="flex flex-col gap-1 mb-6">
+          <h1 class="text-2xl font-semibold m-0">{{ 'auth.login.title' | translate }}</h1>
+          <p class="text-surface-500 dark:text-surface-400 m-0">
+            {{ 'auth.login.subtitle' | translate }}
+          </p>
+        </div>
+
+        @if (formError()) {
+          <div
+            role="alert"
+            class="mb-4 rounded-md bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-3 py-2 text-sm">
+            {{ formError() }}
+          </div>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <label for="email" class="text-sm font-medium">{{ 'auth.login.email' | translate }}</label>
+            <input
+              pInputText
+              id="email"
+              type="email"
+              autocomplete="email"
+              formControlName="email"
+              class="w-full"
+              [attr.aria-invalid]="isInvalid('email')" />
+            @if (isInvalid('email')) {
+              <small class="text-red-500">{{ 'validation.required' | translate }}</small>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="password" class="text-sm font-medium">
+              {{ 'auth.login.password' | translate }}
+            </label>
+            <p-password
+              inputId="password"
+              formControlName="password"
+              [feedback]="false"
+              [toggleMask]="true"
+              autocomplete="current-password"
+              styleClass="w-full"
+              [inputStyleClass]="'w-full'" />
+            @if (isInvalid('password')) {
+              <small class="text-red-500">{{ 'validation.required' | translate }}</small>
+            }
+          </div>
+
+          <p-button
+            type="submit"
+            [label]="'auth.login.submit' | translate"
+            [loading]="loading()"
+            [disabled]="loading()"
+            styleClass="w-full" />
+        </form>
+
+        @if (providers.length) {
+          <div class="flex items-center gap-3 my-5">
+            <span class="flex-1 h-px bg-surface-200 dark:bg-surface-700"></span>
+            <span class="text-xs uppercase text-surface-400">
+              {{ 'auth.login.ssoDivider' | translate }}
+            </span>
+            <span class="flex-1 h-px bg-surface-200 dark:bg-surface-700"></span>
+          </div>
+          <div class="flex flex-col gap-2">
+            @for (provider of providers; track provider.id) {
+              <p-button
+                type="button"
+                severity="secondary"
+                [outlined]="true"
+                styleClass="w-full"
+                [label]="'auth.login.ssoButton' | translate: { provider: provider.label }"
+                (onClick)="startSso(provider.id)" />
+            }
+          </div>
+        }
+
+        <p class="text-sm text-center mt-6 m-0">
+          {{ 'auth.login.noAccount' | translate }}
+          <a routerLink="/register" class="text-primary-500 hover:underline font-medium">
+            {{ 'auth.login.register' | translate }}
+          </a>
+        </p>
+      </p-card>
+    </div>

@@ -1,0 +1,108 @@
+@let w = wishlist();
+<div class="flex flex-col gap-6">
+  @if (mode() === 'preview') {
+    <div class="rounded-lg border border-dashed border-primary-300 dark:border-primary-700 bg-primary-500/5 px-4 py-2 text-sm text-primary-700 dark:text-primary-300 flex items-center gap-2">
+      <i class="pi pi-eye text-sm"></i> {{ 'wishlists.preview.banner' | translate }}
+    </div>
+  }
+
+  <header class="rounded-2xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 p-4 sm:p-6">
+    <div class="flex flex-col sm:flex-row gap-4 sm:gap-6">
+      @if (w.hasCover) {
+        <div class="w-36 h-36 sm:w-44 sm:h-44 shrink-0 rounded-2xl overflow-hidden bg-surface-100 dark:bg-surface-800">
+          <app-wishlist-image [source]="source()" kind="cover" [alt]="w.name" />
+        </div>
+      }
+      <div class="flex flex-col gap-2 min-w-0 justify-center">
+        <span class="text-xs uppercase tracking-wide text-surface-500">{{ 'publicWishlist.by' | translate: { name: w.ownerName } }}</span>
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight m-0">{{ w.name }}</h1>
+        @if (w.description) {
+          <p class="text-sm text-surface-600 dark:text-surface-300 m-0 whitespace-pre-line">{{ w.description }}</p>
+        }
+        @if (w.ended) {
+          <span class="text-sm text-surface-500 inline-flex items-center gap-1.5"><i class="pi pi-lock text-xs"></i> {{ 'publicWishlist.ended' | translate }}</span>
+        } @else if (days() !== null) {
+          @let d = days()!;
+          <span class="text-sm font-medium inline-flex items-center gap-1.5 text-primary-600 dark:text-primary-400">
+            <i class="pi pi-calendar text-xs"></i>
+            @if (d > 0) {
+              {{ 'publicWishlist.countdown' | translate: { days: d } }}
+            } @else if (d === 0) {
+              {{ 'publicWishlist.today' | translate }}
+            } @else {
+              {{ 'publicWishlist.passed' | translate }}
+            }
+          </span>
+        }
+      </div>
+    </div>
+  </header>
+
+  @if (w.tags.length) {
+    <div class="flex flex-wrap gap-1.5">
+      @for (t of w.tags; track t) {
+        <button
+          type="button"
+          class="text-xs px-3 py-1 rounded-full border transition-colors"
+          [class]="activeTag() === t ? 'border-primary-500 bg-primary-500 text-white' : 'border-surface-300 dark:border-surface-700 text-surface-600 dark:text-surface-300 hover:border-primary-400'"
+          (click)="toggleTag(t)">
+          #{{ t }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (!w.items.length) {
+    <p class="text-sm text-surface-500">{{ 'publicWishlist.empty' | translate }}</p>
+  }
+
+  @for (g of groups(); track g.section?.id ?? '_none') {
+    <section class="flex flex-col gap-4">
+      @if (g.section; as s) {
+        <div class="flex items-center gap-3">
+          @if (s.hasImage) {
+            <span class="w-12 h-12 rounded-xl overflow-hidden shrink-0">
+              <app-wishlist-image [source]="source()" kind="section" [refId]="s.id" [alt]="s.title ?? ''" />
+            </span>
+          }
+          <div class="min-w-0">
+            <h2 class="text-lg font-semibold m-0">{{ s.title }}</h2>
+            @if (s.description) {
+              <p class="text-sm text-surface-500 m-0">{{ s.description }}</p>
+            }
+          </div>
+        </div>
+      } @else if (w.sections.length) {
+        <h2 class="text-lg font-semibold m-0">{{ 'wishlists.sections.other' | translate }}</h2>
+      }
+      <div class="flex flex-col gap-3">
+        @for (it of g.items; track it.id) {
+          <app-wishlist-item-card [item]="it" [source]="source()">
+            <ng-container ngProjectAs="[cardActions]">
+            @if (!it.purchasedAt) {
+              @if (isMine(it)) {
+                <div class="flex flex-col items-end gap-0.5">
+                  <span class="text-sm font-medium text-primary-600 dark:text-primary-400 inline-flex items-center gap-1.5"><i class="pi pi-check text-xs"></i> {{ 'publicWishlist.reservedByYou' | translate }}</span>
+                  <button type="button" class="text-xs text-surface-500 hover:text-red-500 bg-transparent border-0 p-0 cursor-pointer disabled:cursor-default" [disabled]="mode() === 'preview'" (click)="release.emit(it)">
+                    {{ 'publicWishlist.releaseMine' | translate }}
+                  </button>
+                </div>
+              } @else if (canReserve(it)) {
+                <p-button size="small" icon="pi pi-gift"
+                  [label]="(it.groupGift ? 'publicWishlist.contribute' : 'publicWishlist.reserve') | translate"
+                  [disabled]="mode() === 'preview'" (onClick)="reserve.emit(it)" />
+              } @else if (it.full) {
+                <span class="text-sm text-surface-500 inline-flex items-center gap-1.5 px-2"><i class="pi pi-check text-xs"></i> {{ 'publicWishlist.taken' | translate }}</span>
+              }
+            }
+            </ng-container>
+          </app-wishlist-item-card>
+        }
+      </div>
+    </section>
+  }
+
+  @if (w.items.length) {
+    <p class="text-xs text-surface-400 m-0">{{ 'publicWishlist.surpriseHint' | translate }}</p>
+  }
+</div>

@@ -1,0 +1,197 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="$event ? visible.set(true) : close()"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="!busy()"
+  [header]="'import.title' | translate"
+  [style]="{ width: '60rem' }"
+  appendTo="body">
+  <div class="flex flex-col gap-5">
+    @if (error(); as e) {
+      <div class="rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 text-sm px-3 py-2 flex items-start gap-2">
+        <i class="pi pi-exclamation-circle mt-0.5"></i><span>{{ e }}</span>
+      </div>
+    }
+
+    <!-- ── Step 1: pick a file ─────────────────────────────────────────────── -->
+    @if (step() === 'pick') {
+      <p class="text-sm text-surface-600 dark:text-surface-300 m-0">{{ 'import.intro' | translate }}</p>
+
+      <label
+        class="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-10 text-center cursor-pointer transition-colors"
+        [class]="dragOver() ? 'border-primary-500 bg-primary-500/5' : 'border-surface-300 dark:border-surface-700 hover:border-primary-500/60'"
+        (dragover)="onDragOver($event, true)"
+        (dragleave)="onDragOver($event, false)"
+        (drop)="onDrop($event)">
+        <i class="pi text-3xl text-surface-400" [class]="busy() ? 'pi-spin pi-spinner' : 'pi-upload'"></i>
+        <span class="text-sm font-medium">{{ (busy() ? 'import.reading' : 'import.drop') | translate }}</span>
+        <span class="text-xs text-surface-500">{{ 'import.formats' | translate }}</span>
+        <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" [disabled]="busy()" (change)="onFileInput($event)" />
+      </label>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <label class="flex items-center gap-2 text-sm">
+          <p-checkbox [(ngModel)]="skipDuplicates" [binary]="true" />
+          {{ 'import.skipDuplicates' | translate }}
+        </label>
+        <div class="flex items-center gap-2 text-sm text-surface-500">
+          {{ 'import.template' | translate }}
+          <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-file" label="CSV" (onClick)="downloadTemplate('csv')" />
+          <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-file-excel" label="XLSX" (onClick)="downloadTemplate('xlsx')" />
+        </div>
+      </div>
+      <p class="text-xs text-surface-500 m-0">{{ 'import.hint' | translate }}</p>
+    }
+
+    <!-- ── Step 2 / 3: preview and result ──────────────────────────────────── -->
+    @if (step() !== 'pick' && result(); as r) {
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <span class="font-medium truncate max-w-[18rem]"><i class="pi pi-file text-xs mr-1"></i>{{ file()?.name }}</span>
+        <span class="text-surface-400">·</span>
+        <span>{{ 'import.summary.total' | translate: { count: r.totalRows ?? 0 } }}</span>
+        @if (step() === 'done') {
+          <p-tag severity="success" [value]="'import.summary.created' | translate: { count: r.created ?? 0 }" />
+        } @else {
+          <p-tag severity="success" [value]="'import.summary.valid' | translate: { count: r.validRows ?? 0 }" />
+        }
+        @if ((r.errorRows ?? 0) > 0) {
+          <p-tag severity="danger" [value]="'import.summary.errors' | translate: { count: r.errorRows }" />
+        }
+        @if ((r.duplicates ?? 0) > 0) {
+          <p-tag severity="warn" [value]="'import.summary.duplicates' | translate: { count: r.duplicates }" />
+        }
+      </div>
+
+      @if (missing().length) {
+        <div class="rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 text-sm px-3 py-2">
+          {{ 'import.missingColumns' | translate }}
+          <strong>{{ missingLabels() }}</strong>
+        </div>
+      }
+
+      @if (step() === 'preview') {
+        <!-- Column mapping -->
+        <div class="flex flex-col gap-1.5">
+          <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'import.columns' | translate }}</span>
+          <div class="flex flex-wrap gap-1.5">
+            @for (c of mappedColumns(); track $index) {
+              <span
+                class="text-[11px] px-2 py-0.5 rounded-full border"
+                [class]="c.field ? 'border-primary-500/40 text-surface-700 dark:text-surface-200' : 'border-surface-200 dark:border-surface-700 text-surface-400 line-through'"
+                [title]="c.field ? fieldLabel(c.field) : ('import.ignored' | translate)">
+                {{ c.header }}
+                @if (c.field && !sameLabel(fieldLabel(c.field), c.header)) {
+                  <span class="text-surface-400">→ {{ fieldLabel(c.field) }}</span>
+                }
+              </span>
+            }
+          </div>
+        </div>
+
+        <!-- References that will be created -->
+        @if (newReferences().length) {
+          <div class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'import.newReferences' | translate }}</span>
+            <div class="flex flex-col gap-1 text-sm">
+              @for (g of newReferences(); track g.kind) {
+                <div><span class="text-surface-500">{{ g.labelKey | translate }} :</span> {{ g.names.join(', ') }}</div>
+              }
+            </div>
+          </div>
+        }
+      }
+
+      <!-- Rows -->
+      @if (!missing().length) {
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+          <div class="overflow-auto max-h-[22rem]">
+            <table class="w-full text-sm border-collapse min-w-[44rem]">
+              <thead class="sticky top-0 bg-surface-50 dark:bg-surface-900">
+                <tr class="border-b border-surface-200 dark:border-surface-800 text-left">
+                  <th class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-surface-500 w-12">{{ 'import.table.line' | translate }}</th>
+                  <th class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-surface-500">{{ 'import.field.label' | translate }}</th>
+                  <th class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-surface-500">{{ 'import.field.purchasedAt' | translate }}</th>
+                  <th class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-surface-500 text-right">{{ 'import.field.price' | translate }}</th>
+                  <th class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-surface-500">{{ 'import.table.result' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of previewRows(); track row.line) {
+                  <tr class="border-b border-surface-100 dark:border-surface-800/60 last:border-0 align-top"
+                    [class.bg-red-500/5]="rowState(row) === 'error'">
+                    <td class="px-3 py-2 text-surface-400 tabular-nums">{{ row.line }}</td>
+                    <td class="px-3 py-2">
+                      <span class="block truncate max-w-[18rem]">{{ row.label || '—' }}</span>
+                      @if (row.platform) { <span class="text-xs text-surface-500">{{ row.platform }}</span> }
+                    </td>
+                    <td class="px-3 py-2 whitespace-nowrap text-surface-600 dark:text-surface-300">{{ row.purchasedAt || '—' }}</td>
+                    <td class="px-3 py-2 whitespace-nowrap text-right">{{ row.priceCents | money: row.currency }}</td>
+                    <td class="px-3 py-2">
+                      @switch (rowState(row)) {
+                        @case ('error') {
+                          <ul class="m-0 p-0 list-none flex flex-col gap-0.5 text-xs text-red-600 dark:text-red-400">
+                            @for (e of row.errors; track $index) { <li>{{ errorLabel(e) }}</li> }
+                          </ul>
+                        }
+                        @case ('duplicate') {
+                          <span class="text-xs text-amber-600 dark:text-amber-400">
+                            {{ (skipDuplicates ? 'import.row.duplicateSkipped' : 'import.row.duplicate') | translate }}
+                          </span>
+                        }
+                        @case ('created') {
+                          <span class="text-xs text-green-600 dark:text-green-400"><i class="pi pi-check text-[10px]"></i> {{ 'import.row.created' | translate }}</span>
+                        }
+                        @default {
+                          <span class="text-xs text-surface-500">
+                            {{ (step() === 'done' ? 'import.row.notImported' : 'import.row.ready') | translate }}
+                            @if (row.status) { · {{ vocab.label('vocab.status.', row.status) }} }
+                          </span>
+                        }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (hiddenRows() > 0) {
+            <p class="text-xs text-surface-500 px-3 py-2 m-0 border-t border-surface-200 dark:border-surface-800">
+              {{ 'import.moreRows' | translate: { count: hiddenRows() } }}
+            </p>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  <ng-template #footer>
+    <div class="flex justify-end gap-2">
+      @switch (step()) {
+        @case ('pick') {
+          <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="close()" />
+        }
+        @case ('preview') {
+          <p-button size="small" severity="secondary" [text]="true" icon="pi pi-arrow-left" [label]="'import.otherFile' | translate" [disabled]="busy()" (onClick)="reset()" />
+          @if (file()) {
+            <label class="flex items-center gap-2 text-sm mr-2">
+              <p-checkbox [(ngModel)]="skipDuplicates" [binary]="true" (ngModelChange)="onSkipDuplicatesChange()" [disabled]="busy()" />
+              {{ 'import.skipDuplicates' | translate }}
+            </label>
+          }
+          <p-button
+            size="small"
+            icon="pi pi-check"
+            [label]="'import.confirm' | translate: { count: importable() }"
+            [disabled]="importable() === 0"
+            [loading]="busy()"
+            (onClick)="confirm()" />
+        }
+        @case ('done') {
+          <p-button size="small" severity="secondary" [text]="true" icon="pi pi-upload" [label]="'import.another' | translate" (onClick)="reset()" />
+          <p-button size="small" [label]="'common.close' | translate" (onClick)="close()" />
+        }
+      }
+    </div>
+  </ng-template>
+</p-dialog>

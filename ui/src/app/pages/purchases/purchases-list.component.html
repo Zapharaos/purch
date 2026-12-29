@@ -1,0 +1,135 @@
+<div class="flex flex-col gap-6">
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'purchases.title' | translate }}</h1>
+      <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'purchases.subtitle' | translate }}</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <p-button
+        icon="pi pi-download"
+        severity="secondary"
+        [outlined]="true"
+        [label]="'purchases.export.label' | translate"
+        (onClick)="showExport.set(true)" />
+      <p-button
+        icon="pi pi-upload"
+        severity="secondary"
+        [outlined]="true"
+        [label]="'import.button' | translate"
+        (onClick)="showImport.set(true)" />
+      <p-button icon="pi pi-sparkles" severity="secondary" [outlined]="true" [label]="'documents.fromInvoice' | translate" routerLink="/app/documents" />
+      <p-button icon="pi pi-plus" [label]="'purchases.create' | translate" routerLink="/app/purchases/new" />
+    </div>
+  </header>
+
+  <!-- Stats bar (per currency) -->
+  @for (cs of currencyStats(); track cs.currency) {
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+        <div class="text-2xl font-semibold">{{ cs.count ?? 0 }}</div>
+        <div class="text-xs text-surface-500">
+          @if (cs.converted) {
+            {{ 'purchases.stats.countConverted' | translate: { currency: cs.currency } }}
+          } @else {
+            {{ 'purchases.stats.count' | translate }} · {{ cs.currency }}
+          }
+        </div>
+      </div>
+      <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+        <div class="text-2xl font-semibold">{{ cs.totalSpentCents | money: cs.currency }}</div>
+        <div class="text-xs text-surface-500">{{ 'purchases.stats.totalSpent' | translate }}</div>
+      </div>
+      <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+        <div class="text-2xl font-semibold">{{ cs.netCostCents | money: cs.currency }}</div>
+        <div class="text-xs text-surface-500">{{ 'purchases.stats.netCost' | translate }}</div>
+      </div>
+      <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+        <div class="text-2xl font-semibold">{{ cs.totalCashbackCents | money: cs.currency }}</div>
+        <div class="text-xs text-surface-500">{{ 'purchases.stats.cashback' | translate }}</div>
+      </div>
+      <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+        <div class="text-2xl font-semibold">{{ cs.totalRefundedCents | money: cs.currency }}</div>
+        <div class="text-xs text-surface-500">{{ 'purchases.stats.refunded' | translate }}</div>
+      </div>
+      <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+        <div class="text-2xl font-semibold">{{ cs.marginCents | money: cs.currency }}</div>
+        <div class="text-xs text-surface-500">{{ 'purchases.stats.margin' | translate }}</div>
+      </div>
+    </div>
+  }
+
+  <!-- Filters -->
+  <app-purchase-filters [(state)]="filters" [listExtras]="true" (changed)="applyFilters()">
+    <p-select
+      filtersToolbar
+      size="small"
+      [options]="sortOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [(ngModel)]="sort"
+      (ngModelChange)="applyFilters()"
+      styleClass="w-48" />
+  </app-purchase-filters>
+
+  <!-- Results -->
+  @if (loading()) {
+    <app-list-skeleton [rows]="8" [leading]="false" />
+  } @else if (purchases().length === 0) {
+    <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">
+      {{ 'purchases.empty' | translate }}
+    </div>
+  } @else {
+    <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+      <p-table [value]="purchases()" [rowHover]="true" size="small" [tableStyle]="{ 'min-width': '56rem' }" tableStyleClass="[&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+        <ng-template pTemplate="header">
+          <tr>
+            <th>{{ 'purchases.columns.label' | translate }}</th>
+            <th>{{ 'purchases.columns.purchasedAt' | translate }}</th>
+            <th>{{ 'purchases.columns.status' | translate }}</th>
+            <th>{{ 'purchases.columns.brand' | translate }}</th>
+            <th class="text-right">{{ 'purchases.columns.cashback' | translate }}</th>
+            <th class="text-right">{{ 'purchases.columns.price' | translate }}</th>
+            <th class="text-right">{{ 'purchases.columns.finalCost' | translate }}</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-p>
+          <tr class="cursor-pointer" (click)="open(p)">
+            <td class="max-w-0 w-[38%] min-w-[14rem]">
+              <div class="flex items-center gap-2 font-medium min-w-0">
+                <app-purchase-logo size="sm" [brandId]="p.brandId" [platformId]="p.platformId" [label]="p.label" />
+                <a [routerLink]="['/app/purchases', p.id]" class="truncate min-w-0 text-inherit no-underline hover:underline" [title]="p.label || ''" (click)="$event.stopPropagation()">{{ p.label || '—' }}</a>
+                @for (nb of p.notebooks ?? []; track nb.id) {
+                  <span class="shrink-0 inline-flex items-center gap-1 px-1.5 py-px rounded-full text-[11px] font-normal border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-300">
+                    <app-notebook-cover size="w-3 h-3" rounded="" iconClass="!text-[9px]" [notebookId]="nb.id" /><span class="truncate max-w-[8rem]">{{ nb.name }}</span>
+                  </span>
+                }
+              </div>
+            </td>
+            <td class="text-surface-500">{{ p.purchasedAt | localDate: 'mediumDate' }}</td>
+            <td>
+              <p-tag [value]="vocab.label('vocab.status.', p.status)" [severity]="vocab.statusSeverity(p.status)" />
+            </td>
+            <td class="text-surface-600 dark:text-surface-300">
+              @if (brandOf(p.brandId); as b) {
+                <span class="inline-flex items-center gap-2 max-w-[12rem]"><app-reference-logo size="xs" kind="brand" [refId]="b.id" [name]="b.name" [hasLogo]="b.hasLogo" [version]="b.updatedAt" /><span class="truncate">{{ b.name }}</span></span>
+              } @else {
+                —
+              }
+            </td>
+            <td class="text-right text-surface-600 dark:text-surface-300">
+              @if (p.cashbackCents) { <app-fx-money [cents]="p.cashbackCents" [currency]="p.currency" [baseCents]="p.cashbackBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" [hideOriginal]="true" /> } @else { — }
+            </td>
+            <td class="text-right font-medium"><app-fx-money [cents]="p.priceCents" [currency]="p.currency" [baseCents]="p.priceBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" [stacked]="true" /></td>
+            <td class="text-right"><app-fx-money [cents]="p.finalCostCents" [currency]="p.currency" [baseCents]="p.finalCostBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" [hideOriginal]="true" /></td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  }
+
+  @if (!loading() && total() > pageSizeOptions[0]) {
+    <p-paginator [rows]="pageSize()" [rowsPerPageOptions]="pageSizeOptions" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
+  }
+  <app-purchase-export-dialog [(visible)]="showExport" [query]="exportQuery()" [total]="total()" [activeFilters]="activeFilterCount()" />
+  <app-purchase-import-dialog [(visible)]="showImport" (imported)="applyFilters()" />
+</div>

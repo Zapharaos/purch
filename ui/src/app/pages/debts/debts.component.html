@@ -1,0 +1,111 @@
+<div class="flex flex-col gap-6">
+  <header class="flex flex-col gap-1">
+    <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'debts.title' | translate }}</h1>
+    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'debts.subtitle' | translate }}</p>
+  </header>
+
+  <!-- KPIs -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-1">
+      <div class="text-xs text-surface-500">{{ 'debts.kpi.owed' | translate }}</div>
+      <div class="text-2xl font-semibold">
+        @for (t of totals(); track t.currency; let last = $last) {
+          {{ t.cents | money: t.currency }}@if (!last) {<span class="text-surface-400"> · </span>}
+        } @empty {
+          {{ 0 | money: 'EUR' }}
+        }
+      </div>
+      <div class="text-xs text-surface-500">{{ 'debts.kpi.count' | translate: { count: rows().length } }}</div>
+    </div>
+    <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-1">
+      <div class="text-xs text-surface-500">{{ 'debts.kpi.overdue' | translate }}</div>
+      <div class="text-2xl font-semibold" [class.text-red-500]="overdueTotals().length">
+        @for (t of overdueTotals(); track t.currency; let last = $last) {
+          {{ t.cents | money: t.currency }}@if (!last) {<span class="text-surface-400"> · </span>}
+        } @empty {
+          {{ 0 | money: 'EUR' }}
+        }
+      </div>
+      <div class="text-xs text-surface-500">{{ 'debts.kpi.overdueHint' | translate }}</div>
+    </div>
+    <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-1">
+      <div class="text-xs text-surface-500">{{ 'debts.kpi.debtors' | translate }}</div>
+      <div class="text-2xl font-semibold">{{ debtorCount() }}</div>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="flex flex-wrap items-center gap-3">
+    <span class="p-input-icon-left relative">
+      <input pInputText pSize="small" class="w-64" [placeholder]="'debts.search' | translate" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    </span>
+    <label class="flex items-center gap-2 text-sm cursor-pointer">
+      <p-checkbox [binary]="true" [ngModel]="overdueOnly()" (ngModelChange)="overdueOnly.set($event)" />
+      {{ 'debts.overdueOnly' | translate }}
+    </label>
+  </div>
+
+  @if (loading()) {
+    <p class="text-sm text-surface-400 m-0">{{ 'common.loading' | translate }}</p>
+  } @else if (!groups().length) {
+    <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 p-10 flex flex-col items-center gap-2 text-center">
+      <i class="pi pi-check-circle text-3xl text-primary-500"></i>
+      <span class="font-medium">{{ (rows().length ? 'debts.noMatch' : 'debts.empty') | translate }}</span>
+      @if (!rows().length) {
+        <span class="text-sm text-surface-500">{{ 'debts.emptyHint' | translate }}</span>
+      }
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      @for (g of groups(); track g.debtor) {
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 flex flex-col">
+          <div class="flex items-center justify-between gap-3 p-4 border-b border-surface-200 dark:border-surface-800">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-9 h-9 shrink-0 rounded-full bg-primary-500/15 text-primary-500 flex items-center justify-center font-semibold uppercase">{{ g.debtor.charAt(0) }}</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-semibold truncate">{{ g.debtor }}</span>
+                <span class="text-xs text-surface-500">
+                  {{ 'debts.group.count' | translate: { count: g.rows.length } }} · {{ 'debts.group.since' | translate: { days: g.oldestDays } }}
+                  @if (g.overdue) {
+                    · <span class="text-red-500">{{ 'debts.group.overdue' | translate: { count: g.overdue } }}</span>
+                  }
+                </span>
+              </div>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              @for (t of g.totals; track t.currency) {
+                <span class="font-semibold">{{ t.cents | money: t.currency }}</span>
+              }
+              @if (g.rows.length > 1) {
+                <button type="button" class="text-xs text-primary-500 hover:underline" (click)="receiveAll(g)">{{ 'debts.receiveAll' | translate }}</button>
+              }
+            </div>
+          </div>
+          <ul class="list-none m-0 p-0 divide-y divide-surface-200 dark:divide-surface-800">
+            @for (r of g.rows; track r.id) {
+              <li class="flex items-center gap-3 px-4 py-2.5 text-sm">
+                <div class="flex flex-col min-w-0 flex-1">
+                  <a class="truncate hover:underline" [routerLink]="['/app/purchases', r.purchaseId]">{{ r.purchaseLabel }}</a>
+                  <span class="text-xs text-surface-500 truncate">
+                    @if (r.expectedAt) {
+                      @if (isOverdue(r)) {
+                        <span class="text-red-500">{{ 'debts.lateBy' | translate: { days: daysLate(r) } }}</span>
+                      } @else {
+                        {{ 'debts.expected' | translate: { date: r.expectedAt } }}
+                      }
+                    } @else {
+                      {{ 'debts.noDate' | translate }}
+                    }
+                    @if (r.note) { · {{ r.note }} }
+                  </span>
+                </div>
+                <span class="font-medium whitespace-nowrap">{{ r.amountCents | money: r.purchaseCurrency }}</span>
+                <p-button size="small" [text]="true" icon="pi pi-check" [label]="'debts.receive' | translate" [loading]="busy().has(r.id ?? '')" (onClick)="receive(r)" />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  }
+</div>

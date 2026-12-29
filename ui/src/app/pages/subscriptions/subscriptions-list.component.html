@@ -1,0 +1,121 @@
+<div class="flex flex-col gap-6">
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'subscriptions.title' | translate }}</h1>
+      <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'subscriptions.subtitle' | translate }}</p>
+    </div>
+    <p-button size="small" icon="pi pi-plus" [label]="'subscriptions.create' | translate" routerLink="/app/subscriptions/new" />
+  </header>
+
+  <!-- Commitment banner -->
+  @if (commitment().length) {
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      @for (c of commitment(); track c.currency) {
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-1">
+          <div class="text-xs text-surface-500">{{ 'subscriptions.commitment.title' | translate }} · {{ c.currency }}</div>
+          <div class="text-2xl font-semibold">{{ c.monthlyNetCents | money: c.currency }}<span class="text-sm text-surface-400"> {{ 'subscriptions.commitment.perMonth' | translate }}</span></div>
+          <div class="text-xs text-surface-500">
+            {{ 'subscriptions.commitment.yearlyNet' | translate }}: {{ c.yearlyNetCents | money: c.currency }} ·
+            {{ 'subscriptions.commitment.count' | translate: { count: c.count ?? 0 } }}
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <nav class="flex flex-wrap gap-1 border-b border-surface-200 dark:border-surface-800 -mb-px">
+    @for (t of tabs; track t) {
+      <button
+        type="button"
+        (click)="tab.set(t)"
+        class="px-4 py-2.5 text-sm border-b-2 transition-colors whitespace-nowrap"
+        [class]="
+          tab() === t
+            ? '!border-primary-500 !text-primary-500 font-medium'
+            : 'border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200'
+        ">
+        {{ 'subscriptions.tabs.' + t | translate }}
+      </button>
+    }
+  </nav>
+
+  @switch (tab()) {
+    @case ('list') {
+        @if (loading()) {
+          <app-stat-cards-skeleton [count]="3" gridClass="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" />
+        } @else if (subscriptions().length === 0) {
+          <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">
+            {{ 'subscriptions.empty' | translate }}
+          </div>
+        } @else {
+          <p-selectbutton
+            size="small"
+            [options]="statusFilters"
+            [ngModel]="statusFilter()"
+            (ngModelChange)="setFilter($event)"
+            [allowEmpty]="false"
+            [ariaLabel]="'subscriptions.filter.label' | translate">
+            <ng-template #item let-f>{{ 'subscriptions.filter.' + f | translate }}</ng-template>
+          </p-selectbutton>
+          @if (filtered().length === 0) {
+            <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">
+              {{ 'subscriptions.emptyFiltered' | translate }}
+            </div>
+          }
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            @for (s of filtered(); track s.id) {
+              @let st = status(s);
+              <a
+                [routerLink]="['/app/subscriptions', s.id]"
+                class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3 cursor-pointer hover:border-primary-400 transition-colors no-underline text-[inherit]"
+                [class.opacity-70]="st === 'cancelled'">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-start gap-3 min-w-0">
+                  <app-purchase-logo size="md" [brandId]="s.brandId" [platformId]="s.platformId" [label]="s.label" />
+                  <div class="min-w-0">
+                    <h3 class="font-medium m-0 truncate">{{ s.label || '—' }}</h3>
+                    @if (s.currentPlanLabel) {
+                      <div class="text-xs text-surface-500 truncate">{{ s.currentPlanLabel }}</div>
+                    }
+                  </div>
+                  </div>
+                  <p-tag [value]="'subscriptions.status.' + st | translate" [severity]="severity(st)" />
+                </div>
+                <div class="flex items-baseline gap-2 flex-wrap">
+                  <span class="text-2xl font-semibold"><app-fx-money [cents]="s.amountCents" [currency]="s.currency" [baseCents]="s.amountBaseEstimateCents" [baseCurrency]="s.baseCurrency" /></span>
+                  @if (s.priceChangePercent) {
+                    <span
+                      class="text-xs font-medium"
+                      [class.text-red-500]="s.priceChangePercent > 0"
+                      [class.text-green-600]="s.priceChangePercent < 0">
+                      <i class="pi text-[0.65rem]" [class.pi-arrow-up]="s.priceChangePercent > 0" [class.pi-arrow-down]="s.priceChangePercent < 0"></i>
+                      {{ 'subscriptions.priceChange' | translate: { percent: actions.signedPercent(s.priceChangePercent) } }}
+                    </span>
+                  }
+                </div>
+                <div class="text-sm text-surface-500">
+                  {{ intervalKey(s.intervalUnit, s.intervalCount) | translate: { count: s.intervalCount ?? 1 } }}
+                </div>
+                <dl class="text-xs text-surface-500 flex flex-col gap-1 m-0">
+                  <div class="flex justify-between">
+                    <dt>{{ 'subscriptions.nextOccurrence' | translate }}</dt>
+                    <dd class="m-0">{{ st === 'active' && s.nextOccurrenceAt ? (s.nextOccurrenceAt | localDate: 'mediumDate') : '—' }}</dd>
+                  </div>
+                  <div class="flex justify-between">
+                    <dt>{{ 'subscriptions.lastGenerated' | translate }}</dt>
+                    <dd class="m-0">{{ s.lastGeneratedAt ? (s.lastGeneratedAt | localDate: 'mediumDate') : '—' }}</dd>
+                  </div>
+                </dl>
+              </a>
+            }
+          </div>
+        }
+    }
+    @case ('overview') {
+      <app-subscriptions-overview />
+    }
+    @case ('suggestions') {
+      <app-subscription-suggestions (converted)="reload()" />
+    }
+  }
+</div>

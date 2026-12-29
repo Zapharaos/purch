@@ -1,0 +1,160 @@
+<section class="rounded-xl border border-surface-200 dark:border-surface-800 p-6 flex flex-col gap-4">
+  <!-- Form -->
+  <div class="flex flex-col gap-3">
+    <div class="flex items-center gap-2">
+      @for (k of kinds; track k.kind) {
+        <button type="button" class="px-3 py-1 rounded-full text-xs border transition-colors"
+          [class]="form.kind === k.kind ? 'border-primary-500 text-primary-500' : 'border-surface-200 dark:border-surface-700 text-surface-500'"
+          (click)="form.kind = k.kind">
+          <i class="pi mr-1 !text-xs" [class]="k.icon"></i>{{ 'paymentAccounts.kind.' + k.kind | translate }}
+        </button>
+      }
+      @if (editingId()) {
+        <span class="text-xs text-surface-500 ml-2">{{ 'paymentAccounts.editing' | translate }}</span>
+      }
+    </div>
+    <div class="flex flex-wrap items-end gap-2">
+      <div class="flex flex-col gap-1.5 flex-1 min-w-[12rem]">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'paymentAccounts.name' | translate }}</label>
+        <input pInputText pSize="small" [(ngModel)]="form.name" class="w-full" (keydown.enter)="save()"
+          [placeholder]="namePlaceholder() | translate" />
+      </div>
+      @if (hasBank()) {
+        <div class="flex flex-col gap-1.5 w-44">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'paymentAccounts.bank' | translate }}</label>
+          <p-select size="small" [options]="bankOptions()" optionLabel="label" optionValue="value" [(ngModel)]="form.parentId" styleClass="w-full" />
+        </div>
+      }
+      @if (form.kind === 'current') {
+        <div class="flex flex-col gap-1.5 w-28">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'paymentAccounts.ibanLast4' | translate }}</label>
+          <input pInputText pSize="small" [(ngModel)]="form.last4" maxlength="4" placeholder="1234" class="w-full uppercase"
+            [title]="'paymentAccounts.ibanLast4Hint' | translate" />
+        </div>
+      }
+      @if (form.kind === 'card') {
+        <div class="flex flex-col gap-1.5 w-36">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'paymentAccounts.networkLabel' | translate }}</label>
+          <p-select size="small" [options]="networkOptions()" optionLabel="label" optionValue="value" [(ngModel)]="form.network" [showClear]="true" styleClass="w-full" />
+        </div>
+        <div class="flex flex-col gap-1.5 w-32">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'paymentAccounts.cardTypeLabel' | translate }}</label>
+          <p-select size="small" [options]="cardTypeOptions()" optionLabel="label" optionValue="value" [(ngModel)]="form.cardType" [showClear]="true" styleClass="w-full" />
+        </div>
+        <div class="flex flex-col gap-1.5 w-24">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'paymentAccounts.last4' | translate }}</label>
+          <input pInputText pSize="small" [(ngModel)]="form.last4" maxlength="4" inputmode="numeric" placeholder="1234" class="w-full" />
+        </div>
+      }
+      @if (editingId()) {
+        <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
+      }
+      <p-button size="small" [icon]="editingId() ? 'pi pi-check' : 'pi pi-plus'" [label]="(editingId() ? 'common.save' : 'common.add') | translate"
+        (onClick)="save()" [disabled]="!form.name.trim() || saving()" />
+    </div>
+  </div>
+
+  <!-- List -->
+  <div class="flex flex-col gap-4 border-t border-surface-200 dark:border-surface-800 pt-4">
+    @for (g of groups(); track g.bank?.id ?? 'none') {
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center gap-2 text-sm font-medium">
+          @if (g.bank; as b) {
+            <app-account-logo [account]="b" />
+            <span [class.text-surface-400]="b.archived">{{ b.name }}</span>
+            @if (b.archived) { <p-tag [value]="'paymentAccounts.archived' | translate" severity="secondary" /> }
+            <span class="flex-1"></span>
+            <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'paymentAccounts.addCard' | translate" (click)="startNew('card', b.id)"><i class="pi pi-plus"></i></button>
+            <ng-container *ngTemplateOutlet="logoActions; context: { $implicit: b }" />
+            <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'common.edit' | translate" (click)="edit(b)"><i class="pi pi-pencil"></i></button>
+            <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="(b.archived ? 'paymentAccounts.unarchive' : 'paymentAccounts.archive') | translate" (click)="toggleArchived(b)"><i class="pi" [class]="b.archived ? 'pi-replay' : 'pi-box'"></i></button>
+            <button type="button" class="text-surface-400 hover:text-red-500 px-1" [title]="'common.delete' | translate" (click)="remove(b)"><i class="pi pi-trash"></i></button>
+          } @else {
+            <i class="pi pi-building-columns text-surface-400"></i>
+            <span class="text-surface-500">{{ 'paymentAccounts.noBank' | translate }}</span>
+            <span class="flex-1"></span>
+            <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'paymentAccounts.addStandaloneCard' | translate" (click)="startNew('card')"><i class="pi pi-plus"></i></button>
+          }
+        </div>
+        <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 pl-6">
+          @for (c of g.cards; track c.id) {
+            <li class="flex items-center gap-3 py-2 text-sm">
+              <app-account-logo [account]="store.logoOwner(c)" size="w-7 h-7" />
+              <span class="flex-1" [class.text-surface-400]="c.archived">
+                {{ c.name }}@if (c.last4) { <span class="text-surface-400"> ••{{ c.last4 }}</span> }
+                @if (c.kind === 'current') { <span class="text-xs text-surface-500"> · {{ 'paymentAccounts.kind.current' | translate }}</span> }
+                @if (c.network) { <span class="text-xs text-surface-500"> · {{ 'paymentAccounts.network.' + c.network | translate }}</span> }
+                @if (c.cardType) { <span class="text-xs text-surface-500"> · {{ 'paymentAccounts.cardType.' + c.cardType | translate }}</span> }
+              </span>
+              @if (c.archived) { <p-tag [value]="'paymentAccounts.archived' | translate" severity="secondary" /> }
+              <ng-container *ngTemplateOutlet="logoActions; context: { $implicit: c }" />
+              <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'common.edit' | translate" (click)="edit(c)"><i class="pi pi-pencil"></i></button>
+              <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="(c.archived ? 'paymentAccounts.unarchive' : 'paymentAccounts.archive') | translate" (click)="toggleArchived(c)"><i class="pi" [class]="c.archived ? 'pi-replay' : 'pi-box'"></i></button>
+              <button type="button" class="text-surface-400 hover:text-red-500 px-1" [title]="'common.delete' | translate" (click)="remove(c)"><i class="pi pi-trash"></i></button>
+            </li>
+          } @empty {
+            <li class="py-2 text-xs text-surface-500">{{ 'paymentAccounts.noCards' | translate }}</li>
+          }
+        </ul>
+      </div>
+    }
+    @if (wallets().length) {
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center gap-2 text-sm font-medium">
+          <i class="pi pi-mobile text-surface-400"></i>
+          <span class="text-surface-500">{{ 'paymentAccounts.wallets' | translate }}</span>
+        </div>
+        <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 pl-6">
+          @for (w of wallets(); track w.id) {
+            <li class="flex items-center gap-3 py-2 text-sm">
+              <app-account-logo [account]="w" size="w-7 h-7" />
+              <span class="flex-1" [class.text-surface-400]="w.archived">{{ w.name }}</span>
+              @if (w.archived) { <p-tag [value]="'paymentAccounts.archived' | translate" severity="secondary" /> }
+              <ng-container *ngTemplateOutlet="logoActions; context: { $implicit: w }" />
+              <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'common.edit' | translate" (click)="edit(w)"><i class="pi pi-pencil"></i></button>
+              <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="(w.archived ? 'paymentAccounts.unarchive' : 'paymentAccounts.archive') | translate" (click)="toggleArchived(w)"><i class="pi" [class]="w.archived ? 'pi-replay' : 'pi-box'"></i></button>
+              <button type="button" class="text-surface-400 hover:text-red-500 px-1" [title]="'common.delete' | translate" (click)="remove(w)"><i class="pi pi-trash"></i></button>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+    @if (archived().length) {
+      <div class="flex flex-col gap-1 border-t border-surface-200 dark:border-surface-800 pt-3">
+        <button type="button" class="flex items-center gap-2 text-sm font-medium text-surface-500 hover:text-primary-500 text-left" (click)="showArchived.set(!showArchived())">
+          <i class="pi !text-xs" [class]="showArchived() ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
+          <i class="pi pi-box text-surface-400"></i>
+          {{ 'paymentAccounts.archivedSection' | translate: { count: archived().length } }}
+        </button>
+        @if (showArchived()) {
+          <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 pl-6">
+            @for (x of archived(); track x.id) {
+              <li class="flex items-center gap-3 py-2 text-sm text-surface-400">
+                <app-account-logo [account]="store.logoOwner(x)" size="w-7 h-7" />
+                <span class="flex-1">
+                  <span class="text-xs">{{ 'paymentAccounts.kind.' + x.kind | translate }} · </span>
+                  {{ x.name }}@if (x.last4) { <span> ••{{ x.last4 }}</span> }
+                </span>
+                <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'paymentAccounts.unarchive' | translate" (click)="toggleArchived(x)"><i class="pi pi-replay"></i></button>
+                <button type="button" class="text-surface-400 hover:text-red-500 px-1" [title]="'common.delete' | translate" (click)="remove(x)"><i class="pi pi-trash"></i></button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+    @if (!groups().length && !wallets().length && !archived().length) {
+      <p class="py-6 text-center text-sm text-surface-500 m-0">{{ 'paymentAccounts.empty' | translate }}</p>
+    }
+  </div>
+</section>
+
+<ng-template #logoActions let-a>
+  <label class="text-surface-400 hover:text-primary-500 px-1 cursor-pointer" [title]="(a.hasLogo ? 'paymentAccounts.replaceLogo' : 'paymentAccounts.uploadLogo') | translate">
+    <i class="pi pi-image"></i>
+    <input type="file" accept="image/svg+xml,image/png,image/jpeg,image/gif,image/webp" class="hidden" (change)="onLogoSelected($event, a)" />
+  </label>
+  @if (a.hasLogo) {
+    <button type="button" class="text-surface-400 hover:text-red-500 px-1" [title]="'paymentAccounts.removeLogo' | translate" (click)="removeLogo(a)"><i class="pi pi-eraser"></i></button>
+  }
+</ng-template>

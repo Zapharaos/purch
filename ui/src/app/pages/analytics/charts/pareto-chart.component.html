@@ -1,0 +1,30 @@
+<section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-sm font-semibold m-0">{{ 'analytics.concentration.title' | translate }}</h2>
+    <div class="flex gap-1.5">
+      @for (d of dims; track d) {
+        <button
+          type="button"
+          (click)="dim.set(d)"
+          class="px-3 py-1 rounded-lg text-xs border transition-colors"
+          [class]="dim() === d ? 'border-primary-500 text-primary-500 bg-primary-500/10' : 'border-surface-200 dark:border-surface-800 text-surface-500 hover:text-surface-800 dark:hover:text-surface-200'">
+          {{ dimLabel[d] | translate }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (fallback()) {
+    <p class="text-xs text-surface-500 m-0">
+      {{ 'analytics.currency.concentrationOnly' | translate: { currency: entryCurrency() } }}
+    </p>
+  }
+  @if (points().length) {
+    <div class="relative h-72"><p-chart type="bar" [data]="data()" [options]="options()" /></div>
+  } @else {
+    <p class="text-sm text-surface-500 m-0">{{ 'analytics.empty' | translate }}</p>
+  }
+  @if (unknownCents() > 0) {
+    <p class="text-xs text-surface-500 m-0">{{ 'analytics.chart.unknownExcluded' | translate: { amount: unknownLabel() } }}</p>
+  }
+</section>

@@ -1,0 +1,36 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [modal]="true"
+  [style]="{ width: '30rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+  [header]="(section() ? 'wishlists.sections.editTitle' : 'wishlists.sections.addTitle') | translate">
+  <form (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+    <div class="flex flex-col gap-1.5">
+      <label for="wsTitle" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishlists.sections.title' | translate }}</label>
+      <input pInputText pSize="small" id="wsTitle" name="title" [(ngModel)]="title" class="w-full" maxlength="80" [placeholder]="'wishlists.sections.titlePlaceholder' | translate" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label for="wsDescription" class="text-xs font-medium uppercase tracking-wide text-surface-500">
+        {{ 'wishlists.form.description' | translate }} <span class="normal-case tracking-normal text-surface-400">({{ 'common.optional' | translate }})</span>
+      </label>
+      <textarea pTextarea pSize="small" id="wsDescription" name="description" [(ngModel)]="description" rows="2" class="w-full"></textarea>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <label class="inline-flex items-center gap-2 text-sm text-primary-600 dark:text-primary-400 cursor-pointer">
+        <i class="pi pi-image text-sm"></i>
+        {{ (section()?.hasImage || imageFile() ? 'wishlists.items.changeImage' : 'wishlists.items.addImage') | translate }}
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" (change)="onFile($event)" />
+      </label>
+      @if (imageFile(); as f) {
+        <span class="text-xs text-surface-500 truncate max-w-[14rem]">{{ f.name }}</span>
+      } @else if (section()?.hasImage && !removeImage) {
+        <button type="button" class="text-xs text-red-500 hover:underline" (click)="removeImage = true">{{ 'wishlists.items.removeImage' | translate }}</button>
+      }
+    </div>
+    <div class="flex justify-end gap-2 pt-2">
+      <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="visible.set(false)" />
+      <p-button size="small" type="submit" [label]="'common.save' | translate" [loading]="saving()" [disabled]="!title.trim()" />
+    </div>
+  </form>
+</p-dialog>

@@ -1,0 +1,572 @@
+@if (loading()) {
+  <app-form-detail-skeleton [sections]="3" [fields]="4" />
+} @else if (purchase(); as p) {
+  <div class="flex flex-col gap-6">
+    <!-- Header -->
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex flex-col gap-2 min-w-0">
+        <a appBackLink="/app/purchases" class="text-sm text-surface-500 hover:text-primary-500 inline-flex items-center gap-1 w-fit"><i class="pi pi-arrow-left text-xs"></i> {{ 'common.back' | translate }}
+        </a>
+        <div class="flex items-center gap-3 flex-wrap">
+          @if (purchaseImages()[0]; as img) {
+            <button type="button" class="shrink-0" [attr.aria-label]="'purchases.images.view' | translate" (click)="view(img)">
+              <app-attachment-image size="w-12 h-12" [purchaseId]="p.id" [attachmentId]="img.id" [alt]="p.label ?? ''" />
+            </button>
+          }
+          <app-purchase-logo size="md" [brandId]="p.brandId" [platformId]="p.platformId" [label]="p.label" />
+          <h1 class="text-xl font-semibold tracking-tight m-0">{{ p.label || '—' }}</h1>
+          <p-tag [value]="vocab.label('vocab.status.', p.status)" [severity]="vocab.statusSeverity(p.status)" />
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <p-select
+          size="small"
+          [options]="statusOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [(ngModel)]="statusModel"
+          (onChange)="changeStatus(statusModel)"
+          styleClass="w-52" />
+        <app-add-to-wishlist-button [purchaseId]="p.id!" />
+        <p-button icon="pi pi-pencil" severity="secondary" [outlined]="true" [label]="'common.edit' | translate" [routerLink]="['/app/purchases', p.id, 'edit']" />
+        <p-button icon="pi pi-trash" severity="danger" [outlined]="true" (onClick)="deletePurchase()" />
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- Overview -->
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-4 lg:col-span-2">
+        <h2 class="text-sm font-semibold m-0">{{ 'purchases.detail.overview' | translate }}</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-5 text-sm">
+          <!-- Order -->
+          <div class="flex flex-col gap-2.5 min-w-0">
+            <div class="text-[11px] font-medium uppercase tracking-wide text-surface-400">{{ 'purchases.detail.groupOrder' | translate }}</div>
+            <dl class="m-0 flex flex-col gap-2.5">
+              <div>
+                <dt class="text-xs text-surface-500">{{ 'purchases.detail.purchasedAt' | translate }}</dt>
+                <dd class="m-0">{{ p.purchasedAt ? (p.purchasedAt | localDate: 'mediumDate') : '—' }}</dd>
+              </div>
+              @if (p.subscriptionId) {
+                <div>
+                  <dt class="text-xs text-surface-500">{{ 'purchases.detail.subscription' | translate }}</dt>
+                  <dd class="m-0"><a [routerLink]="['/app/subscriptions', p.subscriptionId]" class="parent-chip"><i class="pi pi-calendar-clock !text-[0.7rem] text-primary-500"></i>{{ 'purchases.detail.subscriptionLink' | translate }}<i class="pi pi-arrow-up-right !text-[0.55rem] opacity-60"></i></a></dd>
+                </div>
+              } @else if (p.orderNumber) {
+                <div>
+                  <dt class="text-xs text-surface-500">{{ 'purchases.detail.orderNumber' | translate }}</dt>
+                  <dd class="m-0 truncate" [title]="p.orderNumber">{{ p.orderNumber }}</dd>
+                </div>
+              }
+              @if (refName('category', p.categoryId); as v) {
+                <div>
+                  <dt class="text-xs text-surface-500">{{ 'purchases.detail.category' | translate }}</dt>
+                  <dd class="m-0">{{ v }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
+          <!-- Merchant -->
+          @if (logoRefs(p).length || p.paymentMethods?.length || (p.cashbackStatus && p.cashbackStatus !== 'none')) {
+            <div class="flex flex-col gap-2.5 min-w-0">
+              <div class="text-[11px] font-medium uppercase tracking-wide text-surface-400">{{ 'purchases.detail.groupMerchant' | translate }}</div>
+              <dl class="m-0 flex flex-col gap-2.5">
+                @for (r of logoRefs(p); track r.kind) {
+                  <div>
+                    <dt class="text-xs text-surface-500">{{ r.key | translate }}</dt>
+                    <dd class="m-0 flex items-center gap-1.5 min-w-0"><app-reference-logo size="xs" [kind]="r.kind" [refId]="r.ref.id" [name]="r.ref.name" [hasLogo]="r.ref.hasLogo" [version]="r.ref.updatedAt" /><span class="truncate">{{ r.ref.name }}</span>
+                      @if (r.kind === 'broker' && p.cashbackStatus && p.cashbackStatus !== 'none') { <p-tag [value]="vocab.label('vocab.cashbackStatus.', p.cashbackStatus)" [severity]="vocab.cashbackStatusSeverity(p.cashbackStatus)" styleClass="!text-[10px] !py-0 ml-1" /> }
+                    </dd>
+                  </div>
+                }
+                @if (!p.brokerId && p.cashbackStatus && p.cashbackStatus !== 'none') {
+                  <div>
+                    <dt class="text-xs text-surface-500">{{ 'vocab.field.cashbackStatus' | translate }}</dt>
+                    <dd class="m-0"><p-tag [value]="vocab.label('vocab.cashbackStatus.', p.cashbackStatus)" [severity]="vocab.cashbackStatusSeverity(p.cashbackStatus)" /></dd>
+                  </div>
+                }
+                @if (p.paymentMethods?.length) {
+                  <div>
+                    <dt class="text-xs text-surface-500">{{ 'purchases.detail.paymentMethods' | translate }}</dt>
+                    <dd class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      @for (m of methodRefs(p); track m.id) {
+                        <span class="inline-flex items-center gap-1.5"><app-reference-logo size="xs" kind="payment_method" [refId]="m.id" [name]="m.name" [hasLogo]="$any(m).hasLogo" [version]="$any(m).updatedAt" />{{ m.name }}</span>
+                      }
+                    </dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          }
+          <!-- Follow-up: deadlines -->
+          @if (followUps().length) {
+            <div class="flex flex-col gap-2.5 min-w-0">
+              <div class="text-[11px] font-medium uppercase tracking-wide text-surface-400">{{ 'purchases.detail.groupFollowUp' | translate }}</div>
+              <dl class="m-0 flex flex-col gap-2.5">
+                @for (dl of followUps(); track dl.key) {
+                  <div>
+                    <dt class="text-xs text-surface-500">{{ 'purchases.detail.' + dl.key | translate }}</dt>
+                    <dd class="m-0 flex flex-wrap items-center gap-2">
+                      {{ dl.date | localDate: 'mediumDate' }}
+                      @if (dl.stateKey) { <span class="text-[11px] px-2 py-0.5 rounded-full font-medium" [class]="dl.tone">{{ dl.stateKey | translate: { count: dl.days } }}</span> }
+                    </dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          }
+        </div>
+
+        @if (p.tags?.length) {
+          <div class="flex flex-wrap gap-1.5">
+            @for (t of p.tags; track t.id) {
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs border border-surface-200 dark:border-surface-700">
+                <span class="w-2 h-2 rounded-full" [style.background]="t.color || '#6366f1'"></span>{{ t.name }}
+              </span>
+            }
+          </div>
+        }
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+          @if (p.link) {
+            <a [href]="p.link" target="_blank" rel="noopener noreferrer" [title]="p.link" class="text-surface-500 hover:text-primary-500 hover:underline underline-offset-2 inline-flex items-center gap-1 w-fit">
+              {{ linkHost(p.link) || ('purchases.detail.link' | translate) }}<i class="pi pi-arrow-up-right !text-[9px]"></i>
+            </a>
+          }
+        </div>
+        @if (p.note) {
+          <p class="text-sm text-surface-600 dark:text-surface-300 whitespace-pre-wrap m-0">{{ p.note }}</p>
+        }
+        <!-- Quick zone: notebooks + files -->
+        <div class="mt-auto pt-3 border-t border-surface-200 dark:border-surface-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <i class="pi pi-book text-surface-400 !text-xs"></i>
+            @for (e of notebookEntries(); track e.id) {
+              <span class="group inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full border border-surface-200 dark:border-surface-700">
+                <app-notebook-cover size="w-3.5 h-3.5" rounded="" iconClass="!text-[10px]" [notebookId]="e.notebookId" />
+                <a [routerLink]="['/app/notebooks', e.notebookId]" class="hover:text-primary-500">{{ e.notebookName }}@if (e.sectionName) {<span class="text-surface-400"> › {{ e.sectionName }}</span>}@if (e.itemId) {<span class="text-surface-400"> · {{ itemLabel(e.itemId) || ('notebooks.purchase.item' | translate) }}</span>}</a>
+                <button type="button" class="text-surface-300 hover:text-red-500 opacity-0 group-hover:opacity-100 focus:opacity-100 px-0.5" (click)="removeFromNotebook(e)" [attr.aria-label]="'common.remove' | translate"><i class="pi pi-times !text-[9px]"></i></button>
+              </span>
+            }
+            <button type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-surface-300 dark:border-surface-600 text-surface-500 hover:text-primary-500 hover:border-primary-400" (click)="fileInNotebook()">
+              <i class="pi pi-plus !text-[9px]"></i>{{ (notebookEntries().length ? 'common.add' : 'notebooks.purchase.add') | translate }}
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <i class="pi pi-paperclip text-surface-400 !text-xs"></i>
+            @switch (documents().length) {
+              @case (0) {
+                <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-surface-300 dark:border-surface-600 text-surface-500 hover:text-primary-500 hover:border-primary-400 cursor-pointer">
+                  <i class="pi pi-plus !text-[9px]"></i>{{ 'purchases.attachments.add' | translate }}
+                  <input type="file" class="hidden" (change)="onFileSelected($event)" />
+                </label>
+              }
+              @case (1) {
+                <button type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-surface-200 dark:border-surface-700 hover:text-primary-500 max-w-[16rem]" (click)="view(documents()[0])">
+                  <span class="truncate">{{ attachmentTitle(documents()[0]) }}</span>
+                </button>
+              }
+              @default {
+                <a href="#files" (click)="scrollToFiles($event)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-surface-200 dark:border-surface-700 hover:text-primary-500">
+                  {{ 'purchases.attachments.count' | translate: { count: documents().length } }}<i class="pi pi-arrow-down !text-[9px]"></i>
+                </a>
+              }
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Financials -->
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
+        <h2 class="text-sm font-semibold m-0">{{ 'purchases.detail.financials' | translate }}</h2>
+        <dl class="flex flex-col gap-2 text-sm">
+          @if (shippingTotal()) {
+            <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.itemsSubtotal' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="itemsSubtotal()" [currency]="currency()" [baseCents]="fxBase(itemsSubtotal())" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
+            <div class="flex justify-between"><dt class="text-surface-500"><i class="pi pi-truck !text-xs mr-1"></i>{{ 'purchases.detail.shipping' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="shippingTotal()" [currency]="currency()" [baseCents]="fxBase(shippingTotal())" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
+          }
+          <div class="flex justify-between items-center gap-2">
+            <dt class="text-surface-500" [title]="'purchases.detail.priceComputedHint' | translate">{{ 'purchases.detail.price' | translate }}</dt>
+            <dd class="m-0 font-medium flex items-center gap-1 text-right">
+              @if (baseEditing()) {
+                <p-inputnumber [(ngModel)]="baseAmount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" [suffix]="' ' + p.baseCurrency" [inputStyleClass]="'w-28 !py-1.5 !text-sm'" [ariaLabel]="'purchases.fx.priceIn' | translate: { currency: p.baseCurrency }" />
+                <p-button size="small" icon="pi pi-check" [text]="true" [ariaLabel]="'common.save' | translate" (onClick)="saveBasePrice()" />
+                <p-button size="small" icon="pi pi-times" severity="secondary" [text]="true" [ariaLabel]="'common.cancel' | translate" (onClick)="baseEditing.set(false)" />
+              } @else {
+                <span><app-fx-money [cents]="p.priceCents" [currency]="currency()" [baseCents]="p.priceBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></span>
+                @if (p.baseCurrency && p.baseCurrency !== p.currency) {
+                  <p-button size="small" icon="pi pi-pencil" severity="secondary" [text]="true" [ariaLabel]="'purchases.fx.edit' | translate" [title]="'purchases.fx.edit' | translate" (onClick)="editBasePrice()" />
+                  @if (p.priceBaseManual) {
+                    <p-button size="small" icon="pi pi-refresh" severity="secondary" [text]="true" [ariaLabel]="'purchases.fx.reset' | translate" [title]="'purchases.fx.reset' | translate" (onClick)="resetBasePrice()" />
+                  }
+                }
+              }
+            </dd>
+          </div>
+          @if (p.cashbackCents) {
+          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.cashback' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="p.cashbackCents" [currency]="currency()" [baseCents]="p.cashbackBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
+          }
+          @if (p.refundedCents) {
+          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.refunded' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="p.refundedCents" [currency]="currency()" [baseCents]="p.refundedBaseCents ?? fxBase(p.refundedCents)" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
+          }
+          @if (p.resaleProceedsCents) {
+          <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.resaleProceeds' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="p.resaleProceedsCents" [currency]="currency()" [baseCents]="p.resaleProceedsBaseCents ?? fxBase(p.resaleProceedsCents)" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd></div>
+          }
+          <div class="flex justify-between border-t border-surface-200 dark:border-surface-800 pt-2">@if ((p.finalCostCents ?? 0) < 0) {<dt class="text-surface-700 dark:text-surface-200 font-medium">{{ 'purchases.detail.netGain' | translate }}</dt><dd class="m-0 font-semibold text-primary-500">+<app-fx-money [cents]="-(p.finalCostCents ?? 0)" [currency]="currency()" [baseCents]="p.finalCostBaseCents != null ? -p.finalCostBaseCents : undefined" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd>} @else {<dt class="text-surface-700 dark:text-surface-200 font-medium">{{ 'purchases.detail.finalCost' | translate }}</dt><dd class="m-0 font-semibold"><app-fx-money [cents]="p.finalCostCents" [currency]="currency()" [baseCents]="p.finalCostBaseCents" [baseCurrency]="p.baseCurrency" [estimate]="!p.priceBaseManual" /></dd>}</div>
+          @if (p.fullyRefunded) {
+            <p class="m-0 text-xs text-surface-500">{{ ((p.cashbackCents ?? 0) > 0 ? 'purchases.detail.fullyRefundedCashback' : 'purchases.detail.fullyRefunded') | translate }}</p>
+          }
+          @if (p.retailPriceCents && !p.fullyRefunded) {
+            <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.retailPrice' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="p.retailPriceCents" [currency]="currency()" [baseCents]="fxBase(p.retailPriceCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></dd></div>
+            <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.margin' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="p.marginCents" [currency]="currency()" [baseCents]="fxBase(p.marginCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" />@if ((p.finalCostCents ?? 0) > 0) {<span class="text-surface-400"> · {{ percent(p.roi) }}</span>}</dd></div>
+          }
+          @if (p.resaleProceedsCents) {
+            <div class="flex justify-between"><dt class="text-surface-500">{{ 'purchases.detail.realizedMargin' | translate }}</dt><dd class="m-0"><app-fx-money [cents]="p.realizedMarginCents" [currency]="currency()" [baseCents]="fxBase(p.realizedMarginCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" />@if ((p.finalCostCents ?? 0) > 0) {<span class="text-surface-400"> · {{ percent(p.realizedRoi) }}</span>}</dd></div>
+          }
+        </dl>
+      </section>
+    </div>
+
+    <!-- Items (hidden when the purchase only has its implicit item) -->
+    @if (shownItems(); as items) {
+    @if (items.length) {
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
+        <h2 class="text-sm font-semibold m-0">{{ 'purchases.items.title' | translate }} <span class="text-surface-400 font-normal">({{ items.length }})</span></h2>
+        <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+          @for (it of items; track it.id) {
+            <div class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+              @if (itemImages(it.id); as imgs) {
+                @if (imgs.length) {
+                  <button type="button" class="relative rounded-md overflow-hidden shrink-0" (click)="view(imgs[0])">
+                    <app-attachment-image size="w-10 h-10" [purchaseId]="p.id" [attachmentId]="imgs[0].id" [alt]="imgs[0].fileName ?? ''" />
+                    @if (imgs.length > 1) { <span class="absolute bottom-0 right-0 px-1 text-[9px] leading-4 rounded-tl bg-black/60 text-white">+{{ imgs.length - 1 }}</span> }
+                  </button>
+                }
+              }
+              <div class="flex flex-col gap-0.5 flex-1 min-w-0">
+                <div class="flex items-baseline gap-2 min-w-0">
+                  <span class="truncate font-medium">{{ it.label || linkHost(it.link) || '—' }}</span>
+                  @if (it.link) {
+                    <a [href]="it.link" target="_blank" rel="noopener noreferrer" [title]="it.link" class="shrink-0 max-w-[10rem] text-xs text-surface-400 hover:text-primary-500 hover:underline underline-offset-2 inline-flex items-center gap-1"><span class="truncate">{{ linkHost(it.link) || it.link }}</span><i class="pi pi-arrow-up-right !text-[8px]"></i></a>
+                  }
+                </div>
+                <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-surface-500 empty:hidden">
+                  @if (it.brandId) {
+                    <span class="inline-flex items-center gap-1"><app-reference-logo size="xs" kind="brand" [refId]="it.brandId" [name]="refName('brand', it.brandId)" [hasLogo]="brandRef(it.brandId)?.hasLogo" [version]="brandRef(it.brandId)?.updatedAt" />{{ refName('brand', it.brandId) }}</span>
+                  }
+                  @if (itemShipping(it.id); as sh) { <span class="inline-flex items-center gap-1"><i class="pi pi-truck !text-[10px]"></i>{{ 'purchases.items.shipping' | translate }} <app-fx-money [cents]="sh" [baseCents]="fxBase(sh)" [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span> }
+                  @if (it.status) {
+                    <p-tag [value]="vocab.label('vocab.status.', it.status)" [severity]="vocab.statusSeverity(it.status)" styleClass="!text-[10px] !py-0" />
+                  }
+                  @if (it.cashbackCents != null) {
+                    <span>{{ 'purchases.items.cashback' | translate }} <app-fx-money [cents]="it.cashbackCents" [baseCents]="fxBase(it.cashbackCents)" [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
+                  }
+                  @if (it.cashbackStatus) {
+                    <p-tag [value]="vocab.label('vocab.cashbackStatus.', it.cashbackStatus)" [severity]="vocab.cashbackStatusSeverity(it.cashbackStatus)" styleClass="!text-[10px] !py-0" />
+                  }
+                  @if (it.deliveryDate && !p.subscriptionId) { <span><i class="pi pi-box !text-[10px]"></i> {{ it.deliveryDate | localDate: 'mediumDate' }}</span> }
+                  @if (it.returnDeadline && !p.subscriptionId) { <span>{{ 'purchases.items.returnDeadline' | translate }} {{ it.returnDeadline | localDate: 'mediumDate' }}</span> }
+                  @if (it.warrantyUntil) { <span><i class="pi pi-shield !text-[10px]"></i> {{ it.warrantyUntil | localDate: 'mediumDate' }}</span> }
+                  @if (it.expectedRefundAt) { <span>{{ 'purchases.items.expectedRefundAt' | translate }} {{ it.expectedRefundAt | localDate: 'mediumDate' }}</span> }
+                  @if (itemRefunded(it.id); as r) { <span class="text-green-600">{{ 'purchases.items.refunded' | translate }} <app-fx-money [cents]="r" [baseCents]="fxBase(r)" [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span> }
+                  @if ((it.refundedQuantity ?? 0) + (it.resoldQuantity ?? 0) > 0) {
+                    <span class="inline-flex items-center gap-1" [title]="'purchases.items.unitsHint' | translate: { refunded: it.refundedQuantity ?? 0, resold: it.resoldQuantity ?? 0 }"><i class="pi pi-box !text-[10px]"></i>{{ 'purchases.items.unitsLeft' | translate: { left: it.remainingQuantity ?? 0, total: it.quantity ?? 1 } }}</span>
+                  }
+                  @if (it.note) { <span class="text-surface-400 truncate max-w-[20rem]" [title]="it.note">{{ it.note }}</span> }
+                </div>
+              </div>
+              <!-- Notebooks of the item, next to the filing button -->
+              <div class="hidden sm:flex items-center justify-end gap-1 shrink-0 max-w-[16rem] flex-wrap">
+                @for (e of itemNotebooks(it.id); track e.id) {
+                  <a [routerLink]="['/app/notebooks', e.notebookId]" [title]="e.notebookName ?? ''" class="inline-flex items-center gap-1 px-1.5 py-px rounded-full text-[11px] border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-300 hover:text-primary-500 no-underline max-w-[9rem]"><app-notebook-cover size="w-3 h-3" rounded="" iconClass="!text-[9px]" [notebookId]="e.notebookId" /><span class="truncate">{{ e.notebookName }}</span></a>
+                }
+              </div>
+              <button type="button" class="shrink-0 text-surface-400 hover:text-primary-500 px-1" (click)="fileInNotebook(it.id ?? null)" [title]="'notebooks.purchase.fileItem' | translate" [attr.aria-label]="'notebooks.purchase.fileItem' | translate"><i class="pi pi-book !text-xs"></i></button>
+              <span class="shrink-0 text-right min-w-[5.5rem]">
+                <span class="font-medium block"><app-fx-money [cents]="(it.unitPriceCents ?? 0) * (it.quantity ?? 1)" [baseCents]="fxBase((it.unitPriceCents ?? 0) * (it.quantity ?? 1))" [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
+                @if ((it.quantity ?? 1) > 1) { <span class="text-[11px] text-surface-400 block">{{ it.quantity }} × <app-fx-money [cents]="it.unitPriceCents" [baseCents]="fxBase(it.unitPriceCents)" [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span> }
+                @if (it.retailUnitPriceCents && it.retailUnitPriceCents !== it.unitPriceCents) { <span class="text-[11px] text-surface-400 block" [title]="'purchases.items.retailHint' | translate">{{ 'purchases.items.retail' | translate }} <span class="line-through"><app-fx-money [cents]="it.retailUnitPriceCents * (it.quantity ?? 1)" [baseCents]="fxBase(it.retailUnitPriceCents * (it.quantity ?? 1))" [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span></span> }
+              </span>
+            </div>
+          }
+        </div>
+      </section>
+    }
+    }
+
+    <!-- Adjustments -->
+    @if (p.adjustments?.length) {
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
+        <h2 class="text-sm font-semibold m-0">{{ 'purchases.adjustments.title' | translate }}</h2>
+        <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+          @for (adj of p.adjustments; track adj.id) {
+            <div class="flex items-center justify-between py-2 first:pt-0">
+              <span>{{ adj.label || vocab.label('vocab.adjustmentType.', adj.type) }}@if (adj.percent != null && adj.amountCents == null) {<span class="text-surface-400"> · {{ adj.percent }} %</span>}@if (adj.itemId) {<span class="text-xs px-2 py-0.5 ml-1.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-500">{{ itemLabel(adj.itemId) || ('notebooks.purchase.item' | translate) }}</span>}</span>
+              <span class="font-medium">@if (adj.type === 'discount' || adj.type === 'gift_card') {−}<app-fx-money [cents]="adjCents(adj)" [currency]="currency()" [baseCents]="fxBase(adjCents(adj))" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Payments (debits, instalments) -->
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 class="text-sm font-semibold m-0">{{ 'purchases.payments.title' | translate }}</h2>
+          @if (payments().length) {
+            <span class="text-xs text-surface-500">
+              {{ 'purchases.payments.paidTotal' | translate }} <app-fx-money [cents]="paymentSummary().paid" [currency]="currency()" [baseCents]="baseSummary()?.paid ?? fxBase(paymentSummary().paid)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="baseSummary() ? !baseSummary()!.actual : !purchase()?.priceBaseManual" />
+              @if (paymentSummary().scheduled) { · {{ 'purchases.payments.scheduledTotal' | translate }} <app-fx-money [cents]="paymentSummary().scheduled" [currency]="currency()" [baseCents]="fxBase(paymentSummary().scheduled)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /> }
+              · {{ 'purchases.payments.total' | translate }} <app-fx-money [cents]="paymentSummary().total" [currency]="currency()" [baseCents]="baseSummary()?.total ?? fxBase(paymentSummary().total)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="baseSummary() ? !baseSummary()!.actual : !purchase()?.priceBaseManual" />
+            </span>
+          }
+          <span class="flex-1"></span><p-button size="small" [text]="true" [icon]="openForm() === 'pay' ? 'pi pi-times' : 'pi pi-plus'" [label]="(openForm() === 'pay' ? 'common.cancel' : 'common.add') | translate" (onClick)="toggleForm('pay')" />
+        </div>
+        @if (payments().length) {
+          <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+            @for (pm of payments(); track pm.id) {
+              @if (editKey() === 'pay:' + pm.id) {
+                <div class="py-2 first:pt-0"><app-payment-form [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [foreign]="isForeign()" [fxRate]="purchase()?.fxRate" [value]="editPaymentValue()" [editing]="true" (save)="savePayment($event, pm.id)" (cancel)="editKey.set(null)" /></div>
+              } @else {
+              <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
+                <button type="button" class="px-1" [title]="(pm.paid ? 'purchases.payments.markUnpaid' : 'purchases.payments.markPaid') | translate" (click)="togglePaid(pm)">
+                  <i class="pi" [class]="pm.paid ? 'pi-check-circle text-green-500' : 'pi-clock text-amber-500'"></i>
+                </button>
+                  <div class="min-w-0 flex-1">
+                    <span class="font-medium"><app-fx-money [cents]="pm.amountCents" [currency]="currency()" [baseCents]="payBaseCents(pm)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="pm.baseAmountCents == null" /></span>
+                    @if ((pm.installmentCount ?? 1) > 1) {
+                      <span class="text-[11px] ml-1 px-1.5 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-600 dark:text-surface-300">{{ pm.installmentIndex }}/{{ pm.installmentCount }}</span>
+                    }
+                    <span class="text-surface-400"> · {{ pm.dueDate | localDate: 'mediumDate' }}</span>
+                    @if (pm.autoGenerated) {
+                      <i class="pi pi-sync text-surface-400 !text-[10px] ml-1" [title]="'purchases.payments.autoGenerated' | translate"></i>
+                    }
+                    <span class="text-surface-500 block truncate text-xs">
+                      @if (channelName(pm.channel); as ch) { <span class="font-medium">{{ ch }}</span>@if (methodName(pm.methodId) || accountName(pm.accountId)) { · } }
+                      @if (methodName(pm.methodId); as m) { {{ m }} }
+                      @if (methodName(pm.methodId) && accountName(pm.accountId)) { · }
+                      @if (accountName(pm.accountId); as a) { <span [class.opacity-60]="accountOf(pm.accountId)?.archived"><app-account-logo class="inline-block align-middle" [account]="accountStore.logoOwner(accountOf(pm.accountId))" size="w-4 h-4" /> {{ a }}@if (accountOf(pm.accountId)?.archived) { <span class="text-xs text-surface-500">({{ 'paymentAccounts.archivedSuffix' | translate }})</span> }</span> }
+                      @if (pm.note) { — {{ pm.note }} }
+                    </span>
+                  </div>
+                  <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'purchases.payments.edit' | translate" (click)="startEdit('pay', pm.id, paymentValue(pm))"><i class="pi pi-pencil"></i></button>
+                <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deletePayment(pm)"><i class="pi pi-trash"></i></button>
+              </div>
+              }
+            }
+          </div>
+          @if (baseSummary(); as bs) {
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-surface-500">
+              <span>{{ 'purchases.payments.basePaid' | translate: { currency: bs.currency } }} <span class="font-medium text-surface-700 dark:text-surface-200">@if (!bs.actual) {≈ }{{ bs.paid | money: bs.currency }}</span></span>
+              @if (bs.remaining > 0) { <span>· {{ 'purchases.payments.baseRemaining' | translate }} <span class="font-medium text-amber-600 dark:text-amber-400">{{ bs.remaining | money: bs.currency }}</span></span> }
+              @if (bs.gap !== 0 && bs.actual) {
+                <span class="px-1.5 py-0.5 rounded-full" [class]="bs.gap > 0 ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-green-500/10 text-green-600 dark:text-green-400'" [title]="'purchases.payments.fxGapHint' | translate">
+                  {{ 'purchases.payments.fxGap' | translate }} {{ bs.gap > 0 ? '+' : '−' }}{{ (bs.gap > 0 ? bs.gap : -bs.gap) | money: bs.currency }}
+                </span>
+              }
+            </div>
+          }
+          @if (paymentSummary().uncovered !== 0) {
+            <p class="text-xs m-0" [class]="paymentSummary().uncovered > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-surface-500'">
+              {{ (paymentSummary().uncovered > 0 ? 'purchases.payments.uncovered' : 'purchases.payments.overCovered') | translate }}
+              <app-fx-money [cents]="(paymentSummary().uncovered > 0 ? paymentSummary().uncovered : -paymentSummary().uncovered)" [currency]="currency()" [baseCents]="fxBase((paymentSummary().uncovered > 0 ? paymentSummary().uncovered : -paymentSummary().uncovered))" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" />
+            </p>
+          }
+        }
+        @if (openForm() === 'pay') {
+          <app-payment-form [currency]="currency()" [baseCurrency]="purchase()?.baseCurrency" [foreign]="isForeign()" [fxRate]="purchase()?.fxRate" [value]="newPaymentValue()" (save)="savePayment($event)" (cancel)="openForm.set(null)" />
+        }
+        @if (!accountStore.accounts().length) {
+          <a routerLink="/app/references" class="text-xs text-primary-500 hover:underline w-fit">{{ 'purchases.payments.manageAccounts' | translate }}</a>
+        }
+      </section>
+
+      <!-- Reimbursements owed by a person -->
+      @if (showSection('reimb')) {
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold m-0">{{ 'purchases.reimbursements.title' | translate }}</h2>
+          @if (reimbursementSummary().pending) {
+            <span class="text-[11px] px-2 py-0.5 rounded-full font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              {{ 'purchases.reimbursements.pendingTotal' | translate }} <app-fx-money [cents]="reimbursementSummary().pending" [currency]="currency()" [baseCents]="fxBase(reimbursementSummary().pending)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" />
+            </span>
+          }
+          <span class="flex-1"></span><p-button size="small" [text]="true" [icon]="openForm() === 'reimb' ? 'pi pi-times' : 'pi pi-plus'" [label]="(openForm() === 'reimb' ? 'common.cancel' : 'common.add') | translate" (onClick)="toggleForm('reimb')" />
+        </div>
+        @if (reimbursements().length) {
+          <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+            @for (rb of reimbursements(); track rb.id) {
+              @if (editKey() === 'reimb:' + rb.id) {
+                <div class="py-2 first:pt-0"><app-debt-form [currency]="currency()" [items]="moneyItems()" [value]="editDebtValue()" [editing]="true" (save)="saveDebt($event, rb.id)" (cancel)="editKey.set(null)" /></div>
+              } @else {
+              <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
+                <button type="button" class="px-1" [title]="(rb.receivedAt ? 'purchases.reimbursements.markPending' : 'purchases.reimbursements.markReceived') | translate" (click)="toggleReceived(rb)">
+                  <i class="pi" [class]="rb.receivedAt ? 'pi-check-circle text-green-500' : 'pi-hourglass text-amber-500'"></i>
+                </button>
+                <div class="min-w-0 flex-1">
+                  <span class="font-medium">{{ rb.debtor }}</span>
+                  <span> · <app-fx-money [cents]="rb.amountCents" [currency]="currency()" [baseCents]="fxBase(rb.amountCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
+                  <span class="text-surface-400 text-xs block truncate">
+                    @if (rb.receivedAt) {
+                      {{ 'purchases.reimbursements.receivedOn' | translate }} {{ rb.receivedAt | localDate: 'mediumDate' }}
+                    } @else if (rb.expectedAt) {
+                      {{ 'purchases.reimbursements.expectedOn' | translate }} {{ rb.expectedAt | localDate: 'mediumDate' }}
+                    } @else {
+                      {{ 'purchases.reimbursements.pending' | translate }}
+                    }
+                    @if (rb.note) { — {{ rb.note }} }
+                  </span>
+                  @if (moneyItem(rb.itemId); as it) { <div class="mt-1"><app-money-item-ref [item]="it" [quantity]="rb.quantity" /></div> }
+                </div>
+                <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'common.edit' | translate" (click)="startEdit('reimb', rb.id, debtValue(rb))"><i class="pi pi-pencil"></i></button>
+                <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteReimbursement(rb)"><i class="pi pi-trash"></i></button>
+              </div>
+              }
+            }
+          </div>
+        }
+        @if (openForm() === 'reimb') {
+          <app-debt-form [currency]="currency()" [items]="moneyItems()" (save)="saveDebt($event)" (cancel)="openForm.set(null)" />
+        }
+      </section>
+      }
+      <!-- Refunds -->
+      @if (showSection('refund')) {
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2"><h2 class="text-sm font-semibold m-0">{{ 'purchases.refunds.title' | translate }}@if (p.expectedRefundAt) {<span class="ml-2 text-xs font-normal text-surface-500">{{ 'purchases.refunds.expectedOn' | translate: { date: (p.expectedRefundAt | localDate: 'mediumDate') } }}</span>}</h2><p-button size="small" [text]="true" [icon]="openForm() === 'refund' ? 'pi pi-times' : 'pi pi-plus'" [label]="(openForm() === 'refund' ? 'common.cancel' : 'common.add') | translate" (onClick)="toggleForm('refund')" /></div>
+        @if (p.refunds?.length) {
+          <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+            @for (r of p.refunds; track r.id) {
+              @if (editKey() === 'refund:' + r.id) {
+                <div class="py-2 first:pt-0"><app-refund-form [currency]="currency()" [items]="moneyItems()" [value]="editRefundValue()" [editing]="true" (save)="saveRefund($event, r.id)" (cancel)="editKey.set(null)" /></div>
+              } @else {
+              <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
+                <div class="min-w-0 flex-1">
+                  <span class="font-medium"><app-fx-money [cents]="r.amountCents" [currency]="currency()" [baseCents]="fxBase(r.amountCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
+                  <span class="text-surface-400"> · {{ r.refundedAt ? (r.refundedAt | localDate: 'mediumDate') : '—' }}</span>
+                  @if (moneyItem(r.itemId); as it) { <div class="mt-1"><app-money-item-ref [item]="it" [quantity]="r.quantity" /></div> }
+                  @if (r.note) { <span class="text-surface-500 block truncate">{{ r.note }}</span> }
+                </div>
+                <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'common.edit' | translate" (click)="startEdit('refund', r.id, refundValue(r))"><i class="pi pi-pencil"></i></button>
+                <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteRefund(r)"><i class="pi pi-trash"></i></button>
+              </div>
+              }
+            }
+          </div>
+        }
+        @if (openForm() === 'refund') {
+          <app-refund-form [currency]="currency()" [items]="moneyItems()" (save)="saveRefund($event)" (cancel)="openForm.set(null)" />
+        }
+      </section>
+      }
+
+      <!-- Resales -->
+      @if (showSection('resale')) {
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2"><h2 class="text-sm font-semibold m-0">{{ 'purchases.resales.title' | translate }}</h2><p-button size="small" [text]="true" [icon]="openForm() === 'resale' ? 'pi pi-times' : 'pi pi-plus'" [label]="(openForm() === 'resale' ? 'common.cancel' : 'common.add') | translate" (onClick)="toggleForm('resale')" /></div>
+        @if (p.resales?.length) {
+          <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+            @for (r of p.resales; track r.id) {
+              @if (editKey() === 'resale:' + r.id) {
+                <div class="py-2 first:pt-0"><app-resale-form [currency]="currency()" [items]="moneyItems()" [value]="editResaleValue()" [editing]="true" (save)="saveResale($event, r.id)" (cancel)="editKey.set(null)" /></div>
+              } @else {
+              <div class="flex items-center justify-between py-2 first:pt-0 gap-2">
+                <div class="min-w-0 flex-1">
+                  <span class="font-medium"><app-fx-money [cents]="r.netProceedsCents" [currency]="currency()" [baseCents]="fxBase(r.netProceedsCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /></span>
+                  <span class="text-surface-400"> (<app-fx-money [cents]="r.amountCents" [currency]="currency()" [baseCents]="fxBase(r.amountCents)" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" /> − <app-fx-money [cents]="((r.commissionCents ?? 0) + (r.feesCents ?? 0))" [currency]="currency()" [baseCents]="fxBase(((r.commissionCents ?? 0) + (r.feesCents ?? 0)))" [baseCurrency]="purchase()?.baseCurrency" [estimate]="!purchase()?.priceBaseManual" />)</span>
+                  <span class="text-surface-400"> · {{ r.soldAt ? (r.soldAt | localDate: 'mediumDate') : '—' }}</span>
+                  @if (r.buyer) {
+                    <span class="text-surface-500"> · {{ r.buyer }}</span>
+                  }
+                  @if (!r.amountCents) {
+                    <span class="ml-1 text-[11px] px-2 py-0.5 rounded-full bg-surface-200/60 dark:bg-surface-700/60 text-surface-500">{{ 'purchases.resales.gift' | translate }}</span>
+                  }
+                  @if (itemLabels(r.itemIds).length) {
+                    <div class="flex flex-wrap gap-x-3 gap-y-1 mt-1">
+                      @for (id of r.itemIds; track id) {
+                        @if (moneyItem(id); as it) { <app-money-item-ref [item]="it" [quantity]="r.itemIds?.length === 1 ? r.quantity : null" /> }
+                      }
+                    </div>
+                  }
+                  @if (r.note) { <span class="text-surface-500 block truncate">{{ r.note }}</span> }
+                </div>
+                <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [title]="'common.edit' | translate" (click)="startEdit('resale', r.id, resaleValue(r))"><i class="pi pi-pencil"></i></button>
+                <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteResale(r)"><i class="pi pi-trash"></i></button>
+              </div>
+              }
+            }
+          </div>
+        }
+        @if (openForm() === 'resale') {
+          <app-resale-form [currency]="currency()" [items]="moneyItems()" (save)="saveResale($event)" (cancel)="openForm.set(null)" />
+        }
+      </section>
+      }
+      @if (hiddenSections().length) {
+        <div class="self-start rounded-xl border border-dashed border-surface-200 dark:border-surface-800 px-5 py-3 flex flex-wrap items-center gap-2 text-xs text-surface-500" [class.lg:col-span-2]="visibleSectionCount() % 2 === 0">
+          <span>{{ 'purchases.detail.addMore' | translate }}</span>
+          @for (s of hiddenSections(); track s) {
+            <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-surface-200 dark:border-surface-700 hover:border-primary-400 hover:text-primary-500" (click)="toggleForm(s)">
+              <i class="pi pi-plus !text-[9px]"></i>{{ 'purchases.detail.section.' + s | translate }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Attachments -->
+    <section id="files" class="scroll-mt-20 rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold m-0">{{ 'purchases.attachments.title' | translate }}</h2>
+        <label class="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-surface-200 dark:border-surface-800 text-sm cursor-pointer hover:bg-surface-100 dark:hover:bg-surface-800/50 transition-colors">
+          <i class="pi pi-upload text-xs"></i>{{ 'purchases.attachments.add' | translate }}
+          <input type="file" class="hidden" (change)="onFileSelected($event)" />
+        </label>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.images.title' | translate }}</span>
+        <div class="flex flex-wrap gap-2">
+          @for (img of purchaseImages(); track img.id) {
+            <div class="relative group">
+              <button type="button" class="block" [attr.aria-label]="'purchases.images.view' | translate" (click)="view(img)">
+                <app-attachment-image size="w-16 h-16" [purchaseId]="p.id" [attachmentId]="img.id" [alt]="img.fileName ?? ''" />
+              </button>
+              <button type="button" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 text-surface-400 hover:text-red-500 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity" [attr.aria-label]="'common.delete' | translate" (click)="deleteAttachment(img)">
+                <i class="pi pi-times text-[9px]"></i>
+              </button>
+            </div>
+          }
+          <label class="w-16 h-16 rounded-md border border-dashed border-surface-300 dark:border-surface-700 flex flex-col items-center justify-center gap-1 text-surface-400 hover:border-primary-500 hover:text-primary-500 cursor-pointer transition-colors" [title]="'purchases.images.add' | translate">
+            <i class="pi pi-image text-sm"></i>
+            <span class="text-[10px]">{{ 'common.add' | translate }}</span>
+            <input type="file" accept="image/*" multiple class="hidden" (change)="onImagesSelected($event)" />
+          </label>
+        </div>
+      </div>
+      @if (!documents().length) {
+        <p class="text-xs text-surface-500 m-0">{{ 'purchases.attachments.empty' | translate }}</p>
+      }
+      @if (documents().length) {
+        <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 text-sm">
+          @for (a of documents(); track a.id) {
+            <div class="flex flex-wrap items-center justify-between py-2 first:pt-0 gap-2">
+              <span class="inline-flex items-center gap-2 min-w-0 flex-1"><i class="pi text-surface-400" [class]="attachmentIcon(a.type)"></i><button type="button" class="truncate hover:text-primary-500 text-left" (click)="view(a)">{{ attachmentTitle(a) }}</button>@if (a.label) {<span class="text-xs text-surface-400 truncate">{{ a.fileName }}</span>}</span>
+              <span class="flex items-center gap-1">
+                <p-select size="small" appendTo="body" [options]="attachmentTypeOptions()" optionLabel="label" optionValue="value" [ngModel]="a.type" (ngModelChange)="setAttachmentType(a, $event)" styleClass="w-40" />
+                @if (a.type === 'other' || a.label) {
+                  <input pInputText pSize="small" class="w-36" maxlength="80" [ngModel]="a.label" (change)="setAttachmentLabel(a, $any($event.target).value)" [placeholder]="'purchases.attachments.labelPlaceholder' | translate" />
+                }
+                <button type="button" class="text-surface-400 hover:text-primary-500 px-1" [attr.aria-label]="'documents.viewFile' | translate" (click)="view(a)"><i class="pi pi-eye"></i></button>
+                <button type="button" class="text-surface-400 hover:text-primary-500 px-1" (click)="download(a)"><i class="pi pi-download"></i></button>
+                <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="deleteAttachment(a)"><i class="pi pi-trash"></i></button>
+              </span>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+  <app-notebook-file-dialog [(visible)]="showFileDialog" [purchaseId]="p.id ?? null" [itemId]="fileItemId()" (filed)="loadNotebookEntries()" />
+} @else {
+  <div class="py-16 text-center text-surface-500">{{ 'errors.purchase-not-found' | translate }}</div>
+}
+
+<app-document-viewer [(source)]="viewer" />

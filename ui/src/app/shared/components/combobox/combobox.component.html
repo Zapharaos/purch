@@ -1,0 +1,65 @@
+<div class="relative">
+  <div
+    (click)="focusInput()"
+    class="flex flex-wrap items-center gap-1.5 min-h-[2.1rem] rounded-md border border-surface-300 dark:border-surface-700 bg-transparent pl-2 pr-8 py-1 cursor-text"
+    [class.!border-primary-400]="open()">
+    @if (multiple()) {
+      @for (v of values(); track v; let i = $index) {
+        <span class="inline-flex items-center gap-1 pl-1.5 pr-1.5 py-0.5 rounded-full text-xs bg-surface-100 dark:bg-surface-800">
+          @if (logoKind(); as k) {
+            <app-reference-logo size="xs" [kind]="k" [refId]="refFor(v)?.id" [name]="v" [hasLogo]="refFor(v)?.hasLogo" [version]="refFor(v)?.updatedAt" />
+          }
+          {{ v }}
+          <button type="button" class="text-surface-400 hover:text-red-500" (mousedown)="$event.preventDefault()" (click)="removeAt(i)">
+            <i class="pi pi-times text-[10px]"></i>
+          </button>
+        </span>
+      }
+    }
+    @if (!multiple() && logoKind() && value().trim()) {
+      <app-reference-logo size="xs" [kind]="logoKind()!" [refId]="refFor(value())?.id" [name]="value()" [hasLogo]="refFor(value())?.hasLogo" [version]="refFor(value())?.updatedAt" />
+    }
+    <input
+      #input
+      class="flex-1 min-w-[6rem] bg-transparent outline-none text-sm py-0.5"
+      [value]="query()"
+      [placeholder]="placeholder()"
+      (focus)="open.set(true)"
+      (input)="onInput($any($event.target).value)"
+      (keydown.enter)="onEnter($event)"
+      (keydown.backspace)="onBackspace()"
+      (keydown.escape)="open.set(false)"
+      (blur)="onBlur()" />
+    <i class="pi pi-chevron-down text-xs text-surface-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+  </div>
+
+  @if (open()) {
+    <div class="absolute z-50 mt-1 w-full max-h-56 overflow-auto rounded-md border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 shadow-lg py-1">
+      @if (showCreate()) {
+        <button
+          type="button"
+          class="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-primary-500 hover:bg-surface-100 dark:hover:bg-surface-800"
+          (mousedown)="$event.preventDefault()"
+          (click)="create()">
+          <i class="pi pi-plus text-xs"></i>{{ createLabel() }}
+        </button>
+      }
+      @for (opt of filtered(); track opt) {
+        <button
+          type="button"
+          class="flex w-full items-center gap-2 px-3 py-2 text-sm text-left hover:bg-surface-100 dark:hover:bg-surface-800"
+          (mousedown)="$event.preventDefault()"
+          (click)="select(opt)">
+          @if (logoKind(); as k) {
+            <app-reference-logo size="sm" [kind]="k" [refId]="refFor(opt)?.id" [name]="opt" [hasLogo]="refFor(opt)?.hasLogo" [version]="refFor(opt)?.updatedAt" />
+          }
+          <span class="truncate">{{ opt }}</span>
+        </button>
+      } @empty {
+        @if (!showCreate()) {
+          <div class="px-3 py-2 text-sm text-surface-500">{{ emptyLabel() }}</div>
+        }
+      }
+    </div>
+  }
+</div>

@@ -1,0 +1,161 @@
+<div class="flex flex-col gap-6">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'analytics.title' | translate }}</h1>
+      <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'analytics.subtitle' | translate }}</p>
+    </div>
+    <div class="flex flex-wrap items-end gap-3">
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'analytics.period.label' | translate }}</label>
+      <p-select
+        size="small"
+        appendTo="body"
+        [options]="periodOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="period()"
+        (ngModelChange)="setPeriod($event)"
+        styleClass="w-48 max-w-full" />
+    </div>
+    @if (period() === 'custom') {
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'analytics.period.range' | translate }}</label>
+        <p-datepicker
+          appendTo="body"
+          selectionMode="range"
+          [readonlyInput]="true"
+          [ngModel]="customRange()"
+          (ngModelChange)="setCustomRange($event)"
+          [dateFormat]="dateFormat.pickerFormat()"
+          [showButtonBar]="true"
+          [placeholder]="'analytics.period.rangePlaceholder' | translate"
+          styleClass="w-64"
+          [inputStyleClass]="'!py-1.5 !text-sm'" />
+      </div>
+    }
+    @if (viewOptions().length > 1) {
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'analytics.currency.label' | translate }}</label>
+        <p-select
+          size="small"
+          appendTo="body"
+          [options]="viewOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="view()"
+          (ngModelChange)="view.set($event)"
+          styleClass="w-64 max-w-full" />
+      </div>
+    }
+    </div>
+  </header>
+
+  @if (missingCount() > 0) {
+    <p class="text-xs text-amber-600 dark:text-amber-400 m-0 flex items-center gap-2">
+      <i class="pi pi-exclamation-triangle"></i>
+      {{ 'analytics.currency.missing' | translate: { count: missingCount() } }}
+    </p>
+  }
+
+  <!-- Filters (one state drives every chart on the page) -->
+  <app-purchase-filters [(state)]="filters" (changed)="onFiltersChanged()" (datesEdited)="onDatesEdited()" />
+
+  @if (loading()) {
+    <app-stat-cards-skeleton [count]="9" gridClass="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" />
+    <app-list-skeleton [rows]="5" [leading]="false" />
+  } @else if (failed()) {
+    <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 flex flex-col items-center gap-3 text-center text-surface-500">
+      <i class="pi pi-exclamation-triangle text-2xl"></i>
+      <span>{{ 'analytics.error' | translate }}</span>
+      <p-button size="small" icon="pi pi-refresh" [label]="'analytics.retry' | translate" (onClick)="load()" />
+    </div>
+  } @else if (!agg()) {
+    <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">
+      {{ 'analytics.empty' | translate }}
+    </div>
+  } @else {
+    <!-- Aggregate cards -->
+    @if (agg(); as a) {
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+          <div class="text-2xl font-semibold">{{ a.count ?? 0 }}</div>
+          <div class="text-xs text-surface-500">{{ 'analytics.cards.count' | translate }}</div>
+          @if (delta('count'); as d) {
+            <div class="text-xs mt-1" [class]="d.good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'" [title]="'analytics.cards.vsPrevious' | translate">
+              <i class="pi text-[10px]" [class.pi-arrow-up]="d.pct > 0" [class.pi-arrow-down]="d.pct < 0" [class.pi-minus]="d.pct === 0"></i>
+              {{ d.pct > 0 ? '+' : '' }}{{ d.pct }}%
+            </div>
+          }
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+          <div class="text-2xl font-semibold">{{ a.totalSpentCents | money: currency() }}</div>
+          <div class="text-xs text-surface-500">{{ 'analytics.cards.totalSpent' | translate }}</div>
+          @if (delta('totalSpentCents'); as d) {
+            <div class="text-xs mt-1" [class]="d.good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'" [title]="'analytics.cards.vsPrevious' | translate">
+              <i class="pi text-[10px]" [class.pi-arrow-up]="d.pct > 0" [class.pi-arrow-down]="d.pct < 0" [class.pi-minus]="d.pct === 0"></i>
+              {{ d.pct > 0 ? '+' : '' }}{{ d.pct }}%
+            </div>
+          }
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+          <div class="text-2xl font-semibold">{{ a.netCostCents | money: currency() }}</div>
+          <div class="text-xs text-surface-500">{{ 'analytics.cards.netCost' | translate }}</div>
+          @if (delta('netCostCents'); as d) {
+            <div class="text-xs mt-1" [class]="d.good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'" [title]="'analytics.cards.vsPrevious' | translate">
+              <i class="pi text-[10px]" [class.pi-arrow-up]="d.pct > 0" [class.pi-arrow-down]="d.pct < 0" [class.pi-minus]="d.pct === 0"></i>
+              {{ d.pct > 0 ? '+' : '' }}{{ d.pct }}%
+            </div>
+          }
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+          <div class="text-2xl font-semibold">{{ a.averageCents | money: currency() }}</div>
+          <div class="text-xs text-surface-500">{{ 'analytics.cards.average' | translate }}</div>
+          @if (delta('averageCents'); as d) {
+            <div class="text-xs mt-1" [class]="d.good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'" [title]="'analytics.cards.vsPrevious' | translate">
+              <i class="pi text-[10px]" [class.pi-arrow-up]="d.pct > 0" [class.pi-arrow-down]="d.pct < 0" [class.pi-minus]="d.pct === 0"></i>
+              {{ d.pct > 0 ? '+' : '' }}{{ d.pct }}%
+            </div>
+          }
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+          <div class="text-2xl font-semibold">{{ a.savingsCents | money: currency() }}</div>
+          <div class="text-xs text-surface-500">{{ 'analytics.cards.savings' | translate }}</div>
+          @if (delta('savingsCents'); as d) {
+            <div class="text-xs mt-1" [class]="d.good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'" [title]="'analytics.cards.vsPrevious' | translate">
+              <i class="pi text-[10px]" [class.pi-arrow-up]="d.pct > 0" [class.pi-arrow-down]="d.pct < 0" [class.pi-minus]="d.pct === 0"></i>
+              {{ d.pct > 0 ? '+' : '' }}{{ d.pct }}%
+            </div>
+          }
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+          <div class="text-2xl font-semibold">{{ a.totalCashbackCents | money: currency() }}</div>
+          <div class="text-xs text-surface-500">{{ 'analytics.cards.cashback' | translate }}</div>
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+          <div class="text-2xl font-semibold">{{ a.totalRefundedCents | money: currency() }}</div>
+          <div class="text-xs text-surface-500">{{ 'analytics.cards.refunded' | translate }}</div>
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+          <div class="text-2xl font-semibold">{{ a.totalRetailCents | money: currency() }}</div>
+          <div class="text-xs text-surface-500">{{ 'analytics.cards.retail' | translate }}</div>
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4">
+          <div class="text-2xl font-semibold">{{ a.marginCents | money: currency() }}</div>
+          <div class="text-xs text-surface-500">{{ 'analytics.cards.margin' | translate }}</div>
+        </div>
+      </div>
+    }
+
+    <app-money-bar-chart title="analytics.byMonth" [bars]="monthBars()" [currency]="currency()" heightClass="h-64" />
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      @for (section of breakdowns(); track section.title) {
+        <app-money-bar-chart [title]="section.title" [bars]="section.bars" [currency]="currency()" [horizontal]="true" [topN]="12" />
+      }
+    </div>
+
+    <app-histogram-chart [bars]="histogramBars()" />
+
+    <app-pareto-chart [concentrations]="concentrations()" [baseView]="isBaseView()" [currency]="currency()" />
+  }
+</div>
