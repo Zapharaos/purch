@@ -5985,7 +5985,8 @@ paths:
         exchanges the code, verifies the ID token, resolves (find/link/JIT) the local
         user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket>
         handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified,
-        sso-role-not-allowed, sso-roles-unreadable, signup-disabled, account-blocked).'
+        sso-role-not-allowed, sso-roles-unreadable, sso-roles-missing, signup-disabled,
+        account-blocked).'
       operationId: SSOCallback
       parameters:
       - description: SSO provider key

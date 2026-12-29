@@ -93,7 +93,7 @@ func (a *Auth) SSOLogin(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				SSOCallback
 //	@Summary		SSO (OIDC) callback
-//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable, signup-disabled, account-blocked).
+//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable, sso-roles-missing, signup-disabled, account-blocked).
 //	@Tags			Auth, SSO
 //	@Param			provider	path		string	true	"SSO provider key"
 //	@Param			code		query		string	false	"authorization code from the IdP"
@@ -171,6 +171,16 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	grant := ssoGrant{Provider: provider.Identity, Subject: claims.Subject, Email: claims.Email}
 	grant.ManagedRoles, grant.GrantedRoles = provider.Roles.Map(claims.Roles)
+	if claims.Roles == nil {
+		// Absent is not empty: a provider that stopped sending the roles must not remove them all.
+		if loses, err := grant.losesRole(user.ID); err != nil {
+			ssoFailed(w, r, err)
+			return
+		} else if loses {
+			ssoFailed(w, r, errSSORolesMissing)
+			return
+		}
+	}
 
 	// The second factor of a linked account is left to its identity provider. Linking is
 	// another matter: an account with two-factor authentication asks for its code first,
@@ -226,6 +236,7 @@ var (
 	errSSOAccessDenied   = errors.New("sso-access-denied")
 	errEmailNotVerified  = errors.New("email-not-verified")
 	errSSORoleNotAllowed = errors.New("sso-role-not-allowed")
+	errSSORolesMissing   = errors.New("sso-roles-missing")
 	errSignupDisabled    = errors.New("signup-disabled")
 )
 
@@ -233,7 +244,7 @@ var (
 // redirect here, not in a call of the application. An error without a code is logged.
 func ssoFailed(w http.ResponseWriter, r *http.Request, reason error) {
 	switch reason {
-	case errSSOFailed, errSSOAccessDenied, errEmailNotVerified, errSSORoleNotAllowed, errSignupDisabled, sso.ErrRolesUnreadable, users.ErrAccountBlocked:
+	case errSSOFailed, errSSOAccessDenied, errEmailNotVerified, errSSORoleNotAllowed, errSignupDisabled, errSSORolesMissing, sso.ErrRolesUnreadable, users.ErrAccountBlocked:
 	default:
 		zap.L().Error("SSO callback", zap.Error(reason))
 		reason = errSSOFailed
@@ -279,6 +290,31 @@ func (g ssoGrant) link(ctx context.Context, userID uuid.UUID) error {
 		return err
 	}
 	return g.syncRoles(userID)
+}
+
+// losesRole reports whether the synchronization would remove a role, granting none. The last
+// super_admin keeps it (see SyncUserRoles).
+func (g ssoGrant) losesRole(userID uuid.UUID) (bool, error) {
+	held, err := roles.R().GetRolesByUserId(userID)
+	if err != nil {
+		return false, err
+	}
+	for _, role := range held {
+		if !slices.Contains(g.ManagedRoles, role.Name) {
+			continue
+		}
+		if role.Name != roles.SuperAdmin {
+			return true, nil
+		}
+		admins, err := users.R().GetUsersByRoleID(role.Id)
+		if err != nil {
+			return false, err
+		}
+		if slices.ContainsFunc(admins, func(u users.User) bool { return u.ID != userID && u.BlockedAt == nil }) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // syncRoles synchronizes the roles driven by the provider.

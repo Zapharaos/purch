@@ -367,6 +367,7 @@
     "sso-role-mapping-invalid": "Chaque ligne de correspondance doit être « rôle fournisseur:rôle Purch ».",
     "sso-role-not-allowed": "Votre compte n'a aucun des rôles autorisés à se connecter.",
     "sso-role-unknown": "La correspondance des rôles cite un rôle Purch qui n'existe pas.",
+    "sso-roles-missing": "Le fournisseur n'a pas envoyé vos rôles : la connexion a été refusée. Demandez à votre administrateur de vérifier le claim des rôles.",
     "sso-roles-unreadable": "Le fournisseur a envoyé vos rôles sous une forme illisible pour Purch. Demandez à votre administrateur de vérifier le claim des rôles.",
     "sso-settings-incomplete": "URL de l'émetteur, ID client et URL de redirection sont requis pour activer l'authentification unique.",
     "sso-url-invalid": "Les URL de l'émetteur et de redirection doivent être en https (http accepté pour localhost uniquement).",

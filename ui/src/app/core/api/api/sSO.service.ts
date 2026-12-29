@@ -41,7 +41,7 @@ export class SSOService extends BaseService {
 
     /**
      * SSO (OIDC) callback
-     * Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code&#x3D;&lt;ticket&gt; handoff, or with ?error&#x3D;&lt;code&gt; (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable, signup-disabled, account-blocked).
+     * Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code&#x3D;&lt;ticket&gt; handoff, or with ?error&#x3D;&lt;code&gt; (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable, sso-roles-missing, signup-disabled, account-blocked).
      * @endpoint get /api/v1/auth/sso/{provider}/callback
      * @param provider SSO provider key
      * @param code authorization code from the IdP

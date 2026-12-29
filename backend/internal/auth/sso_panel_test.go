@@ -483,6 +483,13 @@ func TestSSONeverLocksTheLastSuperAdminOut(t *testing.T) {
 	}
 
 	superAdmins(t, db, admin.ID, newPasswordUser(t).ID)
+	if got := idp.login(t, a, c).Get("error"); got != "sso-roles-missing" {
+		t.Errorf("no role claim: error=%q", got)
+	}
+	if !isSuperAdmin(t, admin.ID) {
+		t.Error("super_admin removed because the provider sent no role claim")
+	}
+	c["groups"] = []string{}
 	idp.login(t, a, c)
 	if isSuperAdmin(t, admin.ID) {
 		t.Error("super_admin kept without the provider role, although there is another one")
