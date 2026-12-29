@@ -19,6 +19,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/twofactor"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/kvstore"
+	"github.com/Zapharaos/purch-backend/internal/settings"
 	"github.com/Zapharaos/purch-backend/migrations"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -85,6 +86,7 @@ func TestAuditTrail(t *testing.T) {
 	t.Cleanup(twofactor.ReplaceGlobals(twofactor.NewPostgresRepository(db)))
 	t.Cleanup(events.ReplaceGlobals(events.NewPostgresRepository(db)))
 	t.Cleanup(kvstore.ReplaceGlobals(kvstore.NewMemoryStore()))
+	t.Cleanup(settings.ReplaceGlobals(settings.NewPostgresRepository(db)))
 
 	const secret = "secret-in-body"
 	var token string // of the user who sends the requests

@@ -92,7 +92,7 @@ GET    /api/v1/health
 POST   /api/v1/auth/token                    # login → JWT, or a challenge with two-factor
 POST   /api/v1/auth/token/2fa                # {challengeToken, code} → JWT
 GET    /api/v1/auth/config                   # signup open? SSO providers
-POST   /api/v1/auth/register                 # if auth.registration.enabled
+POST   /api/v1/auth/register                 # unless closed by auth.registration.enabled or an administrator
 
 # SSO / OIDC
 GET    /api/v1/auth/sso/{provider}/login     # → redirect to the IdP

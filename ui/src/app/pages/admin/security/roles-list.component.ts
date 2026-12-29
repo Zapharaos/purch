@@ -11,7 +11,7 @@ import { InputText } from 'primeng/inputtext';
 import { RolesRole } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
-import { SecurityTabsComponent } from './security-tabs.component';
+import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
 
 @Component({
   selector: 'app-admin-roles-list',
@@ -22,7 +22,7 @@ import { SecurityTabsComponent } from './security-tabs.component';
     ButtonModule,
     Dialog,
     InputText,
-    SecurityTabsComponent,
+    ListSkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './roles-list.component.html',
@@ -40,6 +40,7 @@ export class RolesListComponent implements OnInit {
   protected readonly canDelete = this.auth.hasPermission(PERM.roles.delete);
 
   protected readonly roles = signal<RolesRole[]>([]);
+  protected readonly loading = signal(true);
   protected readonly dialogOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
   protected readonly saving = signal(false);
@@ -104,7 +105,16 @@ export class RolesListComponent implements OnInit {
   }
 
   private load(): void {
-    this.api.listRoles().subscribe((roles) => this.roles.set(roles));
+    this.api.listRoles().subscribe({
+      next: (roles) => {
+        this.roles.set(roles);
+        this.loading.set(false);
+      },
+      error: (err: ApiError) => {
+        this.loading.set(false);
+        this.error(err);
+      },
+    });
   }
 
   private toast(key: string): void {

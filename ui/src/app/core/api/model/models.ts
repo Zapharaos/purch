@@ -42,6 +42,7 @@ export * from './handlersTwoFactorCodeRequest';
 export * from './handlersTwoFactorSetupRequest';
 export * from './handlersUnreadCountResponse';
 export * from './handlersUpdateSSORequest';
+export * from './handlersUpdateSignupRequest';
 export * from './handlersWishlistLinkPreview';
 export * from './handlersWishlistLinkPreviewInput';
 export * from './householdDetail';

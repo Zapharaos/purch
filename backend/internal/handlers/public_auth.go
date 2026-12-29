@@ -7,6 +7,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/audit"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
+	"github.com/Zapharaos/purch-backend/internal/settings"
 	"go.uber.org/zap"
 )
 
@@ -21,10 +22,18 @@ import (
 //	@Param		user	body	users.UserFormRegister	true	"registration payload"
 //	@Success	201	{string}	string					"Created"
 //	@Failure	400	{object}	render.ErrorResponse	"Bad Request (includes email-already-exists, password-invalid, confirmation-invalid…)"
-//	@Failure	404	{string}	string					"registration disabled (auth.registration.enabled=false)"
+//	@Failure	403	{object}	render.ErrorResponse	"signup-closed"
 //	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router		/api/v1/auth/register [post]
 func RegisterUser(w http.ResponseWriter, r *http.Request) {
+	if signup, err := settings.GetSignup(); err != nil {
+		render.Error(w, r, err, "RegisterUser")
+		return
+	} else if !signup.Enabled {
+		render.Forbidden(w, r, settings.ErrSignupClosed)
+		return
+	}
+
 	var form users.UserFormRegister
 	if err := json.NewDecoder(r.Body).Decode(&form); err != nil {
 		zap.L().Warn("RegisterUser json decode", zap.Error(err))

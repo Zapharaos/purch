@@ -13,5 +13,9 @@ import { SsoProviderInfo } from './ssoProviderInfo';
 export interface HandlersAuthConfigResponse { 
     providers?: Array<SsoProviderInfo>;
     signupEnabled?: boolean;
+    /**
+     * Locked is set when auth.registration.enabled = false closes the registration, whatever the administrators chose.
+     */
+    signupLocked?: boolean;
 }
 

@@ -76,6 +76,7 @@ model/handlersTwoFactorCodeRequest.ts
 model/handlersTwoFactorSetupRequest.ts
 model/handlersUnreadCountResponse.ts
 model/handlersUpdateSSORequest.ts
+model/handlersUpdateSignupRequest.ts
 model/handlersWishlistLinkPreview.ts
 model/handlersWishlistLinkPreviewInput.ts
 model/householdDetail.ts

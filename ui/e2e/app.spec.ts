@@ -295,6 +295,42 @@ test('offers the single sign-on set up in the administration', async ({ page, re
   }
 });
 
+test('opens the administration on an overview, where the registration can be closed', async ({ page, request }) => {
+  const headers = await apiSession(request);
+  try {
+    await login(page);
+    await page.goto('/admin');
+    const nav = page.getByRole('navigation', { name: 'Administration' });
+    await expect(nav.getByRole('link')).toHaveCount(7);
+    await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'New users' })).toBeVisible();
+
+    const toggle = page.getByRole('switch', { name: 'Signups' });
+    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await expect(page.getByText('Signup setting saved.')).toBeVisible();
+    const refused = await request.post('/api/v1/auth/register', { data: {} });
+    expect(refused.status()).toBe(403);
+
+    for (const [link, heading] of [
+      ['Users', 'Users'],
+      ['Roles', 'Roles'],
+      ['Permissions', 'Permissions'],
+      ['Single sign-on', 'Single sign-on'],
+      ['Shared references', 'Shared references'],
+      ['Audit trail', 'Audit trail'],
+    ]) {
+      await nav.getByRole('link', { name: link }).click();
+      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+      await expect(nav.locator('[aria-current="page"]')).toHaveText(new RegExp(link));
+    }
+  } finally {
+    const reopened = await request.put('/api/v1/admin/settings/signup', { headers, data: { enabled: true } });
+    expect(reopened.ok(), await reopened.text()).toBeTruthy();
+  }
+});
+
 test('shows administrators the history of every user', async ({ page, request }) => {
   const headers = await apiSession(request);
   const created = await request.post('/api/v1/admin/security/role', { headers, data: { name: unique('Role') } });

@@ -254,7 +254,9 @@ auth:
   # Registration configuration
   registration:
     # Enable or disable user registration (signup).
-    # When disabled, the /auth/register endpoint returns 404.
+    # When enabled, the administrators can still close it at runtime
+    # (Administration > Overview). When disabled, they cannot open it. While it is
+    # closed, /auth/register answers 403.
     # Login (/auth/token) is never affected by this setting.
     # Default value: true
     enabled: true

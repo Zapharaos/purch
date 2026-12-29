@@ -139,6 +139,22 @@
       "label": "Permissions",
       "keywords": "administration permissions droits"
     },
+    "admin-overview": {
+      "label": "Vue d'ensemble de l'administration",
+      "keywords": "administration vue d'ensemble tableau de bord inscriptions"
+    },
+    "admin-sso": {
+      "label": "Authentification unique",
+      "keywords": "administration sso oidc connexion unique fournisseur"
+    },
+    "admin-references": {
+      "label": "Références partagées",
+      "keywords": "administration références marques plateformes catalogue"
+    },
+    "admin-audit": {
+      "label": "Journal d'audit",
+      "keywords": "administration audit historique sécurité connexions suspectes"
+    },
     "dashboard": {
       "label": "Accueil",
       "keywords": "accueil tableau de bord dashboard résumé"
@@ -361,6 +377,8 @@
     "last-super-admin": "Il doit rester un super administrateur : donnez d'abord ce rôle à un autre utilisateur actif.",
     "own-account-use-profile": "Pour votre propre compte, utilisez la page Sécurité de votre profil.",
     "signup-disabled": "Aucun compte Purch n'utilise votre e-mail, et la connexion unique ne crée pas de compte. Contactez votre administrateur.",
+    "signup-closed": "Les inscriptions sont actuellement fermées.",
+    "signup-locked-by-config": "Les inscriptions sont fermées par la configuration du serveur.",
     "sso-client-secret-required": "Saisissez à nouveau le secret client quand vous changez d'émetteur.",
     "sso-failed": "La connexion unique a échoué. Veuillez réessayer.",
     "sso-icon-url-invalid": "L'icône doit être une URL https ou data:image.",
@@ -645,11 +663,43 @@
   },
   "admin": {
     "title": "Administration",
-    "subtitle": "Gérez les utilisateurs, les rôles et les permissions.",
-    "tabs": {
-      "users": "Utilisateurs",
-      "security": "Sécurité",
-      "references": "Références"
+    "subtitle": "Gérez les utilisateurs, les accès, les données partagées et les réglages.",
+    "nav": {
+      "general": "Général",
+      "access": "Accès",
+      "data": "Données",
+      "system": "Système"
+    },
+    "overview": {
+      "title": "Vue d'ensemble",
+      "viewAll": "Tout voir",
+      "tiles": {
+        "manage": "Gérer",
+        "usersHint": "+{{ count }} sur les 30 derniers jours"
+      },
+      "signup": {
+        "title": "Inscriptions",
+        "hint": "Autoriser les inscriptions par e-mail. La connexion unique a son propre réglage.",
+        "locked": "L'inscription par e-mail est fermée par la configuration du serveur (PURCH_AUTH_REGISTRATION_ENABLED).",
+        "saved": "Réglage des inscriptions enregistré."
+      },
+      "activity": {
+        "title": "Activité récente",
+        "description": "Les derniers événements du journal d'audit.",
+        "suspicious": "{{ count }} connexion suspecte sur les 7 derniers jours || {{ count }} connexions suspectes sur les 7 derniers jours",
+        "empty": "Aucun événement."
+      },
+      "signups": {
+        "title": "Nouveaux utilisateurs",
+        "description": "Comptes créés sur les 30 derniers jours.",
+        "empty": "Aucun nouvel utilisateur sur les 30 derniers jours."
+      },
+      "config": {
+        "title": "Configuration",
+        "description": "Inscriptions et authentification unique.",
+        "on": "Activé",
+        "off": "Désactivé"
+      }
     },
     "common": {
       "create": "Créer",
@@ -660,7 +710,8 @@
       "back": "Retour",
       "search": "Rechercher…",
       "loading": "Chargement…",
-      "noAccess": "Vous n'avez pas accès à cette section."
+      "noAccess": "Vous n'avez pas accès à cette section.",
+      "count": "{{ count }} au total"
     },
     "users": {
       "title": "Utilisateurs",
@@ -769,13 +820,6 @@
       "deleted": "Permission supprimée.",
       "empty": "Aucune permission."
     },
-    "security": {
-      "tabs": {
-        "roles": "Rôles",
-        "permissions": "Permissions",
-        "audit": "Audit"
-      }
-    },
     "references": {
       "title": "Références partagées",
       "subtitle": "Fusionnez les doublons, renommez et verrouillez le catalogue partagé.",
@@ -806,6 +850,7 @@
       "logoRemoveConfirm": "Supprimer le logo de « {{ name }} » ?"
     },
     "audit": {
+      "title": "Journal d'audit",
       "views": {
         "suspicious": "Connexions suspectes",
         "history": "Historique",

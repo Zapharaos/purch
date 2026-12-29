@@ -156,6 +156,7 @@ export class CommandRegistryService {
       ...languages,
 
       // Administration (permission-gated)
+      nav('admin-overview', 'admin', 'pi pi-th-large', '/admin', undefined, () => this.auth.isAdmin()),
       nav('admin-users', 'admin', 'pi pi-users', '/admin/users', undefined, () =>
         this.auth.hasPermission(PERM.users.list),
       ),
@@ -164,6 +165,15 @@ export class CommandRegistryService {
       ),
       nav('admin-permissions', 'admin', 'pi pi-shield', '/admin/security/permissions', undefined, () =>
         this.auth.hasPermission(PERM.permissions.list),
+      ),
+      nav('admin-sso', 'admin', 'pi pi-sign-in', '/admin/sso', undefined, () =>
+        this.auth.hasPermission(PERM.settings.read),
+      ),
+      nav('admin-references', 'admin', 'pi pi-tags', '/admin/references', undefined, () =>
+        this.auth.hasPermission(PERM.references.list),
+      ),
+      nav('admin-audit', 'admin', 'pi pi-history', '/admin/security/audit', undefined, () =>
+        this.auth.hasPermission(PERM.audit.read),
       ),
     ];
   }

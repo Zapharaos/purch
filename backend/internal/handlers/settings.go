@@ -10,13 +10,13 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/sso"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/secrets"
-	"github.com/spf13/viper"
+	"github.com/Zapharaos/purch-backend/internal/settings"
 )
 
 // authConfigResponse is what the login and register pages need before authentication.
 type authConfigResponse struct {
-	SignupEnabled bool               `json:"signupEnabled"`
-	Providers     []sso.ProviderInfo `json:"providers"`
+	settings.Signup
+	Providers []sso.ProviderInfo `json:"providers"`
 }
 
 // GetAuthConfig godoc
@@ -27,12 +27,53 @@ type authConfigResponse struct {
 //	@Tags			Auth
 //	@Produce		json
 //	@Success		200	{object}	authConfigResponse
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/auth/config [get]
 func GetAuthConfig(w http.ResponseWriter, r *http.Request) {
-	render.JSON(w, r, authConfigResponse{
-		SignupEnabled: viper.GetBool("auth.registration.enabled"),
-		Providers:     sso.Providers(),
-	})
+	signup, err := settings.GetSignup()
+	if err != nil {
+		render.Error(w, r, err, "GetAuthConfig")
+		return
+	}
+	render.JSON(w, r, authConfigResponse{Signup: signup, Providers: sso.Providers()})
+}
+
+type updateSignupRequest struct {
+	Enabled *bool `json:"enabled"`
+}
+
+// UpdateSignupSettings godoc
+//
+//	@ID				UpdateSignupSettings
+//	@Summary		Open or close the registration (admin)
+//	@Description	Applies at once to the registration by email. Existing accounts are not affected, and the accounts created by a first SSO login have their own setting. (Permission: <b>admin.settings.update</b>)
+//	@Tags			Settings
+//	@Accept			json
+//	@Security		Bearer
+//	@Param			body	body	updateSignupRequest	true	"whether the registration is open"
+//	@Success		204
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		403	{string}	string					"Permission denied"
+//	@Failure		409	{object}	render.ErrorResponse	"signup-locked-by-config"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/admin/settings/signup [put]
+func UpdateSignupSettings(w http.ResponseWriter, r *http.Request) {
+	if !CheckPermission(w, r, "admin.settings.update") {
+		return
+	}
+	var req updateSignupRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Enabled == nil {
+		render.BadRequest(w, r, nil)
+		return
+	}
+	if err := settings.SetSignup(*req.Enabled); errors.Is(err, settings.ErrSignupLocked) {
+		render.Conflict(w, r, err)
+		return
+	} else if err != nil {
+		render.Error(w, r, err, "UpdateSignupSettings")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // GetSSOSettings godoc
