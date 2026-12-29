@@ -62,6 +62,7 @@ func (router *Router) buildAdminSecurity() func(r chi.Router) {
 			r.Get("/suspicious-logins", handlers.ListSuspiciousLoginsAdmin)
 			r.Get("/events", handlers.ListUserAuthEventsAdmin)
 			r.Get("/logins-by-country", handlers.GetLoginCountryStatsAdmin)
+			r.Get("/assistant-changes", handlers.ListAssistantChangesAdmin)
 		})
 	}
 }

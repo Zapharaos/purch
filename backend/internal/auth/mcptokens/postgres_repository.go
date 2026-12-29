@@ -113,3 +113,25 @@ func (r *PostgresRepository) ListActions(userID, tokenID uuid.UUID, limit int) (
 		ORDER BY a.occurred_at DESC, a.id DESC LIMIT $3`, tokenID, userID, limit)
 	return actions, err
 }
+
+// ListAllActions returns the changes made with the tokens of every user, newest first.
+func (r *PostgresRepository) ListAllActions(f ActionFilter) (ActionPage, error) {
+	page := ActionPage{Items: []UserAction{}, Page: max(f.Page, 1), PageSize: min(f.PageSize, 100)}
+	if page.PageSize < 1 {
+		page.PageSize = 20
+	}
+	const from = `
+		FROM mcp_token_actions a JOIN mcp_tokens t ON t.id = a.token_id JOIN users u ON u.id = t.user_id
+		WHERE ($1 = '' OR u.email ILIKE '%' || $1 || '%' OR t.name ILIKE '%' || $1 || '%'
+				OR a.tool ILIKE '%' || $1 || '%' OR a.resource_id::text = $1)
+			AND ($2::timestamptz IS NULL OR a.occurred_at >= $2) AND ($3::timestamptz IS NULL OR a.occurred_at <= $3)`
+	if err := r.conn.Get(&page.Total, `SELECT COUNT(*)`+from, f.Search, f.From, f.To); err != nil {
+		return ActionPage{}, err
+	}
+	err := r.conn.Select(&page.Items, `
+		SELECT a.tool, a.resource_id, a.failed, a.occurred_at, t.user_id, t.name AS token_name,
+			u.email AS user_email, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS user_name`+from+`
+		ORDER BY a.occurred_at DESC, a.id DESC LIMIT $4 OFFSET $5`,
+		f.Search, f.From, f.To, page.PageSize, (page.Page-1)*page.PageSize)
+	return page, err
+}

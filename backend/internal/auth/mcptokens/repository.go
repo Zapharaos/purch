@@ -27,6 +27,8 @@ type Repository interface {
 	// ListActions returns the last changes made with a token of the user, newest first.
 	// Empty when the token belongs to another user.
 	ListActions(userID, tokenID uuid.UUID, limit int) ([]Action, error)
+	// ListAllActions returns the changes made with the tokens of every user, newest first.
+	ListAllActions(filter ActionFilter) (ActionPage, error)
 }
 
 var (

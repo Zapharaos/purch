@@ -793,8 +793,15 @@
       "views": {
         "suspicious": "Suspicious logins",
         "user": "User history",
-        "countries": "By country"
+        "countries": "By country",
+        "assistants": "AI assistants"
       },
+      "assistantsDesc": "Changes made by AI assistants for the users, kept for one year: what was done, on what and with which token. Neither what they read nor what they sent is recorded.",
+      "assistantsEmpty": "No change made by an assistant matches these criteria.",
+      "assistantsSearchPlaceholder": "Email, token, tool or element id…",
+      "search": "Search",
+      "token": "Token",
+      "resource": "Element",
       "suspiciousDesc": "Successful logins from a country different from the user’s last known login.",
       "suspiciousEmpty": "No suspicious login over this period.",
       "userDesc": "A user’s authentication log: logins, failures, password changes, logouts.",

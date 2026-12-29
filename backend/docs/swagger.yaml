@@ -769,6 +769,19 @@ definitions:
       tool:
         type: string
     type: object
+  mcptokens.ActionPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/mcptokens.UserAction'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      total:
+        type: integer
+    type: object
   mcptokens.MCPToken:
     properties:
       createdAt:
@@ -786,6 +799,25 @@ definitions:
       revokedAt:
         type: string
       userId:
+        type: string
+    type: object
+  mcptokens.UserAction:
+    properties:
+      failed:
+        type: boolean
+      occurredAt:
+        type: string
+      resourceId:
+        type: string
+      tokenName:
+        type: string
+      tool:
+        type: string
+      userEmail:
+        type: string
+      userId:
+        type: string
+      userName:
         type: string
     type: object
   notebooks.Amounts:
@@ -4351,6 +4383,59 @@ paths:
       tags:
       - Security
       - References
+  /api/v1/admin/security/audit/assistant-changes:
+    get:
+      description: 'Returns a paginated, filterable list of the changes AI assistants
+        made with the MCP tokens of every user. Neither what they read nor what they
+        sent is recorded. (Permission: <b>admin.audit.read</b>)'
+      operationId: ListAssistantChangesAdmin
+      parameters:
+      - description: part of the user email, the token name or the tool, or an exact
+          resource id
+        in: query
+        name: search
+        type: string
+      - description: inclusive lower bound (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: inclusive upper bound (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      - description: 1-based page number
+        in: query
+        name: page
+        type: integer
+      - description: page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of changes
+          schema:
+            $ref: '#/definitions/mcptokens.ActionPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List the changes made by AI assistants (admin)
+      tags:
+      - Security
+      - Audit
   /api/v1/admin/security/audit/events:
     get:
       description: 'Returns a paginated, filterable audit trail of authentication

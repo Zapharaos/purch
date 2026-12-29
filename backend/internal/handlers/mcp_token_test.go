@@ -55,3 +55,51 @@ func TestTokenActivityIsForItsOwner(t *testing.T) {
 		t.Errorf("someone else reads %s", rec.Body)
 	}
 }
+
+func TestAssistantChangesForAdmins(t *testing.T) {
+	newTestDB(t)
+	owner, reader := newTestUser(t), newTestUser(t, "admin.audit.read")
+	token := mcptokens.MCPToken{ID: uuid.New(), UserID: owner.ID, Name: "Token " + uuid.NewString(), TokenHash: uuid.NewString()}
+	if err := mcptokens.R().Create(token); err != nil {
+		t.Fatal(err)
+	}
+	purchase := uuid.New()
+	for _, a := range []mcptokens.Action{{Tool: "purchase_create", ResourceID: &purchase}, {Tool: "refund_add"}, {Tool: "purchase_delete", Failed: true}} {
+		if err := mcptokens.R().RecordAction(token.ID, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rec := call(ListAssistantChangesAdmin, owner, "", ""); rec.Code != 403 {
+		t.Errorf("without the permission: status %d", rec.Code)
+	}
+	wantAnswer(t, call(ListAssistantChangesAdmin, reader, "", ""), 200, `"tokenName":"`+token.Name)
+
+	tomorrow := time.Now().AddDate(0, 0, 1)
+	for name, tc := range map[string]struct {
+		filter mcptokens.ActionFilter
+		total  int
+		first  string // tool
+	}{
+		"token":    {mcptokens.ActionFilter{Search: strings.ToLower(token.Name)}, 3, "purchase_delete"},
+		"email":    {mcptokens.ActionFilter{Search: owner.Email}, 3, "purchase_delete"},
+		"resource": {mcptokens.ActionFilter{Search: purchase.String()}, 1, "purchase_create"},
+		"page":     {mcptokens.ActionFilter{Search: token.Name, Page: 2, PageSize: 2}, 3, "purchase_create"},
+		"until":    {mcptokens.ActionFilter{Search: token.Name, To: &tomorrow}, 3, "purchase_delete"},
+		"from":     {mcptokens.ActionFilter{Search: token.Name, From: &tomorrow}, 0, ""},
+	} {
+		page, err := mcptokens.R().ListAllActions(tc.filter)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		first := ""
+		if len(page.Items) > 0 {
+			first = page.Items[0].Tool
+			if page.Items[0].UserID != owner.ID || page.Items[0].UserEmail != owner.Email {
+				t.Errorf("%s: user of %+v", name, page.Items[0])
+			}
+		}
+		if page.Total != tc.total || first != tc.first {
+			t.Errorf("%s: total %d, first %q, want %d and %q", name, page.Total, first, tc.total, tc.first)
+		}
+	}
+}

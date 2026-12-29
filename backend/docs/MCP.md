@@ -53,7 +53,8 @@ not exist for it.
 
 Every change made with a token is recorded for one year: the tool, what it acted on, the date and
 whether it worked, never what was sent. The user reads the last ones in the profile, or with
-`GET /api/v1/user/mcp/tokens/{id}/activity`.
+`GET /api/v1/user/mcp/tokens/{id}/activity`. Administrators with `admin.audit.read` see those of
+every user in the audit page.
 
 ---
 

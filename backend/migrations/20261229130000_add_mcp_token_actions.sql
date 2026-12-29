@@ -10,6 +10,7 @@ CREATE TABLE "mcp_token_actions" (
   "occurred_at" timestamptz NOT NULL DEFAULT NOW()
 );
 CREATE INDEX "idx_mcp_token_actions_token" ON "mcp_token_actions" ("token_id", "occurred_at" DESC);
+CREATE INDEX "idx_mcp_token_actions_occurred_at" ON "mcp_token_actions" ("occurred_at");
 
 -- +goose Down
 DROP TABLE "mcp_token_actions";

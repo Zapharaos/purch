@@ -793,8 +793,15 @@
       "views": {
         "suspicious": "Connexions suspectes",
         "user": "Historique utilisateur",
-        "countries": "Par pays"
+        "countries": "Par pays",
+        "assistants": "Assistants IA"
       },
+      "assistantsDesc": "Changements faits par les assistants IA pour les utilisateurs, conservés un an : l’action, l’élément touché et le jeton utilisé. Ni ce qu’ils lisent ni le contenu envoyé ne sont enregistrés.",
+      "assistantsEmpty": "Aucun changement fait par un assistant pour ces critères.",
+      "assistantsSearchPlaceholder": "E-mail, jeton, outil ou identifiant…",
+      "search": "Recherche",
+      "token": "Jeton",
+      "resource": "Élément",
       "suspiciousDesc": "Connexions réussies depuis un pays différent de la dernière connexion connue de l’utilisateur.",
       "suspiciousEmpty": "Aucune connexion suspecte sur cette période.",
       "userDesc": "Journal d’authentification d’un utilisateur : connexions, échecs, changements de mot de passe, déconnexions.",

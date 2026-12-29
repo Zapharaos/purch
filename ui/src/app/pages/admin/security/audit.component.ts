@@ -6,6 +6,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
+import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
 import { Paginator, PaginatorState } from 'primeng/paginator';
 import { ProgressSpinner } from 'primeng/progressspinner';
@@ -18,6 +19,7 @@ import {
   EventsEventType,
   EventsLoginCountryStats,
   EventsSuspiciousLoginRecord,
+  McptokensUserAction,
   UsersUser,
 } from '@core/api';
 import { AdminApiService, AuditFilter, PERM } from '@core/admin';
@@ -31,10 +33,16 @@ import { parseUserAgent } from '@shared/utils/user-agent';
 
 import { SecurityTabsComponent } from './security-tabs.component';
 
-type AuditView = 'suspicious' | 'user' | 'countries';
+type AuditView = 'suspicious' | 'user' | 'countries' | 'assistants';
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
-const VIEWS: readonly AuditView[] = ['suspicious', 'user', 'countries'];
+const VIEWS: readonly AuditView[] = ['suspicious', 'user', 'countries', 'assistants'];
+const VIEW_ICONS: Record<AuditView, string> = {
+  suspicious: 'pi pi-exclamation-triangle',
+  user: 'pi pi-user',
+  countries: 'pi pi-globe',
+  assistants: 'pi pi-sparkles',
+};
 const PAGE_SIZE = 20;
 
 /** Visual severity of each auth event type in the per-user history. */
@@ -57,8 +65,8 @@ interface UserOption {
 
 /**
  * Security audit trail (admin.audit.read): suspicious logins across all users,
- * the authentication history of one user, and login statistics by country
- * (global or scoped to the selected user). Deep-linkable via `?view=` and
+ * the authentication history of one user, login statistics by country
+ * (global or scoped to the selected user), and the changes made by AI assistants. Deep-linkable via `?view=` and
  * `?userId=` (used by the admin user detail page).
  */
 @Component({
@@ -70,6 +78,7 @@ interface UserOption {
     TranslatePipe,
     ButtonModule,
     DatePicker,
+    InputText,
     MultiSelect,
     Paginator,
     ProgressSpinner,
@@ -98,6 +107,7 @@ export class AuditComponent implements OnInit {
   readonly userId = input<string>();
 
   protected readonly views = VIEWS;
+  protected readonly viewIcons = VIEW_ICONS;
   protected readonly pageSize = PAGE_SIZE;
   protected readonly canListUsers = this.auth.hasPermission(PERM.users.list);
   protected readonly activeView = signal<AuditView>('suspicious');
@@ -152,6 +162,15 @@ export class AuditComponent implements OnInit {
       { count: 0, suspicious: 0 },
     ),
   );
+
+  // ── AI assistants ─────────────────────────────────────────────────────────
+  protected readonly asSearch = signal('');
+  protected readonly asFrom = signal<Date | null>(null);
+  protected readonly asTo = signal<Date | null>(null);
+  protected readonly asPage = signal(1);
+  protected readonly asItems = signal<McptokensUserAction[]>([]);
+  protected readonly asTotal = signal(0);
+  protected readonly asLoading = signal(false);
 
   /** Which views already fetched their data (each loads lazily on first display). */
   private readonly loaded = new Set<AuditView>();
@@ -238,6 +257,17 @@ export class AuditComponent implements OnInit {
     this.loadCountries();
   }
 
+  // ── AI assistants ─────────────────────────────────────────────────────────
+  protected onAsFilter(): void {
+    this.asPage.set(1);
+    this.loadAssistants();
+  }
+
+  protected onAsPage(state: PaginatorState): void {
+    this.asPage.set((state.page ?? 0) + 1);
+    this.loadAssistants();
+  }
+
   // ── Formatting helpers ────────────────────────────────────────────────────
   protected flag(code: string | undefined): string | null {
     return flagUrl(code, '20x15');
@@ -279,6 +309,9 @@ export class AuditComponent implements OnInit {
         break;
       case 'countries':
         this.loadCountries();
+        break;
+      case 'assistants':
+        this.loadAssistants();
         break;
     }
   }
@@ -334,6 +367,26 @@ export class AuditComponent implements OnInit {
         this.error(err);
       },
     });
+  }
+
+  private loadAssistants(): void {
+    this.asLoading.set(true);
+    this.api
+      .listAssistantChanges({
+        ...this.filter(this.asFrom(), this.asTo(), this.asPage()),
+        search: this.asSearch() || undefined,
+      })
+      .subscribe({
+        next: (res) => {
+          this.asItems.set(res.items ?? []);
+          this.asTotal.set(res.total ?? 0);
+          this.asLoading.set(false);
+        },
+        error: (err: ApiError) => {
+          this.asLoading.set(false);
+          this.error(err);
+        },
+      });
   }
 
   /** Inclusive day range (local start/end of day, sent as RFC3339) + 1-based page. */

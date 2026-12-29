@@ -8,6 +8,7 @@ import {
   EventsAuthEventPage,
   EventsLoginCountryStats,
   EventsSuspiciousLoginPage,
+  McptokensActionPage,
   PermissionService,
   PermissionsPermission,
   RoleService,
@@ -162,6 +163,9 @@ export class AdminApiService {
   listUserAuthEvents(userId: string, filter: AuditFilter & { types?: string[] }): Observable<EventsAuthEventPage> {
     const types = filter.types?.length ? filter.types.join(',') : undefined;
     return this.auditApi.listUserAuthEventsAdmin(userId, types, filter.from, filter.to, filter.page, filter.pageSize);
+  }
+  listAssistantChanges(filter: AuditFilter & { search?: string }): Observable<McptokensActionPage> {
+    return this.auditApi.listAssistantChangesAdmin(filter.search, filter.from, filter.to, filter.page, filter.pageSize);
   }
   loginCountryStats(userId?: string): Observable<EventsLoginCountryStats[]> {
     return this.auditApi.getLoginCountryStatsAdmin(userId);

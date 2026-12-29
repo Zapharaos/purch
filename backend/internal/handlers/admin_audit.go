@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/auth/events"
+	"github.com/Zapharaos/purch-backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/google/uuid"
 )
@@ -195,4 +196,50 @@ func GetLoginCountryStatsAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	render.JSON(w, r, stats)
+}
+
+// ListAssistantChangesAdmin godoc
+//
+//	@ID				ListAssistantChangesAdmin
+//	@Summary		List the changes made by AI assistants (admin)
+//	@Description	Returns a paginated, filterable list of the changes AI assistants made with the MCP tokens of every user. Neither what they read nor what they sent is recorded. (Permission: <b>admin.audit.read</b>)
+//	@Tags			Security, Audit
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			search		query		string	false	"part of the user email, the token name or the tool, or an exact resource id"
+//	@Param			from		query		string	false	"inclusive lower bound (RFC3339 or YYYY-MM-DD)"
+//	@Param			to			query		string	false	"inclusive upper bound (RFC3339 or YYYY-MM-DD)"
+//	@Param			page		query		integer	false	"1-based page number"
+//	@Param			pageSize	query		integer	false	"page size"
+//	@Success		200	{object}	mcptokens.ActionPage	"page of changes"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/admin/security/audit/assistant-changes [get]
+func ListAssistantChangesAdmin(w http.ResponseWriter, r *http.Request) {
+	if !CheckPermission(w, r, auditPermission) {
+		return
+	}
+
+	q := r.URL.Query()
+	from, err := parseAuditTime(q.Get("from"))
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	to, err := parseAuditTime(q.Get("to"))
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	page, pageSize := parsePageParams(r)
+
+	result, err := mcptokens.R().ListAllActions(mcptokens.ActionFilter{
+		Search: strings.TrimSpace(q.Get("search")), From: from, To: to, Page: page, PageSize: pageSize,
+	})
+	if err != nil {
+		render.Error(w, r, err, "List assistant changes")
+		return
+	}
+	render.JSON(w, r, result)
 }
