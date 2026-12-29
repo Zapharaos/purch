@@ -65,7 +65,7 @@ type twoFactorTokenRequest struct {
 //
 //	@ID				GetTokenTwoFactor
 //	@Summary		Complete a login with the second factor
-//	@Description	Exchanges the challengeToken of POST /auth/token (or of an SSO exchange) and a code for a JWT. The code comes from the authenticator app or is a recovery code; each is accepted once. A challenge lasts 5 minutes and 5 attempts.
+//	@Description	Exchanges the challengeToken of POST /auth/token (or of an SSO exchange) and a code for a JWT, delivered as by POST /auth/token. The code comes from the authenticator app or is a recovery code; each is accepted once. A challenge lasts 5 minutes and 5 attempts.
 //	@Tags			Auth
 //	@Accept			json
 //	@Produce		json
@@ -146,7 +146,7 @@ func (a *Auth) GetTokenTwoFactor(w http.ResponseWriter, r *http.Request) {
 		render.Error(w, r, err, "GetTokenTwoFactor")
 		return
 	}
-	render.JSON(w, r, token)
+	renderLogin(w, r, token)
 }
 
 func challengeExpired(w http.ResponseWriter, r *http.Request) {

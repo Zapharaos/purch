@@ -117,6 +117,8 @@ cors:
   # Specify allowed origins for CORS
   # IMPORTANT: restrict this to your actual frontend domain(s) in production.
   # Using wildcards ("https://*") allows any origin and is equivalent to disabling CORS.
+  # An origin matched by a wildcard can only read: list it in full to let it write.
+  # The session cookie is only sent between subdomains of one domain (app.example.com and api.example.com).
   # Default value: ["http://localhost:4200"]
   allowed_origins:
     - "http://localhost:4200"

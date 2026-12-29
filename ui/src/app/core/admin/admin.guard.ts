@@ -3,7 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { map } from 'rxjs/operators';
 import { of } from 'rxjs';
 
-import { AuthService, HOME_URL, hydrateFromToken } from '@core/auth';
+import { AuthService, HOME_URL, hydrateSession } from '@core/auth';
 
 /** Allows the route only for users that can reach the admin panel; otherwise sends them to the app. */
 export const adminGuard: CanActivateFn = () => {
@@ -14,8 +14,8 @@ export const adminGuard: CanActivateFn = () => {
   const decide = () => (auth.isAdmin() ? true : home);
 
   // The user may not be hydrated yet if admin is the entry route.
-  if (!auth.isAuthenticated() && auth.hasToken()) {
-    return hydrateFromToken(auth).pipe(map((ok) => (ok ? decide() : router.createUrlTree(['/login']))));
+  if (!auth.isAuthenticated() && auth.hasSession()) {
+    return hydrateSession(auth).pipe(map((ok) => (ok ? decide() : router.createUrlTree(['/login']))));
   }
   return of(decide());
 };

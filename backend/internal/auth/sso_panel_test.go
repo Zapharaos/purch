@@ -145,6 +145,9 @@ func exchange(t *testing.T, a *Auth, code string) JwtToken {
 	if err := json.Unmarshal(rec.Body.Bytes(), &token); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("exchange: %d %s", rec.Code, rec.Body)
 	}
+	if token.Token != "" && !strings.HasPrefix(rec.Header().Get("Set-Cookie"), sessionCookie+"="+token.Token) {
+		t.Errorf("no session cookie: %v", rec.Header())
+	}
 	return token
 }
 

@@ -39,8 +39,9 @@ The conventions are in [CLAUDE.md](CLAUDE.md).
 
 ## Authentication
 
-The backend issues a 12-hour JWT, without refresh token. `TokenStorage` keeps it in `localStorage`, and the interceptor
-in `src/app/core/auth` adds it to API requests. A 401 logs the user out and returns to `/login`.
+The backend issues a 12-hour JWT, without refresh token, in an HttpOnly cookie: the app cannot read it, and the browser
+sends it with the API requests. `localStorage` only remembers that a session was opened (`purch_signed_in`), so that the
+installed app still opens offline. A 401 logs the user out and returns to `/login`.
 
 ## Docker image
 

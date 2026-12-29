@@ -7,26 +7,20 @@ import { environment } from '@environments/environment';
 
 import { toApiError } from './api-error';
 import { AuthService } from './auth.service';
-import { TokenStorage } from './token-storage.service';
 
 /**
  * Functional HTTP interceptor:
- *  - attaches `Authorization: Bearer <token>` to API requests when a token exists;
+ *  - lets the browser send the session cookie to an API on another origin;
  *  - on 401 for an authenticated call, treats the session as expired
  *    (forceLogout + redirect to /login);
  *  - normalizes every failure into an {@link ApiError} so components get a
  *    predictable `{ status, code?, retryAfter? }` shape.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const tokenStorage = inject(TokenStorage);
   const authService = inject(AuthService);
 
   const apiRoot = `${environment.apiUrl}/api/`;
-  const token = tokenStorage.get();
-  const authedReq =
-    token && req.url.startsWith(apiRoot)
-      ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-      : req;
+  const authedReq = req.url.startsWith(apiRoot) ? req.clone({ withCredentials: true }) : req;
 
   return next(authedReq).pipe(
     catchError((err: unknown) => {
@@ -36,7 +30,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       const apiError = toApiError(err);
 
-      // A 401 on an authenticated call means the JWT expired or was revoked.
+      // A 401 on an authenticated call means the session expired or was revoked.
       // Login/SSO failures (user not yet authenticated) fall through untouched.
       if (apiError.status === 401 && authService.isAuthenticated()) {
         authService.forceLogout('session-expired');

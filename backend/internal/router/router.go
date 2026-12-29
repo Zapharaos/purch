@@ -3,6 +3,7 @@ package router
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth"
 	"github.com/Zapharaos/purch-backend/internal/handlers"
 	mcpapi "github.com/Zapharaos/purch-backend/internal/mcp"
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/internal/utils/httputils"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -61,9 +63,10 @@ func New(auth *auth.Auth) *Router {
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(limitBody)
+		sameOrigin := crossOriginProtection().Handler
 
 		// Public routes
-		r.Group(router.buildPublic(auth))
+		r.With(sameOrigin).Group(router.buildPublic(auth))
 
 		// MCP endpoint — authenticated via MCP tokens (not the JWT middleware),
 		// body-size-capped and rate-limited per client IP and per token to protect against a runaway
@@ -71,8 +74,9 @@ func New(auth *auth.Auth) *Router {
 		mcpHandler := mcpapi.NewHandler()
 		r.With(mcpapi.RateLimiter(), mcpapi.LimitBody, mcpapi.Middleware).Handle("/mcp", mcpHandler)
 
-		// Build auth protected groups
+		// All other authenticated routes: JWT in the session cookie or the Authorization header.
 		r.Group(func(r chi.Router) {
+			r.Use(sameOrigin)
 			r.Use(auth.Middleware)
 			r.Use(audit.Middleware)
 
@@ -88,6 +92,26 @@ func New(auth *auth.Auth) *Router {
 	})
 
 	return router
+}
+
+// crossOriginProtection refuses the writes another site makes with the session cookie of a visitor.
+// The address of the app is trusted by name: a reverse proxy may change the Host it is compared to.
+func crossOriginProtection() *http.CrossOriginProtection {
+	protection := http.NewCrossOriginProtection()
+	origins := []string{}
+	if u, err := url.Parse(utils.BaseURL("")); err == nil && u.Host != "" {
+		origins = append(origins, u.Scheme+"://"+u.Host)
+	}
+	if viper.GetBool("cors.enabled") {
+		origins = append(origins, viper.GetStringSlice("cors.allowed_origins")...)
+	}
+	for _, origin := range origins {
+		// go-chi/cors accepts wildcards, this one never matches them.
+		if err := protection.AddTrustedOrigin(origin); err != nil || strings.Contains(origin, "*") {
+			zap.L().Warn("This origin can only read: list it in full to let it write", zap.String("origin", origin), zap.Error(err))
+		}
+	}
+	return protection
 }
 
 // maxBodyBytes is plenty for any JSON body of the API.

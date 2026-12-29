@@ -202,7 +202,7 @@ func DeleteUserSelf(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID			LogoutUser
 //	@Summary	Logout the current user
-//	@Description	Terminates the current session only. Other active sessions (other devices) are not affected. The client must discard its local token after calling this endpoint.
+//	@Description	Terminates the current session only. Other active sessions (other devices) are not affected. The session cookie is removed; a client using the Authorization header must discard its token.
 //	@Tags		Auth
 //	@Security	Bearer
 //	@Success	200	{string}	string	"OK"
@@ -225,5 +225,6 @@ func LogoutUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	auth.ClearSessionCookie(w)
 	render.OK(w, r)
 }

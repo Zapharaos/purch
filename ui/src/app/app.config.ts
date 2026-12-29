@@ -13,7 +13,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 
 import { provideApi } from '@core/api';
-import { authInterceptor, LocalStorageTokenStorage, TokenStorage } from '@core/auth';
+import { authInterceptor } from '@core/auth';
 import { AppPreset } from '@core/theme/app-preset';
 import { SwUpdateService } from '@core/pwa/sw-update.service';
 import { DEFAULT_LANGUAGE } from '@core/i18n/language.service';
@@ -39,8 +39,6 @@ export const appConfig: ApplicationConfig = {
 
     // Generated OpenAPI client: base host only, /api/v1 is added per-endpoint.
     provideApi(environment.apiUrl),
-    // Swap for InMemoryTokenStorage to trade persistence for reduced XSS exposure.
-    { provide: TokenStorage, useClass: LocalStorageTokenStorage },
 
     providePrimeNG({
       theme: {

@@ -248,7 +248,7 @@ export class AuthService extends BaseService {
 
     /**
      * Get a JWT token (authenticate)
-     * Authenticates a user with email + password. The answer is a JWT, to send as \&quot;Authorization: Bearer\&quot;. When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa. After repeated failed attempts from one address, or many more from any, HTTP 429 is returned with a Retry-After header (seconds).
+     * Authenticates a user with email + password. The JWT is set in the HttpOnly cookie purch_session, and returned in the body when the request does not come from a browser. When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa. After repeated failed attempts from one address, or many more from any, HTTP 429 is returned with a Retry-After header (seconds).
      * @endpoint post /api/v1/auth/token
      * @param user email &amp; password (json)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -315,7 +315,7 @@ export class AuthService extends BaseService {
 
     /**
      * Complete a login with the second factor
-     * Exchanges the challengeToken of POST /auth/token (or of an SSO exchange) and a code for a JWT. The code comes from the authenticator app or is a recovery code; each is accepted once. A challenge lasts 5 minutes and 5 attempts.
+     * Exchanges the challengeToken of POST /auth/token (or of an SSO exchange) and a code for a JWT, delivered as by POST /auth/token. The code comes from the authenticator app or is a recovery code; each is accepted once. A challenge lasts 5 minutes and 5 attempts.
      * @endpoint post /api/v1/auth/token/2fa
      * @param request challenge token and code
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -438,7 +438,7 @@ export class AuthService extends BaseService {
 
     /**
      * Logout the current user
-     * Terminates the current session only. Other active sessions (other devices) are not affected. The client must discard its local token after calling this endpoint.
+     * Terminates the current session only. Other active sessions (other devices) are not affected. The session cookie is removed; a client using the Authorization header must discard its token.
      * @endpoint post /api/v1/user/me/logout
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -701,7 +701,7 @@ export class AuthService extends BaseService {
 
     /**
      * Exchange an SSO handoff code for a JWT
-     * Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
+     * Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT, delivered as by POST /auth/token (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
      * @endpoint post /api/v1/auth/sso/exchange
      * @param request one-time handoff code
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

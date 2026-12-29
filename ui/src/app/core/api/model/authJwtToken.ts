@@ -11,6 +11,9 @@
 
 export interface AuthJwtToken { 
     challengeToken?: string;
+    /**
+     * Token is left out for a browser, which gets it in an HttpOnly cookie
+     */
     token?: string;
     twoFactorRequired?: boolean;
 }

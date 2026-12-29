@@ -295,7 +295,7 @@ func (g ssoGrant) syncRoles(userID uuid.UUID) error {
 //
 //	@ID				SSOExchange
 //	@Summary		Exchange an SSO handoff code for a JWT
-//	@Description	Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
+//	@Description	Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT, delivered as by POST /auth/token (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
 //	@Tags			Auth, SSO
 //	@Accept			json
 //	@Produce		json
@@ -337,7 +337,7 @@ func (a *Auth) SSOExchange(w http.ResponseWriter, r *http.Request) {
 		render.Error(w, r, err, "SSO exchange")
 		return
 	}
-	render.JSON(w, r, token)
+	renderLogin(w, r, token)
 }
 
 // resolveSSOUser maps verified OIDC claims to a local user: an already-linked

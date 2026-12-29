@@ -121,7 +121,7 @@ export class SSOService extends BaseService {
 
     /**
      * Exchange an SSO handoff code for a JWT
-     * Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
+     * Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT, delivered as by POST /auth/token (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
      * @endpoint post /api/v1/auth/sso/exchange
      * @param request one-time handoff code
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
