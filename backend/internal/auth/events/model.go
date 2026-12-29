@@ -79,6 +79,13 @@ type SuspiciousLoginPage struct {
 
 // AuthEventFilter holds optional filter parameters for ListAuthEvents.
 type AuthEventFilter struct {
+	// UserID limits results to what a user did and to what was done to their account.
+	UserID *uuid.UUID
+	// Status limits results to StatusSuccess or StatusFailure.
+	Status string
+	// Search matches a part of the email of either user, exactly the email typed at a login, the
+	// IP address or the id of the resource.
+	Search string
 	// Types limits results to the given event types. Empty means all types.
 	Types []EventType
 	// From and To are optional inclusive date bounds (UTC).
@@ -86,7 +93,7 @@ type AuthEventFilter struct {
 	To   *time.Time
 	// Page is the 1-based page number. Defaults to 1 when zero.
 	Page int
-	// PageSize is the maximum number of entries per page. Defaults to 20 when zero.
+	// PageSize is the maximum number of entries per page. Defaults to 20 when zero, capped at 100.
 	PageSize int
 }
 
@@ -119,4 +126,9 @@ type AuthEvent struct {
 	ResourceType *string        `db:"resource_type" json:"resourceType,omitempty"`
 	ResourceID   *uuid.UUID     `db:"resource_id"   json:"resourceId,omitempty"`
 	Metadata     map[string]any `db:"metadata"      json:"metadata,omitempty"`
+
+	// Joined from users, empty once the account is deleted.
+	UserEmail   string `json:"userEmail,omitempty"`
+	UserName    string `json:"userName,omitempty"`
+	TargetEmail string `json:"targetEmail,omitempty"` // when the resource is a user
 }

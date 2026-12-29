@@ -204,6 +204,45 @@ func TestAuditTrail(t *testing.T) {
 	send("DELETE", "/admin/security/permission/"+uuid.NewString(), "", 404)
 	expect(&admin, events.EventPermissionChange, "failure", "permission", last(&admin).ID)
 
+	// Listing: administrators only, with filters that add up.
+	list := func(query string) (page events.AuthEventPage) {
+		t.Helper()
+		if err := json.Unmarshal([]byte(send("GET", "/admin/security/audit/events?"+query, "", 200)), &page); err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	of := "userId=" + user.String()
+	for query, want := range map[string]int{
+		of:                           11, // 8 by the user, 3 by the administrator
+		of + "&pageSize=2&page=2":    11,
+		of + "&status=failure":       3,
+		of + "&types=password_reset": 1,
+		of + "&types=password_reset,session_revoke": 3,
+		of + "&from=2100-01-01":                     0,
+		of + "&to=2100-01-01":                       11,
+		of + "&search=" + email[:20]:                11,
+		of + "&search=nothing-like-this":            0,
+		"search=" + mcpToken.String():               2,
+		"search=" + newRole.String():                1,
+	} {
+		page := list(query)
+		if page.Total != want {
+			t.Errorf("%s: %d events, want %d", query, page.Total, want)
+		}
+	}
+	if page := list(""); page.Total < 11 || len(page.Items) == 0 || page.Items[0].UserID == nil || *page.Items[0].UserID != admin {
+		t.Errorf("events of every user, newest first: %+v", page)
+	}
+	if e := list(of + "&types=password_reset").Items[0]; e.TargetEmail != email || *e.UserID != admin || e.UserName != "Boss Test" || e.Metadata["route"] != "PUT /admin/users/{id}/password" {
+		t.Errorf("reset listed as %+v", e)
+	}
+	send("GET", "/admin/security/audit/events?userId=nope", "", 400)
+	signIn(user)
+	send("GET", "/admin/security/audit/events", "", 403)
+	token = ""
+	send("GET", "/admin/security/audit/events", "", 401)
+
 	// A deleted account leaves its event, without the user.
 	signIn(user)
 	send("DELETE", "/user/me", "", 204)

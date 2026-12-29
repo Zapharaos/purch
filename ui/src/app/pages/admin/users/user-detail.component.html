@@ -98,7 +98,7 @@
           </div>
           <div class="flex items-center gap-2">
             @if (canAudit) {
-              <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-history" [label]="'admin.audit.viewHistory' | translate" [routerLink]="['/admin/security/audit']" [queryParams]="{ view: 'user', userId: id() }" />
+              <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-history" [label]="'admin.audit.viewHistory' | translate" [routerLink]="['/admin/security/audit']" [queryParams]="{ view: 'history', userId: id() }" />
             }
             @if (canUpdate && sessions().length) {
               <p-button size="small" severity="danger" [outlined]="true" icon="pi pi-ban" [label]="'admin.users.revokeAll' | translate" [loading]="revokingAll()" (onClick)="confirmRevokeAll()" />

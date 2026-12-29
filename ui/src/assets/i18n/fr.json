@@ -792,7 +792,7 @@
     "audit": {
       "views": {
         "suspicious": "Connexions suspectes",
-        "user": "Historique utilisateur",
+        "history": "Historique",
         "countries": "Par pays",
         "assistants": "Assistants IA"
       },
@@ -804,7 +804,14 @@
       "resource": "Élément",
       "suspiciousDesc": "Connexions réussies depuis un pays différent de la dernière connexion connue de l’utilisateur.",
       "suspiciousEmpty": "Aucune connexion suspecte sur cette période.",
-      "userDesc": "Journal d’authentification d’un utilisateur : connexions, échecs, changements de mot de passe, déconnexions.",
+      "historyDesc": "Connexions, changements de compte et changements d’administration de tous les utilisateurs, conservés un an. Le contenu envoyé n’est jamais enregistré, et l’adresse IP est effacée après 7 jours.",
+      "historySearchPlaceholder": "E-mail, adresse IP ou identifiant…",
+      "noAccount": "Sans compte ou compte supprimé",
+      "status": {
+        "label": "Résultat",
+        "success": "Effectué",
+        "failure": "Refusé ou échoué"
+      },
       "countriesDesc": "Connexions réussies et suspectes, regroupées par pays.",
       "from": "Du",
       "to": "Au",
@@ -815,9 +822,6 @@
       "deletedUser": "Compte supprimé",
       "viewHistory": "Historique d’audit",
       "openUser": "Ouvrir la fiche utilisateur",
-      "pickUser": "Choisir un utilisateur",
-      "pickUserHint": "Choisissez un utilisateur pour afficher son historique.",
-      "noUserList": "Ouvrez l’historique depuis une connexion suspecte ou depuis la fiche d’un utilisateur.",
       "eventsCount": "{{ count }} événement(s)",
       "eventsEmpty": "Aucun événement pour ces critères.",
       "scopeGlobal": "Tous les utilisateurs",
@@ -838,7 +842,18 @@
         "password_reset": "Mot de passe réinitialisé",
         "password_change": "Mot de passe modifié",
         "logout": "Déconnexion",
-        "token_invalidated": "Sessions invalidées",
+        "session_revoke": "Session révoquée",
+        "email_change": "E-mail modifié",
+        "recovery_codes_regenerate": "Codes de secours régénérés",
+        "mcp_token_create": "Jeton MCP créé",
+        "mcp_token_revoke": "Jeton MCP révoqué",
+        "user_register": "Compte créé",
+        "user_update": "Profil modifié",
+        "user_delete": "Compte supprimé",
+        "user_roles_change": "Rôles d’un utilisateur modifiés",
+        "role_change": "Rôle modifié",
+        "permission_change": "Permission modifiée",
+        "settings_change": "Paramètres modifiés",
         "two_factor_enabled": "Double authentification activée",
         "two_factor_disabled": "Double authentification désactivée"
       }

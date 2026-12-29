@@ -33,29 +33,25 @@ import { parseUserAgent } from '@shared/utils/user-agent';
 
 import { SecurityTabsComponent } from './security-tabs.component';
 
-type AuditView = 'suspicious' | 'user' | 'countries' | 'assistants';
+type AuditView = 'suspicious' | 'history' | 'countries' | 'assistants';
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
-const VIEWS: readonly AuditView[] = ['suspicious', 'user', 'countries', 'assistants'];
+const VIEWS: readonly AuditView[] = ['suspicious', 'history', 'countries', 'assistants'];
 const VIEW_ICONS: Record<AuditView, string> = {
   suspicious: 'pi pi-exclamation-triangle',
-  user: 'pi pi-user',
+  history: 'pi pi-history',
   countries: 'pi pi-globe',
   assistants: 'pi pi-sparkles',
 };
 const PAGE_SIZE = 20;
 
-/** Visual severity of each auth event type in the per-user history. */
-const EVENT_SEVERITY: Record<EventsEventType, TagSeverity> = {
+/** Color of the events that stand out in the history. */
+const EVENT_SEVERITY: Partial<Record<EventsEventType, TagSeverity>> = {
   login_success: 'success',
   login_failure: 'warn',
   login_suspicious: 'danger',
-  password_reset: 'info',
-  password_change: 'info',
-  logout: 'secondary',
-  token_invalidated: 'secondary',
-  two_factor_enabled: 'info',
   two_factor_disabled: 'warn',
+  user_delete: 'warn',
 };
 
 interface UserOption {
@@ -65,7 +61,7 @@ interface UserOption {
 
 /**
  * Security audit trail (admin.audit.read): suspicious logins across all users,
- * the authentication history of one user, login statistics by country
+ * the history of every account and administration change (or of one user), login statistics by country
  * (global or scoped to the selected user), and the changes made by AI assistants. Deep-linkable via `?view=` and
  * `?userId=` (used by the admin user detail page).
  */
@@ -120,6 +116,14 @@ export class AuditComponent implements OnInit {
     }));
   });
 
+  protected readonly statusOptions = computed(() => {
+    this.lang(); // re-label on language change
+    return Object.values(EventsAuthEvent.StatusEnum).map((value) => ({
+      value,
+      label: this.translate.instant(`admin.audit.status.${value}`),
+    }));
+  });
+
   // ── User picker (shared by the history and the country scope) ─────────────
   protected readonly userOptions = signal<UserOption[]>([]);
   protected readonly selectedUserId = signal<string | null>(null);
@@ -135,7 +139,9 @@ export class AuditComponent implements OnInit {
   protected readonly suspTotal = signal(0);
   protected readonly suspLoading = signal(false);
 
-  // ── Per-user history ──────────────────────────────────────────────────────
+  // ── History ───────────────────────────────────────────────────────────────
+  protected readonly evSearch = signal('');
+  protected readonly evStatus = signal<EventsAuthEvent.StatusEnum | null>(null);
   protected readonly evFrom = signal<Date | null>(null);
   protected readonly evTo = signal<Date | null>(null);
   protected readonly evTypes = signal<string[]>([]);
@@ -224,11 +230,11 @@ export class AuditComponent implements OnInit {
     }
     this.selectedUserId.set(userId);
     this.evPage.set(1);
-    this.loaded.delete('user');
-    this.selectView('user');
+    this.loaded.delete('history');
+    this.selectView('history');
   }
 
-  // ── Per-user history ──────────────────────────────────────────────────────
+  // ── History ───────────────────────────────────────────────────────────────
   protected onUserChange(userId: string | null): void {
     this.selectedUserId.set(userId);
     this.evPage.set(1);
@@ -287,7 +293,12 @@ export class AuditComponent implements OnInit {
   }
 
   protected severity(type: EventsEventType | undefined): TagSeverity {
-    return type ? (EVENT_SEVERITY[type] ?? 'secondary') : 'secondary';
+    return (type && EVENT_SEVERITY[type]) || 'secondary';
+  }
+
+  /** A refused or failed action, whose label alone would read as done. "Failed login" already says so. */
+  protected failed(e: EventsAuthEvent): boolean {
+    return e.status === 'failure' && e.eventType !== 'login_failure';
   }
 
   protected share(count: number | undefined): number {
@@ -304,7 +315,7 @@ export class AuditComponent implements OnInit {
       case 'suspicious':
         this.loadSuspicious();
         break;
-      case 'user':
+      case 'history':
         this.loadEvents();
         break;
       case 'countries':
@@ -332,15 +343,15 @@ export class AuditComponent implements OnInit {
   }
 
   private loadEvents(): void {
-    const userId = this.selectedUserId();
-    if (!userId) {
-      this.evItems.set([]);
-      this.evTotal.set(0);
-      return;
-    }
     this.evLoading.set(true);
     this.api
-      .listUserAuthEvents(userId, { ...this.filter(this.evFrom(), this.evTo(), this.evPage()), types: this.evTypes() })
+      .listAuthEvents({
+        ...this.filter(this.evFrom(), this.evTo(), this.evPage()),
+        userId: this.selectedUserId() ?? undefined,
+        types: this.evTypes(),
+        status: this.evStatus() ?? undefined,
+        search: this.evSearch() || undefined,
+      })
       .subscribe({
         next: (res) => {
           this.evItems.set(res.items ?? []);

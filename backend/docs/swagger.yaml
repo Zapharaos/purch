@@ -180,11 +180,31 @@ definitions:
         type: string
       ipraw:
         type: string
+      metadata:
+        additionalProperties: {}
+        type: object
       occurredAt:
+        type: string
+      resourceId:
+        type: string
+      resourceType:
+        type: string
+      status:
+        enum:
+        - success
+        - failure
+        type: string
+      targetEmail:
+        description: when the resource is a user
         type: string
       userAgent:
         type: string
+      userEmail:
+        description: Joined from users, empty once the account is deleted.
+        type: string
       userID:
+        type: string
+      userName:
         type: string
     type: object
   events.AuthEventPage:
@@ -205,25 +225,48 @@ definitions:
     - login_success
     - login_failure
     - login_suspicious
+    - logout
+    - session_revoke
     - password_reset
     - password_change
-    - logout
-    - token_invalidated
+    - email_change
     - two_factor_enabled
     - two_factor_disabled
+    - recovery_codes_regenerate
+    - mcp_token_create
+    - mcp_token_revoke
+    - user_register
+    - user_update
+    - user_delete
+    - user_roles_change
+    - role_change
+    - permission_change
+    - settings_change
     type: string
     x-enum-comments:
       EventLoginSuspicious: country change detected at login
+      EventPasswordReset: by an administrator
     x-enum-varnames:
     - EventLoginSuccess
     - EventLoginFailure
     - EventLoginSuspicious
+    - EventLogout
+    - EventSessionRevoke
     - EventPasswordReset
     - EventPasswordChange
-    - EventLogout
-    - EventTokenInvalidated
+    - EventEmailChange
     - EventTwoFactorOn
     - EventTwoFactorOff
+    - EventRecoveryCodes
+    - EventMCPTokenCreate
+    - EventMCPTokenRevoke
+    - EventUserRegister
+    - EventUserUpdate
+    - EventUserDelete
+    - EventUserRolesChange
+    - EventRoleChange
+    - EventPermissionChange
+    - EventSettingsChange
   events.LoginCountryStats:
     properties:
       count:
@@ -4438,20 +4481,31 @@ paths:
       - Audit
   /api/v1/admin/security/audit/events:
     get:
-      description: 'Returns a paginated, filterable audit trail of authentication
-        events for a specific user. (Permission: <b>admin.audit.read</b>)'
-      operationId: ListUserAuthEventsAdmin
+      description: 'Returns a paginated, filterable list of the logins, account changes
+        and administration changes of every user. The content of the requests is never
+        recorded. (Permission: <b>admin.audit.read</b>)'
+      operationId: ListAuthEventsAdmin
       parameters:
-      - description: user id
+      - description: only what this user did and what was done to their account
         format: uuid
         in: query
         name: userId
-        required: true
         type: string
-      - description: comma-separated event types (login_success, login_failure, login_suspicious,
-          password_reset, password_change, logout, token_invalidated)
+      - description: comma-separated event types (events.EventType)
         in: query
         name: types
+        type: string
+      - description: result of the action
+        enum:
+        - success
+        - failure
+        in: query
+        name: status
+        type: string
+      - description: part of the email of a user, or an exact email, IP address or
+          resource id
+        in: query
+        name: search
         type: string
       - description: inclusive lower bound (RFC3339 or YYYY-MM-DD)
         in: query
@@ -4481,6 +4535,10 @@ paths:
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
           description: Permission denied
           schema:
             type: string
@@ -4490,7 +4548,7 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: List a user's authentication events (admin)
+      summary: List the audit trail (admin)
       tags:
       - Security
       - Audit
