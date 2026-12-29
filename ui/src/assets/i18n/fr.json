@@ -793,7 +793,7 @@
       "configHint": "Définis dans config.yaml ou l'environnement, en lecture seule ici. Le fournisseur ci-dessous s'ajoute à eux sur la page de connexion.",
       "enabled": "Activer l'authentification unique",
       "enabledHint": "Affiche un bouton de connexion pour le fournisseur OpenID Connect ci-dessous.",
-      "passwordWarning": "La première connexion unique d'un compte existant supprime son mot de passe Purch. Les comptes avec le rôle super_admin gardent le leur, pour pouvoir entrer si le fournisseur est en panne.",
+      "passwordWarning": "La première connexion unique d'un compte existant supprime son mot de passe Purch. Les comptes avec le rôle super_admin gardent le leur tant qu'ils ont ce rôle, pour pouvoir entrer si le fournisseur est en panne.",
       "createAccounts": "Créer un compte à la première connexion",
       "createAccountsHint": "Désactivé : seules les personnes qui ont déjà un compte Purch peuvent se connecter. Le formulaire d'inscription public a son propre réglage.",
       "openToAll": "Toute personne ayant un compte chez le fournisseur peut entrer : remplissez les rôles autorisés pour restreindre l'accès.",

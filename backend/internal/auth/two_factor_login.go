@@ -30,14 +30,14 @@ var ErrChallengeExpired = errors.New("two-factor-challenge-expired")
 // hash of the token given to the client.
 type loginChallenge struct {
 	UserID   uuid.UUID `json:"userId"`
-	IssuedAt int64     `json:"issuedAt"`
+	IssuedAt time.Time `json:"issuedAt"`
 	// SSO is set when the first factor was an identity provider not linked to the account yet.
 	SSO *ssoGrant `json:"sso,omitempty"`
 }
 
 // newLoginChallenge starts the second step of a login. required is false when the user
-// has no second factor.
-func newLoginChallenge(ctx context.Context, userID uuid.UUID, grant *ssoGrant) (answer JwtToken, required bool, err error) {
+// has no second factor. See GenerateToken for start.
+func newLoginChallenge(ctx context.Context, userID uuid.UUID, start time.Time, grant *ssoGrant) (answer JwtToken, required bool, err error) {
 	enabled, err := twofactor.Enabled(userID)
 	if err != nil || !enabled {
 		return JwtToken{}, false, err
@@ -46,7 +46,7 @@ func newLoginChallenge(ctx context.Context, userID uuid.UUID, grant *ssoGrant) (
 	if err != nil {
 		return JwtToken{}, false, err
 	}
-	data, err := json.Marshal(loginChallenge{UserID: userID, IssuedAt: time.Now().Unix(), SSO: grant})
+	data, err := json.Marshal(loginChallenge{UserID: userID, IssuedAt: start, SSO: grant})
 	if err != nil {
 		return JwtToken{}, false, err
 	}
@@ -86,6 +86,7 @@ func (a *Auth) GetTokenTwoFactor(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	key := hashKey(req.ChallengeToken)
 
+	start := time.Now()
 	data, found, err := kvstore.R().Get(ctx, challengePrefix+key)
 	if err != nil {
 		render.Error(w, r, err, "GetTokenTwoFactor")
@@ -133,13 +134,14 @@ func (a *Auth) GetTokenTwoFactor(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if challenge.SSO != nil {
-		if err := challenge.SSO.apply(user.ID); err != nil {
+		if err := challenge.SSO.link(ctx, user.ID); err != nil {
 			render.Error(w, r, err, "GetTokenTwoFactor.sso")
 			return
 		}
+		start = time.Now() // the link signed everyone out
 	}
 	go clearFailedLoginCounter(r, user.Email)
-	token, err := a.CompleteLogin(r, user)
+	token, err := a.CompleteLogin(r, user, start)
 	if err != nil {
 		render.Error(w, r, err, "GetTokenTwoFactor")
 		return

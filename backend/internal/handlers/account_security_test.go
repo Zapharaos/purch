@@ -199,7 +199,7 @@ func TestTwoFactorSetupRequiresThePassword(t *testing.T) {
 	wantAnswer(t, call(ConfirmTwoFactorSetup, user, "", `{"code":"123456"}`), 409, "two-factor-not-enabled")
 	wantAnswer(t, call(BeginTwoFactorSetup, user, "", right), 200, "otpauthUri")
 
-	if err := users.R().LinkIdentity(ssoUser.ID, "idp", uuid.NewString(), ssoUser.Email); err != nil {
+	if err := users.R().LinkIdentity(ssoUser.ID, "idp", uuid.NewString(), ssoUser.Email, false); err != nil {
 		t.Fatal(err)
 	}
 	wantAnswer(t, call(BeginTwoFactorSetup, ssoUser, "", `{}`), 200, "otpauthUri")
@@ -225,4 +225,11 @@ func TestSettingsPermissions(t *testing.T) {
 		viper.Set("auth.registration.enabled", open)
 		wantAnswer(t, call(GetAuthConfig, user, "", ""), 200, fmt.Sprintf(`{"signupEnabled":%t,"providers":[]}`, open))
 	}
+}
+
+func TestRegisterRefusesAnEmailTakenInAnotherCase(t *testing.T) {
+	newTestDB(t)
+	taken := newTestUser(t)
+	body := `{"email":"` + strings.ToUpper(taken.Email) + `","firstName":"A","lastName":"B","password":"correct-horse","confirmation":"correct-horse"}`
+	wantAnswer(t, call(RegisterUser, users.UserWithRoles{}, "", body), 400, "email-already-exists")
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -110,21 +111,19 @@ func (r *PostgresRepository) GetUserByIdentity(provider, subject string) (User, 
 	return dbutils.ScanFirst(rows, r.Scan)
 }
 
-// LinkIdentity attaches an external OIDC identity to an existing user. It is a
-// no-op if the identity is already linked.
-func (r *PostgresRepository) LinkIdentity(userID uuid.UUID, provider, subject, email string) error {
+// LinkIdentity attaches an external OIDC identity to an existing user, and removes the password
+// with dropPassword: the user can then only log in with SSO. It is a no-op if the identity is
+// already linked.
+func (r *PostgresRepository) LinkIdentity(userID uuid.UUID, provider, subject, email string, dropPassword bool) error {
 	_, err := r.conn.Exec(
-		`INSERT INTO auth_identities (user_id, provider, subject, email)
-		 VALUES ($1, $2, $3, $4)
-		 ON CONFLICT (provider, subject) DO NOTHING`,
-		userID, provider, subject, email,
+		`WITH linked AS (
+		   INSERT INTO auth_identities (user_id, provider, subject, email)
+		   VALUES ($1, $2, $3, $4)
+		   ON CONFLICT (provider, subject) DO NOTHING
+		   RETURNING user_id)
+		 UPDATE users SET password = NULL, updated_at = $5 WHERE $6 AND id IN (SELECT user_id FROM linked)`,
+		userID, provider, subject, email, utils.GetNowTZ(), dropPassword,
 	)
-	return err
-}
-
-// ClearPassword removes the password of a user, who can then only log in with SSO.
-func (r *PostgresRepository) ClearPassword(userID uuid.UUID) error {
-	_, err := r.conn.Exec(`UPDATE users SET password = NULL, updated_at = $1 WHERE id = $2`, utils.GetNowTZ(), userID)
 	return err
 }
 
@@ -288,7 +287,8 @@ func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.U
 }
 
 // SyncUserRoles gives a user the granted roles and removes the other managed ones, by name. The
-// last super_admin keeps the role: nobody could administer the instance anymore.
+// last super_admin keeps the role: nobody could administer the instance anymore. One who loses it
+// also loses the password, which only super administrators keep next to SSO.
 func (r *PostgresRepository) SyncUserRoles(userID uuid.UUID, managed, granted []string) error {
 	tx, err := r.conn.Beginx()
 	if err != nil {
@@ -300,12 +300,19 @@ func (r *PostgresRepository) SyncUserRoles(userID uuid.UUID, managed, granted []
 	if _, err := tx.Exec(`SELECT 1 FROM roles WHERE name = $1 FOR UPDATE`, roles.SuperAdmin); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`
+	var removed []string
+	if err := tx.Select(&removed, `
 		DELETE FROM user_roles ur USING roles r
 		WHERE ur.role_id = r.id AND ur.user_id = $1 AND r.name = ANY($2) AND NOT COALESCE(r.name = ANY($3), FALSE) -- NULL when nothing is granted
-		  AND (r.name <> $4 OR EXISTS (SELECT 1 FROM user_roles o WHERE o.role_id = r.id AND o.user_id <> $1))`,
+		  AND (r.name <> $4 OR EXISTS (SELECT 1 FROM user_roles o WHERE o.role_id = r.id AND o.user_id <> $1))
+		RETURNING r.name`,
 		userID, pq.Array(managed), pq.Array(granted), roles.SuperAdmin); err != nil {
 		return err
+	}
+	if slices.Contains(removed, roles.SuperAdmin) {
+		if _, err := tx.Exec(`UPDATE users SET password = NULL, updated_at = $1 WHERE id = $2`, utils.GetNowTZ(), userID); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(`
 		INSERT INTO user_roles (user_id, role_id) SELECT $1, id FROM roles WHERE name = ANY($2)

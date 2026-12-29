@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/google/uuid"
@@ -23,7 +24,7 @@ func TestGenerateAndValidateToken(t *testing.T) {
 	a := newTestAuth(t)
 	id := uuid.New()
 
-	tok, err := a.GenerateToken(users.User{ID: id})
+	tok, err := a.GenerateToken(users.User{ID: id}, time.Now())
 	if err != nil {
 		t.Fatalf("GenerateToken: %v", err)
 	}
@@ -45,7 +46,7 @@ func TestGenerateAndValidateToken(t *testing.T) {
 
 func TestValidateTokenRejectsTampered(t *testing.T) {
 	a := newTestAuth(t)
-	tok, _ := a.GenerateToken(users.User{ID: uuid.New()})
+	tok, _ := a.GenerateToken(users.User{ID: uuid.New()}, time.Now())
 
 	if _, err := a.ValidateToken(tok.Token + "tampered"); err == nil {
 		t.Fatal("expected tampered token to be rejected")
@@ -63,7 +64,7 @@ func TestValidateTokenRejectsTampered(t *testing.T) {
 
 func mustToken(t *testing.T, a *Auth) string {
 	t.Helper()
-	tok, err := a.GenerateToken(users.User{ID: uuid.New()})
+	tok, err := a.GenerateToken(users.User{ID: uuid.New()}, time.Now())
 	if err != nil {
 		t.Fatalf("GenerateToken: %v", err)
 	}
@@ -108,6 +109,10 @@ type stubUsers struct {
 	users.Repository
 	err error
 }
+
+// The middleware of an earlier test may still be recording its activity.
+func (stubUsers) UpdateLastActivity(uuid.UUID) error { return nil }
+func (stubUsers) TouchUserSession(uuid.UUID) error   { return nil }
 
 func (s stubUsers) Get(uuid.UUID) (users.User, bool, error) { return users.User{}, false, s.err }
 

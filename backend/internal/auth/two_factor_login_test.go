@@ -204,7 +204,7 @@ func TestUserAttemptsAreLimitedAcrossChallenges(t *testing.T) {
 
 	var status int
 	for range 11 {
-		answer, _, err := newLoginChallenge(ctx, u.ID, nil)
+		answer, _, err := newLoginChallenge(ctx, u.ID, time.Now(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -221,7 +221,7 @@ func TestUserAttemptsAreLimitedAcrossChallenges(t *testing.T) {
 func TestChallengeDiesWithThePasswordChange(t *testing.T) {
 	a, _ := newTestDB(t)
 	u := newTwoFactorUser(t)
-	data, _ := json.Marshal(loginChallenge{UserID: u.ID, IssuedAt: time.Now().Add(-time.Minute).Unix()})
+	data, _ := json.Marshal(loginChallenge{UserID: u.ID, IssuedAt: time.Now().Add(-time.Minute)})
 	_ = kvstore.R().Set(context.Background(), challengePrefix+hashKey("old"), string(data), challengeTTL)
 	_ = InvalidateUserTokens(context.Background(), u.ID.String())
 	if status, _, _ := codeStep(t, a, "old", u.code(t, 0)); status != http.StatusUnauthorized {
@@ -239,7 +239,7 @@ func TestSSOLinkRequiresTheSecondFactor(t *testing.T) {
 	if err != nil || linked || user.ID != u.ID {
 		t.Fatalf("user=%v linked=%v err=%v", user.ID, linked, err)
 	}
-	answer, required, err := newLoginChallenge(context.Background(), u.ID, &ssoGrant{Provider: "idp", Subject: claims.Subject, Email: u.Email})
+	answer, required, err := newLoginChallenge(context.Background(), u.ID, time.Now(), &ssoGrant{Provider: "idp", Subject: claims.Subject, Email: u.Email})
 	if err != nil || !required || answer.Token != "" {
 		t.Fatalf("answer=%+v required=%v err=%v", answer, required, err)
 	}
@@ -251,6 +251,9 @@ func TestSSOLinkRequiresTheSecondFactor(t *testing.T) {
 	}
 	if _, linked, _ := a.resolveSSOUser(&sso.Provider{Identity: "idp"}, claims); !linked {
 		t.Error("not linked after the second factor")
+	}
+	if status, _, _ := post(t, a.GetToken, map[string]string{"email": u.Email, "password": testPassword}); status != http.StatusUnauthorized {
+		t.Errorf("the password still works once linked: %d, want 401", status)
 	}
 }
 
@@ -296,7 +299,7 @@ func TestLoginFromAnotherCountryIsSuspicious(t *testing.T) {
 		viper.Set("geoip.dev_country", []string{"FR", "FR", "BR"}[i])
 		req := httptest.NewRequest(http.MethodPost, "/", nil)
 		req.RemoteAddr = "127.0.0.1:1"
-		if _, err := a.CompleteLogin(req, u.User); err != nil {
+		if _, err := a.CompleteLogin(req, u.User, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		waitFor(t, func() bool { return count(t, db, `SELECT COUNT(*) FROM auth_events WHERE user_id = $1`, u.ID) == i+1 })

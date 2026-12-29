@@ -21,9 +21,8 @@ type Repository interface {
 	// GetUserByIdentity returns the user linked to the given provider+subject.
 	GetUserByIdentity(provider, subject string) (User, bool, error)
 	// LinkIdentity attaches an external identity to an existing user (idempotent).
-	LinkIdentity(userID uuid.UUID, provider, subject, email string) error
-	// ClearPassword removes the password of a user, who can then only log in with SSO.
-	ClearPassword(userID uuid.UUID) error
+	// dropPassword also removes the password of the user, who can then only log in with SSO.
+	LinkIdentity(userID uuid.UUID, provider, subject, email string, dropPassword bool) error
 	// CreateSSOUser creates a password-less user and links the identity. Role
 	// assignment is left to the caller.
 	CreateSSOUser(u User, provider, subject string) (uuid.UUID, error)
@@ -38,7 +37,7 @@ type Repository interface {
 	Authenticate(email string, password Password) (User, bool, error)
 	SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.UUID) error
 	// SyncUserRoles gives the granted roles and removes the other managed ones, by name. The
-	// last super_admin keeps the role.
+	// last super_admin keeps the role; another one loses the password with it.
 	SyncUserRoles(userID uuid.UUID, managed, granted []string) error
 
 	GetUsersByRoleID(roleUUID uuid.UUID) ([]User, error)

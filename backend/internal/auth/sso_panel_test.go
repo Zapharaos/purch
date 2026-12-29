@@ -301,7 +301,7 @@ func TestFirstSSOLinkDropsTheLocalCredentials(t *testing.T) {
 	if status, token, _ := post(t, a.GetToken, map[string]string{"email": email, "password": testPassword}); status == http.StatusOK || token.Token != "" {
 		t.Errorf("the password still logs in: %d", status)
 	}
-	if !isTokenInvalidated(context.Background(), id.String(), time.Now().Add(-time.Minute).Unix()) {
+	if !isTokenInvalidated(context.Background(), id.String(), time.Now().Add(-time.Minute)) {
 		t.Error("previous sessions kept")
 	}
 	if n := count(t, db, `SELECT COUNT(*) FROM mcp_tokens WHERE user_id = $1 AND revoked_at IS NULL`, id); n != 0 {
@@ -485,6 +485,9 @@ func TestSSONeverLocksTheLastSuperAdminOut(t *testing.T) {
 	if isSuperAdmin(t, admin.ID) {
 		t.Error("super_admin kept without the provider role, although there is another one")
 	}
+	if got := passwordLogin(t, a, admin.Email); got != http.StatusUnauthorized {
+		t.Errorf("no longer super_admin: password login: %d, want 401", got)
+	}
 }
 
 func TestConcurrentSSOLoginsKeepASuperAdmin(t *testing.T) {
@@ -495,7 +498,7 @@ func TestConcurrentSSOLoginsKeepASuperAdmin(t *testing.T) {
 		done := make(chan error, 2)
 		for _, id := range []uuid.UUID{one, two} {
 			go func() {
-				done <- ssoGrant{Provider: "p", Subject: id.String(), ManagedRoles: []string{"super_admin"}}.apply(id)
+				done <- ssoGrant{Provider: "p", Subject: id.String(), ManagedRoles: []string{"super_admin"}}.syncRoles(id)
 			}()
 		}
 		for range 2 {
@@ -652,5 +655,55 @@ func TestSSOEmailVerifiedNeedsItsEmail(t *testing.T) {
 	idp.userInfo["email_verified"] = true
 	if got := idp.login(t, a, c).Get("code"); got == "" {
 		t.Error("verified by the userinfo: refused")
+	}
+}
+
+// lower() also turns some letters outside ASCII into ASCII ones: these are other addresses.
+func TestSSONeverLinksALookalikeEmail(t *testing.T) {
+	a, db, idp := newSSOTest(t)
+	if err := sso.SaveSettings(idp.settings(), panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	u := newPasswordUser(t)
+	db.MustExec(`UPDATE users SET email = 'k' || email WHERE id = $1`, u.ID)
+	if got := idp.login(t, a, jwt.MapClaims{"sub": uuid.NewString(), "email": "\u212a" + u.Email}).Get("error"); got != "sso-failed" {
+		t.Errorf("error=%q", got)
+	}
+	if isSSO, _ := users.R().IsSSO(u.ID); isSSO {
+		t.Error("linked to the account of another address")
+	}
+	// The very same address links.
+	db.MustExec(`UPDATE users SET email = $2 WHERE id = $1`, u.ID, "\u00e9"+u.Email)
+	if got := idp.login(t, a, jwt.MapClaims{"sub": uuid.NewString(), "email": "\u00e9" + u.Email}).Get("code"); got == "" {
+		t.Error("same address refused")
+	}
+}
+
+func TestSSOFailedLinkKeepsThePassword(t *testing.T) {
+	a, _, idp := newSSOTest(t)
+	if err := sso.SaveSettings(idp.settings(), panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	u := newPasswordUser(t)
+	c := jwt.MapClaims{"sub": strings.Repeat("s", 256), "email": u.Email} // over the column size
+	if got := idp.login(t, a, c).Get("error"); got != "sso-failed" {
+		t.Errorf("error=%q", got)
+	}
+	if got := passwordLogin(t, a, u.Email); got != http.StatusOK {
+		t.Errorf("password login: %d, want 200", got)
+	}
+}
+
+func TestSSOCallbackAfterTheProviderIsDisabled(t *testing.T) {
+	a, _, idp := newSSOTest(t)
+	s := idp.settings()
+	s.Enabled = false
+	if err := sso.SaveSettings(s, panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	a.SSOCallback(rec, httptest.NewRequest(http.MethodGet, "/?code=c&state=s", nil))
+	if got := rec.Header().Get("Location"); !strings.HasSuffix(got, "error=sso-failed") {
+		t.Errorf("%d %q", rec.Code, got)
 	}
 }

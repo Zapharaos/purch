@@ -25,7 +25,7 @@ func buildTokenInvalidationKey(userID string) string {
 // middleware.
 func InvalidateUserTokens(ctx context.Context, userID string) error {
 	key := buildTokenInvalidationKey(userID)
-	val := strconv.FormatInt(time.Now().Unix(), 10)
+	val := strconv.FormatInt(time.Now().UnixMilli(), 10)
 	err := kvstore.R().Set(ctx, key, val, tokenInvalidationTTL)
 	if err != nil {
 		zap.L().Error("failed to invalidate user tokens", zap.String("user_id", userID), zap.Error(err))
@@ -62,7 +62,7 @@ func isSessionRevoked(ctx context.Context, jti string) bool {
 }
 
 // isTokenInvalidated returns true if the JWT was issued before the stored invalidation timestamp.
-func isTokenInvalidated(ctx context.Context, userID string, iat int64) bool {
+func isTokenInvalidated(ctx context.Context, userID string, issuedAt time.Time) bool {
 	key := buildTokenInvalidationKey(userID)
 	val, found, err := kvstore.R().Get(ctx, key)
 	if err != nil || !found {
@@ -73,5 +73,8 @@ func isTokenInvalidated(ctx context.Context, userID string, iat int64) bool {
 	if err != nil {
 		return false
 	}
-	return iat < invalidatedAt
+	if invalidatedAt < 1e12 { // written in seconds by an older version
+		invalidatedAt *= 1000
+	}
+	return issuedAt.UnixMilli() < invalidatedAt
 }

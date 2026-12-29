@@ -5736,10 +5736,6 @@ paths:
           description: redirect to the front-end with ?code=<ticket> or ?error=<code>
           schema:
             type: string
-        "404":
-          description: SSO disabled
-          schema:
-            type: string
       summary: SSO (OIDC) callback
       tags:
       - Auth

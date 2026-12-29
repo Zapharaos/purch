@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/auth/sso"
@@ -97,14 +98,8 @@ func (a *Auth) SSOLogin(w http.ResponseWriter, r *http.Request) {
 //	@Param			code		query		string	false	"authorization code from the IdP"
 //	@Param			state		query		string	false	"CSRF state returned by the IdP"
 //	@Success		302			{string}	string					"redirect to the front-end with ?code=<ticket> or ?error=<code>"
-//	@Failure		404			{string}	string					"SSO disabled"
 //	@Router			/api/v1/auth/sso/{provider}/callback [get]
 func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
-	if !sso.Enabled() {
-		w.WriteHeader(http.StatusNotFound)
-		return
-	}
-
 	q := r.URL.Query()
 	if q.Get("error") == "access_denied" {
 		// Refused by the provider, e.g. a user outside the group allowed to use the app.
@@ -177,23 +172,22 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 	var token JwtToken
 	challenged := false
 	if !linked {
-		if token, challenged, err = newLoginChallenge(r.Context(), user.ID, &grant); err != nil {
+		if token, challenged, err = newLoginChallenge(r.Context(), user.ID, time.Now(), &grant); err != nil {
 			ssoFailed(w, r, err)
 			return
 		}
 	}
 	if !challenged {
-		if !linked {
-			if err := dropCredentials(r.Context(), user.ID); err != nil {
-				ssoFailed(w, r, err)
-				return
-			}
+		if linked {
+			err = grant.syncRoles(user.ID)
+		} else {
+			err = grant.link(r.Context(), user.ID)
 		}
-		if err := grant.apply(user.ID); err != nil {
+		if err != nil {
 			ssoFailed(w, r, err)
 			return
 		}
-		if token, err = a.CompleteLogin(r, user); err != nil {
+		if token, err = a.CompleteLogin(r, user, time.Now()); err != nil {
 			ssoFailed(w, r, err)
 			return
 		}
@@ -256,30 +250,33 @@ type ssoGrant struct {
 	GrantedRoles []string `json:"grantedRoles,omitempty"`
 }
 
-// dropCredentials removes every local way into an account before its first SSO link. Emails
-// are not verified at registration: someone else may have created the account with the
-// email of the SSO user, and would share it (and its new roles) with them. A super
-// administrator keeps the password: it is the way in when the provider is down or misconfigured,
-// and only an administrator can have given that role.
-func dropCredentials(ctx context.Context, userID uuid.UUID) error {
+// link attaches the identity to an existing account at its first SSO login, and removes every
+// local way into it. Emails are not verified at registration: someone else may have created the
+// account with the email of the SSO user, and would share it (and its new roles) with them. A
+// super administrator keeps the password: it is the way in when the provider is down or
+// misconfigured, and only an administrator can have given that role.
+func (g ssoGrant) link(ctx context.Context, userID uuid.UUID) error {
 	held, err := roles.R().GetRolesByUserId(userID)
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(held, func(role roles.Role) bool { return role.Name == roles.SuperAdmin }) {
-		if err := users.R().ClearPassword(userID); err != nil {
-			return err
-		}
-	}
-	return SignOutEverywhere(ctx, userID)
-}
-
-// apply links the identity to the account (no-op when it already is) and synchronizes the
-// roles driven by the provider.
-func (g ssoGrant) apply(userID uuid.UUID) error {
-	if err := users.R().LinkIdentity(userID, g.Provider, g.Subject, g.Email); err != nil {
+	superAdmin := slices.ContainsFunc(held, func(role roles.Role) bool { return role.Name == roles.SuperAdmin })
+	// Before, so that a failure leaves the account unlinked and the next login tries again. After,
+	// for the logins of the old password in between.
+	if err := SignOutEverywhere(ctx, userID); err != nil {
 		return err
 	}
+	if err := users.R().LinkIdentity(userID, g.Provider, g.Subject, g.Email, !superAdmin); err != nil {
+		return err
+	}
+	if err := SignOutEverywhere(ctx, userID); err != nil {
+		return err
+	}
+	return g.syncRoles(userID)
+}
+
+// syncRoles synchronizes the roles driven by the provider.
+func (g ssoGrant) syncRoles(userID uuid.UUID) error {
 	if len(g.ManagedRoles) == 0 {
 		return nil
 	}
@@ -350,8 +347,14 @@ func (a *Auth) resolveSSOUser(provider *sso.Provider, claims sso.Claims) (user u
 	if u, found, err := users.R().GetUserByIdentity(provider.Identity, claims.Subject); err != nil || found {
 		return u, found, err
 	}
-	if u, found, err := users.R().GetByEmail(claims.Email); err != nil || found {
+	if u, found, err := users.R().GetByEmail(claims.Email); err != nil {
 		return u, false, err
+	} else if found {
+		// lower() also turns some letters outside ASCII into ASCII ones: these are other addresses.
+		if u.Email != claims.Email && !isASCII(u.Email+claims.Email) {
+			return users.User{}, false, errSSOFailed
+		}
+		return u, false, nil
 	}
 
 	if !provider.CreateAccounts {
@@ -380,6 +383,10 @@ func (a *Auth) resolveSSOUser(provider *sso.Provider, claims sso.Claims) (user u
 	}
 
 	return newUser, true, nil
+}
+
+func isASCII(s string) bool {
+	return !strings.ContainsFunc(s, func(r rune) bool { return r > unicode.MaxASCII })
 }
 
 // namesFromClaims derives first/last names from OIDC claims, falling back to the

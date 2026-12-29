@@ -793,7 +793,7 @@
       "configHint": "Set in config.yaml or the environment, read-only here. The provider below is added next to them on the login page.",
       "enabled": "Enable single sign-on",
       "enabledHint": "Shows a login button for the OpenID Connect provider below.",
-      "passwordWarning": "The first single sign-on of an existing account removes its Purch password. Accounts with the super_admin role keep theirs, to get in when the provider is down.",
+      "passwordWarning": "The first single sign-on of an existing account removes its Purch password. Accounts with the super_admin role keep theirs as long as they have it, to get in when the provider is down.",
       "createAccounts": "Create an account on first sign-in",
       "createAccountsHint": "Off: only people who already have a Purch account can sign in. The public registration form has its own setting.",
       "openToAll": "Anyone with an account at the provider can join: fill in the allowed roles to restrict it.",

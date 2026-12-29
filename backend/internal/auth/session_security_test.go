@@ -106,7 +106,7 @@ func TestFailuresLockTheirAddressFirst(t *testing.T) {
 func TestLoginDoesNotTellWhichEmailsExist(t *testing.T) {
 	a, _ := newTestDB(t)
 	sso := newPasswordUser(t)
-	if err := users.R().ClearPassword(sso.ID); err != nil {
+	if err := users.R().LinkIdentity(sso.ID, "idp", uuid.NewString(), sso.Email, true); err != nil {
 		t.Fatal(err)
 	}
 	for name, email := range map[string]string{
@@ -151,5 +151,59 @@ func TestTheCaseOfTheEmailDoesNotMatterAtLogin(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/", nil)
 			return loginLocked(req, spellings[0]) && loginLocked(req, spellings[1])
 		})
+	}
+}
+
+// raceRepository runs something between the check of a password and the answer of the login.
+type raceRepository struct {
+	users.Repository
+	during func()
+}
+
+func (r raceRepository) Authenticate(email string, password users.Password) (users.User, bool, error) {
+	u, ok, err := r.Repository.Authenticate(email, password)
+	time.Sleep(5 * time.Millisecond)
+	r.during()
+	return u, ok, err
+}
+
+// A login that checked the old password must not outlive a sign-out that ran meanwhile, even
+// within the same second.
+func TestSignOutEverywhereStopsTheLoginsInProgress(t *testing.T) {
+	a, db := newTestDB(t)
+	permissions.ReplaceGlobals(permissions.NewPostgresRepository(db))
+	repository := users.R()
+	defer users.ReplaceGlobals(repository)
+	password, twoFactor := newPasswordUser(t), newTwoFactorUser(t)
+	login := func(u users.User) JwtToken {
+		users.ReplaceGlobals(raceRepository{repository, func() {
+			if err := SignOutEverywhere(context.Background(), u.ID); err != nil {
+				t.Error(err)
+			}
+		}})
+		defer users.ReplaceGlobals(repository)
+		status, token, body := post(t, a.GetToken, map[string]string{"email": u.Email, "password": testPassword})
+		if status != http.StatusOK {
+			t.Fatalf("%d %s", status, body)
+		}
+		return token
+	}
+	use := func(token string) int {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		a.Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if got := use(login(password).Token); got != http.StatusUnauthorized {
+		t.Errorf("password: %d, want 401", got)
+	}
+	if status, _, _ := codeStep(t, a, login(twoFactor.User).ChallengeToken, twoFactor.code(t, 0)); status != http.StatusUnauthorized {
+		t.Errorf("second factor: %d, want 401", status)
+	}
+	// The next login is not concerned.
+	_, token, _ := post(t, a.GetToken, map[string]string{"email": password.Email, "password": testPassword})
+	if got := use(token.Token); got != http.StatusOK {
+		t.Errorf("next login: %d, want 200", got)
 	}
 }

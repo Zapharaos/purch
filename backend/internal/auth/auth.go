@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -87,21 +88,24 @@ func (a *Auth) Authenticate(user users.UserFormSignIn) (JwtToken, error) {
 	if users.R() == nil {
 		zap.L().Fatal("users repository is not initialized")
 	}
+	start := time.Now()
 	found, ok, err := users.R().Authenticate(user.Email, user.Password)
 	if err != nil || !ok {
 		return JwtToken{}, err
 	}
-	return a.GenerateToken(found)
+	return a.GenerateToken(found, start)
 }
 
 // GenerateToken generates a JWT token for a specific user. It includes a JTI
 // (JWT ID) claim so individual sessions can be tracked and revoked.
-func (a *Auth) GenerateToken(user users.User) (JwtToken, error) {
+// start is a time before the credentials were checked: a sign-out during the login must refuse
+// the token too.
+func (a *Auth) GenerateToken(user users.User, start time.Time) (JwtToken, error) {
 	jti := uuid.New()
 	exp := time.Now().Add(sessionTTL)
 	claims := &jwt.MapClaims{
 		"exp": jwt.NewNumericDate(exp),
-		"iat": jwt.NewNumericDate(time.Now()),
+		"iat": float64(start.UnixMilli()) / 1000, // jwt.NumericDate would cut it to the second
 		"nbf": jwt.NewNumericDate(time.Now()),
 		"id":  user.ID,
 		"jti": jti.String(),
@@ -202,16 +206,9 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 		}
 
 		// Check bulk token invalidation (e.g. after a password change).
-		// The iat claim is a json.Number when parsed by jwt-go's MapClaims.
 		if iatRaw, exists := claims["iat"]; exists {
-			var iat int64
-			switch v := iatRaw.(type) {
-			case float64:
-				iat = int64(v)
-			case json.Number:
-				iat, _ = v.Int64()
-			}
-			if isTokenInvalidated(r.Context(), userId.String(), iat) {
+			iat, _ := iatRaw.(float64)
+			if isTokenInvalidated(r.Context(), userId.String(), time.UnixMilli(int64(math.Round(iat*1000)))) {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
@@ -309,6 +306,7 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	start := time.Now()
 	var found users.User
 	var ok bool
 	if loginLocked(r, credentials.Email) {
@@ -345,7 +343,7 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 
 	// The password alone proves nothing yet: no session, no audit success, and the
 	// failed-attempt counter is kept until the second factor is verified.
-	challenge, required, err := newLoginChallenge(r.Context(), found.ID, nil)
+	challenge, required, err := newLoginChallenge(r.Context(), found.ID, start, nil)
 	if err != nil {
 		render.Error(w, r, err, "GetToken.newLoginChallenge")
 		return
@@ -358,7 +356,7 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 	// Successful login: clear the failed-attempt counter.
 	go clearFailedLoginCounter(r, credentials.Email)
 
-	token, err := a.CompleteLogin(r, found)
+	token, err := a.CompleteLogin(r, found, start)
 	if err != nil {
 		zap.L().Error("GetToken.GenerateToken:", zap.Error(err))
 		w.WriteHeader(http.StatusInternalServerError)
@@ -371,13 +369,13 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 // CompleteLogin performs the post-authentication steps shared by every login
 // method (password, SSO): audit logging, last-login country update, JWT issuance
 // and session recording. It returns the issued token; the caller renders the
-// response (JSON for password login, redirect/handoff for SSO).
-func (a *Auth) CompleteLogin(r *http.Request, user users.User) (JwtToken, error) {
+// response (JSON for password login, redirect/handoff for SSO). See GenerateToken for start.
+func (a *Auth) CompleteLogin(r *http.Request, user users.User, start time.Time) (JwtToken, error) {
 	// Geo-IP: look up country for audit / last-login baseline.
 	country := database.DB().GeoIP().CountryForIP(httputils.ClientIP(r))
 	go recordLogin(r, user, country)
 
-	token, err := a.GenerateToken(user)
+	token, err := a.GenerateToken(user, start)
 	if err != nil {
 		return JwtToken{}, err
 	}
