@@ -26,7 +26,9 @@ openssl rand -base64 32   # for PURCH_AUTH_ENCRYPTION_KEY
 openssl rand -hex 12      # for PURCH_AUTH_SUPERUSER_PASSWORD
 ```
 
-Compose refuses to start while a required secret is empty, and the backend while one is too short.
+Compose refuses to start while a required secret is empty, and the backend while one is too short. Check the length of
+`PURCH_AUTH_ENCRYPTION_KEY` yourself (32 bytes, not 48): with a wrong one the backend starts, but two-factor authentication
+and the single sign-on settings are unavailable, with a warning in its logs.
 
 **2. Start.**
 
@@ -100,8 +102,8 @@ is gone from the app, but stays in that last dump.
   `PURCH_` prefix: `logger.level` becomes `PURCH_LOGGER_LEVEL`. Lists are separated by spaces.
 - Sign-up is closed in `.env.example` (`PURCH_AUTH_REGISTRATION_ENABLED=false`). To let someone create an account, set it to
   `true`, run `docker compose up -d`, then set it back once they are in.
-- The administrator is only created if no account has that name: changing `PURCH_AUTH_SUPERUSER_PASSWORD` later does not
-  change the password of the account.
+- The administrator is only created while there is no account at all: changing `PURCH_AUTH_SUPERUSER_USERNAME` or
+  `PURCH_AUTH_SUPERUSER_PASSWORD` later neither adds an administrator nor changes the password of the first one.
 - Uploads: 10 MB per file by default (`PURCH_STORAGE_MAX_UPLOAD_MB`). Your reverse proxy must accept slightly larger bodies.
 - Automatic reading of invoices (`PURCH_AI_API_KEY`) and forwarded e-mails (`PURCH_MAIL_INBOX_*`) are off until you fill them
   in: see [DOCUMENTS.md](../backend/docs/DOCUMENTS.md).
@@ -176,8 +178,8 @@ form can stay closed (`PURCH_AUTH_REGISTRATION_ENABLED=false`): the two settings
 anyone, such as Google, leave it off, or restrict it with the allowed roles of the administration.
 
 At the first single sign-on of an existing account, its password stops working: the provider is then in charge of the login.
-Accounts with the `super_admin` role are exempt: they keep their password, to get in when the provider is down. The role
-synchronization never removes the last `super_admin` either.
+Accounts with the `super_admin` role are exempt: they keep their password as long as they have the role, to get in when the provider
+is down. The role synchronization never removes the last `super_admin` either.
 
 Do not put a second login page (forward authentication) in front of Purch: it would block the MCP clients and the callback.
 
