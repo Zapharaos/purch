@@ -20,7 +20,7 @@ invoices and warranties that go with it, in one place. Your data stays on your s
 - **Wishlists**: private or shared by link, so guests can reserve a gift without an account.
 - **Household**: see the purchases the others share with you.
 - **AI agents**: an [MCP server](backend/docs/MCP.md) lets Claude and other clients read and write your purchases.
-- **Security**: two-factor authentication, single sign-on (OpenID Connect), sessions, roles and permissions, sign-in audit.
+- **Security**: two-factor authentication, single sign-on (OpenID Connect), sessions, roles and permissions, audit trail.
 - **Installable** on a phone (PWA), in English and French.
 
 ## Quick start (Docker)

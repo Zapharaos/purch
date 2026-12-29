@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Zapharaos/purch-backend/internal/audit"
 	"github.com/Zapharaos/purch-backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/utils"
@@ -86,6 +87,7 @@ func CreateMCPToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	audit.SetResource(r, token.ID)
 	render.JSON(w, r, createMCPTokenResponse{
 		ID:        token.ID,
 		Name:      token.Name,

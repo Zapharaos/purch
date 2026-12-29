@@ -89,15 +89,29 @@
         </section>
       }
 
-      <!-- ── Per-user history ───────────────────────────────────────────── -->
-      @if (activeView() === 'user') {
+      <!-- ── History ────────────────────────────────────────────────────── -->
+      @if (activeView() === 'history') {
         <section class="flex flex-col gap-4">
-          <p class="text-xs text-surface-500 dark:text-surface-400 m-0">{{ 'admin.audit.userDesc' | translate }}</p>
+          <p class="text-xs text-surface-500 dark:text-surface-400 m-0">{{ 'admin.audit.historyDesc' | translate }}</p>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div class="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
-              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.user' | translate }}</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="flex flex-col gap-1.5">
+              <label for="evSearch" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.search' | translate }}</label>
+              <input
+                #q
+                id="evSearch"
+                type="search"
+                pInputText
+                pSize="small"
+                class="w-full"
+                [value]="evSearch()"
+                (change)="evSearch.set(q.value.trim()); onEvFilter()"
+                [placeholder]="'admin.audit.historySearchPlaceholder' | translate" />
+            </div>
+            <div class="flex flex-col gap-1.5 min-w-0">
+              <label for="evUser" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.user' | translate }}</label>
               <p-select
+                inputId="evUser"
                 size="small"
                 appendTo="body"
                 [options]="userOptions()"
@@ -108,83 +122,123 @@
                 [ngModel]="selectedUserId()"
                 (ngModelChange)="onUserChange($event)"
                 [showClear]="true"
-                [placeholder]="'admin.audit.pickUser' | translate"
+                [placeholder]="'admin.audit.scopeGlobal' | translate"
                 styleClass="w-full" />
             </div>
-            <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.types.label' | translate }}</label>
+            <div class="flex flex-col gap-1.5 min-w-0">
+              <label for="evTypes" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.types.label' | translate }}</label>
               <p-multiselect
+                inputId="evTypes"
                 size="small"
                 appendTo="body"
                 [options]="eventTypeOptions()"
                 optionLabel="label"
                 optionValue="value"
                 [ngModel]="evTypes()"
-                (ngModelChange)="evTypes.set($event); onEvFilter()"
+                (ngModelChange)="evTypes.set($event ?? []); onEvFilter()"
                 [placeholder]="'common.all' | translate"
-                [disabled]="!selectedUserId()"
                 styleClass="w-full" />
             </div>
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.from' | translate }}</label>
-              <p-datepicker appendTo="body" [ngModel]="evFrom()" (ngModelChange)="evFrom.set($event); onEvFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" [disabled]="!selectedUserId()" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+              <label for="evStatus" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.status.label' | translate }}</label>
+              <p-select
+                inputId="evStatus"
+                size="small"
+                appendTo="body"
+                [options]="statusOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="evStatus()"
+                (ngModelChange)="evStatus.set($event); onEvFilter()"
+                [showClear]="true"
+                [placeholder]="'common.all' | translate"
+                styleClass="w-full" />
             </div>
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.to' | translate }}</label>
-              <p-datepicker appendTo="body" [ngModel]="evTo()" (ngModelChange)="evTo.set($event); onEvFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" [disabled]="!selectedUserId()" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+              <label for="evFrom" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.from' | translate }}</label>
+              <p-datepicker inputId="evFrom" appendTo="body" [ngModel]="evFrom()" (ngModelChange)="evFrom.set($event); onEvFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label for="evTo" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.to' | translate }}</label>
+              <p-datepicker inputId="evTo" appendTo="body" [ngModel]="evTo()" (ngModelChange)="evTo.set($event); onEvFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
             </div>
           </div>
 
-          @if (selectedUserId(); as uid) {
-            <div class="flex items-center justify-between gap-3 flex-wrap">
-              <span class="text-sm text-surface-600 dark:text-surface-300">
-                {{ 'admin.audit.eventsCount' | translate: { count: evTotal() } }}
-              </span>
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <span class="text-sm text-surface-600 dark:text-surface-300" aria-live="polite">
+              {{ 'admin.audit.eventsCount' | translate: { count: evTotal() } }}
+            </span>
+            @if (selectedUserId(); as uid) {
               <a [routerLink]="['/admin/users', uid]" class="inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500">
                 <i class="pi pi-user text-xs"></i>{{ 'admin.audit.openUser' | translate }}
               </a>
-            </div>
+            }
+          </div>
 
-            <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
-              <p-table [value]="evItems()" [loading]="evLoading()" [tableStyle]="{ 'min-width': '48rem' }">
-                <ng-template pTemplate="header">
-                  <tr>
-                    <th>{{ 'admin.audit.date' | translate }}</th>
-                    <th>{{ 'admin.audit.event' | translate }}</th>
-                    <th>{{ 'admin.users.country' | translate }}</th>
-                    <th>{{ 'admin.users.device' | translate }}</th>
-                    <th>{{ 'admin.audit.ip' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template pTemplate="body" let-e>
-                  <tr>
-                    <td class="whitespace-nowrap text-surface-500">{{ e.occurredAt | localDate: 'short' }}</td>
-                    <td><p-tag [value]="'admin.audit.types.' + e.eventType | translate" [severity]="severity(e.eventType)" /></td>
-                    <td>
+          <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+            <p-table [value]="evItems()" [loading]="evLoading()" [tableStyle]="{ 'min-width': '64rem' }">
+              <ng-template pTemplate="header">
+                <tr>
+                  <th>{{ 'admin.audit.date' | translate }}</th>
+                  <th>{{ 'admin.audit.event' | translate }}</th>
+                  <th>{{ 'admin.audit.user' | translate }}</th>
+                  <th>{{ 'admin.audit.resource' | translate }}</th>
+                  <th>{{ 'admin.users.country' | translate }}</th>
+                  <th>{{ 'admin.users.device' | translate }}</th>
+                  <th>{{ 'admin.audit.ip' | translate }}</th>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="body" let-e>
+                <tr>
+                  <td class="whitespace-nowrap text-surface-500">{{ e.occurredAt | localDate: 'short' }}</td>
+                  <td>
+                    <span class="inline-flex items-center gap-2 whitespace-nowrap" [title]="e.metadata?.route ?? ''">
+                      <p-tag [value]="'admin.audit.types.' + e.eventType | translate" [severity]="severity(e.eventType)" />
+                      @if (failed(e)) {
+                        <span class="text-red-600 dark:text-red-400">{{ 'admin.audit.status.failure' | translate }}</span>
+                      }
+                    </span>
+                  </td>
+                  <td>
+                    @if (e.userID) {
+                      <a [routerLink]="['/admin/users', e.userID]" class="flex flex-col hover:text-primary-500">
+                        <span class="font-medium">{{ e.userName || e.userEmail }}</span>
+                        @if (e.userName) {
+                          <span class="text-xs text-surface-500">{{ e.userEmail }}</span>
+                        }
+                      </a>
+                    } @else {
+                      <span class="text-surface-400">{{ 'admin.audit.noAccount' | translate }}</span>
+                    }
+                  </td>
+                  <td>
+                    @if (e.targetEmail) {
+                      <a [routerLink]="['/admin/users', e.resourceId]" class="text-sm hover:text-primary-500">{{ e.targetEmail }}</a>
+                    } @else {
+                      <span class="font-mono text-xs text-surface-500">{{ e.resourceId || '—' }}</span>
+                    }
+                  </td>
+                  <td>
+                    @if (e.countryCode) {
                       <span class="flex items-center gap-2">
                         @if (flag(e.countryCode); as f) { <img [src]="f" width="20" height="15" alt="" class="rounded-sm" /> }
                         {{ country(e.countryCode) }}
                       </span>
-                    </td>
-                    <td class="text-surface-600 dark:text-surface-300">{{ device(e.userAgent) }}</td>
-                    <td class="font-mono text-xs text-surface-500">{{ e.ipraw || '—' }}</td>
-                  </tr>
-                </ng-template>
-                <ng-template pTemplate="emptymessage">
-                  <tr><td colspan="5" class="text-center text-surface-500 py-8">{{ 'admin.audit.eventsEmpty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
-            </div>
-            @if (evTotal() > pageSize) {
-              <p-paginator [rows]="pageSize" [totalRecords]="evTotal()" [first]="(evPage() - 1) * pageSize" (onPageChange)="onEvPage($event)" />
-            }
-          } @else {
-            <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 p-10 flex flex-col items-center gap-2 text-center">
-              <i class="pi pi-user text-2xl text-surface-400"></i>
-              <p class="text-sm text-surface-500 m-0">
-                {{ (canListUsers ? 'admin.audit.pickUserHint' : 'admin.audit.noUserList') | translate }}
-              </p>
-            </div>
+                    } @else {
+                      <span class="text-surface-400">—</span>
+                    }
+                  </td>
+                  <td class="text-surface-600 dark:text-surface-300">{{ device(e.userAgent) }}</td>
+                  <td class="font-mono text-xs text-surface-500">{{ e.ipraw || '—' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="emptymessage">
+                <tr><td colspan="7" class="text-center text-surface-500 py-8">{{ 'admin.audit.eventsEmpty' | translate }}</td></tr>
+              </ng-template>
+            </p-table>
+          </div>
+          @if (evTotal() > pageSize) {
+            <p-paginator [rows]="pageSize" [totalRecords]="evTotal()" [first]="(evPage() - 1) * pageSize" (onPageChange)="onEvPage($event)" />
           }
         </section>
       }

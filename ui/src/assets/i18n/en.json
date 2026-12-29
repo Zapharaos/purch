@@ -792,7 +792,7 @@
     "audit": {
       "views": {
         "suspicious": "Suspicious logins",
-        "user": "User history",
+        "history": "History",
         "countries": "By country",
         "assistants": "AI assistants"
       },
@@ -804,7 +804,14 @@
       "resource": "Element",
       "suspiciousDesc": "Successful logins from a country different from the user’s last known login.",
       "suspiciousEmpty": "No suspicious login over this period.",
-      "userDesc": "A user’s authentication log: logins, failures, password changes, logouts.",
+      "historyDesc": "Logins, account changes and administration changes of every user, kept for one year. What was submitted is never recorded, and the IP address is cleared after 7 days.",
+      "historySearchPlaceholder": "Email, IP address or element id…",
+      "noAccount": "No account or deleted account",
+      "status": {
+        "label": "Result",
+        "success": "Done",
+        "failure": "Refused or failed"
+      },
       "countriesDesc": "Successful and suspicious logins, grouped by country.",
       "from": "From",
       "to": "To",
@@ -815,9 +822,6 @@
       "deletedUser": "Deleted account",
       "viewHistory": "Audit history",
       "openUser": "Open user profile",
-      "pickUser": "Pick a user",
-      "pickUserHint": "Pick a user to show their history.",
-      "noUserList": "Open the history from a suspicious login or from a user’s profile.",
       "eventsCount": "{{ count }} event(s)",
       "eventsEmpty": "No event matches these criteria.",
       "scopeGlobal": "All users",
@@ -838,7 +842,18 @@
         "password_reset": "Password reset",
         "password_change": "Password changed",
         "logout": "Logout",
-        "token_invalidated": "Sessions invalidated",
+        "session_revoke": "Session revoked",
+        "email_change": "Email changed",
+        "recovery_codes_regenerate": "Recovery codes regenerated",
+        "mcp_token_create": "MCP token created",
+        "mcp_token_revoke": "MCP token revoked",
+        "user_register": "Account created",
+        "user_update": "Profile updated",
+        "user_delete": "Account deleted",
+        "user_roles_change": "User roles changed",
+        "role_change": "Role changed",
+        "permission_change": "Permission changed",
+        "settings_change": "Settings changed",
         "two_factor_enabled": "Two-factor enabled",
         "two_factor_disabled": "Two-factor disabled"
       }

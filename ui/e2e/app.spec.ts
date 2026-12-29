@@ -238,6 +238,29 @@ test('offers the single sign-on set up in the administration', async ({ page, re
   }
 });
 
+test('shows administrators the history of every user', async ({ page, request }) => {
+  const headers = await apiSession(request);
+  const created = await request.post('/api/v1/admin/security/role', { headers, data: { name: unique('Role') } });
+  const { id } = await created.json();
+  await request.delete(`/api/v1/admin/security/role/${id}`, { headers });
+  const missing = await request.delete(`/api/v1/admin/security/role/${id}`, { headers });
+  expect(missing.ok()).toBeFalsy();
+
+  await login(page);
+  await page.goto('/admin/security/audit');
+  await page.getByRole('button', { name: /History$/ }).click();
+  await page.getByLabel('Search', { exact: true }).fill(id);
+  await page.getByLabel('Search', { exact: true }).press('Enter');
+  await expect(page.getByText('3 event(s)')).toBeVisible();
+  const rows = page.getByRole('row').filter({ hasText: 'Role changed' });
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('Refused or failed'); // the newest first
+
+  await page.locator('#evStatus').click();
+  await page.getByRole('option', { name: 'Done' }).click();
+  await expect(rows).toHaveCount(2);
+});
+
 test.describe(() => {
   test.use({ serviceWorkers: 'block' }); // its requests would bypass the changed answer below
 

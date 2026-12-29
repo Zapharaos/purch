@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/Zapharaos/purch-backend/internal/audit"
 	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"go.uber.org/zap"
@@ -49,6 +50,8 @@ func CreatePermission(w http.ResponseWriter, r *http.Request) {
 		render.Error(w, r, err, "Create permission")
 		return
 	}
+
+	audit.SetResource(r, permissionID)
 
 	newPermission, found, err := permissions.R().Get(permissionID)
 	if err != nil {

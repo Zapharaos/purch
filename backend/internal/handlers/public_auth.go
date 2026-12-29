@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/Zapharaos/purch-backend/internal/audit"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"go.uber.org/zap"
@@ -36,6 +37,8 @@ func RegisterUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	audit.SetUser(r, nil, form.Email)
+
 	// Reject duplicate emails up front for a clearer error.
 	exists, err := users.R().Exists(form.Email)
 	if err != nil {
@@ -48,11 +51,13 @@ func RegisterUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := users.R().Create(form); err != nil {
+	userID, err := users.R().Create(form)
+	if err != nil {
 		zap.L().Error("RegisterUser.Create", zap.Error(err))
 		render.Error(w, r, err, "")
 		return
 	}
 
+	audit.SetUser(r, &userID, form.Email)
 	w.WriteHeader(http.StatusCreated)
 }

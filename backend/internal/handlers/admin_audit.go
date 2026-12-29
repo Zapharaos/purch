@@ -103,35 +103,42 @@ func ListSuspiciousLoginsAdmin(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, result)
 }
 
-// ListUserAuthEventsAdmin godoc
+// ListAuthEventsAdmin godoc
 //
-//	@ID				ListUserAuthEventsAdmin
-//	@Summary		List a user's authentication events (admin)
-//	@Description	Returns a paginated, filterable audit trail of authentication events for a specific user. (Permission: <b>admin.audit.read</b>)
+//	@ID				ListAuthEventsAdmin
+//	@Summary		List the audit trail (admin)
+//	@Description	Returns a paginated, filterable list of the logins, account changes and administration changes of every user. The content of the requests is never recorded. (Permission: <b>admin.audit.read</b>)
 //	@Tags			Security, Audit
 //	@Produce		json
 //	@Security		Bearer
-//	@Param			userId		query		string	true	"user id"	format(uuid)
-//	@Param			types		query		string	false	"comma-separated event types (login_success, login_failure, login_suspicious, password_reset, password_change, logout, token_invalidated)"
+//	@Param			userId		query		string	false	"only what this user did and what was done to their account"	format(uuid)
+//	@Param			types		query		string	false	"comma-separated event types (events.EventType)"
+//	@Param			status		query		string	false	"result of the action"	Enums(success, failure)
+//	@Param			search		query		string	false	"part of the email of a user, or an exact email, IP address or resource id"
 //	@Param			from		query		string	false	"inclusive lower bound (RFC3339 or YYYY-MM-DD)"
 //	@Param			to			query		string	false	"inclusive upper bound (RFC3339 or YYYY-MM-DD)"
 //	@Param			page		query		integer	false	"1-based page number"
 //	@Param			pageSize	query		integer	false	"page size"
 //	@Success		200	{object}	events.AuthEventPage	"page of auth events"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
-//	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		403	{string}	string					"Permission denied"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/security/audit/events [get]
-func ListUserAuthEventsAdmin(w http.ResponseWriter, r *http.Request) {
+func ListAuthEventsAdmin(w http.ResponseWriter, r *http.Request) {
 	if !CheckPermission(w, r, auditPermission) {
 		return
 	}
 
 	q := r.URL.Query()
-	userID, err := uuid.Parse(q.Get("userId"))
-	if err != nil {
-		render.BadRequest(w, r, fmt.Errorf("valid userId query parameter is required"))
-		return
+	var userID *uuid.UUID
+	if raw := q.Get("userId"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			render.BadRequest(w, r, fmt.Errorf("invalid userId"))
+			return
+		}
+		userID = &id
 	}
 
 	from, err := parseAuditTime(q.Get("from"))
@@ -151,7 +158,8 @@ func ListUserAuthEventsAdmin(w http.ResponseWriter, r *http.Request) {
 		types = append(types, events.EventType(t))
 	}
 
-	result, err := events.R().ListAuthEvents(userID, events.AuthEventFilter{
+	result, err := events.R().ListAuthEvents(events.AuthEventFilter{
+		UserID: userID, Status: q.Get("status"), Search: strings.TrimSpace(q.Get("search")),
 		Types: types, From: from, To: to, Page: page, PageSize: pageSize,
 	})
 	if err != nil {

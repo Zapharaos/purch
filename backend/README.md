@@ -10,7 +10,8 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
   monitoring, GeoIP.
 - **Auth** — email/password login issuing a JWT, per-session tracking &
   revocation, bulk token invalidation, per-IP rate limiting, soft-lock on
-  repeated failures, and a login audit trail (`auth/events`).
+  repeated failures, and an audit trail of the logins, account and administration changes
+  (`auth/events`, `audit`), kept one year; plain IP addresses are cleared after 7 days.
 - **Two-factor** — TOTP codes (authenticator app) and single-use recovery codes. See
   `auth/twofactor` and `totp`.
 - **SSO (OIDC)** — backend-driven Authorization Code + PKCE login against any

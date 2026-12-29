@@ -13,12 +13,23 @@ export const EventsEventType = {
     EventLoginSuccess: 'login_success',
     EventLoginFailure: 'login_failure',
     EventLoginSuspicious: 'login_suspicious',
+    EventLogout: 'logout',
+    EventSessionRevoke: 'session_revoke',
     EventPasswordReset: 'password_reset',
     EventPasswordChange: 'password_change',
-    EventLogout: 'logout',
-    EventTokenInvalidated: 'token_invalidated',
+    EventEmailChange: 'email_change',
     EventTwoFactorOn: 'two_factor_enabled',
-    EventTwoFactorOff: 'two_factor_disabled'
+    EventTwoFactorOff: 'two_factor_disabled',
+    EventRecoveryCodes: 'recovery_codes_regenerate',
+    EventMCPTokenCreate: 'mcp_token_create',
+    EventMCPTokenRevoke: 'mcp_token_revoke',
+    EventUserRegister: 'user_register',
+    EventUserUpdate: 'user_update',
+    EventUserDelete: 'user_delete',
+    EventUserRolesChange: 'user_roles_change',
+    EventRoleChange: 'role_change',
+    EventPermissionChange: 'permission_change',
+    EventSettingsChange: 'settings_change'
 } as const;
 export type EventsEventType = typeof EventsEventType[keyof typeof EventsEventType];
 

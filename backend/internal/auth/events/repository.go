@@ -23,9 +23,8 @@ type Repository interface {
 	// to user rows so the admin can identify and act on flagged accounts.
 	ListSuspiciousLogins(filter SuspiciousLoginFilter) (SuspiciousLoginPage, error)
 
-	// ListAuthEvents returns a paginated list of auth events for a specific user,
-	// with optional filters on event type and date range.
-	ListAuthEvents(userID uuid.UUID, filter AuthEventFilter) (AuthEventPage, error)
+	// ListAuthEvents returns a filtered page of the audit trail, newest first.
+	ListAuthEvents(filter AuthEventFilter) (AuthEventPage, error)
 }
 
 var (

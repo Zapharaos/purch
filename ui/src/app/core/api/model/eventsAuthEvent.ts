@@ -18,11 +18,29 @@ export interface EventsAuthEvent {
     id?: string;
     iphash?: string;
     ipraw?: string;
+    metadata?: { [key: string]: object; };
     occurredAt?: string;
+    resourceId?: string;
+    resourceType?: string;
+    status?: EventsAuthEvent.StatusEnum;
+    /**
+     * when the resource is a user
+     */
+    targetEmail?: string;
     userAgent?: string;
+    /**
+     * Joined from users, empty once the account is deleted.
+     */
+    userEmail?: string;
     userID?: string;
+    userName?: string;
 }
 export namespace EventsAuthEvent {
+    export const StatusEnum = {
+        Success: 'success',
+        Failure: 'failure'
+    } as const;
+    export type StatusEnum = typeof StatusEnum[keyof typeof StatusEnum];
 }
 
 

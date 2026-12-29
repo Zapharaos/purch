@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Zapharaos/purch-backend/internal/audit"
 	"github.com/Zapharaos/purch-backend/internal/auth"
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/handlers"
@@ -58,7 +59,7 @@ func (router *Router) buildPublicAuth(auth *auth.Auth) func(r chi.Router) {
 		// User registration (can be disabled via auth.registration.enabled).
 		// Rate-limited per IP to prevent mass account creation.
 		if viper.GetBool("auth.registration.enabled") {
-			r.With(limitByIP(5, time.Hour)).Post("/register", handlers.RegisterUser)
+			r.With(limitByIP(5, time.Hour), audit.Middleware).Post("/register", handlers.RegisterUser)
 			zap.L().Info("User registration enabled")
 		} else {
 			zap.L().Warn("User registration is disabled (auth.registration.enabled=false).")

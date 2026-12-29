@@ -52,57 +52,52 @@ func LogSuspicious(r *http.Request, email string, userID uuid.UUID, country stri
 	logEvent(r, email, &userID, EventLoginSuspicious, country)
 }
 
-// LogPasswordReset records that a password reset was completed.
-func LogPasswordReset(r *http.Request, email string, userID uuid.UUID) {
-	logEvent(r, email, &userID, EventPasswordReset, "")
-}
-
-// LogPasswordChange records that an authenticated user changed their password.
-func LogPasswordChange(r *http.Request, email string, userID uuid.UUID) {
-	logEvent(r, email, &userID, EventPasswordChange, "")
-}
-
-// LogLogout records an explicit logout (token invalidation requested by the user).
-func LogLogout(r *http.Request, email string, userID uuid.UUID) {
-	logEvent(r, email, &userID, EventLogout, "")
-}
-
-// LogTokenInvalidated records a forced token invalidation (e.g. after password change).
-func LogTokenInvalidated(r *http.Request, email string, userID uuid.UUID) {
-	logEvent(r, email, &userID, EventTokenInvalidated, "")
-}
-
-// LogTwoFactor records that two-factor authentication was turned on or off, by the user or
-// by an administrator.
-func LogTwoFactor(r *http.Request, email string, userID uuid.UUID, enabled bool) {
-	t := EventTwoFactorOff
-	if enabled {
-		t = EventTwoFactorOn
-	}
-	logEvent(r, email, &userID, t, "")
-}
-
 func logEvent(r *http.Request, email string, userID *uuid.UUID, t EventType, country string) {
+	Record(r, Action{UserID: userID, Email: email, Type: t, Country: country, Failed: t == EventLoginFailure})
+}
+
+// Action is an event to record: who did what, from where (taken from the request).
+type Action struct {
+	UserID       *uuid.UUID
+	Email        string // only its hash is stored
+	Type         EventType
+	Country      string
+	Failed       bool
+	ResourceType string
+	ResourceID   *uuid.UUID
+	Metadata     map[string]any
+}
+
+// Record stores an event of the audit trail, best effort: a failure is only logged.
+func Record(r *http.Request, a Action) {
 	if R() == nil {
 		return
 	}
 	rawIP := httputils.ClientIP(r)
 	ipHash := HashIP(rawIP)
 	ua := r.UserAgent()
-	eh := hashEmail(email)
 	ev := AuthEvent{
-		UserID:    userID,
-		EmailHash: eh,
-		EventType: t,
-		IPRaw:     &rawIP,
-		IPHash:    &ipHash,
-		UserAgent: &ua,
+		UserID:     a.UserID,
+		EmailHash:  hashEmail(a.Email),
+		EventType:  a.Type,
+		IPRaw:      &rawIP,
+		IPHash:     &ipHash,
+		UserAgent:  &ua,
+		Status:     StatusSuccess,
+		ResourceID: a.ResourceID,
+		Metadata:   a.Metadata,
 	}
-	if country != "" {
-		ev.CountryCode = &country
+	if a.Failed {
+		ev.Status = StatusFailure
+	}
+	if a.Country != "" {
+		ev.CountryCode = &a.Country
+	}
+	if a.ResourceType != "" {
+		ev.ResourceType = &a.ResourceType
 	}
 	if err := R().Log(ev); err != nil {
 		zap.L().Warn("auth_events: log event failed",
-			zap.String("type", string(t)), zap.Error(err))
+			zap.String("type", string(a.Type)), zap.Error(err))
 	}
 }

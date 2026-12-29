@@ -5,6 +5,7 @@ import { map } from 'rxjs/operators';
 import {
   AdminService,
   AuditService,
+  EventsAuthEvent,
   EventsAuthEventPage,
   EventsLoginCountryStats,
   EventsSuspiciousLoginPage,
@@ -37,6 +38,13 @@ export interface AuditFilter {
   to?: string;
   page?: number;
   pageSize?: number;
+}
+
+export interface AuthEventFilter extends AuditFilter {
+  userId?: string;
+  types?: string[];
+  status?: EventsAuthEvent.StatusEnum;
+  search?: string;
 }
 
 export interface PermissionInput {
@@ -160,9 +168,18 @@ export class AdminApiService {
   listSuspiciousLogins(filter: AuditFilter): Observable<EventsSuspiciousLoginPage> {
     return this.auditApi.listSuspiciousLoginsAdmin(filter.from, filter.to, filter.page, filter.pageSize);
   }
-  listUserAuthEvents(userId: string, filter: AuditFilter & { types?: string[] }): Observable<EventsAuthEventPage> {
+  listAuthEvents(filter: AuthEventFilter): Observable<EventsAuthEventPage> {
     const types = filter.types?.length ? filter.types.join(',') : undefined;
-    return this.auditApi.listUserAuthEventsAdmin(userId, types, filter.from, filter.to, filter.page, filter.pageSize);
+    return this.auditApi.listAuthEventsAdmin(
+      filter.userId,
+      types,
+      filter.status,
+      filter.search,
+      filter.from,
+      filter.to,
+      filter.page,
+      filter.pageSize,
+    );
   }
   listAssistantChanges(filter: AuditFilter & { search?: string }): Observable<McptokensActionPage> {
     return this.auditApi.listAssistantChangesAdmin(filter.search, filter.from, filter.to, filter.page, filter.pageSize);
