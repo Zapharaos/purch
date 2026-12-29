@@ -413,16 +413,22 @@ func hashKey(s string) string {
 	return fmt.Sprintf("%x", h)
 }
 
+// emailKey is the key of an email. Like the lookup of the account, it ignores the case: another
+// spelling must not give more attempts.
+func emailKey(email string) string {
+	return hashKey(strings.ToLower(email))
+}
+
 // fromAddress is the key of an email tried from the address of the request.
 func fromAddress(r *http.Request, email string) string {
 	ip, _ := httputils.RateLimitKey(r)
-	return hashKey(email + "|" + ip)
+	return emailKey(email + "|" + ip)
 }
 
 // loginLocked reports whether the email is locked for this address, or for all when it has no
 // account. The lock of a real account is in the database, see users.Authenticate.
 func loginLocked(r *http.Request, email string) bool {
-	for _, key := range []string{fromAddress(r, email), hashKey(email)} {
+	for _, key := range []string{fromAddress(r, email), emailKey(email)} {
 		if locked, _ := kvstore.R().Exists(r.Context(), loginLockPrefix+key); locked {
 			return true
 		}
@@ -448,7 +454,7 @@ func handleFailedLoginAttempt(r *http.Request, email string) {
 		_ = kvstore.R().Set(ctx, loginLockPrefix+address, "1", lock)
 	}
 
-	n, err := kvstore.R().Incr(ctx, failedLoginKeyPrefix+hashKey(email), window)
+	n, err := kvstore.R().Incr(ctx, failedLoginKeyPrefix+emailKey(email), window)
 	if err != nil || int(n) < setting("account_failed_attempts", 50) {
 		return
 	}
@@ -458,7 +464,7 @@ func handleFailedLoginAttempt(r *http.Request, email string) {
 	}
 	if !found {
 		// Like a real account: the answers of the login must not tell which emails have one.
-		_ = kvstore.R().Set(ctx, loginLockPrefix+hashKey(email), "1", lock)
+		_ = kvstore.R().Set(ctx, loginLockPrefix+emailKey(email), "1", lock)
 		return
 	}
 	if err := users.R().SetSoftLock(u.ID, time.Now().Add(lock)); err != nil {
@@ -469,5 +475,5 @@ func handleFailedLoginAttempt(r *http.Request, email string) {
 func clearFailedLoginCounter(r *http.Request, email string) {
 	ctx := context.WithoutCancel(r.Context())
 	_ = kvstore.R().Del(ctx, failedLoginKeyPrefix+fromAddress(r, email))
-	_ = kvstore.R().Del(ctx, failedLoginKeyPrefix+hashKey(email))
+	_ = kvstore.R().Del(ctx, failedLoginKeyPrefix+emailKey(email))
 }

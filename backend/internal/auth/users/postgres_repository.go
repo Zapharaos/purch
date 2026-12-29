@@ -53,7 +53,7 @@ func (r *PostgresRepository) GetByEmail(email string) (User, bool, error) {
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(PGFields...).
 		From(PGTable).
-		Where("email = ?", email).
+		Where("lower(email) = lower(?)", email).
 		Query()
 	if err != nil {
 		return User{}, false, err
@@ -166,7 +166,7 @@ func (r *PostgresRepository) Exists(email string) (bool, error) {
 	rows, err := dbutils.NewStatement(r.conn).
 		Select("id").
 		From(PGTable).
-		Where("email = ?", email).
+		Where("lower(email) = lower(?)", email).
 		Query()
 	if err != nil {
 		return false, err
@@ -295,7 +295,7 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(append(PGFields, "password")...).
 		From(PGTable).
-		Where("email = ?", email).
+		Where("lower(email) = lower(?)", email).
 		Query()
 
 	if err != nil {

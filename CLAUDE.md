@@ -38,7 +38,7 @@ npm run e2e       # Playwright (e2e/): main flows on the real backend, after a b
 `docker compose -f docker-compose.dev.yml exec postgres createdb -U postgres purch_e2e` in `backend/`.
 
 DB integration tests need `PURCH_TEST_DB_DSN`. Use a separate database, not `purch`,
-and `-p 1` if it is empty (packages race to migrate it).
+and `-p 1`: the packages share it.
 
 ## Changing the API
 

@@ -124,3 +124,32 @@ func TestLoginDoesNotTellWhichEmailsExist(t *testing.T) {
 		waitFor(t, func() bool { return login() == http.StatusTooManyRequests })
 	}
 }
+
+func TestTheCaseOfTheEmailDoesNotMatterAtLogin(t *testing.T) {
+	a, _ := newTestDB(t)
+	u := newPasswordUser(t)
+	upper := strings.ToUpper(u.Email)
+	if status, _, _ := post(t, a.GetToken, map[string]string{"email": upper, "password": testPassword}); status != http.StatusOK {
+		t.Errorf("other case: %d, want 200", status)
+	}
+
+	for name, spellings := range map[string][2]string{
+		"account": {newPasswordUser(t).Email, ""}, "no account": {uuid.NewString() + "@test.local", ""},
+	} {
+		spellings[1] = strings.ToUpper(spellings[0])
+		login := func(i int) int {
+			status, _, _ := post(t, a.GetToken, map[string]string{"email": spellings[i%2], "password": "wrong"})
+			return status
+		}
+		for i := range 5 {
+			if got := login(i); got != http.StatusUnauthorized {
+				t.Fatalf("%s, try %d: %d, want 401", name, i+1, got)
+			}
+		}
+		// The count is asynchronous: wait without trying again, which would count too.
+		waitFor(t, func() bool {
+			req := httptest.NewRequest(http.MethodPost, "/", nil)
+			return loginLocked(req, spellings[0]) && loginLocked(req, spellings[1])
+		})
+	}
+}
