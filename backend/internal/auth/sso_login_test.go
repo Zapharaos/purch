@@ -19,6 +19,7 @@ func TestNamesFromClaims(t *testing.T) {
 		{"full name three parts", sso.Claims{Name: "Jane Van Doe", Email: "jane@x.com"}, "Jane", "Van Doe"},
 		{"full name single", sso.Claims{Name: "Jane", Email: "jane@x.com"}, "Jane", ""},
 		{"email fallback", sso.Claims{Email: "jane@x.com"}, "jane", ""},
+		{"blank name", sso.Claims{Name: " ", Email: "jane@x.com"}, "jane", ""},
 		{"given only", sso.Claims{GivenName: "Jane", Email: "jane@x.com"}, "Jane", ""},
 	}
 	for _, c := range cases {

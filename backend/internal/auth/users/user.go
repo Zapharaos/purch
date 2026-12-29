@@ -15,6 +15,9 @@ import (
 // emailMaxLength is the size of the users.email column.
 const emailMaxLength = 100
 
+// NameMaxLength is the size of the users.first_name and last_name columns, in characters.
+const NameMaxLength = 100
+
 // isEmailValid reports whether s is a syntactically valid email address.
 func isEmailValid(s string) bool {
 	// The parser also accepts "Name <address>", which is not an address.

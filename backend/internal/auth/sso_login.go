@@ -91,14 +91,13 @@ func (a *Auth) SSOLogin(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				SSOCallback
 //	@Summary		SSO (OIDC) callback
-//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed).
+//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable).
 //	@Tags			Auth, SSO
 //	@Param			provider	path		string	true	"SSO provider key"
 //	@Param			code		query		string	false	"authorization code from the IdP"
 //	@Param			state		query		string	false	"CSRF state returned by the IdP"
 //	@Success		302			{string}	string					"redirect to the front-end with ?code=<ticket> or ?error=<code>"
 //	@Failure		404			{string}	string					"SSO disabled"
-//	@Failure		500			{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/auth/sso/{provider}/callback [get]
 func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 	if !sso.Enabled() {
@@ -127,7 +126,7 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 
 	fs, ok, err := sso.PopState(r.Context(), state)
 	if err != nil {
-		render.Error(w, r, err, "SSO")
+		ssoFailed(w, r, err)
 		return
 	}
 	if !ok {
@@ -146,6 +145,10 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 	claims, err := provider.Exchange(r.Context(), code, fs.Verifier, fs.Nonce)
 	if err != nil {
 		zap.L().Warn("SSO callback: exchange/verify failed", zap.String("provider", fs.Provider), zap.Error(err))
+		if errors.Is(err, sso.ErrRolesUnreadable) {
+			ssoFailed(w, r, sso.ErrRolesUnreadable)
+			return
+		}
 		ssoFailed(w, r, errSSOFailed)
 		return
 	}
@@ -160,10 +163,9 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, linked, err := a.resolveSSOUser(provider.Identity, claims)
+	user, linked, err := a.resolveSSOUser(provider, claims)
 	if err != nil {
-		zap.L().Error("SSO callback: resolve user", zap.Error(err))
-		render.Error(w, r, err, "SSO")
+		ssoFailed(w, r, err)
 		return
 	}
 	grant := ssoGrant{Provider: provider.Identity, Subject: claims.Subject, Email: claims.Email}
@@ -176,23 +178,23 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 	challenged := false
 	if !linked {
 		if token, challenged, err = newLoginChallenge(r.Context(), user.ID, &grant); err != nil {
-			render.Error(w, r, err, "SSO callback")
+			ssoFailed(w, r, err)
 			return
 		}
 	}
 	if !challenged {
 		if !linked {
 			if err := dropCredentials(r.Context(), user.ID); err != nil {
-				render.Error(w, r, err, "SSO callback")
+				ssoFailed(w, r, err)
 				return
 			}
 		}
 		if err := grant.apply(user.ID); err != nil {
-			render.Error(w, r, err, "SSO callback")
+			ssoFailed(w, r, err)
 			return
 		}
 		if token, err = a.CompleteLogin(r, user); err != nil {
-			render.Error(w, r, err, "SSO")
+			ssoFailed(w, r, err)
 			return
 		}
 	}
@@ -202,16 +204,16 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 	// appearing in URLs / logs / history).
 	ticket, err := sso.RandomToken()
 	if err != nil {
-		render.Error(w, r, err, "SSO")
+		ssoFailed(w, r, err)
 		return
 	}
 	answer, err := json.Marshal(token)
 	if err != nil {
-		render.Error(w, r, err, "SSO")
+		ssoFailed(w, r, err)
 		return
 	}
 	if err := sso.StoreTicket(r.Context(), ticket, string(answer)); err != nil {
-		render.Error(w, r, err, "SSO")
+		ssoFailed(w, r, err)
 		return
 	}
 
@@ -227,8 +229,14 @@ var (
 )
 
 // ssoFailed sends the browser back to the front-end with an error code: it is on a
-// redirect here, not in a call of the application.
+// redirect here, not in a call of the application. An error without a code is logged.
 func ssoFailed(w http.ResponseWriter, r *http.Request, reason error) {
+	switch reason {
+	case errSSOFailed, errSSOAccessDenied, errEmailNotVerified, errSSORoleNotAllowed, sso.ErrRolesUnreadable:
+	default:
+		zap.L().Error("SSO callback", zap.Error(reason))
+		reason = errSSOFailed
+	}
 	http.Redirect(w, r, appendParam(sso.PostLoginRedirect(), "error", reason.Error()), http.StatusFound)
 }
 
@@ -249,10 +257,18 @@ type ssoGrant struct {
 
 // dropCredentials removes every local way into an account before its first SSO link. Emails
 // are not verified at registration: someone else may have created the account with the
-// email of the SSO user, and would share it (and its new roles) with them.
+// email of the SSO user, and would share it (and its new roles) with them. A super
+// administrator keeps the password: it is the way in when the provider is down or misconfigured,
+// and only an administrator can have given that role.
 func dropCredentials(ctx context.Context, userID uuid.UUID) error {
-	if err := users.R().ClearPassword(userID); err != nil {
+	held, err := roles.R().GetRolesByUserId(userID)
+	if err != nil {
 		return err
+	}
+	if !slices.ContainsFunc(held, func(role roles.Role) bool { return role.Name == roles.SuperAdmin }) {
+		if err := users.R().ClearPassword(userID); err != nil {
+			return err
+		}
 	}
 	return SignOutEverywhere(ctx, userID)
 }
@@ -266,40 +282,14 @@ func (g ssoGrant) apply(userID uuid.UUID) error {
 	if len(g.ManagedRoles) == 0 {
 		return nil
 	}
-	current, err := roles.R().GetRolesByUserId(userID)
-	if err != nil {
-		return err
-	}
-	var ids []uuid.UUID
-	held := map[string]bool{}
-	changed := false
-	for _, role := range current {
-		if slices.Contains(g.ManagedRoles, role.Name) && !slices.Contains(g.GrantedRoles, role.Name) {
-			changed = true
-			continue
-		}
-		held[role.Name] = true
-		ids = append(ids, role.Id)
-	}
 	for _, name := range g.GrantedRoles {
-		if held[name] {
-			continue
-		}
-		role, found, err := roles.R().GetByName(name)
-		if err != nil {
+		if _, found, err := roles.R().GetByName(name); err != nil {
 			return err
-		}
-		if !found { // renamed or deleted since the settings were saved
+		} else if !found { // renamed or deleted since the settings were saved
 			zap.L().Warn("SSO: mapped role not found", zap.String("role", name))
-			continue
 		}
-		changed = true
-		ids = append(ids, role.Id)
 	}
-	if !changed {
-		return nil
-	}
-	return users.R().SetUserRoles(userID, ids)
+	return users.R().SyncUserRoles(userID, g.ManagedRoles, g.GrantedRoles)
 }
 
 // SSOExchange swaps a one-time handoff code (from the callback redirect) for the
@@ -355,8 +345,8 @@ func (a *Auth) SSOExchange(w http.ResponseWriter, r *http.Request) {
 // resolveSSOUser maps verified OIDC claims to a local user: an already-linked
 // identity, otherwise a same-email account (not linked yet: linked is false), otherwise
 // a freshly provisioned (JIT) user with the default roles.
-func (a *Auth) resolveSSOUser(provider string, claims sso.Claims) (user users.User, linked bool, err error) {
-	if u, found, err := users.R().GetUserByIdentity(provider, claims.Subject); err != nil || found {
+func (a *Auth) resolveSSOUser(provider *sso.Provider, claims sso.Claims) (user users.User, linked bool, err error) {
+	if u, found, err := users.R().GetUserByIdentity(provider.Identity, claims.Subject); err != nil || found {
 		return u, found, err
 	}
 	if u, found, err := users.R().GetByEmail(claims.Email); err != nil || found {
@@ -366,7 +356,7 @@ func (a *Auth) resolveSSOUser(provider string, claims sso.Claims) (user users.Us
 	// JIT provisioning.
 	first, last := namesFromClaims(claims)
 	newUser := users.User{Email: claims.Email, FirstName: first, LastName: last}
-	id, err := users.R().CreateSSOUser(newUser, provider, claims.Subject)
+	id, err := users.R().CreateSSOUser(newUser, provider.Identity, claims.Subject)
 	if err != nil {
 		return users.User{}, false, err
 	}
@@ -388,12 +378,12 @@ func (a *Auth) resolveSSOUser(provider string, claims sso.Claims) (user users.Us
 }
 
 // namesFromClaims derives first/last names from OIDC claims, falling back to the
-// full name then the email local-part so the NOT NULL first_name is never empty.
+// full name then the email local-part so the NOT NULL first_name is never empty,
+// and cuts them to the size of their columns.
 func namesFromClaims(c sso.Claims) (first, last string) {
-	first, last = c.GivenName, c.FamilyName
+	first, last = strings.TrimSpace(c.GivenName), strings.TrimSpace(c.FamilyName)
 	if first == "" {
-		if c.Name != "" {
-			parts := strings.Fields(c.Name)
+		if parts := strings.Fields(c.Name); len(parts) > 0 {
 			first = parts[0]
 			if len(parts) > 1 {
 				last = strings.Join(parts[1:], " ")
@@ -404,7 +394,14 @@ func namesFromClaims(c sso.Claims) (first, last string) {
 			first = c.Email
 		}
 	}
-	return first, last
+	return cutName(first), cutName(last)
+}
+
+func cutName(name string) string {
+	if runes := []rune(name); len(runes) > users.NameMaxLength {
+		return string(runes[:users.NameMaxLength])
+	}
+	return name
 }
 
 // appendParam adds a query parameter to a redirect URL, preserving the existing query.

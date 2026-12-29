@@ -282,14 +282,20 @@ func (p *Provider) Exchange(ctx context.Context, code, verifier, nonce string) (
 	if p.oidc.UserInfoEndpoint() != "" {
 		if extra, err := p.userInfo(ctx, tok, idToken.Subject); err == nil {
 			mergeUserInfo(claims, extra)
-		} else if p.Roles.configured() && claimRoles(claims, p.Roles.RoleClaim) == nil {
+		} else if roles, rolesErr := claimRoles(claims, p.Roles.RoleClaim); p.Roles.configured() && roles == nil && rolesErr == nil {
 			// Unknown roles are not "no roles": going on would remove the managed ones.
 			return Claims{}, fmt.Errorf("userinfo, needed for the roles: %w", err)
 		} else {
 			zap.L().Warn("SSO userinfo failed, using the ID token alone", zap.String("provider", p.Key), zap.Error(err))
 		}
 	}
-	return readClaims(claims, p.Roles.RoleClaim), nil
+	out := readClaims(claims)
+	if p.Roles.configured() {
+		if out.Roles, err = claimRoles(claims, p.Roles.RoleClaim); err != nil {
+			return Claims{}, err
+		}
+	}
+	return out, nil
 }
 
 func (p *Provider) userInfo(ctx context.Context, tok *oauth2.Token, subject string) (map[string]any, error) {
@@ -310,7 +316,11 @@ func mergeUserInfo(claims, extra map[string]any) {
 	if extra["sub"] != claims["sub"] {
 		return
 	}
-	if email, ok := claims["email"]; ok && email != extra["email"] {
+	email, _ := claims["email"].(string)
+	if email == "" {
+		delete(claims, "email")
+		delete(claims, "email_verified")
+	} else if other, _ := extra["email"].(string); !strings.EqualFold(email, other) {
 		delete(extra, "email_verified")
 	}
 	for k, v := range extra {
@@ -320,7 +330,7 @@ func mergeUserInfo(claims, extra map[string]any) {
 	}
 }
 
-func readClaims(claims map[string]any, roleClaim string) Claims {
+func readClaims(claims map[string]any) Claims {
 	text := func(key string) string { v, _ := claims[key].(string); return v }
 	verified, _ := claims["email_verified"].(bool)
 	return Claims{
@@ -330,6 +340,5 @@ func readClaims(claims map[string]any, roleClaim string) Claims {
 		Name:          text("name"),
 		GivenName:     text("given_name"),
 		FamilyName:    text("family_name"),
-		Roles:         claimRoles(claims, roleClaim),
 	}
 }

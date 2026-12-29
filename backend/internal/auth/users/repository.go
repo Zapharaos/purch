@@ -37,6 +37,9 @@ type Repository interface {
 	GetAll() ([]User, error)
 	Authenticate(email string, password Password) (User, bool, error)
 	SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.UUID) error
+	// SyncUserRoles gives the granted roles and removes the other managed ones, by name. The
+	// last super_admin keeps the role.
+	SyncUserRoles(userID uuid.UUID, managed, granted []string) error
 
 	GetUsersByRoleID(roleUUID uuid.UUID) ([]User, error)
 	AddUsersRole(userUUIDs []uuid.UUID, id uuid.UUID) error

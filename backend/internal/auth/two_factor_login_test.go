@@ -235,7 +235,7 @@ func TestSSOLinkRequiresTheSecondFactor(t *testing.T) {
 	u := newTwoFactorUser(t)
 	claims := sso.Claims{Subject: uuid.NewString(), Email: u.Email, EmailVerified: true}
 
-	user, linked, err := a.resolveSSOUser("idp", claims)
+	user, linked, err := a.resolveSSOUser(&sso.Provider{Identity: "idp"}, claims)
 	if err != nil || linked || user.ID != u.ID {
 		t.Fatalf("user=%v linked=%v err=%v", user.ID, linked, err)
 	}
@@ -249,7 +249,7 @@ func TestSSOLinkRequiresTheSecondFactor(t *testing.T) {
 	if status, answer, body := codeStep(t, a, answer.ChallengeToken, u.code(t, 0)); status != http.StatusOK || answer.Token == "" {
 		t.Fatalf("code step: %d %s", status, body)
 	}
-	if _, linked, _ := a.resolveSSOUser("idp", claims); !linked {
+	if _, linked, _ := a.resolveSSOUser(&sso.Provider{Identity: "idp"}, claims); !linked {
 		t.Error("not linked after the second factor")
 	}
 }

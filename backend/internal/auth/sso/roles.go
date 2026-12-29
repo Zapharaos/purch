@@ -1,12 +1,16 @@
 package sso
 
 import (
+	"errors"
 	"slices"
 	"strings"
+
+	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 )
 
-// superAdminRole is the Purch role given by RoleRules.AdminRoles.
-const superAdminRole = "super_admin"
+// ErrRolesUnreadable: the role claim is there, but not as a list of names. It is not "no roles":
+// going on would remove the managed ones.
+var ErrRolesUnreadable = errors.New("sso-roles-unreadable")
 
 // configured reports whether a login depends on the provider roles.
 func (rr RoleRules) configured() bool {
@@ -20,11 +24,11 @@ func (rr RoleRules) Allows(roles []string) bool {
 
 // Map returns the names of the Purch roles driven by the provider (managed), and those the
 // user must have among them (granted).
-func (rr RoleRules) Map(roles []string) (managed, granted []string) {
+func (rr RoleRules) Map(held []string) (managed, granted []string) {
 	if len(rr.AdminRoles) > 0 {
-		managed = append(managed, superAdminRole)
-		if hasAny(roles, rr.AdminRoles) {
-			granted = append(granted, superAdminRole)
+		managed = append(managed, roles.SuperAdmin)
+		if hasAny(held, rr.AdminRoles) {
+			granted = append(granted, roles.SuperAdmin)
 		}
 	}
 	for _, line := range rr.RoleMapping {
@@ -32,7 +36,7 @@ func (rr RoleRules) Map(roles []string) (managed, granted []string) {
 		if !slices.Contains(managed, to) {
 			managed = append(managed, to)
 		}
-		if slices.Contains(roles, from) && !slices.Contains(granted, to) {
+		if slices.Contains(held, from) && !slices.Contains(granted, to) {
 			granted = append(granted, to)
 		}
 	}
@@ -50,34 +54,42 @@ func splitMapping(line string) (from, to string) {
 }
 
 // claimRoles reads the roles at a claim path ("groups", "realm_access.roles", "\." for a
-// literal dot): a list of strings or a comma-separated string.
-func claimRoles(claims map[string]any, path string) []string {
+// literal dot): a list of strings or a comma-separated string. It returns nil when the claim is
+// absent, ErrRolesUnreadable when it has another form.
+func claimRoles(claims map[string]any, path string) ([]string, error) {
 	if path == "" {
 		path = "groups"
 	}
 	const escapedDot = "\x00"
 	var value any = claims
 	for key := range strings.SplitSeq(strings.ReplaceAll(path, `\.`, escapedDot), ".") {
+		if value == nil {
+			return nil, nil
+		}
 		object, ok := value.(map[string]any)
 		if !ok {
-			return nil
+			return nil, ErrRolesUnreadable
 		}
 		value = object[strings.ReplaceAll(key, escapedDot, ".")]
 	}
 
 	switch v := value.(type) {
+	case nil:
+		return nil, nil
 	case []any:
-		roles := []string{}
+		names := []string{}
 		for _, item := range v {
-			if role, ok := item.(string); ok {
-				roles = append(roles, role)
+			name, ok := item.(string)
+			if !ok {
+				return nil, ErrRolesUnreadable
 			}
+			names = append(names, name)
 		}
-		return roles
+		return names, nil
 	case string:
-		return cleanList(strings.Split(v, ","))
+		return cleanList(strings.Split(v, ",")), nil
 	}
-	return nil
+	return nil, ErrRolesUnreadable
 }
 
 func hasAny(list, values []string) bool {

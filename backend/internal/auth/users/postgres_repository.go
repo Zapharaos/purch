@@ -8,6 +8,7 @@ import (
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
+	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
@@ -281,6 +282,34 @@ func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.U
 	}
 	if err = dbutils.CheckRowAffected(result, int64(len(roleUUIDs))); err != nil {
 		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+// SyncUserRoles gives a user the granted roles and removes the other managed ones, by name. The
+// last super_admin keeps the role: nobody could administer the instance anymore.
+func (r *PostgresRepository) SyncUserRoles(userID uuid.UUID, managed, granted []string) error {
+	tx, err := r.conn.Beginx()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	// One removal at a time, or two super administrators could each count on the other.
+	if _, err := tx.Exec(`SELECT 1 FROM roles WHERE name = $1 FOR UPDATE`, roles.SuperAdmin); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`
+		DELETE FROM user_roles ur USING roles r
+		WHERE ur.role_id = r.id AND ur.user_id = $1 AND r.name = ANY($2) AND NOT COALESCE(r.name = ANY($3), FALSE) -- NULL when nothing is granted
+		  AND (r.name <> $4 OR EXISTS (SELECT 1 FROM user_roles o WHERE o.role_id = r.id AND o.user_id <> $1))`,
+		userID, pq.Array(managed), pq.Array(granted), roles.SuperAdmin); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`
+		INSERT INTO user_roles (user_id, role_id) SELECT $1, id FROM roles WHERE name = ANY($2)
+		ON CONFLICT DO NOTHING`, userID, pq.Array(granted)); err != nil {
 		return err
 	}
 	return tx.Commit()

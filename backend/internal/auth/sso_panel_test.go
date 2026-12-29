@@ -37,6 +37,7 @@ type fakeIDP struct {
 	key          *rsa.PrivateKey
 	claims       jwt.MapClaims
 	userInfoDown bool
+	userInfo     map[string]any // on top of the subject
 }
 
 func newFakeIDP(t *testing.T) *fakeIDP {
@@ -67,7 +68,9 @@ func newFakeIDP(t *testing.T) *fakeIDP {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
-		reply(w, map[string]any{"sub": idp.claims["sub"]})
+		answer := map[string]any{"sub": idp.claims["sub"]}
+		maps.Copy(answer, idp.userInfo)
+		reply(w, answer)
 	})
 	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
 		_, secret, _ := r.BasicAuth()
@@ -189,10 +192,29 @@ func TestSSOPanelValidation(t *testing.T) {
 	}
 }
 
-func TestSSOPanelLogin(t *testing.T) {
-	a, db, idp := newSSOTest(t)
+// superAdmins makes the given users the only super administrators.
+func superAdmins(t *testing.T, db *sqlx.DB, ids ...uuid.UUID) {
+	t.Helper()
 	db.MustExec(`INSERT INTO roles (id, name) SELECT gen_random_uuid(), 'super_admin'
 		WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name = 'super_admin')`) // seeds are not run here
+	db.MustExec(`DELETE FROM user_roles WHERE role_id IN (SELECT id FROM roles WHERE name = 'super_admin')`)
+	for _, id := range ids {
+		db.MustExec(`INSERT INTO user_roles (user_id, role_id) SELECT $1, id FROM roles WHERE name = 'super_admin'`, id)
+	}
+}
+
+func isSuperAdmin(t *testing.T, id uuid.UUID) bool {
+	t.Helper()
+	held, err := roles.R().GetRolesByUserId(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.ContainsFunc(held, func(r roles.Role) bool { return r.Name == "super_admin" })
+}
+
+func TestSSOPanelLogin(t *testing.T) {
+	a, db, idp := newSSOTest(t)
+	superAdmins(t, db)
 	s := idp.settings()
 	s.RoleClaim = "realm.groups"
 	s.AllowedRoles = []string{"staff", "boss"}
@@ -213,6 +235,7 @@ func TestSSOPanelLogin(t *testing.T) {
 		t.Errorf("unverified email: error=%q", got)
 	}
 
+	superAdmins(t, db, newPasswordUser(t).ID) // the last one would keep the role
 	c := claims("boss")
 	c["sub"] = uuid.NewString()
 	if got := idp.login(t, a, c).Get("code"); got == "" {
@@ -224,11 +247,7 @@ func TestSSOPanelLogin(t *testing.T) {
 		if err != nil || !found {
 			t.Fatalf("found=%v err=%v", found, err)
 		}
-		held, err := roles.R().GetRolesByUserId(user.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return slices.ContainsFunc(held, func(r roles.Role) bool { return r.Name == "super_admin" })
+		return isSuperAdmin(t, user.ID)
 	}
 	if token := exchange(t, a, idp.login(t, a, c).Get("code")); token.Token == "" {
 		t.Error("no JWT")
@@ -430,5 +449,149 @@ func TestSSOCallbackTellsARefusalFromAFailure(t *testing.T) {
 		if got := rec.Header().Get("Location"); !strings.HasSuffix(got, "error="+want) {
 			t.Errorf("%s: %q, want %s", query, got, want)
 		}
+	}
+}
+
+func passwordLogin(t *testing.T, a *Auth, email string) int {
+	t.Helper()
+	status, _, _ := post(t, a.GetToken, map[string]string{"email": email, "password": testPassword})
+	return status
+}
+
+func TestSSONeverLocksTheLastSuperAdminOut(t *testing.T) {
+	a, db, idp := newSSOTest(t)
+	s := idp.settings()
+	s.AdminRoles = []string{"boss"}
+	if err := sso.SaveSettings(s, panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	admin := newPasswordUser(t)
+	superAdmins(t, db, admin.ID)
+	c := jwt.MapClaims{"sub": uuid.NewString(), "email": admin.Email} // no groups at all
+	for _, step := range []string{"first login", "next login"} {
+		if got := idp.login(t, a, c).Get("code"); got == "" {
+			t.Fatalf("%s refused", step)
+		}
+		if !isSuperAdmin(t, admin.ID) {
+			t.Errorf("%s: the last super_admin lost the role", step)
+		}
+		if got := passwordLogin(t, a, admin.Email); got != http.StatusOK {
+			t.Errorf("%s: password login: %d, want 200", step, got)
+		}
+	}
+
+	superAdmins(t, db, admin.ID, newPasswordUser(t).ID)
+	idp.login(t, a, c)
+	if isSuperAdmin(t, admin.ID) {
+		t.Error("super_admin kept without the provider role, although there is another one")
+	}
+}
+
+func TestConcurrentSSOLoginsKeepASuperAdmin(t *testing.T) {
+	_, db, _ := newSSOTest(t)
+	one, two := newPasswordUser(t).ID, newPasswordUser(t).ID
+	for range 20 {
+		superAdmins(t, db, one, two)
+		done := make(chan error, 2)
+		for _, id := range []uuid.UUID{one, two} {
+			go func() {
+				done <- ssoGrant{Provider: "p", Subject: id.String(), ManagedRoles: []string{"super_admin"}}.apply(id)
+			}()
+		}
+		for range 2 {
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		}
+		if isSuperAdmin(t, one) == isSuperAdmin(t, two) {
+			t.Fatalf("super_admin: one=%v two=%v, want exactly one", isSuperAdmin(t, one), isSuperAdmin(t, two))
+		}
+	}
+}
+
+func TestSSOLinksWhateverTheCaseOfTheEmail(t *testing.T) {
+	a, db, idp := newSSOTest(t)
+	if err := sso.SaveSettings(idp.settings(), panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	u := newPasswordUser(t)
+	if got := idp.login(t, a, jwt.MapClaims{"sub": uuid.NewString(), "email": strings.ToUpper(u.Email)}).Get("code"); got == "" {
+		t.Fatal("refused")
+	}
+	if n := count(t, db, `SELECT COUNT(*) FROM users WHERE lower(email) = lower($1)`, u.Email); n != 1 {
+		t.Errorf("%d accounts, want 1", n)
+	}
+	if n := count(t, db, `SELECT COUNT(*) FROM auth_identities WHERE user_id = $1`, u.ID); n != 1 {
+		t.Error("not linked to the existing account")
+	}
+}
+
+func TestSSOUnreadableRolesChangeNothing(t *testing.T) {
+	a, db, idp := newSSOTest(t)
+	s := idp.settings()
+	s.AdminRoles = []string{"boss"}
+	if err := sso.SaveSettings(s, panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	u := newPasswordUser(t)
+	superAdmins(t, db, u.ID, newPasswordUser(t).ID)
+	c := jwt.MapClaims{"sub": uuid.NewString(), "email": u.Email, "groups": map[string]any{"boss": true}}
+	if got := idp.login(t, a, c).Get("error"); got != "sso-roles-unreadable" {
+		t.Errorf("error=%q", got)
+	}
+	if !isSuperAdmin(t, u.ID) {
+		t.Error("super_admin removed")
+	}
+
+	// Without a rule the claim is not used: its form does not matter.
+	if err := sso.SaveSettings(idp.settings(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := idp.login(t, a, c).Get("code"); got == "" {
+		t.Error("refused for roles that nothing uses")
+	}
+}
+
+func TestSSOLongNamesAreCut(t *testing.T) {
+	a, _, idp := newSSOTest(t)
+	if err := sso.SaveSettings(idp.settings(), panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("é", 101)
+	c := jwt.MapClaims{"sub": uuid.NewString(), "email": uuid.NewString() + "@test.local", "given_name": long, "family_name": long}
+	if got := idp.login(t, a, c).Get("code"); got == "" {
+		t.Fatal("refused")
+	}
+	u, _, err := users.R().GetByEmail(c["email"].(string))
+	if want := strings.Repeat("é", 100); err != nil || u.FirstName != want || u.LastName != want {
+		t.Errorf("first=%q last=%q err=%v", u.FirstName, u.LastName, err)
+	}
+}
+
+// The browser is on a redirect: an internal error must bring it back to the app, not show JSON.
+func TestSSOCallbackErrorsGoBackToTheLogin(t *testing.T) {
+	a, _, idp := newSSOTest(t)
+	if err := sso.SaveSettings(idp.settings(), panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	c := jwt.MapClaims{"sub": uuid.NewString(), "email": strings.Repeat("a", 100) + "@test.local"} // over the column size
+	if got := idp.login(t, a, c).Get("error"); got != "sso-failed" {
+		t.Errorf("error=%q", got)
+	}
+}
+
+func TestSSOEmailVerifiedNeedsItsEmail(t *testing.T) {
+	a, _, idp := newSSOTest(t)
+	if err := sso.SaveSettings(idp.settings(), panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	idp.userInfo = map[string]any{"email": uuid.NewString() + "@test.local", "email_verified": false}
+	c := jwt.MapClaims{"sub": uuid.NewString()} // the ID token says email_verified, of no email
+	if got := idp.login(t, a, c).Get("error"); got != "email-not-verified" {
+		t.Errorf("error=%q", got)
+	}
+	idp.userInfo["email_verified"] = true
+	if got := idp.login(t, a, c).Get("code"); got == "" {
+		t.Error("verified by the userinfo: refused")
 	}
 }
