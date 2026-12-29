@@ -1,0 +1,69 @@
+services:
+
+  app:
+    build:
+      context: .
+    container_name: purch-backend
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    volumes:
+      - ./logs:/app/logs
+      - ./config:/app/config
+    env_file:
+      - .env
+    environment:
+      - APP_ENV=${APP_ENV:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - purch-network
+
+  postgres:
+    image: postgres:latest
+    container_name: purch-postgres
+    restart: unless-stopped
+    ports:
+      - "${PURCH_POSTGRES_PORT:-5432}:5432"
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_DB=${PURCH_POSTGRES_DBNAME:-purch}
+      - POSTGRES_USER=${PURCH_POSTGRES_USERNAME:-postgres}
+      - POSTGRES_PASSWORD=${PURCH_POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    networks:
+      - purch-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:latest
+    container_name: purch-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    env_file:
+      - .env
+    environment:
+      - REDIS_PASSWORD=${PURCH_REDIS_PASSWORD:-changeme123!}
+    volumes:
+      - ./data/redis:/data
+    networks:
+      - purch-network
+    healthcheck:
+      test: [ "CMD", "redis-cli", "-a", "${PURCH_REDIS_PASSWORD:-changeme123!}", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  purch-network:
+    driver: bridge

@@ -1,0 +1,542 @@
+app:
+
+  # Specify the application environment (development, production, etc.)
+  # Default value: "development"
+  env: "development"
+
+  # Base URL of the frontend application. Used to build absolute links (SSO
+  # login redirect, etc.).
+  # IMPORTANT: In production, override this via PURCH_APP_BASE_URL.
+  # Default value: "http://localhost:4200"
+  base_url: "http://localhost:4200"
+
+# Server configuration
+server:
+  # Specify the server host
+  # Default value: "127.0.0.1"
+  host: ""
+
+  # Specify the server port
+  # Default value: 3000
+  port: 3000
+
+# Geo-IP configuration (MaxMind GeoLite2)
+geoip:
+  # Path to the MaxMind GeoLite2-Country.mmdb database file.
+  # Download free from https://www.maxmind.com/en/geolite2/signup (requires registration).
+  # Update monthly per the MaxMind license.
+  # When empty or the file is missing, geo-IP lookups are silently disabled —
+  # no other functionality is affected (graceful degradation).
+  # In production, set PURCH_GEOIP_DB_PATH or override here.
+  # Default value: "data/geoip/ip-to-country.mmdb"
+  db_path: "data/geoip/ip-to-country.mmdb"
+
+  # ISO 3166-1 alpha-2 country code returned for loopback addresses (::1, 127.0.0.1)
+  # when running in development. Leave empty to return no country for loopback IPs.
+  # Default value: "FR"
+  dev_country: "FR"
+
+logger:
+  # Specify the logger configuration
+  # Default value: "false"
+  production: false
+
+  # Specify the logger level
+  # Default value: "info"
+  level: debug
+
+  # Lumberjack log rotation configuration
+  rotation:
+    # Specify the log file path
+    # Default value: "logs/purch.log"
+    filename: "logs/purch.log"
+
+    # Specify the maximum size of the log file before rotation (in megabytes)
+    # Default value: 10
+    max_size: 10
+
+    # Specify the maximum number of old log files to retain
+    # Default value: 5
+    max_backups: 5
+
+    # Specify the maximum number of days to retain old log files.
+    # Access logs contain IP addresses; 90 days is a reasonable default.
+    # Default value: 90
+    max_age: 90
+
+    # Specify if rotated log files should be compressed
+    # Default value: true
+    compress: true
+
+# Specify the timezone
+# Default value: "Europe/Paris"
+timezone: 'Europe/Paris'
+
+# Internationalization (translation catalogue used for localized outputs such as
+# file exports). Requests select a language via ?lang or the Accept-Language
+# header; unknown locales fall back to the default language below.
+i18n:
+  # Directory holding the translation files, named "messages.<locale>.yaml"
+  # (also .toml/.json). Add a locale file to support a new language.
+  # Default value: "config/translations"
+  translations_path: "config/translations"
+
+  # BCP 47 language tag used when a requested locale has no translation file.
+  # Default value: "en"
+  default_language: "en"
+
+# File storage configuration (purchase attachments, invoices, proofs, …)
+storage:
+  # Directory where uploaded attachment files are stored (local disk backend).
+  # The directory is created on startup if it does not exist.
+  # In production, override via PURCH_STORAGE_ATTACHMENTS_PATH.
+  # Default value: "data/attachments"
+  attachments_path: "data/attachments"
+
+  # Maximum allowed size per uploaded attachment, in megabytes.
+  # Default value: 10
+  max_upload_mb: 10
+
+  # Maximum allowed size per uploaded profile picture (avatar), in megabytes.
+  # Accepted types: JPEG, PNG, WebP, GIF (sniffed server-side).
+  # Default value: 5
+  max_avatar_mb: 5
+
+# CORS configuration
+cors:
+  # Enable or disable CORS
+  # Default value: true
+  enabled: true
+
+  # Specify allowed origins for CORS
+  # IMPORTANT: restrict this to your actual frontend domain(s) in production.
+  # Using wildcards ("https://*") allows any origin and is equivalent to disabling CORS.
+  # Default value: ["http://localhost:4200"]
+  allowed_origins:
+    - "http://localhost:4200"
+
+  # Specify allowed methods for CORS
+  # Default value: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+  allowed_methods:
+    - "GET"
+    - "POST"
+    - "PUT"
+    - "PATCH"
+    - "DELETE"
+    - "OPTIONS"
+
+  # Specify allowed headers for CORS
+  # Default value: ["Accept", "Accept-Language", "Authorization", "Content-Type", "X-CSRF-Token"]
+  allowed_headers:
+    - "Accept"
+    - "Accept-Language"
+    - "Authorization"
+    - "Content-Type"
+    - "X-CSRF-Token"
+
+  # Allow credentials
+  # Default value: true
+  allow_credentials: true
+
+  # Maximum age in seconds
+  # Default value: 300
+  max_age: 300
+
+# Rate limiting configuration
+rate_limit:
+
+  # Enable or disable rate limiting globally
+  # Default value: true
+  enabled: true
+
+  # Rate limit for the /auth/token (login) endpoint — prevents brute-force attacks.
+  # Applied per IP address.
+  auth:
+    # Maximum login attempts per window
+    # Default value: 10
+    max_requests: 10
+
+    # Time window for login attempts
+    # Expressed as a Golang duration
+    # Default value: "1m"
+    window: "1m"
+
+# Postgres configuration
+postgres:
+  # Specify the postgresql host name
+  # Default value: "localhost"
+  hostname: localhost
+
+  # Specify the postgresql port
+  # Default value: "5432"
+  port: 5432
+
+  # Specify the postgresql database name
+  # Default value: "postgres"
+  dbname: purch
+
+  # Specify the postgresql user name
+  # Default value: "postgres"
+  username: postgres
+
+  # Specify the postgresql user password
+  # Default value: "postgres"
+  password: postgres
+
+  # Specify the postgresql connection pool maximum open connection
+  # Default value: "10"
+  conn_pool_max_open: 10
+
+  # Specify the postgresql connection pool maximum idle connection
+  # Default value: "10"
+  conn_pool_max_idle: 10
+
+  # Specify the postgresql connection pool maximum idle connection
+  # Expressed as a Golang duration
+  # Default value: "0"
+  conn_max_lifetime: 0
+
+  # Specify whether the migrations should be run automatically on startup
+  # Default value: true
+  migrate_on_startup: true
+
+  # Specify whether the database should be seeded on startup
+  # Default value: true
+  seed_on_startup: true
+
+# Redis configuration
+redis:
+
+  # Enable Redis as the key-value backend (JWT revocation, SSO state, login throttle).
+  # When false (default) an in-process store is used — zero external deps, but state is
+  # lost on restart and not shared across replicas. Set to true for multi-instance deployments.
+  # Default value: false
+  enabled: false
+
+  # Specify the Redis host
+  # Use "redis" when running through Docker, "localhost" otherwise
+  # Default value: "redis"
+  host: "redis"
+
+  # Specify the Redis port
+  # The port on which the Redis server is running
+  # Default value: "6379"
+  port: 6379
+
+  # Specify the Redis password
+  # Used to authenticate with the Redis database
+  # Default value: ""
+  password: ""
+
+  # Specify the Redis database number
+  # Used to select the database in Redis
+  # Default value: "0"
+  db: 0
+
+  # Specify the maximum number of connections in the Redis connection pool
+  # Default value: "10"
+  pool_size: 10
+
+auth:
+  # Registration configuration
+  registration:
+    # Enable or disable user registration (signup).
+    # When disabled, the /auth/register endpoint returns 404.
+    # Login (/auth/token) is never affected by this setting.
+    # Default value: true
+    enabled: true
+
+  # JWT signing key used to sign and verify JWT tokens
+  # IMPORTANT: In production, override this with a secure random string via environment variable:
+  # PURCH_AUTH_JWT_SIGNING_KEY="your-secure-random-key-here"
+  # You can generate a secure key with: openssl rand -base64 64
+  # Default value: "dev-auth-key-CHANGE-THIS-IN-PRODUCTION"
+  jwt_signing_key: "dev-auth-key-CHANGE-THIS-IN-PRODUCTION"
+
+  # The superuser configuration, which is used to create the first user in the system
+  # This user will have all permissions and can manage other users
+  superuser:
+
+    # Specify whether the superuser should be created automatically on startup
+    # Default value: true
+    create_on_startup: true
+
+    # Specify the superuser username
+    # Default value: "admin"
+    username: admin
+
+    # Specify the superuser password
+    # Default value: "admin"
+    password: admin
+
+  # Single Sign-On via OpenID Connect (backend-driven Authorization Code + PKCE).
+  sso:
+
+    # Enable or disable SSO login. When disabled, /auth/sso/* routes are not mounted.
+    # Default value: false
+    enabled: true
+
+    # Front-end URL the callback redirects to with a one-time ?code= handoff.
+    # The SPA then POSTs that code to /auth/sso/exchange to obtain the JWT.
+    post_login_redirect: "http://localhost:4200/auth/callback"
+
+    # OIDC providers keyed by the {provider} used in the URL path.
+    # Add one block per issuer. The issuer must expose OIDC discovery
+    # (/.well-known/openid-configuration). LLDAP is NOT an issuer — put Authelia,
+    # Authentik, Keycloak, etc. in front of it.
+    providers: {}
+      # authelia:
+      #   issuer: "https://auth.example.com"
+      #   client_id: "purch-backend"
+      #   # Override in production via PURCH_AUTH_SSO_PROVIDERS_AUTHELIA_CLIENT_SECRET
+      #   client_secret: ""
+      #   redirect_url: "http://localhost:3000/api/v1/auth/sso/authelia/callback"
+      #   scopes: ["openid", "profile", "email"]
+
+# MCP (Model Context Protocol) configuration
+#
+# The MCP server is exposed at POST /api/v1/mcp and is authenticated with dedicated
+# MCP tokens (NOT the JWT). Tokens are minted and revoked under /api/v1/user/mcp/tokens.
+# See docs/MCP.md for the tool catalogue and client setup.
+mcp:
+
+  # Secret key used to hash MCP tokens (HMAC-SHA256). Tokens are never stored in
+  # plain text — only their keyed hash is persisted.
+  # IMPORTANT: In production, override this with a secure random string via the
+  # MCP_TOKEN_SECRET environment variable (or PURCH_MCP_TOKEN_SECRET).
+  # Generate one with: openssl rand -base64 64
+  # Default value: "dev-mcp-key-CHANGE-THIS-IN-PRODUCTION"
+  token_secret: "dev-mcp-key-CHANGE-THIS-IN-PRODUCTION"
+
+  # Default token lifetime in days when the caller does not specify expires_days.
+  # 0 means unlimited (no expiry). Set to a positive number to enforce a default lifetime.
+  # Default value: 0 (unlimited)
+  default_expiry_days: 0
+
+  # Maximum token lifetime in days; requests exceeding this are rejected.
+  # Default value: 365
+  max_expiry_days: 365
+
+  # Name applied to a token when the caller does not provide one.
+  # Default value: "MCP Token"
+  default_token_name: "MCP Token"
+
+# Document text extraction & search
+#
+# A background worker extracts text from uploaded attachments so their content is
+# searchable via the purchases list `q` parameter. Text-based PDFs use pdftotext
+# (lightweight); scanned PDFs and images require OCR (see the ocr sub-section).
+documents:
+
+  # Extract text from uploaded documents. Lightweight for text PDFs; safe to leave
+  # enabled. When false, no worker runs and document content is not indexed.
+  # Default value: true
+  extract_text: true
+
+  # Number of concurrent extraction workers.
+  # Default value: 2
+  worker_concurrency: 2
+
+  # Max time (seconds) for a single pdftotext extraction.
+  # Default value: 30
+  extract_timeout_seconds: 30
+
+  # Optional path to the pdftotext binary (from poppler-utils). Empty = search PATH.
+  # Default value: "pdftotext"
+  pdftotext_path: "pdftotext"
+
+  # OCR fallback for scanned PDFs and images (photos of receipts), using Tesseract.
+  # Heavier on CPU (seconds per page). Requires tesseract-ocr, its language data and
+  # pdftoppm (all bundled in the Docker image); when a binary is missing OCR is
+  # skipped with a warning instead of failing.
+  ocr:
+
+    # Enable the OCR fallback. When false, images are skipped (marked unsupported)
+    # and scanned PDFs yield no text.
+    # Default value: true
+    enabled: true
+
+    # Tesseract language packs, joined with '+'. e.g. "fra+eng".
+    # Default value: "fra+eng"
+    languages: "fra+eng"
+
+    # Max time (seconds) for an OCR pass (whole image or full PDF).
+    # Default value: 120
+    timeout_seconds: 120
+
+    # Optional binary path overrides. Empty = search PATH.
+    # Default values: "tesseract" / "pdftoppm"
+    tesseract_path: "tesseract"
+    pdftoppm_path: "pdftoppm"
+
+# Recurring purchases (subscriptions)
+subscriptions:
+
+  # Automatically generate purchases from active subscriptions when they come due.
+  # Checked once at startup and then daily; occurrences missed while the server was
+  # down are backfilled on the next run. Manual generation stays available regardless.
+  # Default value: true
+  enabled: true
+
+# In-app notifications (reminders)
+#
+# A background job emits reminders into each user's in-app inbox (no emails):
+# overdue expected refunds, cashbacks pending for too long, subscriptions coming
+# due, purchases generated by a subscription, return deadlines and warranties
+# ending soon, and sign-ins from an unusual country.
+# It is idempotent (one reminder per event), runs at startup and then every
+# interval_minutes.
+notifications:
+
+  # Default value: true
+  enabled: true
+
+  # How often the reminders job runs, in minutes.
+  # Default value: 60
+  interval_minutes: 60
+
+  # Remind about a cashback still expected/waiting this many days after the purchase.
+  # Default value: 60
+  cashback_pending_days: 60
+
+  # Remind about an active subscription this many days before its next occurrence.
+  # Default value: 3
+  subscription_upcoming_days: 3
+
+  # Remind this many days before a purchase's return deadline (still-open purchases).
+  # Default value: 3
+  return_deadline_days: 3
+
+  # Remind this many days before a purchase's warranty ends.
+  # Default value: 30
+  warranty_expiring_days: 30
+
+  # How far back (days) event reminders (generated purchases, suspicious sign-ins)
+  # are picked up — avoids flooding an inbox with history when first enabled.
+  # Default value: 7
+  lookback_days: 7
+
+  # Read (or dismissed) notifications older than this are purged. 0 keeps them.
+  # Default value: 90
+  retention_days: 90
+
+# Automatic reading of purchase documents (document inbox)
+#
+# Uploaded invoices / receipt photos and forwarded e-mails are read by Claude
+# (Anthropic API) into a purchase suggestion the user reviews before saving.
+# The document is sent to the Anthropic API. Disabled when no API key is set:
+# drafts are then created without a suggestion and filled in by hand.
+ai:
+
+  # Default value: true
+  enabled: true
+
+  # Anthropic API key. Override via PURCH_AI_API_KEY (or set ANTHROPIC_API_KEY).
+  api_key: ""
+
+  # Model used to read documents.
+  # Default value: "claude-opus-5-5"
+  model: "claude-opus-5-5"
+
+  # Optional API base URL (proxy / gateway). Empty = Anthropic API.
+  base_url: ""
+
+  # Per-request timeout in seconds.
+  # Default value: 180
+  timeout_seconds: 180
+
+  # Number of documents read concurrently.
+  # Default value: 2
+  workers: 2
+
+# Inbound e-mail (forward invoices and order confirmations to Purch)
+#
+# Each user gets a personal address built from "address" by replacing {token}
+# with a secret per-user token (e.g. factures+3f9c…@example.com). Point every
+# such address at one mailbox (provider sub-addressing or a catch-all) and give
+# its IMAP access below: unread messages are turned into drafts, then marked
+# Seen (and moved to processed_mailbox when set).
+mail_inbox:
+
+  # Default value: false
+  enabled: false
+
+  # Address template shown to users; must contain {token}.
+  address: "factures+{token}@example.com"
+
+  # Seconds between two polls of the mailbox.
+  # Default value: 60
+  poll_seconds: 60
+
+  imap:
+    host: ""
+    # Default value: 993
+    port: 993
+    # tls (default) | starttls | none
+    security: "tls"
+    username: ""
+    # Override via PURCH_MAIL_INBOX_IMAP_PASSWORD.
+    password: ""
+    # Default value: "INBOX"
+    mailbox: "INBOX"
+    # Optional folder handled messages are moved to (must exist).
+    processed_mailbox: ""
+
+# Foreign-exchange (multi-currency analytics)
+#
+# Purchases are stored in their own currency. For a unified analytics total each
+# amount is converted into a per-user base currency at the FX rate of its own event
+# date and then frozen (historical cost — never reconverted at the current rate).
+# Rates come from the European Central Bank via the free, keyless Frankfurter API
+# and are cached locally in the exchange_rates table.
+fx:
+  # Enable FX conversion (snapshotting on write, base totals in analytics, the daily
+  # refresher). When false, purchases keep only their original-currency amounts.
+  # Default value: true
+  enabled: true
+
+  # Rate provider. Only "frankfurter" (ECB reference rates) is supported today.
+  # Default value: "frankfurter"
+  provider: "frankfurter"
+
+  # Base URL of the Frankfurter API. Self-host (github.com/lineofflight/frankfurter)
+  # and override this to avoid the public instance in production.
+  # Default value: "https://api.frankfurter.dev/v1"
+  base_url: "https://api.frankfurter.dev/v1"
+
+  # Fallback base currency used when a user has no base_currency set.
+  # Default value: "EUR"
+  default_base_currency: "EUR"
+
+  # How often the background refresher pre-loads the current day's rates for the
+  # currencies already in use. Expressed in hours.
+  # Default value: 24
+  refresh_interval_hours: 24
+
+  # Per-request timeout (seconds) for calls to the rate provider.
+  # Default value: 10
+  request_timeout_seconds: 10
+
+  # Optional API key for a paid provider. Frankfurter needs none; kept for future
+  # providers. Override via PURCH_FX_API_KEY.
+  # Default value: ""
+  api_key: ""
+
+# Security configuration
+security:
+
+  # Soft lock: temporarily lock an account after repeated failed login attempts.
+  soft_lock:
+
+    # Number of failed login attempts within the window before the account is locked.
+    # Default value: 5
+    failed_attempts: 5
+
+    # Rolling window (in minutes) during which failures are counted.
+    # Default value: 15
+    window_minutes: 15
+
+    # How long the account is locked after reaching the threshold (in minutes).
+    # Default value: 30
+    lock_duration_minutes: 30
+

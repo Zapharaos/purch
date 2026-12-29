@@ -1,0 +1,49 @@
+# Production overrides, merged over config.yaml when APP_ENV=prod.
+#
+# Only non-secret settings live here. Secrets and per-deployment values come from
+# PURCH_* environment variables (see deploy/README.md), and the app refuses to
+# start in production with a default or weak secret, superuser password or
+# database password.
+
+app:
+  env: "production"
+  # Overridden by PURCH_APP_BASE_URL (the public https URL of the app).
+  base_url: "https://purch.freits.fr"
+
+logger:
+  production: true
+  level: info
+
+geoip:
+  # No made-up country for loopback addresses in production.
+  dev_country: ""
+
+cors:
+  # The app and the API share one origin (the frontend container forwards /api),
+  # so browsers never make cross-origin calls. Overridden by
+  # PURCH_CORS_ALLOWED_ORIGINS (space-separated) if the API is exposed elsewhere.
+  allowed_origins:
+    - "https://purch.freits.fr"
+
+postgres:
+  # The database service of the stack (deploy/compose.yaml).
+  hostname: postgres
+  migrate_on_startup: true
+  # Base permissions and roles only (migrations/seeds), no demo data.
+  seed_on_startup: true
+
+auth:
+  registration:
+    # Closed by default: an open sign-up page on a public server lets anyone use
+    # the instance (and its AI document reading). Open it temporarily with
+    # PURCH_AUTH_REGISTRATION_ENABLED=true when someone needs an account.
+    enabled: false
+
+  superuser:
+    # Created on first start with PURCH_AUTH_SUPERUSER_USERNAME (an e-mail) and
+    # PURCH_AUTH_SUPERUSER_PASSWORD; skipped once it exists.
+    create_on_startup: true
+
+  sso:
+    # Enable with PURCH_AUTH_SSO_ENABLED=true once a provider is configured.
+    enabled: false

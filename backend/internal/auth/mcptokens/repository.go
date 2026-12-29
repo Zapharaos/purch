@@ -1,0 +1,45 @@
+package mcptokens
+
+import (
+	"sync"
+
+	"github.com/google/uuid"
+)
+
+// Repository is the persistence contract for MCP tokens.
+type Repository interface {
+	// Create inserts a new token (with its already-computed hash).
+	Create(token MCPToken) error
+	// GetByHash returns the token matching the given hash, if any. Expiry and
+	// revocation are NOT filtered here — the caller decides how to treat them.
+	GetByHash(hash string) (MCPToken, bool, error)
+	// ListByUser returns a user's tokens, newest first (hashes are not exposed via JSON).
+	ListByUser(userID uuid.UUID) ([]MCPToken, error)
+	// Revoke marks a token revoked. Returns ErrTokenNotFound if it does not exist,
+	// is already revoked, or belongs to another user.
+	Revoke(userID, id uuid.UUID) error
+	// TouchLastUsed updates last_used_at. Best-effort; errors should only be logged.
+	TouchLastUsed(id uuid.UUID) error
+}
+
+var (
+	_globalRepositoryMu sync.RWMutex
+	_globalRepository   Repository
+)
+
+// R returns the global repository singleton.
+func R() Repository {
+	_globalRepositoryMu.RLock()
+	defer _globalRepositoryMu.RUnlock()
+	return _globalRepository
+}
+
+// ReplaceGlobals sets the global repository singleton and returns a restore func.
+func ReplaceGlobals(repository Repository) func() {
+	_globalRepositoryMu.Lock()
+	defer _globalRepositoryMu.Unlock()
+
+	prev := _globalRepository
+	_globalRepository = repository
+	return func() { ReplaceGlobals(prev) }
+}

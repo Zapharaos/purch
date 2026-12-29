@@ -1,0 +1,168 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "documentType",
+    "merchant",
+    "brand",
+    "label",
+    "orderNumber",
+    "purchaseDate",
+    "currency",
+    "total",
+    "shipping",
+    "discount",
+    "items",
+    "paymentMethod",
+    "expectedDeliveryDate",
+    "returnDeadline",
+    "warrantyUntil",
+    "productUrl",
+    "notes"
+  ],
+  "properties": {
+    "documentType": {
+      "type": "string",
+      "enum": [
+        "invoice",
+        "order_confirmation",
+        "shipping_notice",
+        "receipt",
+        "refund",
+        "other"
+      ],
+      "description": "Kind of document."
+    },
+    "merchant": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Store or platform the purchase was made on (e.g. Amazon, Fnac, Apple Store), not the carrier or the payment provider."
+    },
+    "brand": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Brand of the main product, when identifiable."
+    },
+    "label": {
+      "type": "string",
+      "description": "Short, human label of what was bought (product name, e.g. \"AirPods Pro 2\"); never just an order number. Empty string if nothing identifiable."
+    },
+    "orderNumber": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Order / invoice / receipt number as printed."
+    },
+    "purchaseDate": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Order or purchase date, YYYY-MM-DD."
+    },
+    "currency": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ISO 4217 code of the amounts (EUR, USD, GBP…)."
+    },
+    "total": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Total amount actually charged for the order, taxes and shipping included, as a decimal number."
+    },
+    "shipping": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Shipping / delivery fee, if itemized."
+    },
+    "discount": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Total discount / voucher / promo amount, as a positive number, if itemized."
+    },
+    "items": {
+      "type": "array",
+      "description": "Purchased lines, in document order. Empty when lines are not listed.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "quantity",
+          "unitPrice"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "Quantity, 1 when not stated."
+          },
+          "unitPrice": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Unit price as charged (taxes included when the document shows them included)."
+          }
+        }
+      }
+    },
+    "paymentMethod": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Payment method as named on the document (e.g. \"Visa\", \"PayPal\"); never card numbers."
+    },
+    "expectedDeliveryDate": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Expected or actual delivery date, YYYY-MM-DD."
+    },
+    "returnDeadline": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Last day to return the item, YYYY-MM-DD, only when the document states it or a return period with its start date."
+    },
+    "warrantyUntil": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Warranty end date, YYYY-MM-DD, only when the document states it."
+    },
+    "productUrl": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Link to the order or product page, if present."
+    },
+    "notes": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "One short sentence of useful information not covered above (carrier, tracking number, seller on a marketplace…), or null."
+    }
+  }
+}
