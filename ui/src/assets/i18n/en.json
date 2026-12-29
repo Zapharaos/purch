@@ -573,7 +573,7 @@
     "name": "Name",
     "expiresDays": "Expiration (days)",
     "expiresNever": "Never expires",
-    "expiresHint": "Leave empty for a token that never expires.",
+    "expiresHint": "Empty the field for a token that never expires.",
     "created": "Token created",
     "createdDesc": "Copy it now — for security reasons it will not be shown again.",
     "createdToast": "Token created.",

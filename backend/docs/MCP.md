@@ -45,8 +45,8 @@ Management endpoints (JWT-authenticated):
 | `GET /api/v1/user/mcp/tokens` | List your tokens (metadata only). |
 | `DELETE /api/v1/user/mcp/tokens/{id}` | Revoke a token. |
 
-`expiresDays` defaults to `mcp.default_expiry_days` and is clamped to
-`mcp.max_expiry_days` (see `config/config.yaml`). `0` means no expiry.
+`expiresDays` defaults to `mcp.default_expiry_days` (90) and is clamped to
+`mcp.max_expiry_days` (365, see `config/config.yaml`). `0` means no expiry.
 
 ---
 
@@ -168,7 +168,7 @@ margin and realized margin). Amounts in different currencies are never summed to
 | `reference_update` | Rename / recolor | `id`, `name`, `color?` |
 | `reference_delete` | Delete (purchases keep their other data) | `id` |
 
-`kind` ∈ `brand`, `platform`, `broker`, `category`, `tag`.
+`kind` ∈ `brand`, `platform`, `broker`, `payment_method` (catalog shared by all users: list and add only), `category`, `tag` (private).
 
 ### Refunds
 
@@ -182,6 +182,17 @@ Refunds are recorded as they happen and **accumulate**: several per purchase, po
 **partial**, and optionally scoped to a single item via `itemId` (omit for a whole-purchase
 refund). A purchase's `refundedCents` is the **sum** of its refunds and is not patchable
 directly — add/remove refunds instead.
+
+### Debts (money a person owes the user)
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `debt_add` | Record what a person owes for a purchase | `purchaseId`, `debtor`, `amountCents`, `expectedAt?`, `receivedAt?`, `itemId?`, `quantity?`, `note?` |
+| `debt_list` | List the debts of a purchase | `purchaseId` |
+| `debt_delete` | Delete a debt | `purchaseId`, `debtId` |
+
+Debts are distinct from merchant refunds and do not change the cost of the purchase.
+`receivedAt` marks a debt as repaid.
 
 ### Resales (sale events)
 
@@ -207,15 +218,22 @@ defaults to today.
 | `subscription_create` | Create a recurring template | `intervalUnit`, `amountCents`, `label`, `brand?`, `platform?`, `broker?`, `category?`, `tags?`, `currency?`, `intervalCount?`, `nextOccurrenceAt?`, `endAt?`, `active?`, … |
 | `subscription_list` | List subscriptions + schedule | — |
 | `subscription_get` | Get one subscription | `id` |
-| `subscription_update` | Replace fields (incl. `active` to pause/resume) | `id` + any create field |
+| `subscription_update` | Partial update (only sent fields change). Empty string clears a reference or an end date | `id` + any create field except `generatePast` |
 | `subscription_delete` | Delete (generated purchases kept) | `id` |
-| `subscription_generate` | Generate due occurrences now | `id` |
+| `subscription_generate` | Generate the next occurrence now, even a future one | `id` |
+| `subscription_catch_up` | Generate every due occurrence, up to today | `id` |
+| `subscription_pause` / `subscription_resume` | Pause or resume; skipped occurrences are not generated | `id`, `date?` |
+| `subscription_cancel` | Cancel, which ends the generation | `id`, `date?`, `reason?` |
+| `subscription_stats` | Spend, monthly & yearly cost, price history, generated purchases | `id` |
+| `subscription_version_list` | List the price/plan versions | `id` |
+| `subscription_version_upsert` | Add or edit a price/plan version. `preview` shows the purchases `apply` would rewrite | `id`, `effectiveFrom`, `amountCents`, `intervalUnit`, `versionId?`, `apply?`, `preview?`, … |
+| `subscription_version_delete` | Delete a version (never the last one) | `id`, `versionId`, `apply?` |
+| `subscription_suggestions` | Recurring purchases not linked to a subscription yet | — |
 
 A subscription is a recurring purchase template. `intervalUnit` ∈ `day`, `week`, `month`, `year`
 (× `intervalCount`). The server generates one purchase per due occurrence (checked daily; missed
 occurrences are backfilled), advancing `nextOccurrenceAt`; each generated purchase carries
 `subscriptionId` and inherits the label, references, category, tags and amount (a single item).
-Set `active: false` to pause. `subscription_generate` triggers due occurrences immediately.
 
 ### Notebooks (per-project mini ledgers)
 
@@ -248,7 +266,7 @@ cashback and refunds. To keep item links when editing a purchase's breakdown wit
 | `attachment_upload` | Attach a base64 document | `purchaseId`, `fileName`, `contentBase64`, `type?`, `mimeType?` |
 | `attachment_delete` | Delete a document | `attachmentId` |
 
-`type` ∈ `invoice`, `payment_proof`, `cashback_proof`, `other` (default `other`).
+`type` ∈ `invoice`, `payment_proof`, `cashback_proof`, `other` (default `invoice`).
 
 **Searchable document content:** when a document is uploaded, the server extracts its
 text in the background (text-based PDFs via `pdftotext`; scanned PDFs and images via OCR
@@ -281,7 +299,8 @@ attachment_upload {
 }
 
 // 3. Mark it refunded later
-purchase_patch { "id": "…", "status": "refunded", "refundedCents": 1200 }
+refund_add { "purchaseId": "…", "amountCents": 1200 }
+purchase_patch { "id": "…", "status": "refunded" }
 
 // 4. See the totals
 purchase_stats { "statuses": ["refunded", "closed"] }
@@ -292,6 +311,8 @@ purchase_stats { "statuses": ["refunded", "closed"] }
 ## 6. Errors & security
 
 - Bad token / revoked / expired → **401** at the HTTP layer.
+- Database unavailable while checking the token → **503**: the token may be valid, retry later.
+- More than 120 requests per minute with a token, or 600 from an IP address → **429**.
 - Tool-level problems (unknown id, invalid status, purchase not found, file too
   large…) are returned as MCP tool errors so the agent can read the message and
   self-correct.

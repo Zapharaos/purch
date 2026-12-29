@@ -36,12 +36,35 @@ type subscriptionInput struct {
 	RemindDaysBefore *int     `json:"remindDaysBefore,omitempty" jsonschema:"Days before each occurrence to send a reminder (0 = off, default 3)"`
 	SharePercent     int      `json:"sharePercent,omitempty" jsonschema:"User's share of the cost in a household, 1..100 (default 100)"`
 	PlanLabel        string   `json:"planLabel,omitempty" jsonschema:"Plan name of the current version, e.g. Premium"`
-	GeneratePast     bool     `json:"generatePast,omitempty" jsonschema:"Create only: generate every occurrence from startAt to today"`
+	GeneratePast     bool     `json:"generatePast,omitempty" jsonschema:"Generate every occurrence from startAt to today"`
 }
 
+// subscriptionUpdateInput is a partial update: an omitted field is left untouched.
 type subscriptionUpdateInput struct {
-	ID string `json:"id" jsonschema:"The subscription id (UUID) to update"`
-	subscriptionInput
+	ID               string    `json:"id" jsonschema:"The subscription id (UUID) to update"`
+	Label            *string   `json:"label,omitempty"`
+	Brand            *string   `json:"brand,omitempty" jsonschema:"Set brand by name (created if new); empty string clears it"`
+	Platform         *string   `json:"platform,omitempty" jsonschema:"Set platform by name; empty string clears it"`
+	Broker           *string   `json:"broker,omitempty" jsonschema:"Set broker by name; empty string clears it"`
+	Category         *string   `json:"category,omitempty" jsonschema:"Set category by name; empty string clears it"`
+	Tags             *[]string `json:"tags,omitempty" jsonschema:"Replace the tag set with these names; empty array clears all"`
+	Currency         *string   `json:"currency,omitempty"`
+	AmountCents      *int64    `json:"amountCents,omitempty" jsonschema:"Recurring amount in cents of the version in force. For a price change from a given date, use subscription_version_upsert"`
+	RetailPriceCents *int64    `json:"retailPriceCents,omitempty" jsonschema:"Reference retail price in cents"`
+	CashbackCents    *int64    `json:"cashbackCents,omitempty" jsonschema:"Expected cashback per occurrence, in cents"`
+	IntervalUnit     *string   `json:"intervalUnit,omitempty" jsonschema:"Recurrence unit: day, week, month or year"`
+	IntervalCount    *int      `json:"intervalCount,omitempty" jsonschema:"Number of units between occurrences"`
+	NextOccurrenceAt *string   `json:"nextOccurrenceAt,omitempty" jsonschema:"Next due date, YYYY-MM-DD. Recomputed when omitted and the interval or startAt changes"`
+	EndAt            *string   `json:"endAt,omitempty" jsonschema:"End date, YYYY-MM-DD; empty string clears it"`
+	Active           *bool     `json:"active,omitempty" jsonschema:"false pauses, true resumes"`
+	PaymentMethods   *[]string `json:"paymentMethods,omitempty" jsonschema:"Replace the payment method set with these names; empty array clears all"`
+	Link             *string   `json:"link,omitempty"`
+	Note             *string   `json:"note,omitempty"`
+	StartAt          *string   `json:"startAt,omitempty" jsonschema:"First occurrence of the schedule, YYYY-MM-DD"`
+	TrialEndAt       *string   `json:"trialEndAt,omitempty" jsonschema:"Trial end, YYYY-MM-DD; empty string clears it"`
+	RemindDaysBefore *int      `json:"remindDaysBefore,omitempty" jsonschema:"Days before each occurrence to send a reminder (0 = off)"`
+	SharePercent     *int      `json:"sharePercent,omitempty" jsonschema:"User's share of the cost in a household, 1..100"`
+	PlanLabel        *string   `json:"planLabel,omitempty" jsonschema:"Plan name of the version in force"`
 }
 
 type subscriptionIDInput struct {
@@ -201,6 +224,112 @@ func (in subscriptionInput) toRepoInput(userID uuid.UUID) (purchases.Subscriptio
 	return out, nil
 }
 
+// applyTo returns the full payload the repository expects: the current subscription with
+// the provided fields changed.
+func (in subscriptionUpdateInput) applyTo(userID uuid.UUID, current purchases.Subscription) (purchases.SubscriptionInput, error) {
+	out := purchases.SubscriptionInput{
+		Label:            current.Label,
+		BrandID:          current.BrandID,
+		PlatformID:       current.PlatformID,
+		BrokerID:         current.BrokerID,
+		CategoryID:       current.CategoryID,
+		Currency:         current.Currency,
+		AmountCents:      current.AmountCents,
+		RetailPriceCents: current.RetailPriceCents,
+		CashbackCents:    current.CashbackCents,
+		IntervalUnit:     current.IntervalUnit,
+		IntervalCount:    current.IntervalCount,
+		NextOccurrenceAt: current.NextOccurrenceAt,
+		EndAt:            current.EndAt,
+		Active:           &current.Active,
+		Link:             current.Link,
+		Note:             current.Note,
+		StartAt:          current.StartAt,
+		TrialEndAt:       current.TrialEndAt,
+		RemindDaysBefore: &current.RemindDaysBefore,
+		SharePercent:     current.SharePercent,
+		PlanLabel:        current.CurrentPlanLabel,
+	}
+	for _, t := range current.Tags {
+		out.TagIDs = append(out.TagIDs, t.ID)
+	}
+	for _, pm := range current.PaymentMethods {
+		out.PaymentMethodIDs = append(out.PaymentMethodIDs, pm.ID)
+	}
+
+	set(&out.Label, in.Label)
+	set(&out.Currency, in.Currency)
+	set(&out.AmountCents, in.AmountCents)
+	set(&out.RetailPriceCents, in.RetailPriceCents)
+	set(&out.CashbackCents, in.CashbackCents)
+	set(&out.IntervalUnit, in.IntervalUnit)
+	set(&out.IntervalCount, in.IntervalCount)
+	set(&out.Link, in.Link)
+	set(&out.Note, in.Note)
+	set(&out.SharePercent, in.SharePercent)
+	set(&out.PlanLabel, in.PlanLabel)
+	if in.Active != nil {
+		out.Active = in.Active
+	}
+	if in.RemindDaysBefore != nil {
+		out.RemindDaysBefore = in.RemindDaysBefore
+	}
+	// Normalize computes the next occurrence when it is empty.
+	if in.IntervalUnit != nil || in.IntervalCount != nil || in.StartAt != nil {
+		out.NextOccurrenceAt = utils.Date{}
+	}
+	for _, f := range []struct {
+		dst *utils.Date
+		in  *string
+	}{{&out.NextOccurrenceAt, in.NextOccurrenceAt}, {&out.EndAt, in.EndAt}, {&out.StartAt, in.StartAt}, {&out.TrialEndAt, in.TrialEndAt}} {
+		if f.in == nil {
+			continue
+		}
+		d, err := parseDate(*f.in)
+		if err != nil {
+			return out, err
+		}
+		*f.dst = d
+	}
+
+	var err error
+	for _, f := range []struct {
+		dst  **uuid.UUID
+		kind string
+		name *string
+	}{{&out.BrandID, purchases.KindBrand, in.Brand}, {&out.PlatformID, purchases.KindPlatform, in.Platform}, {&out.BrokerID, purchases.KindBroker, in.Broker}} {
+		if f.name == nil {
+			continue
+		}
+		if *f.dst, err = resolveCreateShared(f.kind, *f.name); err != nil {
+			return out, err
+		}
+	}
+	if in.Category != nil {
+		if out.CategoryID, err = resolveCreate(userID, purchases.KindCategory, *in.Category); err != nil {
+			return out, err
+		}
+	}
+	if in.Tags != nil {
+		if out.TagIDs, err = resolveCreateMany(userID, purchases.KindTag, *in.Tags); err != nil {
+			return out, err
+		}
+	}
+	if in.PaymentMethods != nil {
+		if out.PaymentMethodIDs, err = resolveCreateManyShared(purchases.KindPaymentMethod, *in.PaymentMethods); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// set overwrites dst when a value was provided.
+func set[T any](dst, value *T) {
+	if value != nil {
+		*dst = *value
+	}
+}
+
 func subscriptionOutputFor(userID, id uuid.UUID) (*mcpsdk.CallToolResult, subscriptionOutput, error) {
 	sub, found, err := purchases.R().GetSubscription(userID, id)
 	if err != nil {
@@ -277,7 +406,14 @@ func toolSubscriptionUpdate(ctx context.Context, _ *mcpsdk.CallToolRequest, in s
 	if err != nil {
 		return nil, subscriptionOutput{}, fmt.Errorf("invalid id %q", in.ID)
 	}
-	repoInput, err := in.subscriptionInput.toRepoInput(user.ID)
+	current, found, err := purchases.R().GetSubscription(user.ID, id)
+	if err != nil {
+		return nil, subscriptionOutput{}, toolErr(err, "subscription_update")
+	}
+	if !found {
+		return nil, subscriptionOutput{}, errors.New("subscription not found")
+	}
+	repoInput, err := in.applyTo(user.ID, current)
 	if err != nil {
 		return nil, subscriptionOutput{}, err
 	}

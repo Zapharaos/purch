@@ -56,7 +56,8 @@ export class ProfileMcpTokensComponent implements OnInit {
 
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    expiresDays: new FormControl<number | null>(null),
+    // Emptied by the user = a token that never expires
+    expiresDays: new FormControl<number | null>(90, { nonNullable: true }),
   });
 
   protected readonly view = computed<TokenView[]>(() =>
@@ -75,7 +76,7 @@ export class ProfileMcpTokensComponent implements OnInit {
   }
 
   protected openCreate(): void {
-    this.form.reset({ name: '', expiresDays: null });
+    this.form.reset();
     this.dialogOpen.set(true);
   }
 
@@ -86,10 +87,7 @@ export class ProfileMcpTokensComponent implements OnInit {
     }
     this.saving.set(true);
     const { name, expiresDays } = this.form.getRawValue();
-    const body: HandlersCreateMCPTokenRequest = { name };
-    if (expiresDays != null) {
-      body.expiresDays = expiresDays;
-    }
+    const body: HandlersCreateMCPTokenRequest = { name, expiresDays: expiresDays ?? 0 };
 
     this.mcp.createMCPToken(body).subscribe({
       next: (res) => {

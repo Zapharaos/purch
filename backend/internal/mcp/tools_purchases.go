@@ -440,7 +440,7 @@ func toolPurchaseVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ stru
 		},
 		ReferenceKinds: []string{
 			purchases.KindBrand, purchases.KindPlatform, purchases.KindBroker,
-			purchases.KindCategory, purchases.KindTag,
+			purchases.KindPaymentMethod, purchases.KindCategory, purchases.KindTag,
 		},
 		AttachmentTypes: []string{
 			purchases.AttachmentInvoice, purchases.AttachmentPaymentProof,

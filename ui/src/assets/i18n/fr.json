@@ -573,7 +573,7 @@
     "name": "Nom",
     "expiresDays": "Expiration (jours)",
     "expiresNever": "Sans expiration",
-    "expiresHint": "Laissez vide pour un jeton sans expiration.",
+    "expiresHint": "Videz le champ pour un jeton sans expiration.",
     "created": "Jeton créé",
     "createdDesc": "Copiez-le maintenant — pour des raisons de sécurité, il ne sera plus affiché.",
     "createdToast": "Jeton créé.",

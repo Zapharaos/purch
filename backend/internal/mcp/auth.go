@@ -20,15 +20,18 @@ import (
 // a compromised token.
 const mcpRateLimit = 120
 
-// RateLimiter throttles MCP requests per token, falling back to the client IP
-// when no bearer token is present. Mount it outermost on the /mcp route so an
-// abusive caller is rejected (O(1), 429) before the body is wrapped and the
-// (DB-backed) token lookup runs.
+// mcpIPRateLimit caps the MCP calls per minute of a client IP, all tokens together. The
+// tokens are not verified yet at this point: without it, sending a new made-up token each
+// time would never be throttled. It leaves room for several users behind one address.
+const mcpIPRateLimit = 600
+
+// RateLimiter throttles MCP requests per client IP, then per token. Mount it
+// outermost on the /mcp route so an abusive caller is rejected (O(1), 429)
+// before the body is wrapped and the (DB-backed) token lookup runs.
 func RateLimiter() func(http.Handler) http.Handler {
-	return httprate.Limit(
-		mcpRateLimit, time.Minute,
-		httprate.WithKeyFuncs(rateLimitKey),
-	)
+	perIP := httprate.Limit(mcpIPRateLimit, time.Minute, httprate.WithKeyFuncs(httputils.RateLimitKey))
+	perToken := httprate.Limit(mcpRateLimit, time.Minute, httprate.WithKeyFuncs(rateLimitKey))
+	return func(next http.Handler) http.Handler { return perIP(perToken(next)) }
 }
 
 // rateLimitKey buckets the rate limit per MCP token — hashed, never the raw
@@ -86,7 +89,8 @@ func touchLastUsed(tokenID uuid.UUID) {
 
 // Middleware authenticates an MCP request via a bearer MCP token, then injects
 // the resolved user into the request context (under app.ContextKeyUser) so tool
-// handlers are scoped exactly like the HTTP API. Any failure returns 401.
+// handlers are scoped exactly like the HTTP API. A refused token returns 401, a failed
+// lookup 503: a client must not take its token for invalid because the database is down.
 func Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
@@ -96,7 +100,11 @@ func Middleware(next http.Handler) http.Handler {
 		}
 
 		tok, found, err := mcptokens.R().GetByHash(mcptokens.HashToken(raw))
-		if err != nil || !found || tok.RevokedAt != nil {
+		if err != nil {
+			unavailable(w, err)
+			return
+		}
+		if !found || tok.RevokedAt != nil {
 			unauthorized(w)
 			return
 		}
@@ -106,7 +114,11 @@ func Middleware(next http.Handler) http.Handler {
 		}
 
 		user, found, err := auth.LoadFullUser(tok.UserID)
-		if err != nil || !found {
+		if err != nil {
+			unavailable(w, err)
+			return
+		}
+		if !found {
 			unauthorized(w)
 			return
 		}
@@ -121,4 +133,9 @@ func Middleware(next http.Handler) http.Handler {
 func unauthorized(w http.ResponseWriter) {
 	w.Header().Set("WWW-Authenticate", "Bearer")
 	w.WriteHeader(http.StatusUnauthorized)
+}
+
+func unavailable(w http.ResponseWriter, err error) {
+	zap.L().Error("mcp: authentication failed", zap.Error(err))
+	w.WriteHeader(http.StatusServiceUnavailable)
 }

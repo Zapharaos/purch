@@ -330,11 +330,11 @@ mcp:
   token_secret: "dev-mcp-key-CHANGE-THIS-IN-PRODUCTION"
 
   # Default token lifetime in days when the caller does not specify expires_days.
-  # 0 means unlimited (no expiry). Set to a positive number to enforce a default lifetime.
-  # Default value: 0 (unlimited)
-  default_expiry_days: 0
+  # 0 means unlimited (no expiry), which a caller can still ask for explicitly.
+  # Default value: 90
+  default_expiry_days: 90
 
-  # Maximum token lifetime in days; requests exceeding this are rejected.
+  # Maximum token lifetime in days; longer requests are shortened to it.
   # Default value: 365
   max_expiry_days: 365
 

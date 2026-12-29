@@ -94,7 +94,7 @@ func registerTools(s *mcpsdk.Server) {
 	}, toolAttachmentRead)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "attachment_upload",
-		Description: "Attach a document to a purchase by uploading base64-encoded bytes. type defaults to 'other'.",
+		Description: "Attach a document to a purchase by uploading base64-encoded bytes. type defaults to 'invoice'.",
 	}, toolAttachmentUpload)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "attachment_delete",
@@ -158,7 +158,7 @@ func registerTools(s *mcpsdk.Server) {
 	}, toolSubscriptionGet)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "subscription_update",
-		Description: "Update a subscription (full replace of its fields, including active to pause/resume). Does not change already-generated purchases.",
+		Description: "Partially update a subscription: only the provided fields change. References are passed by name; an empty string clears a brand/platform/broker/category or an end date. Does not change already-generated purchases.",
 	}, toolSubscriptionUpdate)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "subscription_delete",

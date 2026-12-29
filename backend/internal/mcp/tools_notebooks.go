@@ -305,7 +305,7 @@ func toolNotebookAddPurchase(ctx context.Context, _ *mcpsdk.CallToolRequest, in 
 		return nil, notebookOutput{}, err
 	}
 	if _, err := notebooks.R().AddEntries(user.ID, id, entry); err != nil {
-		return nil, notebookOutput{}, notebookToolErr(err, "notebook_add_purchase")
+		return nil, notebookOutput{}, toolErr(err, "notebook_add_purchase")
 	}
 	return notebookDetailOutput(user.ID, id)
 }
@@ -331,7 +331,7 @@ func toolNotebookAddSubscription(ctx context.Context, _ *mcpsdk.CallToolRequest,
 		return nil, notebookOutput{}, err
 	}
 	if _, err := notebooks.R().AddEntries(user.ID, id, entry); err != nil {
-		return nil, notebookOutput{}, notebookToolErr(err, "notebook_add_subscription")
+		return nil, notebookOutput{}, toolErr(err, "notebook_add_subscription")
 	}
 	return notebookDetailOutput(user.ID, id)
 }
@@ -367,7 +367,7 @@ func toolNotebookUpdateEntry(ctx context.Context, _ *mcpsdk.CallToolRequest, in 
 		return nil, notebookOutput{}, err
 	}
 	if err := notebooks.R().UpdateEntry(user.ID, id, entryID, patch); err != nil {
-		return nil, notebookOutput{}, notebookToolErr(err, "notebook_update_entry")
+		return nil, notebookOutput{}, toolErr(err, "notebook_update_entry")
 	}
 	return notebookDetailOutput(user.ID, id)
 }
@@ -386,7 +386,7 @@ func toolNotebookRemoveEntry(ctx context.Context, _ *mcpsdk.CallToolRequest, in 
 		return nil, notebookOutput{}, fmt.Errorf("invalid entryId %q", in.EntryID)
 	}
 	if err := notebooks.R().DeleteEntry(user.ID, id, entryID); err != nil {
-		return nil, notebookOutput{}, notebookToolErr(err, "notebook_remove_entry")
+		return nil, notebookOutput{}, toolErr(err, "notebook_remove_entry")
 	}
 	return notebookDetailOutput(user.ID, id)
 }
@@ -402,21 +402,6 @@ func notebookDetailOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, noteboo
 		return nil, notebookOutput{}, errors.New("notebook not found")
 	}
 	return nil, notebookOutput{Notebook: toNotebookDetailDTO(d)}, nil
-}
-
-// notebookToolErr surfaces domain errors as-is (so the agent can self-correct)
-// and masks unexpected ones.
-func notebookToolErr(err error, op string) error {
-	for _, domain := range []error{
-		notebooks.ErrNotFound, notebooks.ErrSectionNotFound, notebooks.ErrEntryNotFound,
-		notebooks.ErrPurchaseNotFound, notebooks.ErrItemInvalid, notebooks.ErrEntryConflict,
-		notebooks.ErrStatusInvalid, notebooks.ErrSubscriptionNotFound, notebooks.ErrTargetInvalid,
-	} {
-		if errors.Is(err, domain) {
-			return err
-		}
-	}
-	return toolErr(err, op)
 }
 
 // resolveNotebook finds one of the user's notebooks by id or name (case-insensitive).
@@ -482,7 +467,7 @@ func resolveCreateSection(userID, notebookID uuid.UUID, name string) (*uuid.UUID
 	}
 	id, err := notebooks.R().CreateSection(userID, notebookID, in)
 	if err != nil {
-		return nil, notebookToolErr(err, "create_section")
+		return nil, toolErr(err, "create_section")
 	}
 	return &id, nil
 }
