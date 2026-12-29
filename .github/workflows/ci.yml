@@ -60,6 +60,8 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
       - run: npm ci
+      # Known vulnerabilities in what is shipped, not in the build tools
+      - run: npm audit --omit=dev
       - run: npm run build
       - run: npm test
 
