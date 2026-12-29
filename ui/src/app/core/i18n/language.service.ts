@@ -14,7 +14,7 @@ export const LANGUAGES: readonly LanguageOption[] = [
   { code: 'en', label: 'English' },
 ] as const;
 
-export const DEFAULT_LANGUAGE = 'fr';
+export const DEFAULT_LANGUAGE = 'en';
 const STORAGE_KEY = 'purch_lang';
 
 /**
@@ -51,10 +51,10 @@ export class LanguageService {
   private readonly _current = signal<string>(DEFAULT_LANGUAGE);
   readonly current = this._current.asReadonly();
 
-  /** Resolve the persisted language (or default) and apply it. Call once at startup. */
+  /** Apply the chosen language, else the first one of the browser we have, else the default. Call once at startup. */
   init(): void {
-    const stored = this.read();
-    this.use(this.isSupported(stored) ? stored! : DEFAULT_LANGUAGE);
+    const candidates = [this.read(), ...navigator.languages.map((l) => l.slice(0, 2).toLowerCase())];
+    this.apply(candidates.find((l) => this.isSupported(l)) ?? DEFAULT_LANGUAGE);
   }
 
   /** Switch the active language and persist the choice. */
@@ -62,9 +62,13 @@ export class LanguageService {
     if (!this.isSupported(code)) {
       return;
     }
+    this.persist(code);
+    this.apply(code);
+  }
+
+  private apply(code: string): void {
     this.translate.use(code);
     this._current.set(code);
-    this.persist(code);
     const messages = PRIMENG_MESSAGES[code];
     if (messages) {
       this.primeng.setTranslation(messages);

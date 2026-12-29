@@ -2561,5 +2561,95 @@
     "hideAllDesc": "Remplace tous les montants de l'app par •••• (sur cet appareil).",
     "hideNotebook": "Masquer les montants de ce carnet",
     "showNotebook": "Afficher les montants de ce carnet"
+  },
+  "landing": {
+    "signIn": "Se connecter",
+    "signUp": "Créer un compte",
+    "hero": {
+      "paid": "Payé {{ amount }}.",
+      "cost": "Coût réel :",
+      "lead": "Purch garde vos achats, l’argent qui vous revient, et les factures et garanties qui vont avec. Pour vous et votre foyer, sur votre propre serveur.",
+      "host": "L’héberger soi-même"
+    },
+    "example": {
+      "title": "Exemple : un bureau assis-debout",
+      "price": "Prix payé",
+      "cashback": "Cashback reçu",
+      "refund": "Remboursement partiel, livraison en retard",
+      "resale": "Revendu deux ans plus tard",
+      "net": "Coût net"
+    },
+    "app": {
+      "alt": "La liste des achats dans Purch, avec les prix, statuts, cashbacks et coûts nets",
+      "title": "Chaque achat, avec ce qu’il a vraiment coûté",
+      "text": "Recherchez, filtrez, triez par statut ou par cashback. Vous avez déjà un tableur ? Importez-le en CSV ou Excel, et exportez de la même façon."
+    },
+    "after": {
+      "title": "Un achat ne s’arrête pas à la caisse",
+      "buy": {
+        "title": "Le jour de l’achat",
+        "text": "Prenez le ticket en photo. Il reste avec l’achat, et la recherche retrouve son texte."
+      },
+      "return": {
+        "title": "Avant la fin du délai de retour",
+        "text": "Purch vous prévient tant que vous pouvez encore renvoyer l’article."
+      },
+      "money": {
+        "title": "Quand on vous doit de l’argent",
+        "text": "Remboursement en retard ou cashback toujours en attente : vous recevez une notification."
+      },
+      "warranty": {
+        "title": "Avant la fin de la garantie",
+        "text": "Un dernier rappel pour vérifier l’article tant qu’il est couvert. La facture est déjà là."
+      },
+      "resale": {
+        "title": "Le jour de la revente",
+        "text": "Saisissez le prix de vente, la commission et le port. Le coût net suit."
+      }
+    },
+    "more": {
+      "title": "Aussi dans Purch",
+      "subscriptions": {
+        "title": "Abonnements",
+        "text": "Essais, changements de prix et rappels. Chaque prélèvement devient un achat."
+      },
+      "payments": {
+        "title": "Paiements",
+        "text": "Cartes et comptes, paiements en plusieurs fois, et ce que l’on vous doit."
+      },
+      "analytics": {
+        "title": "Statistiques",
+        "text": "Vos dépenses par mois, marque, boutique ou catégorie, dans votre devise."
+      },
+      "notebooks": {
+        "title": "Carnets",
+        "text": "Le coût d’un projet au fil du temps, comme un PC à monter ou un vélo à réparer."
+      },
+      "wishlists": {
+        "title": "Wishlists",
+        "text": "Partagez un lien : vos proches réservent un cadeau sans créer de compte."
+      },
+      "household": {
+        "title": "Foyer",
+        "text": "Voyez les achats que les autres partagent avec vous."
+      },
+      "agents": {
+        "title": "Agents IA",
+        "text": "Grâce au serveur MCP, Claude et d’autres clients peuvent lire et ajouter vos achats."
+      },
+      "phone": {
+        "title": "Sur votre téléphone",
+        "text": "Installez Purch sur l’écran d’accueil, en français ou en anglais."
+      }
+    },
+    "host": {
+      "title": "Vos achats restent sur votre serveur",
+      "text": "Purch est open source, sous licence MIT. Les images sont prêtes à tourner avec Docker Compose, derrière votre reverse proxy HTTPS.",
+      "security": "L’authentification à deux facteurs et la connexion unique (OpenID Connect) sont incluses.",
+      "guide": "Lire le guide d’installation",
+      "commands": "Commandes d’installation",
+      "envComment": "renseigner les secrets et l’URL publique"
+    },
+    "footer": "Purch, licence MIT"
   }
 }

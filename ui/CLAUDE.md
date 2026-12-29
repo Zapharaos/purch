@@ -9,7 +9,7 @@ palette), Tailwind CSS 3, `@ngx-translate`.
 - One component = one `.ts` and one `.html` (`templateUrl`), no inline template. PrimeNG-specific `styles` stay inline.
 - Import through the `@core`, `@shared`, `@pages` and `@environments` aliases.
 - Never edit `src/app/core/api/` by hand: it is the generated OpenAPI client.
-- No hard-coded text: every key goes in both `fr.json` (default language) and `en.json`.
+- No hard-coded text: every key goes in both `en.json` (default language) and `fr.json`.
 - Errors: `apiErrorMessage(translate, err)` (`@core/i18n/error-message`) and PrimeNG toasts. Deletions go through
   `ConfirmationService`.
 - A new external script, font, image host or API needs a change to the Content-Security-Policy in `server.mjs`.
