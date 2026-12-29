@@ -1,0 +1,114 @@
+# GitHub shows each check as "<workflow> / <job>", for example "Test / Backend"
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:19-trixie
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: purch_test
+        ports: ["5435:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go build ./...
+      # Known vulnerabilities in the code paths actually used
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      # -p 1: packages migrate the same empty database and would race.
+      - run: go test -p 1 -race -shuffle=on ./...
+        env:
+          PURCH_TEST_DB_DSN: postgres://postgres:postgres@localhost:5435/purch_test?sslmode=disable
+
+  ui:
+    name: UI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+  # The main flows in a browser, on the real backend and the built UI
+  e2e:
+    name: Browser flows
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    services:
+      postgres:
+        image: postgres:19-trixie
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: purch_e2e
+        ports: ["5435:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: ui/playwright-report
+
+  deploy:
+    name: Deploy files
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash -n deploy.sh
+      # The empty variables of the example are the required secrets.
+      - run: |
+          sed 's/=$/=ci/' .env.example > .env
+          docker compose config --quiet
