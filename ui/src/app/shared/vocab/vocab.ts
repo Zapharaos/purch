@@ -1,7 +1,7 @@
 /**
  * Controlled vocabularies mirrored from the purch backend (single source of truth
  * is the Go enums / swagger). Used for selects, tags and label translation. i18n
- * keys live under `vocab.*` in the translation files. Mirrors flav-ui's `vocab.ts`.
+ * keys live under `vocab.*` in the translation files.
  */
 
 /** Purchase lifecycle status. */

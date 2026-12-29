@@ -4,7 +4,6 @@
  * The command set is small (a few dozen static entries), so a hand-rolled scorer
  * beats pulling in a search library. Matching is language-agnostic: text is
  * normalized (accents stripped, lower-cased) so "cle" finds "clé" and vice-versa.
- * Ported verbatim from flav-ui.
  */
 
 /** Combining diacritical marks (U+0300–U+036F), stripped after NFD decomposition. */

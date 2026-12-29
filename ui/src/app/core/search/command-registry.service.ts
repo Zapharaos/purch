@@ -12,7 +12,6 @@ import { Command, CommandGroup } from './command';
 /**
  * Declarative catalog of every command-palette entry, plus a reactive `visible`
  * view filtered by each command's `when` predicate (permissions, current state).
- * Mirrors flav-ui.
  *
  * Adding an entry means: register it here (id, group, icon, target/action) and
  * add its `cmd.<id>.label` / `cmd.<id>.keywords` in every i18n file.

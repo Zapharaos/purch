@@ -6,7 +6,7 @@ const MAX_RECENTS = 5;
 /**
  * Open/closed state and recent-command memory for the command palette.
  * Kept root-level so the sidebar trigger, the global shortcut and the palette
- * component all share one source of truth. Mirrors flav-ui.
+ * component all share one source of truth.
  */
 @Injectable({ providedIn: 'root' })
 export class CommandPaletteService {

@@ -16,8 +16,8 @@ import { HouseholdFeedComponent } from './household-feed.component';
 import { HouseholdMembersComponent } from './household-members.component';
 
 /**
- * Households: users supervising their purchases together (ported from flav's family
- * groups). Each member chooses which purchases are shared — all new ones by default
+ * Households: users supervising their purchases together. Each member
+ * chooses which purchases are shared — all new ones by default
  * — and sees the others' shared purchases read-only, with per-member totals.
  */
 @Component({

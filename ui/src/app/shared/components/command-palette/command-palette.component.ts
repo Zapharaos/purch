@@ -66,7 +66,7 @@ const MIN_REMOTE_QUERY = 2;
  * Global command palette (Cmd/Ctrl+K, or "/"). Mounted once in the shell. Static
  * navigation/action commands match instantly and offline; data entities
  * (purchases, subscriptions) stream in as debounced async sections that share the
- * same keyboard navigation. Ported from flav-ui.
+ * same keyboard navigation.
  */
 @Component({
   selector: 'app-command-palette',

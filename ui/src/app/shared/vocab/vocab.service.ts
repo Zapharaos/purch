@@ -19,7 +19,7 @@ export interface VocabOption {
 /**
  * Builds translated `{ label, value }` option arrays for the controlled
  * vocabularies. Options rebuild reactively when the UI language changes so
- * PrimeNG selects stay localized. Mirrors flav-ui's `VocabService`.
+ * PrimeNG selects stay localized.
  */
 @Injectable({ providedIn: 'root' })
 export class VocabService {

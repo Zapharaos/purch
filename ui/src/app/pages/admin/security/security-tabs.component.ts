@@ -8,7 +8,7 @@ import { AuthService } from '@core/auth';
 /**
  * Roles/Permissions segmented switcher, embedded directly in each list's header
  * row (acts as the section title) so there's no orphaned sub-nav or duplicate
- * heading. Mirrors flav-ui's `SecurityTabsComponent`.
+ * heading.
  */
 @Component({
   selector: 'app-security-tabs',

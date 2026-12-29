@@ -3,8 +3,7 @@ import Aura from '@primeng/themes/aura';
 
 /**
  * Purch's PrimeNG theme: the Aura base preset with an explicit emerald primary
- * palette (Purch's identity — distinct from other apps built on this base, e.g.
- * flav's amber). The palette drives every primary-colored control across light
+ * palette (Purch's identity). The palette drives every primary-colored control across light
  * and dark modes; Aura already maps `primary.color` to `{primary.500}` (light) /
  * `{primary.400}` (dark), so overriding the ramp is enough to re-theme the whole
  * UI. Keep the focus-ring color in styles.scss in sync with `primary.500`.

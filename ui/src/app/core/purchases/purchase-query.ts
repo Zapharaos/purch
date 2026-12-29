@@ -1,8 +1,7 @@
 /**
  * Object form of the shared purchase-listing filters. The facade translates this
  * into the (many) positional query arguments of the generated client — the list,
- * stats and export endpoints all accept the same filter set. Mirrors flav-ui's
- * `recipe-query.ts`.
+ * stats and export endpoints all accept the same filter set.
  */
 export interface PurchaseQuery {
   q?: string;

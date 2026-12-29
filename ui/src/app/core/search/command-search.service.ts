@@ -62,7 +62,6 @@ const MIN_QUERY = 2;
  * so they're listed once and label-filtered client-side (they're few).
  *
  * Each source degrades independently — one failing call never sinks the others.
- * Mirrors flav-ui's `CommandSearchService`.
  */
 @Injectable({ providedIn: 'root' })
 export class CommandSearchService {

@@ -4,7 +4,6 @@
  * Human-readable text lives in i18n (`labelKey` / `keywordsKey`), never here, so
  * the palette works in every registered language. `universalKeywords` is the one
  * exception — language-independent tokens (e.g. "mcp api") matched in any language.
- * Mirrors flav-ui's command model.
  */
 export interface Command {
   /** Stable identifier (also the recents key and i18n sub-key). */

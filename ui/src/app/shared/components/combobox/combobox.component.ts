@@ -20,8 +20,7 @@ import { SharedReferenceKind } from '@shared/vocab/vocab';
  * Click-and-type combobox (Notion/Linear style): type to filter existing options,
  * pick one, or create a new value by name — the backend resolves/creates by name
  * on save, so "create" just adds the typed value locally. Works in single mode
- * (bind `value`) or multiple mode (bind `values`, chips). Ported (trimmed) from
- * flav-ui's `ComboboxComponent`.
+ * (bind `value`) or multiple mode (bind `values`, chips).
  */
 @Component({
   selector: 'app-combobox',

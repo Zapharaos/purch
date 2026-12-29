@@ -1,5 +1,5 @@
 // Package household manages households — sets of users who supervise their
-// purchases together. It is a port of flav's family groups: a user may belong to
+// purchases together. A user may belong to
 // several households (multi-membership) and appears at most once in each.
 //
 // Sharing is per purchase (purchase_household_shares). Members get read access to

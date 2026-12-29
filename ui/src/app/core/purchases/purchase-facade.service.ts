@@ -32,7 +32,6 @@ const EXPORT_ACCEPT = {
 /**
  * Thin facade converting the object-form {@link PurchaseQuery} into the positional
  * query arguments of the generated purchase endpoints (list, stats, export).
- * Mirrors flav-ui's `RecipeFacade`.
  */
 @Injectable({ providedIn: 'root' })
 export class PurchaseFacade {

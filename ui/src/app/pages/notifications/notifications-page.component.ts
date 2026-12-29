@@ -33,7 +33,7 @@ function readUnreadOnly(): boolean {
 /**
  * In-app inbox: reminders produced by the backend (overdue refunds, pending
  * cashbacks, subscriptions, unusual sign-ins). Opening a row marks it read and
- * navigates to the related screen. Mirrors flav-ui's notifications page.
+ * navigates to the related screen.
  */
 @Component({
   selector: 'app-notifications-page',

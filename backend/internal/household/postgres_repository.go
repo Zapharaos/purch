@@ -237,7 +237,7 @@ func (r *PostgresRepository) Leave(householdID, userID uuid.UUID) error {
 		return ErrNotMember
 	}
 	if IsPrivileged(role) {
-		// Unlike flav, the owner counts as privileged too: leaving must never orphan
+		// The owner counts as privileged too: leaving must never orphan
 		// the remaining members without anyone able to manage the household.
 		var others, privileged int
 		if err := r.conn.QueryRow(`SELECT COUNT(*) FILTER (WHERE user_id <> $2),
