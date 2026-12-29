@@ -305,7 +305,12 @@ func startExchangeRateRefresher() {
 		if db.DB == nil {
 			return
 		}
-		rows, err := db.DB.Query(
+		// Read at once: looking a rate up takes a second connection, and may wait for the provider.
+		var pairs []struct {
+			From string `db:"currency"`
+			To   string `db:"base_currency"`
+		}
+		err := db.DB.Select(&pairs,
 			`SELECT DISTINCT p.currency, u.base_currency
 			   FROM purchases p JOIN users u ON u.id = p.user_id
 			  WHERE p.deleted_at IS NULL AND p.currency <> u.base_currency`)
@@ -313,16 +318,11 @@ func startExchangeRateRefresher() {
 			zap.L().Warn("fx refresher: could not list currency pairs", zap.Error(err))
 			return
 		}
-		defer rows.Close()
 		now := utils.GetNowTZ()
 		today := utils.NewDate(now.Year(), now.Month(), now.Day())
 		warmed := 0
-		for rows.Next() {
-			var from, to string
-			if err := rows.Scan(&from, &to); err != nil {
-				continue
-			}
-			if _, ok, _ := svc.RateOn(today, from, to); ok {
+		for _, pair := range pairs {
+			if _, ok, _ := svc.RateOn(today, pair.From, pair.To); ok {
 				warmed++
 			}
 		}
