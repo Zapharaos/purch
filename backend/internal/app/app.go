@@ -2,6 +2,7 @@ package app
 
 import (
 	"os"
+	"sync"
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/auth/sso"
@@ -15,6 +16,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/storage"
 	"github.com/Zapharaos/purch-backend/internal/textextract"
 	"github.com/Zapharaos/purch-backend/internal/utils"
+	"github.com/jmoiron/sqlx"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
@@ -62,13 +64,14 @@ func Init(version, buildDate string) {
 	database.StartHealthMonitoring("Postgres", 30*time.Second, database.DB().Postgres(), func() {
 		if InitPostgres() {
 			utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
+			janitorOnce.Do(startJanitor) // Postgres was not up at startup
 		}
 	})
 
 	if database.DB().Postgres().IsHealthy() {
 		utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
 		utils.RunInitWithTime(createSuperUser, "Create Postgres superuser")
-		startSessionJanitor()
+		janitorOnce.Do(startJanitor)
 
 		// Background extraction of text from uploaded documents for search.
 		if viper.GetBool("documents.extract_text") {
@@ -131,28 +134,39 @@ func initKVStore() {
 	})
 }
 
-// startSessionJanitor launches a background goroutine that periodically removes
-// expired rows from user_sessions, and the changes of AI assistants older than a year. Sessions are retained for 30 days after their
-// expiry to preserve a short audit trail; anything older is purged. The first
-// pass runs immediately so the table is cleaned on every restart.
-func startSessionJanitor() {
-	run := func() {
-		db := database.DB().Postgres()
-		if db.DB == nil {
-			return
-		}
-		result, err := db.DB.Exec(
-			`DELETE FROM user_sessions WHERE expires_at < NOW() - INTERVAL '30 days'`,
-		)
+var janitorOnce sync.Once
+
+// cleanups are the retention rules. Sessions are kept 30 days after their expiry, the audit trail
+// until its expires_at (1 year), the changes of AI assistants 1 year, and a plain IP address 7 days
+// (its hash stays).
+var cleanups = map[string]string{
+	"expired sessions":         `DELETE FROM user_sessions WHERE expires_at < NOW() - INTERVAL '30 days'`,
+	"session IPs":              `UPDATE user_sessions SET ip_raw = NULL WHERE ip_raw IS NOT NULL AND created_at < NOW() - INTERVAL '7 days'`,
+	"audit events":             `DELETE FROM auth_events WHERE expires_at < NOW()`,
+	"audit IPs":                `UPDATE auth_events SET ip_raw = NULL WHERE ip_raw IS NOT NULL AND occurred_at < NOW() - INTERVAL '7 days'`,
+	"changes of AI assistants": `DELETE FROM mcp_token_actions WHERE occurred_at < NOW() - INTERVAL '1 year'`,
+}
+
+// cleanUp applies every retention rule: one that fails does not stop the others.
+func cleanUp(db *sqlx.DB) {
+	for what, query := range cleanups {
+		result, err := db.Exec(query)
 		if err != nil {
-			zap.L().Warn("session janitor: cleanup failed", zap.Error(err))
-			return
+			zap.L().Warn("janitor: cleanup failed", zap.String("what", what), zap.Error(err))
+			continue
 		}
 		if n, _ := result.RowsAffected(); n > 0 {
-			zap.L().Info("session janitor: purged expired sessions", zap.Int64("count", n))
+			zap.L().Info("janitor: cleaned up", zap.String("what", what), zap.Int64("count", n))
 		}
-		if _, err := db.DB.Exec(`DELETE FROM mcp_token_actions WHERE occurred_at < NOW() - INTERVAL '1 year'`); err != nil {
-			zap.L().Warn("session janitor: MCP actions cleanup failed", zap.Error(err))
+	}
+}
+
+// startJanitor launches a background goroutine that applies the retention rules once a day. The
+// first pass runs immediately, so the tables are cleaned on every restart.
+func startJanitor() {
+	run := func() {
+		if db := database.DB().Postgres(); db.DB != nil {
+			cleanUp(db.DB)
 		}
 	}
 
