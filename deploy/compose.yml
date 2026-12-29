@@ -1,0 +1,91 @@
+# Production stack: prebuilt images from GHCR, nothing is built here.
+# The whole app is served on one port (PURCH_PORT): the UI forwards /api to the backend.
+# Put a reverse proxy with HTTPS in front of it. Host-specific settings go in compose.override.yml (not versioned).
+# Deploying = ./deploy.sh <tag> (backup, pull, restart). Rolling back = ./deploy.sh rollback.
+name: purch-prod   # not "purch": that is the development stack of backend/docker-compose.dev.yml
+
+services:
+
+  postgres:
+    # Fixed major version: a major upgrade needs a dump/restore, never an implicit pull.
+    # Debian and not Alpine: Alpine has no locale support, so accented names would sort after "z".
+    image: postgres:19-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    volumes:
+      # Postgres 18+ images keep their data under /var/lib/postgresql/<major>/docker
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: the first start runs a temporary server that only listens on the socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - backend
+
+  # Applies its own database migrations on startup
+  purch:
+    image: ghcr.io/zapharaos/purch:${PURCH_TAG:?}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      APP_ENV: prod
+      PURCH_APP_BASE_URL: ${PURCH_PUBLIC_URL:?}
+      # Proxies in front of the API, the UI included (see .env.example)
+      PURCH_SERVER_TRUSTED_PROXIES: ${PURCH_TRUSTED_PROXIES:-2}
+      PURCH_POSTGRES_HOSTNAME: postgres
+      PURCH_POSTGRES_PORT: "5432"
+      PURCH_POSTGRES_DBNAME: ${POSTGRES_DB}
+      PURCH_POSTGRES_USERNAME: ${POSTGRES_USER}
+      PURCH_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PURCH_AUTH_JWT_SIGNING_KEY: ${PURCH_AUTH_JWT_SIGNING_KEY:?}
+      PURCH_AUTH_SUPERUSER_USERNAME: ${PURCH_AUTH_SUPERUSER_USERNAME:?}
+      PURCH_AUTH_SUPERUSER_PASSWORD: ${PURCH_AUTH_SUPERUSER_PASSWORD:?}
+      PURCH_AUTH_SSO_POST_LOGIN_REDIRECT: ${PURCH_PUBLIC_URL}/auth/callback
+      PURCH_MCP_TOKEN_SECRET: ${PURCH_MCP_TOKEN_SECRET:?}
+    volumes:
+      - data:/app/data   # attachments (invoices, photos, logos) and the optional GeoIP database
+      - logs:/app/logs
+    # The image runs as a non-root user and only writes to its volumes and /tmp
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+      - default   # the UI, and outbound access (exchange rates, document reading, single sign-on)
+
+  purch-ui:
+    image: ghcr.io/zapharaos/purch-ui:${PURCH_TAG:?}
+    restart: unless-stopped
+    ports:
+      # This machine only: whoever reaches this port without the reverse proxy can forge their IP
+      - "127.0.0.1:${PURCH_PORT:-8080}:4000"
+    depends_on:
+      purch:
+        condition: service_healthy
+    networks:
+      - default   # explicit, so that a network added in compose.override.yml does not replace it
+
+volumes:
+  db-data:
+  data:
+  logs:
+
+networks:
+  # Database only, no outside access
+  backend:
+    internal: true
+  default:
