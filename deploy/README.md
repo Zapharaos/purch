@@ -103,7 +103,7 @@ is gone from the app, but stays in that last dump.
 - Open the app at `PURCH_PUBLIC_URL` only. When it is `https`, signing in through a plain `http` address does not work: the
   browser does not keep the session.
 - Sign-up is closed in `.env.example` (`PURCH_AUTH_REGISTRATION_ENABLED=false`). To let someone create an account, set it to
-  `true`, run `docker compose up -d`, then set it back once they are in.
+  `true` and run `docker compose up -d`. Administrators can then close and reopen it in Administration > Overview.
 - The administrator is only created while there is no account at all: changing `PURCH_AUTH_SUPERUSER_USERNAME` or
   `PURCH_AUTH_SUPERUSER_PASSWORD` later neither adds an administrator nor changes the password of the first one.
 - Uploads: 10 MB per file by default (`PURCH_STORAGE_MAX_UPLOAD_MB`). Your reverse proxy must accept slightly larger bodies.

@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/spf13/viper"
 )
 
 // Repository is a storage interface for the application settings.
@@ -68,4 +69,41 @@ func (r *PostgresRepository) Set(key string, value any) error {
 	_, err = r.conn.Exec(`INSERT INTO app_settings (key, value) VALUES ($1, $2)
 		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`, key, string(raw))
 	return err
+}
+
+const signupKey = "signup_enabled"
+
+var (
+	// ErrSignupClosed is returned when a registration is refused.
+	ErrSignupClosed = errors.New("signup-closed")
+	// ErrSignupLocked is returned when the server configuration closes the registration.
+	ErrSignupLocked = errors.New("signup-locked-by-config")
+)
+
+// Signup tells whether anyone may register with an email. The accounts created by a first
+// SSO login have their own setting (see sso.Settings).
+type Signup struct {
+	Enabled bool `json:"signupEnabled"`
+	// Locked is set when auth.registration.enabled = false closes the registration,
+	// whatever the administrators chose.
+	Locked bool `json:"signupLocked"`
+}
+
+// GetSignup returns the effective setting: the configuration when it closes the registration,
+// then the administrators' choice, then open.
+func GetSignup() (Signup, error) {
+	if !viper.GetBool("auth.registration.enabled") {
+		return Signup{Locked: true}, nil
+	}
+	enabled := true
+	_, err := R().Get(signupKey, &enabled)
+	return Signup{Enabled: enabled && err == nil}, err
+}
+
+// SetSignup stores the administrators' choice.
+func SetSignup(enabled bool) error {
+	if !viper.GetBool("auth.registration.enabled") {
+		return ErrSignupLocked
+	}
+	return R().Set(signupKey, enabled)
 }

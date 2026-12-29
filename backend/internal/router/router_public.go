@@ -12,7 +12,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/httprate"
 	"github.com/spf13/viper"
-	"go.uber.org/zap"
 )
 
 func (router *Router) buildPublic(auth *auth.Auth) func(r chi.Router) {
@@ -56,14 +55,9 @@ func (router *Router) buildPublicAuth(auth *auth.Auth) func(r chi.Router) {
 		// What the login and register pages offer.
 		r.Get("/config", handlers.GetAuthConfig)
 
-		// User registration (can be disabled via auth.registration.enabled).
-		// Rate-limited per IP to prevent mass account creation.
-		if viper.GetBool("auth.registration.enabled") {
-			r.With(limitByIP(5, time.Hour), audit.Middleware).Post("/register", handlers.RegisterUser)
-			zap.L().Info("User registration enabled")
-		} else {
-			zap.L().Warn("User registration is disabled (auth.registration.enabled=false).")
-		}
+		// User registration. The handler refuses it while it is closed, which can change
+		// at runtime. Rate-limited per IP to prevent mass account creation.
+		r.With(limitByIP(5, time.Hour), audit.Middleware).Post("/register", handlers.RegisterUser)
 
 		// SSO (OIDC) — backend-driven Authorization Code + PKCE. Always mounted: the
 		// administrators can enable a provider at runtime.

@@ -63,7 +63,8 @@ var Routes = map[string]Action{
 	"PUT /admin/security/permission/{id}":      {events.EventPermissionChange, "permission"},
 	"DELETE /admin/security/permission/{id}":   {events.EventPermissionChange, "permission"},
 
-	"PUT /admin/settings/sso": {events.EventSettingsChange, "settings"},
+	"PUT /admin/settings/sso":    {events.EventSettingsChange, "settings"},
+	"PUT /admin/settings/signup": {events.EventSettingsChange, "settings"},
 }
 
 // RouteKey returns the key of a request in Routes, from its method and chi pattern.

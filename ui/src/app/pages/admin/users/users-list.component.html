@@ -35,7 +35,12 @@
             </ng-template>
             <ng-template pTemplate="body" let-user>
               <tr class="cursor-pointer" (click)="open(user)">
-                <td class="font-medium">{{ user.firstName }} {{ user.lastName }}</td>
+                <td>
+                  <div class="flex items-center gap-3 min-w-0">
+                    <app-user-avatar [userId]="user.id" [hasAvatar]="user.hasAvatar" [name]="user.firstName + ' ' + user.lastName" sizeClass="w-8 h-8 text-xs" />
+                    <span class="font-medium truncate">{{ user.firstName }} {{ user.lastName }}</span>
+                  </div>
+                </td>
                 <td class="text-surface-600 dark:text-surface-300">{{ user.email }}</td>
                 <td class="text-surface-500">{{ user.createdAt | localDate: 'mediumDate' }}</td>
                 <td>

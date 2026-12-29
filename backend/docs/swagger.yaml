@@ -500,6 +500,11 @@ definitions:
         type: array
       signupEnabled:
         type: boolean
+      signupLocked:
+        description: |-
+          Locked is set when auth.registration.enabled = false closes the registration,
+          whatever the administrators chose.
+        type: boolean
     type: object
   handlers.catchUpResponse:
     properties:
@@ -653,6 +658,11 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  handlers.updateSignupRequest:
+    properties:
+      enabled:
+        type: boolean
     type: object
   household.Detail:
     properties:
@@ -5288,6 +5298,45 @@ paths:
       tags:
       - Security
       - Role
+  /api/v1/admin/settings/signup:
+    put:
+      consumes:
+      - application/json
+      description: 'Applies at once to the registration by email. Existing accounts
+        are not affected, and the accounts created by a first SSO login have their
+        own setting. (Permission: <b>admin.settings.update</b>)'
+      operationId: UpdateSignupSettings
+      parameters:
+      - description: whether the registration is open
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.updateSignupRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Permission denied
+          schema:
+            type: string
+        "409":
+          description: signup-locked-by-config
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Open or close the registration (admin)
+      tags:
+      - Settings
   /api/v1/admin/settings/sso:
     get:
       description: 'The provider configured in the administration (its client secret
@@ -5959,6 +6008,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/handlers.authConfigResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
       summary: Login and registration options
       tags:
       - Auth
@@ -5988,10 +6041,10 @@ paths:
             confirmation-invalid…)
           schema:
             $ref: '#/definitions/render.ErrorResponse'
-        "404":
-          description: registration disabled (auth.registration.enabled=false)
+        "403":
+          description: signup-closed
           schema:
-            type: string
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:

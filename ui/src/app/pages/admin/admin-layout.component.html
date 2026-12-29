@@ -1,45 +1,33 @@
-    <div class="flex flex-col gap-8">
-      <header class="flex flex-col gap-1">
-        <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'admin.title' | translate }}</h1>
-        <p class="text-sm text-surface-500 dark:text-surface-400 m-0">
-          {{ 'admin.subtitle' | translate }}
-        </p>
-      </header>
+<div class="flex flex-col gap-8 max-md:gap-4">
+  <header class="flex flex-col gap-1">
+    <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'admin.title' | translate }}</h1>
+    <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'admin.subtitle' | translate }}</p>
+  </header>
 
-      <nav class="flex gap-1 border-b border-surface-200 dark:border-surface-800 -mb-px overflow-x-auto">
-        @if (auth.hasAnyPermission(usersPerms)) {
-          <a
-            routerLink="/admin/users"
-            routerLinkActive="!border-primary-500 !text-primary-500 font-medium"
-            class="px-4 py-2.5 text-sm border-b-2 border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200 transition-colors whitespace-nowrap">
-            {{ 'admin.tabs.users' | translate }}
-          </a>
-        }
-        @if (auth.hasAnyPermission(securityPerms)) {
-          <a
-            routerLink="/admin/security"
-            routerLinkActive="!border-primary-500 !text-primary-500 font-medium"
-            class="px-4 py-2.5 text-sm border-b-2 border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200 transition-colors whitespace-nowrap">
-            {{ 'admin.tabs.security' | translate }}
-          </a>
-        }
-        @if (auth.hasPermission(settingsRead)) {
-          <a
-            routerLink="/admin/sso"
-            routerLinkActive="!border-primary-500 !text-primary-500 font-medium"
-            class="px-4 py-2.5 text-sm border-b-2 border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200 transition-colors whitespace-nowrap">
-            {{ 'admin.sso.title' | translate }}
-          </a>
-        }
-        @if (auth.hasAnyPermission(referencesPerms)) {
-          <a
-            routerLink="/admin/references"
-            routerLinkActive="!border-primary-500 !text-primary-500 font-medium"
-            class="px-4 py-2.5 text-sm border-b-2 border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200 transition-colors whitespace-nowrap">
-            {{ 'admin.tabs.references' | translate }}
-          </a>
-        }
-      </nav>
+  <div class="grid grid-cols-1 lg:grid-cols-[13rem_minmax(0,1fr)] gap-6 lg:gap-10 items-start">
+    <nav
+      [attr.aria-label]="'admin.title' | translate"
+      class="flex lg:flex-col gap-1 lg:gap-5 min-w-0 overflow-x-auto lg:sticky lg:top-6 pb-1 lg:pb-0 border-b lg:border-b-0 border-surface-200 dark:border-surface-800">
+      @for (group of groups(); track group.label) {
+        <div class="flex lg:flex-col gap-1 lg:gap-0.5">
+          <span class="hidden lg:block px-3 pb-1 text-xs font-medium uppercase tracking-wide text-surface-400">{{ group.label | translate }}</span>
+          @for (link of group.links; track link.path) {
+            <a
+              [routerLink]="link.path"
+              routerLinkActive="!bg-primary-500/10 !text-primary-600 dark:!text-primary-400 font-medium"
+              [routerLinkActiveOptions]="{ exact: link.path === '/admin' }"
+              ariaCurrentWhenActive="page"
+              class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors whitespace-nowrap">
+              <i class="pi text-sm" [class]="link.icon" aria-hidden="true"></i>
+              {{ link.label | translate }}
+            </a>
+          }
+        </div>
+      }
+    </nav>
 
+    <div class="min-w-0">
       <router-outlet />
     </div>
+  </div>
+</div>

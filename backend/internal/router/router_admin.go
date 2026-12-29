@@ -23,6 +23,7 @@ func (router *Router) buildAdmin() func(r chi.Router) {
 		r.Route("/settings", func(r chi.Router) {
 			r.Get("/sso", handlers.GetSSOSettings)
 			r.Put("/sso", handlers.UpdateSSOSettings)
+			r.Put("/signup", handlers.UpdateSignupSettings)
 		})
 	}
 }

@@ -10,7 +10,7 @@ import { InputText } from 'primeng/inputtext';
 import { PermissionsPermission } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
-import { SecurityTabsComponent } from './security-tabs.component';
+import { ListSkeletonComponent } from '@shared/components/list-skeleton/list-skeleton.component';
 
 @Component({
   selector: 'app-admin-permissions-list',
@@ -21,7 +21,7 @@ import { SecurityTabsComponent } from './security-tabs.component';
     ButtonModule,
     Dialog,
     InputText,
-    SecurityTabsComponent,
+    ListSkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './permissions-list.component.html',
@@ -38,6 +38,7 @@ export class PermissionsListComponent implements OnInit {
   protected readonly canDelete = this.auth.hasPermission(PERM.permissions.delete);
 
   protected readonly permissions = signal<PermissionsPermission[]>([]);
+  protected readonly loading = signal(true);
   protected readonly dialogOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
   protected readonly saving = signal(false);
@@ -99,7 +100,16 @@ export class PermissionsListComponent implements OnInit {
   }
 
   private load(): void {
-    this.api.listPermissions().subscribe((perms) => this.permissions.set(perms));
+    this.api.listPermissions().subscribe({
+      next: (perms) => {
+        this.permissions.set(perms);
+        this.loading.set(false);
+      },
+      error: (err: ApiError) => {
+        this.loading.set(false);
+        this.error(err);
+      },
+    });
   }
 
   private toast(key: string): void {

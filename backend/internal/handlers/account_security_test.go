@@ -205,7 +205,7 @@ func TestTwoFactorSetupRequiresThePassword(t *testing.T) {
 	wantAnswer(t, call(BeginTwoFactorSetup, ssoUser, "", `{}`), 200, "otpauthUri")
 }
 
-func TestSettingsPermissions(t *testing.T) {
+func TestSettingsPermissionsAndSignup(t *testing.T) {
 	db := newTestDB(t)
 	settings.ReplaceGlobals(settings.NewPostgresRepository(db))
 	db.MustExec(`DELETE FROM app_settings`)
@@ -217,18 +217,36 @@ func TestSettingsPermissions(t *testing.T) {
 	wantAnswer(t, call(GetSSOSettings, user, "", ""), 403, "")
 	wantAnswer(t, call(GetSSOSettings, reader, "", ""), 200, "clientSecretSet")
 	wantAnswer(t, call(UpdateSSOSettings, reader, "", "{}"), 403, "")
+	wantAnswer(t, call(UpdateSignupSettings, reader, "", `{"enabled":false}`), 403, "")
 	wantAnswer(t, call(UpdateSSOSettings, admin, "", "{}"), 403, "insufficient-privileges")
 	wantAnswer(t, call(UpdateSSOSettings, super, "", `{"roleMapping":["a:no-such-role"]}`), 400, "sso-role-unknown")
 	wantAnswer(t, call(UpdateSSOSettings, super, "", `{"roleMapping":["malformed"]}`), 400, "sso-role-mapping-invalid")
 
-	for _, open := range []bool{true, false} {
-		viper.Set("auth.registration.enabled", open)
-		wantAnswer(t, call(GetAuthConfig, user, "", ""), 200, fmt.Sprintf(`{"signupEnabled":%t,"providers":[]}`, open))
+	register := func() *httptest.ResponseRecorder {
+		return call(RegisterUser, users.UserWithRoles{}, "", `{"email":"`+uuid.NewString()+`@test.local","firstName":"A","lastName":"B","password":"correct-horse","confirmation":"correct-horse"}`)
 	}
+	wantConfig := func(enabled, locked bool) {
+		t.Helper()
+		wantAnswer(t, call(GetAuthConfig, user, "", ""), 200, fmt.Sprintf(`{"signupEnabled":%t,"signupLocked":%t,"providers":[]}`, enabled, locked))
+	}
+	wantConfig(true, false)
+	wantAnswer(t, register(), 201, "")
+	wantAnswer(t, call(UpdateSignupSettings, admin, "", `{}`), 400, "")
+	wantAnswer(t, call(UpdateSignupSettings, admin, "", `{"enabled":false}`), 204, "")
+	wantConfig(false, false)
+	wantAnswer(t, register(), 403, "signup-closed")
+	wantAnswer(t, call(UpdateSignupSettings, admin, "", `{"enabled":true}`), 204, "")
+	wantConfig(true, false)
+
+	viper.Set("auth.registration.enabled", false) // wins over the choice of the administrators
+	wantConfig(false, true)
+	wantAnswer(t, register(), 403, "signup-closed")
+	wantAnswer(t, call(UpdateSignupSettings, admin, "", `{"enabled":true}`), 409, "signup-locked-by-config")
 }
 
 func TestRegisterRefusesAnEmailTakenInAnotherCase(t *testing.T) {
-	newTestDB(t)
+	settings.ReplaceGlobals(settings.NewPostgresRepository(newTestDB(t)))
+	viper.Set("auth.registration.enabled", true)
 	taken := newTestUser(t)
 	body := `{"email":"` + strings.ToUpper(taken.Email) + `","firstName":"A","lastName":"B","password":"correct-horse","confirmation":"correct-horse"}`
 	wantAnswer(t, call(RegisterUser, users.UserWithRoles{}, "", body), 400, "email-already-exists")

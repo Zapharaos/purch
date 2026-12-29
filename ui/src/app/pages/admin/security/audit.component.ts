@@ -31,10 +31,9 @@ import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { countryName, flagUrl } from '@shared/utils/country';
 import { parseUserAgent } from '@shared/utils/user-agent';
 
-import { SecurityTabsComponent } from './security-tabs.component';
+import { auditFailed, auditSeverity } from './audit-events';
 
 type AuditView = 'suspicious' | 'history' | 'countries' | 'assistants';
-type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
 const VIEWS: readonly AuditView[] = ['suspicious', 'history', 'countries', 'assistants'];
 const VIEW_ICONS: Record<AuditView, string> = {
@@ -44,16 +43,6 @@ const VIEW_ICONS: Record<AuditView, string> = {
   assistants: 'pi pi-sparkles',
 };
 const PAGE_SIZE = 20;
-
-/** Color of the events that stand out in the history. */
-const EVENT_SEVERITY: Partial<Record<EventsEventType, TagSeverity>> = {
-  login_success: 'success',
-  login_failure: 'warn',
-  login_suspicious: 'danger',
-  two_factor_disabled: 'warn',
-  user_delete: 'warn',
-  user_block: 'warn',
-};
 
 interface UserOption {
   id: string;
@@ -83,7 +72,6 @@ interface UserOption {
     TableModule,
     Tag,
     WorldMapComponent,
-    SecurityTabsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './audit.component.html',
@@ -106,6 +94,8 @@ export class AuditComponent implements OnInit {
   protected readonly views = VIEWS;
   protected readonly viewIcons = VIEW_ICONS;
   protected readonly pageSize = PAGE_SIZE;
+  protected readonly severity = auditSeverity;
+  protected readonly failed = auditFailed;
   protected readonly canListUsers = this.auth.hasPermission(PERM.users.list);
   protected readonly activeView = signal<AuditView>('suspicious');
 
@@ -291,15 +281,6 @@ export class AuditComponent implements OnInit {
 
   protected userName(r: EventsSuspiciousLoginRecord): string {
     return `${r.userFirstName ?? ''} ${r.userLastName ?? ''}`.trim() || (r.userEmail ?? '');
-  }
-
-  protected severity(type: EventsEventType | undefined): TagSeverity {
-    return (type && EVENT_SEVERITY[type]) || 'secondary';
-  }
-
-  /** A refused or failed action, whose label alone would read as done. "Failed login" already says so. */
-  protected failed(e: EventsAuthEvent): boolean {
-    return e.status === 'failure' && e.eventType !== 'login_failure';
   }
 
   protected share(count: number | undefined): number {

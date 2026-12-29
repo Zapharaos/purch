@@ -11,12 +11,13 @@ import { ProgressSpinner } from 'primeng/progressspinner';
 import { UsersUser } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { AuthService } from '@core/auth';
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { isLocked, lockedUntil } from '@shared/utils/user-lock';
 
 @Component({
   selector: 'app-admin-users-list',
-  imports: [LocalDatePipe, ReactiveFormsModule, TranslatePipe, TableModule, InputText, ProgressSpinner],
+  imports: [LocalDatePipe, ReactiveFormsModule, TranslatePipe, TableModule, InputText, ProgressSpinner, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-list.component.html',
 })

@@ -139,6 +139,22 @@
       "label": "Permissions",
       "keywords": "administration permissions rights"
     },
+    "admin-overview": {
+      "label": "Administration overview",
+      "keywords": "admin administration overview dashboard signups"
+    },
+    "admin-sso": {
+      "label": "Single sign-on",
+      "keywords": "admin sso oidc single sign-on provider"
+    },
+    "admin-references": {
+      "label": "Shared references",
+      "keywords": "admin references brands platforms catalogue"
+    },
+    "admin-audit": {
+      "label": "Audit trail",
+      "keywords": "admin audit history security suspicious logins"
+    },
     "dashboard": {
       "label": "Home",
       "keywords": "home dashboard overview summary"
@@ -361,6 +377,8 @@
     "last-super-admin": "Someone must stay super administrator: give the role to another active user first.",
     "own-account-use-profile": "For your own account, use the Security page of your profile.",
     "signup-disabled": "No Purch account uses your email, and single sign-on does not create accounts. Ask your administrator.",
+    "signup-closed": "Registrations are currently closed.",
+    "signup-locked-by-config": "Registration is closed by the server configuration.",
     "sso-client-secret-required": "Enter the client secret again when you change the issuer.",
     "sso-failed": "Single sign-on failed. Please try again.",
     "sso-icon-url-invalid": "The icon must be an https or data:image URL.",
@@ -645,11 +663,43 @@
   },
   "admin": {
     "title": "Administration",
-    "subtitle": "Manage users, roles and permissions.",
-    "tabs": {
-      "users": "Users",
-      "security": "Security",
-      "references": "References"
+    "subtitle": "Manage users, access, shared data and settings.",
+    "nav": {
+      "general": "General",
+      "access": "Access",
+      "data": "Data",
+      "system": "System"
+    },
+    "overview": {
+      "title": "Overview",
+      "viewAll": "View all",
+      "tiles": {
+        "manage": "Manage",
+        "usersHint": "+{{ count }} in the last 30 days"
+      },
+      "signup": {
+        "title": "Signups",
+        "hint": "Allow registration by email. Single sign-on has its own setting.",
+        "locked": "Registration by email is closed by the server configuration (PURCH_AUTH_REGISTRATION_ENABLED).",
+        "saved": "Signup setting saved."
+      },
+      "activity": {
+        "title": "Recent activity",
+        "description": "The latest events from the audit trail.",
+        "suspicious": "{{ count }} suspicious login in the last 7 days || {{ count }} suspicious logins in the last 7 days",
+        "empty": "No event."
+      },
+      "signups": {
+        "title": "New users",
+        "description": "Accounts created in the last 30 days.",
+        "empty": "No new users in the last 30 days."
+      },
+      "config": {
+        "title": "Configuration",
+        "description": "Signups and single sign-on.",
+        "on": "Enabled",
+        "off": "Disabled"
+      }
     },
     "common": {
       "create": "Create",
@@ -660,7 +710,8 @@
       "back": "Back",
       "search": "Search…",
       "loading": "Loading…",
-      "noAccess": "You don't have access to this section."
+      "noAccess": "You don't have access to this section.",
+      "count": "{{ count }} in total"
     },
     "users": {
       "title": "Users",
@@ -769,13 +820,6 @@
       "deleted": "Permission deleted.",
       "empty": "No permissions."
     },
-    "security": {
-      "tabs": {
-        "roles": "Roles",
-        "permissions": "Permissions",
-        "audit": "Audit"
-      }
-    },
     "references": {
       "title": "Shared references",
       "subtitle": "Merge duplicates, rename and lock the shared catalogue.",
@@ -806,6 +850,7 @@
       "logoRemoveConfirm": "Remove the logo of “{{ name }}”?"
     },
     "audit": {
+      "title": "Audit trail",
       "views": {
         "suspicious": "Suspicious logins",
         "history": "History",

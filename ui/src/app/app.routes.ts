@@ -215,6 +215,12 @@ export const routes: Routes = [
           import('@pages/admin/admin-layout.component').then((m) => m.AdminLayoutComponent),
         children: [
           {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('@pages/admin/overview/overview.component').then((m) => m.AdminOverviewComponent),
+          },
+          {
             path: 'users',
             loadComponent: () =>
               import('@pages/admin/users/users-list.component').then((m) => m.UsersListComponent),
@@ -226,10 +232,6 @@ export const routes: Routes = [
           },
           {
             path: 'security',
-            loadComponent: () =>
-              import('@pages/admin/security/security-layout.component').then(
-                (m) => m.SecurityLayoutComponent,
-              ),
             children: [
               {
                 path: 'roles',
@@ -273,7 +275,6 @@ export const routes: Routes = [
               ),
           },
           { path: 'references', pathMatch: 'full', redirectTo: 'references/brand' },
-          { path: '', pathMatch: 'full', redirectTo: 'users' },
         ],
       },
       { path: '', pathMatch: 'full', redirectTo: 'app/dashboard' },
