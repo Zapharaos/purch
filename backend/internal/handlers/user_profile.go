@@ -167,6 +167,7 @@ func UpdateUserSelf(w http.ResponseWriter, r *http.Request) {
 //	@Security	Bearer
 //	@Success	204
 //	@Failure	401	{string}	string
+//	@Failure	409	{object}	render.ErrorResponse	"last-super-admin"
 //	@Failure	500	{object}	render.ErrorResponse
 //	@Router		/api/v1/user/me [delete]
 func DeleteUserSelf(w http.ResponseWriter, r *http.Request) {
@@ -182,7 +183,10 @@ func DeleteUserSelf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := users.R().Delete(userID); err != nil {
+	if err := users.R().Delete(userID); errors.Is(err, users.ErrLastSuperAdmin) {
+		render.Conflict(w, r, err)
+		return
+	} else if err != nil {
 		zap.L().Error("DeleteUserSelf: delete", zap.Error(err))
 		render.Error(w, r, err, "")
 		return

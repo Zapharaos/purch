@@ -45,6 +45,8 @@ var Routes = map[string]Action{
 
 	"PUT /admin/users/{id}":                   {events.EventUserUpdate, "user"},
 	"DELETE /admin/users/{id}":                {events.EventUserDelete, "user"},
+	"PUT /admin/users/{id}/block":             {events.EventUserBlock, "user"},
+	"DELETE /admin/users/{id}/block":          {events.EventUserUnblock, "user"},
 	"PUT /admin/users/{id}/password":          {events.EventPasswordReset, "user"},
 	"DELETE /admin/users/{id}/2fa":            {events.EventTwoFactorOff, "user"},
 	"PUT /admin/users/{id}/roles":             {events.EventUserRolesChange, "user"},

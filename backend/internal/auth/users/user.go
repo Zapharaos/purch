@@ -35,6 +35,10 @@ var (
 	// ErrAccountLocked is returned by Authenticate when the account is under a
 	// temporary soft lock due to repeated failed login attempts.
 	ErrAccountLocked = errors.New("account-locked")
+	// ErrAccountBlocked is returned at the login of an account blocked by an administrator.
+	ErrAccountBlocked = errors.New("account-blocked")
+	// ErrLastSuperAdmin is returned when a change would leave nobody to administer the instance.
+	ErrLastSuperAdmin = errors.New("last-super-admin")
 	// ErrInvalidCredentials is returned by Authenticate for an unknown email or a wrong password.
 	ErrInvalidCredentials = errors.New("invalid-credentials")
 	// ErrSSOEmailReadOnly is returned when an SSO user attempts to change their
@@ -67,6 +71,8 @@ type User struct {
 	// LockedUntil is set when a soft lock is active due to repeated failed logins.
 	// Not serialized to JSON — callers should only expose the lock status, not the exact time.
 	LockedUntil *time.Time `json:"-"`
+	// BlockedAt is set while an administrator refuses every access to the account.
+	BlockedAt *time.Time `json:"blockedAt,omitempty"`
 	dbutils.ModelTimes
 }
 

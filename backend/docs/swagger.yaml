@@ -240,6 +240,8 @@ definitions:
     - user_register
     - user_update
     - user_delete
+    - user_block
+    - user_unblock
     - user_roles_change
     - role_change
     - permission_change
@@ -265,6 +267,8 @@ definitions:
     - EventUserRegister
     - EventUserUpdate
     - EventUserDelete
+    - EventUserBlock
+    - EventUserUnblock
     - EventUserRolesChange
     - EventRoleChange
     - EventPermissionChange
@@ -3415,6 +3419,10 @@ definitions:
           BaseCurrency is the ISO currency code all analytics amounts are converted into
           (per-user). Defaults to EUR.
         type: string
+      blockedAt:
+        description: BlockedAt is set while an administrator refuses every access
+          to the account.
+        type: string
       createdAt:
         type: string
       email:
@@ -3445,6 +3453,10 @@ definitions:
           BaseCurrency is the ISO currency code all analytics amounts are converted into
           (per-user). Defaults to EUR.
         type: string
+      blockedAt:
+        description: BlockedAt is set while an administrator refuses every access
+          to the account.
+        type: string
       confirmation:
         type: string
       createdAt:
@@ -3473,6 +3485,10 @@ definitions:
         description: |-
           BaseCurrency is the ISO currency code all analytics amounts are converted into
           (per-user). Defaults to EUR.
+        type: string
+      blockedAt:
+        description: BlockedAt is set while an administrator refuses every access
+          to the account.
         type: string
       createdAt:
         type: string
@@ -3528,6 +3544,10 @@ definitions:
         description: |-
           BaseCurrency is the ISO currency code all analytics amounts are converted into
           (per-user). Defaults to EUR.
+        type: string
+      blockedAt:
+        description: BlockedAt is set while an administrator refuses every access
+          to the account.
         type: string
       createdAt:
         type: string
@@ -5126,6 +5146,10 @@ paths:
           description: Permission denied
           schema:
             type: string
+        "409":
+          description: last-super-admin
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -5363,6 +5387,10 @@ paths:
           description: Not Found
           schema:
             type: string
+        "409":
+          description: last-super-admin
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -5517,6 +5545,81 @@ paths:
       summary: Two-factor authentication status of a user (admin)
       tags:
       - Users
+  /api/v1/admin/users/{id}/block:
+    delete:
+      description: 'Lets a blocked user sign in again. (Permission: <b>admin.users.update</b>)'
+      operationId: UnblockUser
+      parameters:
+      - description: user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Permission denied / insufficient-privileges
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Unblock a user (admin)
+      tags:
+      - Users
+    put:
+      description: 'Refuses every access to the account, which keeps its data. All
+        active sessions and MCP tokens are revoked. Refused on one''s own account
+        and on the last super administrator. (Permission: <b>admin.users.update</b>)'
+      operationId: BlockUser
+      parameters:
+      - description: user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request / cannot-block-self
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Permission denied / insufficient-privileges
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "409":
+          description: last-super-admin
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Block a user (admin)
+      tags:
+      - Users
   /api/v1/admin/users/{id}/password:
     put:
       consumes:
@@ -5634,6 +5737,10 @@ paths:
           description: Permission denied
           schema:
             type: string
+        "409":
+          description: last-super-admin
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -5878,7 +5985,7 @@ paths:
         exchanges the code, verifies the ID token, resolves (find/link/JIT) the local
         user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket>
         handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified,
-        sso-role-not-allowed, sso-roles-unreadable, signup-disabled).'
+        sso-role-not-allowed, sso-roles-unreadable, signup-disabled, account-blocked).'
       operationId: SSOCallback
       parameters:
       - description: SSO provider key
@@ -6008,6 +6115,10 @@ paths:
           description: Authentication failed
           schema:
             type: string
+        "403":
+          description: account-blocked
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "429":
           description: Account soft-locked — retry after Retry-After seconds
           schema:
@@ -6048,6 +6159,10 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
         "401":
           description: two-factor-challenge-expired
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: account-blocked
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "429":
@@ -7363,6 +7478,10 @@ paths:
           description: Unauthorized
           schema:
             type: string
+        "409":
+          description: last-super-admin
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:

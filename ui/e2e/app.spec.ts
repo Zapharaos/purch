@@ -235,6 +235,33 @@ test('signs in with a second factor', async ({ page, request }) => {
   await expect(page).toHaveURL(/\/app\//);
 });
 
+test('blocks a user, then gives the access back', async ({ page, request }) => {
+  const user = { email: `blocked-${Date.now()}@example.com`, password: 'e2e-password' };
+  const created = await request.post('/api/v1/auth/register', {
+    data: { ...user, confirmation: user.password, firstName: 'Blocked', lastName: 'User' },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const signIn = () => request.post('/api/v1/auth/token', { data: user });
+  const { token } = await (await signIn()).json();
+  const read = () => request.get('/api/v1/user/me', { headers: { Authorization: `Bearer ${token}` } });
+  expect((await read()).ok()).toBeTruthy();
+
+  await login(page);
+  await page.goto('/admin/users');
+  await page.getByPlaceholder(/search/i).first().fill(user.email);
+  await page.getByRole('row').filter({ hasText: user.email }).click();
+  await page.getByRole('button', { name: /Block user$/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: /Block user$/ }).click();
+  await expect(page.getByText('User blocked.')).toBeVisible();
+  expect((await read()).status()).toBe(401);
+  expect((await signIn()).status()).toBe(403);
+
+  await page.reload();
+  await page.getByRole('button', { name: /Unblock user$/ }).click();
+  await expect(page.getByText('User unblocked.')).toBeVisible();
+  expect((await signIn()).ok()).toBeTruthy();
+});
+
 test('offers the single sign-on set up in the administration', async ({ page, request }) => {
   await login(page);
   await page.goto('/admin/sso');

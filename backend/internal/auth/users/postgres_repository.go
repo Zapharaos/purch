@@ -33,7 +33,7 @@ func init() {
 	}
 }
 
-var PGFields = []string{"id", "email", "first_name", "last_name", "locked_until", "updated_at", "created_at", "base_currency", "avatar_key", "avatar_mime"}
+var PGFields = []string{"id", "email", "first_name", "last_name", "locked_until", "updated_at", "created_at", "base_currency", "avatar_key", "avatar_mime", "blocked_at"}
 
 // PostgresRepository is a repository containing the user users data based on a PSQL database and
 // implementing the repository interface
@@ -266,36 +266,57 @@ func (r *PostgresRepository) GetAll() ([]User, error) {
 
 // SetUserRoles sets the roles of a user in the repository
 func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.UUID) error {
-	ctx := context.Background()
-	tx, err := r.conn.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	result, err := dbutils.NewTransactionStatement(tx).Delete("user_roles").Where("user_id = ?", userUUID).Exec()
-	if err != nil {
-		tx.Rollback()
-		return err
-	}
+	return r.keepSuperAdmin(func(tx *sqlx.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM user_roles WHERE user_id = $1`, userUUID); err != nil || len(roleUUIDs) == 0 {
+			return err
+		}
+		stmt := dbutils.NewTransactionStatement(tx.Tx).Insert("user_roles").Columns("user_id", "role_id")
+		for _, roleUUID := range roleUUIDs {
+			stmt = stmt.Values(userUUID, roleUUID)
+		}
+		result, err := stmt.Exec()
+		if err != nil {
+			return err
+		}
+		return dbutils.CheckRowAffected(result, int64(len(roleUUIDs)))
+	})
+}
 
-	// If no roles are provided, we can commit and return
-	if len(roleUUIDs) == 0 {
-		return tx.Commit()
-	}
-
-	stmt := dbutils.NewTransactionStatement(tx).Insert("user_roles").Columns("user_id", "role_id")
-	for _, roleUUID := range roleUUIDs {
-		stmt = stmt.Values(userUUID, roleUUID)
-	}
-	result, err = stmt.Exec()
+// keepSuperAdmin runs a change in a transaction, and cancels it with ErrLastSuperAdmin when no
+// super_admin could log in anymore.
+func (r *PostgresRepository) keepSuperAdmin(change func(tx *sqlx.Tx) error) error {
+	tx, err := r.conn.Beginx()
 	if err != nil {
-		tx.Rollback()
 		return err
 	}
-	if err = dbutils.CheckRowAffected(result, int64(len(roleUUIDs))); err != nil {
-		tx.Rollback()
+	defer tx.Rollback() //nolint:errcheck
+
+	if err := lockSuperAdmins(tx); err != nil {
 		return err
+	}
+	var before, after bool
+	const exists = `SELECT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN users u ON u.id = ur.user_id
+		WHERE r.name = $1 AND u.blocked_at IS NULL)`
+	if err := tx.Get(&before, exists, roles.SuperAdmin); err != nil {
+		return err
+	}
+	if err := change(tx); err != nil {
+		return err
+	}
+	if err := tx.Get(&after, exists, roles.SuperAdmin); err != nil {
+		return err
+	}
+	if before && !after {
+		return ErrLastSuperAdmin
 	}
 	return tx.Commit()
+}
+
+// lockSuperAdmins allows one removal at a time, or two super administrators could each count on
+// the other.
+func lockSuperAdmins(tx *sqlx.Tx) error {
+	_, err := tx.Exec(`SELECT 1 FROM roles WHERE name = $1 FOR UPDATE`, roles.SuperAdmin)
+	return err
 }
 
 // SyncUserRoles gives a user the granted roles and removes the other managed ones, by name. The
@@ -308,15 +329,15 @@ func (r *PostgresRepository) SyncUserRoles(userID uuid.UUID, managed, granted []
 	}
 	defer tx.Rollback() //nolint:errcheck
 
-	// One removal at a time, or two super administrators could each count on the other.
-	if _, err := tx.Exec(`SELECT 1 FROM roles WHERE name = $1 FOR UPDATE`, roles.SuperAdmin); err != nil {
+	if err := lockSuperAdmins(tx); err != nil {
 		return err
 	}
 	var removed []string
 	if err := tx.Select(&removed, `
 		DELETE FROM user_roles ur USING roles r
 		WHERE ur.role_id = r.id AND ur.user_id = $1 AND r.name = ANY($2) AND NOT COALESCE(r.name = ANY($3), FALSE) -- NULL when nothing is granted
-		  AND (r.name <> $4 OR EXISTS (SELECT 1 FROM user_roles o WHERE o.role_id = r.id AND o.user_id <> $1))
+		  AND (r.name <> $4 OR EXISTS (SELECT 1 FROM user_roles o JOIN users u ON u.id = o.user_id
+		                             WHERE o.role_id = r.id AND o.user_id <> $1 AND u.blocked_at IS NULL))
 		RETURNING r.name`,
 		userID, pq.Array(managed), pq.Array(granted), roles.SuperAdmin); err != nil {
 		return err
@@ -354,7 +375,7 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 	var currentPass sql.NullString // NULL for an account that only logs in with SSO
 
 	if rows.Next() {
-		err = rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &user.BaseCurrency, &user.AvatarKey, &user.AvatarMime, &currentPass)
+		err = rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &user.BaseCurrency, &user.AvatarKey, &user.AvatarMime, &user.BlockedAt, &currentPass)
 
 		if err != nil {
 			zap.L().Error("couldn't Scan the retrieved data", zap.Error(err))
@@ -422,29 +443,19 @@ func (r *PostgresRepository) AddUsersRole(userUUIDs []uuid.UUID, roleUUID uuid.U
 
 // RemoveUsersRole removes a role from a list of users in the repository
 func (r *PostgresRepository) RemoveUsersRole(userUUIDs []uuid.UUID, roleUUID uuid.UUID) error {
-	ctx := context.Background()
-	tx, err := r.conn.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-
-	result, err := dbutils.NewTransactionStatement(tx).
-		Delete("user_roles").
-		Where(sq.Eq{
-			"role_id": roleUUID,
-			"user_id": userUUIDs,
-		}).
-		Exec()
-	if err != nil {
-		utils.PrintTransactionError(tx.Rollback())
-		return err
-	}
-	if err = dbutils.CheckRowAffected(result, int64(len(userUUIDs))); err != nil {
-		utils.PrintTransactionError(tx.Rollback())
-		return err
-	}
-
-	return tx.Commit()
+	return r.keepSuperAdmin(func(tx *sqlx.Tx) error {
+		result, err := dbutils.NewTransactionStatement(tx.Tx).
+			Delete("user_roles").
+			Where(sq.Eq{
+				"role_id": roleUUID,
+				"user_id": userUUIDs,
+			}).
+			Exec()
+		if err != nil {
+			return err
+		}
+		return dbutils.CheckRowAffected(result, int64(len(userUUIDs)))
+	})
 }
 
 // Search searches and returns a list of Users from the repository by a query
@@ -479,7 +490,7 @@ func (r *PostgresRepository) UpdateLastActivity(userID uuid.UUID) error {
 // Scan scans the current row of the given rows and returns a User
 func (r *PostgresRepository) Scan(rows *sql.Rows) (User, error) {
 	user := User{}
-	err := rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &user.BaseCurrency, &user.AvatarKey, &user.AvatarMime)
+	err := rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &user.BaseCurrency, &user.AvatarKey, &user.AvatarMime, &user.BlockedAt)
 	if err != nil {
 		return User{}, errors.New("couldn't Scan the retrieved data: " + err.Error())
 	}
@@ -515,8 +526,18 @@ func (r *PostgresRepository) ClearAvatar(userID uuid.UUID) error {
 // Delete removes the user row. Related rows (user_roles, user_sessions, …) are
 // removed by ON DELETE CASCADE / SET NULL constraints.
 func (r *PostgresRepository) Delete(userID uuid.UUID) error {
-	_, err := r.conn.Exec(`DELETE FROM users WHERE id = $1`, userID)
-	return err
+	return r.keepSuperAdmin(func(tx *sqlx.Tx) error {
+		_, err := tx.Exec(`DELETE FROM users WHERE id = $1`, userID)
+		return err
+	})
+}
+
+// SetBlocked blocks an account, or gives its access back.
+func (r *PostgresRepository) SetBlocked(userID uuid.UUID, blocked bool) error {
+	return r.keepSuperAdmin(func(tx *sqlx.Tx) error {
+		_, err := tx.Exec(`UPDATE users SET blocked_at = CASE WHEN $2 THEN COALESCE(blocked_at, NOW()) END WHERE id = $1`, userID, blocked)
+		return err
+	})
 }
 
 // SetSoftLock temporarily locks the account until the given time.

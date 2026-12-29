@@ -14,6 +14,10 @@ export interface UsersUserFormRegister {
      * BaseCurrency is the ISO currency code all analytics amounts are converted into (per-user). Defaults to EUR.
      */
     baseCurrency?: string;
+    /**
+     * BlockedAt is set while an administrator refuses every access to the account.
+     */
+    blockedAt?: string;
     confirmation?: string;
     createdAt?: string;
     email?: string;

@@ -52,6 +52,7 @@ const EVENT_SEVERITY: Partial<Record<EventsEventType, TagSeverity>> = {
   login_suspicious: 'danger',
   two_factor_disabled: 'warn',
   user_delete: 'warn',
+  user_block: 'warn',
 };
 
 interface UserOption {

@@ -308,6 +308,7 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 //	@Success		200	{object}	auth.JwtToken			"JWT token issued, or second factor required"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Authentication failed"
+//	@Failure		403	{object}	render.ErrorResponse	"account-blocked"
 //	@Failure		429	{string}	string					"Account soft-locked — retry after Retry-After seconds"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/auth/token [post]
@@ -363,6 +364,10 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if refuseBlocked(w, r, found) {
+		return
+	}
+
 	// The password alone proves nothing yet: no session, no audit success, and the
 	// failed-attempt counter is kept until the second factor is verified.
 	challenge, required, err := newLoginChallenge(r.Context(), found.ID, start, nil)
@@ -386,6 +391,16 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	renderLogin(w, r, token)
+}
+
+// refuseBlocked answers the login of a blocked account, once the password proved who asks.
+func refuseBlocked(w http.ResponseWriter, r *http.Request, user users.User) bool {
+	if user.BlockedAt == nil {
+		return false
+	}
+	background.Go(func() { events.LogFailure(r, user.Email, &user.ID) })
+	render.Forbidden(w, r, users.ErrAccountBlocked)
+	return true
 }
 
 // CompleteLogin performs the post-authentication steps shared by every login

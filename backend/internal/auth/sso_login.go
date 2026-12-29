@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/Zapharaos/purch-backend/internal/auth/events"
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/auth/sso"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
@@ -92,7 +93,7 @@ func (a *Auth) SSOLogin(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				SSOCallback
 //	@Summary		SSO (OIDC) callback
-//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable, signup-disabled).
+//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable, signup-disabled, account-blocked).
 //	@Tags			Auth, SSO
 //	@Param			provider	path		string	true	"SSO provider key"
 //	@Param			code		query		string	false	"authorization code from the IdP"
@@ -163,6 +164,11 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 		ssoFailed(w, r, err)
 		return
 	}
+	if user.BlockedAt != nil { // before the link, which changes the account
+		background.Go(func() { events.LogFailure(r, user.Email, &user.ID) })
+		ssoFailed(w, r, users.ErrAccountBlocked)
+		return
+	}
 	grant := ssoGrant{Provider: provider.Identity, Subject: claims.Subject, Email: claims.Email}
 	grant.ManagedRoles, grant.GrantedRoles = provider.Roles.Map(claims.Roles)
 
@@ -227,7 +233,7 @@ var (
 // redirect here, not in a call of the application. An error without a code is logged.
 func ssoFailed(w http.ResponseWriter, r *http.Request, reason error) {
 	switch reason {
-	case errSSOFailed, errSSOAccessDenied, errEmailNotVerified, errSSORoleNotAllowed, errSignupDisabled, sso.ErrRolesUnreadable:
+	case errSSOFailed, errSSOAccessDenied, errEmailNotVerified, errSSORoleNotAllowed, errSignupDisabled, sso.ErrRolesUnreadable, users.ErrAccountBlocked:
 	default:
 		zap.L().Error("SSO callback", zap.Error(reason))
 		reason = errSSOFailed

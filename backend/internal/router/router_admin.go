@@ -126,6 +126,9 @@ func (router *Router) buildAdminSpecificUser() func(r chi.Router) {
 		r.Put("/", handlers.UpdateUser)
 		r.Delete("/", handlers.DeleteUser)
 
+		r.Put("/block", handlers.BlockUser)
+		r.Delete("/block", handlers.UnblockUser)
+
 		// Password reset
 		r.Put("/password", handlers.ResetUserPassword)
 

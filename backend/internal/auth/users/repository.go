@@ -35,6 +35,8 @@ type Repository interface {
 	UpdateWithPassword(user UserFormPasswords) error
 	GetAll() ([]User, error)
 	Authenticate(email string, password Password) (User, bool, error)
+	// SetUserRoles, RemoveUsersRole, SetBlocked and Delete return ErrLastSuperAdmin rather than
+	// leave no super_admin who can log in.
 	SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.UUID) error
 	// SyncUserRoles gives the granted roles and removes the other managed ones, by name. The
 	// last super_admin keeps the role; another one loses the password with it.
@@ -56,6 +58,9 @@ type Repository interface {
 	// SwapLastLoginCountry stores the country of the current login and returns the
 	// previous one ("" when unknown).
 	SwapLastLoginCountry(userID uuid.UUID, country string) (previous string, err error)
+
+	// SetBlocked blocks an account, or gives its access back.
+	SetBlocked(userID uuid.UUID, blocked bool) error
 
 	// SetSoftLock sets a temporary account lock expiring at `until`.
 	SetSoftLock(userID uuid.UUID, until time.Time) error

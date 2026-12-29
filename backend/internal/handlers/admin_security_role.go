@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -460,6 +461,7 @@ func AddUsersToRole(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{string}	string					"status OK"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		409	{object}	render.ErrorResponse	"last-super-admin"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/security/role/{id}/user [delete]
 func RemoveUsersFromRole(w http.ResponseWriter, r *http.Request) {
@@ -486,6 +488,10 @@ func RemoveUsersFromRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = users.R().RemoveUsersRole(userUUIDs, roleId)
+	if errors.Is(err, users.ErrLastSuperAdmin) {
+		render.Conflict(w, r, err)
+		return
+	}
 	if err != nil {
 		render.Error(w, r, err, "Delete user roles")
 		return

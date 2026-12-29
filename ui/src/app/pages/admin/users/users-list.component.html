@@ -39,7 +39,12 @@
                 <td class="text-surface-600 dark:text-surface-300">{{ user.email }}</td>
                 <td class="text-surface-500">{{ user.createdAt | localDate: 'mediumDate' }}</td>
                 <td>
-                  @if (locked(user)) {
+                  @if (user.blockedAt) {
+                    <span
+                      class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400">
+                      <i class="pi pi-ban text-[10px]"></i>{{ 'admin.users.blocked' | translate }}
+                    </span>
+                  } @else if (locked(user)) {
                     <span
                       class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400"
                       [title]="'admin.users.lockedUntil' | translate: { date: lockLabel(user) }">

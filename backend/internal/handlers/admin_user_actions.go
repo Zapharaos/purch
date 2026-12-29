@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -125,5 +126,76 @@ func RevokeAdminUserSessions(w http.ResponseWriter, r *http.Request) {
 		auth.RevokeSession(r.Context(), s.JTI.String(), time.Until(s.ExpiresAt))
 	}
 
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// BlockUser godoc
+//
+//	@ID			BlockUser
+//	@Summary	Block a user (admin)
+//	@Description	Refuses every access to the account, which keeps its data. All active sessions and MCP tokens are revoked. Refused on one's own account and on the last super administrator. (Permission: <b>admin.users.update</b>)
+//	@Tags		Users
+//	@Param		id	path	string	true	"user ID"	format(uuid)
+//	@Security	Bearer
+//	@Success	204
+//	@Failure	400	{object}	render.ErrorResponse	"Bad Request / cannot-block-self"
+//	@Failure	403	{object}	render.ErrorResponse	"Permission denied / insufficient-privileges"
+//	@Failure	404	{string}	string					"Not Found"
+//	@Failure	409	{object}	render.ErrorResponse	"last-super-admin"
+//	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router		/api/v1/admin/users/{id}/block [put]
+func BlockUser(w http.ResponseWriter, r *http.Request) {
+	setBlocked(w, r, true)
+}
+
+// UnblockUser godoc
+//
+//	@ID			UnblockUser
+//	@Summary	Unblock a user (admin)
+//	@Description	Lets a blocked user sign in again. (Permission: <b>admin.users.update</b>)
+//	@Tags		Users
+//	@Param		id	path	string	true	"user ID"	format(uuid)
+//	@Security	Bearer
+//	@Success	204
+//	@Failure	400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure	403	{object}	render.ErrorResponse	"Permission denied / insufficient-privileges"
+//	@Failure	404	{string}	string					"Not Found"
+//	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router		/api/v1/admin/users/{id}/block [delete]
+func UnblockUser(w http.ResponseWriter, r *http.Request) {
+	setBlocked(w, r, false)
+}
+
+func setBlocked(w http.ResponseWriter, r *http.Request, blocked bool) {
+	userID, ok := ParseParamUUID(w, r, "id")
+	if !ok || !CheckPermission(w, r, "admin.users.update") {
+		return
+	}
+	if selfID, _ := GetUserIDFromContext(r); selfID == userID {
+		render.BadRequest(w, r, errors.New("cannot-block-self"))
+		return
+	}
+	if _, found, err := users.R().Get(userID); err != nil {
+		render.Error(w, r, err, "setBlocked")
+		return
+	} else if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if !canManageUser(w, r, userID) {
+		return
+	}
+	if err := users.R().SetBlocked(userID, blocked); errors.Is(err, users.ErrLastSuperAdmin) {
+		render.Conflict(w, r, err)
+		return
+	} else if err != nil {
+		render.Error(w, r, err, "setBlocked")
+		return
+	}
+	if blocked {
+		if err := auth.SignOutEverywhere(r.Context(), userID); err != nil {
+			zap.L().Error("BlockUser: failed to sign out everywhere", zap.Error(err))
+		}
+	}
 	w.WriteHeader(http.StatusNoContent)
 }

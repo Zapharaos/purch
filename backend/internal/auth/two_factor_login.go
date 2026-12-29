@@ -73,6 +73,7 @@ type twoFactorTokenRequest struct {
 //	@Success		200		{object}	auth.JwtToken				"JWT token issued"
 //	@Failure		400		{object}	render.ErrorResponse		"two-factor-code-invalid"
 //	@Failure		401		{object}	render.ErrorResponse		"two-factor-challenge-expired"
+//	@Failure		403		{object}	render.ErrorResponse		"account-blocked"
 //	@Failure		429		{object}	render.ErrorResponse		"two-factor-too-many-attempts"
 //	@Failure		500		{object}	render.ErrorResponse		"Internal Server Error"
 //	@Failure		503		{object}	render.ErrorResponse		"encryption-key-missing"
@@ -105,6 +106,9 @@ func (a *Auth) GetTokenTwoFactor(w http.ResponseWriter, r *http.Request) {
 	}
 	if !found {
 		challengeExpired(w, r)
+		return
+	}
+	if refuseBlocked(w, r, user) {
 		return
 	}
 

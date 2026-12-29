@@ -46,12 +46,16 @@ export class UserDetailComponent implements OnInit {
   /** Whether the user has a second factor. */
   protected readonly twoFactor = signal(false);
 
+  /** Whether an administrator refuses every access to the account. */
+  protected readonly blocked = signal(false);
+
   protected readonly savingInfo = signal(false);
   protected readonly savingRoles = signal(false);
   protected readonly resettingPw = signal(false);
   protected readonly revokingJti = signal<string | null>(null);
   protected readonly revokingAll = signal(false);
   protected readonly disablingTwoFactor = signal(false);
+  protected readonly blocking = signal(false);
   protected readonly deleting = signal(false);
 
   protected readonly isSelf = computed(() => this.auth.currentUser()?.id === this.id());
@@ -186,6 +190,31 @@ export class UserDetailComponent implements OnInit {
     });
   }
 
+  protected confirmBlock(): void {
+    this.confirmation.confirm({
+      header: this.translate.instant('admin.users.block.block'),
+      message: this.translate.instant('admin.users.block.confirm'),
+      icon: 'pi pi-exclamation-triangle',
+      acceptButtonStyleClass: 'p-button-danger',
+      acceptLabel: this.translate.instant('admin.users.block.block'),
+      rejectLabel: this.translate.instant('admin.common.cancel'),
+      accept: () => this.setBlocked(true),
+    });
+  }
+
+  protected setBlocked(blocked: boolean): void {
+    this.blocking.set(true);
+    (blocked ? this.api.blockUser(this.id()) : this.api.unblockUser(this.id())).subscribe({
+      next: () => {
+        this.blocking.set(false);
+        this.blocked.set(blocked);
+        this.toast('success', blocked ? 'admin.users.block.blocked' : 'admin.users.block.unblocked');
+        this.loadSessions();
+      },
+      error: (err: ApiError) => { this.blocking.set(false); this.error(err); },
+    });
+  }
+
   protected confirmDelete(): void {
     this.confirmation.confirm({
       header: this.translate.instant('admin.users.deleteConfirmHeader'),
@@ -207,6 +236,7 @@ export class UserDetailComponent implements OnInit {
   private patchInfo(user: UsersUser): void {
     this.infoForm.setValue({ email: user.email ?? '', firstName: user.firstName ?? '', lastName: user.lastName ?? '' });
     this.infoForm.markAsPristine();
+    this.blocked.set(!!user.blockedAt);
   }
 
   private loadSessions(): void {
