@@ -56,6 +56,9 @@ export class UserDetailComponent implements OnInit {
 
   protected readonly isSelf = computed(() => this.auth.currentUser()?.id === this.id());
 
+  /** One's own password is changed from the profile, except with SSO: an administrator adds a local one here. */
+  protected readonly canResetPassword = computed(() => this.canPassword && (!this.isSelf() || this.auth.isSso()));
+
   protected readonly infoForm = new FormGroup({
     email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
     firstName: new FormControl('', { nonNullable: true, validators: [Validators.required] }),

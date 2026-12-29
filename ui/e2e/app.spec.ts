@@ -237,3 +237,26 @@ test('offers the single sign-on set up in the administration', async ({ page, re
     expect(reset.ok(), await reset.text()).toBeTruthy();
   }
 });
+
+test.describe(() => {
+  test.use({ serviceWorkers: 'block' }); // its requests would bypass the changed answer below
+
+  test('lets an administrator signed in with SSO add a local password', async ({ page }) => {
+    await login(page);
+    const token = await page.evaluate(() => localStorage.getItem('purch_token'));
+    const { id } = JSON.parse(Buffer.from(token!.split('.')[1], 'base64url').toString());
+    const form = page.getByRole('heading', { name: 'Reset password' });
+
+    await page.goto(`/admin/users/${id}`);
+    await expect(page.getByRole('heading', { name: 'Active sessions' })).toBeVisible();
+    await expect(form).toBeHidden();
+
+    // The tests have no identity provider: only the answer about the account changes.
+    await page.route('**/api/v1/user/me', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), isSso: true } });
+    });
+    await page.reload();
+    await expect(form).toBeVisible();
+  });
+});
