@@ -16,6 +16,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/invoiceai"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/storage"
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/google/uuid"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
@@ -58,11 +59,13 @@ func Start() {
 	for i := 0; i < workers; i++ {
 		go func() {
 			for d := range queue {
-				process(d)
+				if !utils.Safely("document reading", func() { process(d) }) {
+					save(d.ID, StatusFailed, nil, "", "ai-failed")
+				}
 			}
 		}()
 	}
-	go func() {
+	go utils.Safely("documents backfill", func() {
 		pending, err := R().ListProcessing(backfillLimit)
 		if err != nil {
 			zap.L().Warn("documents: backfill query failed", zap.Error(err))
@@ -71,7 +74,7 @@ func Start() {
 		for _, d := range pending {
 			enqueue(d)
 		}
-	}()
+	})
 }
 
 // AIEnabled reports whether documents are read automatically.

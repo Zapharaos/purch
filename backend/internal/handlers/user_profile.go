@@ -147,12 +147,12 @@ func UpdateUserSelf(w http.ResponseWriter, r *http.Request) {
 	// event date). Runs in the background: the profile update already succeeded and the
 	// re-projection may perform per-event network lookups.
 	if svc := fx.S(); svc != nil && svc.Enabled() && !strings.EqualFold(updateData.BaseCurrency, user.BaseCurrency) {
-		go func() {
+		go utils.Safely("fx re-projection", func() {
 			if err := purchases.R().ReprojectUser(userID); err != nil {
 				zap.L().Warn("fx: re-projecting purchases after base-currency change failed",
 					zap.String("user_id", userID.String()), zap.Error(err))
 			}
-		}()
+		})
 	}
 
 	render.JSON(w, r, updateData)

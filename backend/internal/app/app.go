@@ -61,49 +61,71 @@ func Init(version, buildDate string) {
 	}, "Initializing Postgres")
 
 	// Start Postgres health monitoring
-	database.StartHealthMonitoring("Postgres", 30*time.Second, database.DB().Postgres(), func() {
+	database.StartHealthMonitoring("Postgres", 30*time.Second, func() bool { return database.DB().Postgres().IsHealthy() }, func() {
 		if InitPostgres() {
-			utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
-			janitorOnce.Do(startJanitor) // Postgres was not up at startup
+			onPostgresReady()
 		}
 	})
 
 	if database.DB().Postgres().IsHealthy() {
-		utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
-		utils.RunInitWithTime(createSuperUser, "Create Postgres superuser")
-		janitorOnce.Do(startJanitor)
-
-		// Background extraction of text from uploaded documents for search.
-		if viper.GetBool("documents.extract_text") {
-			textextract.Start()
-		}
-
-		// Background generation of purchases from due subscriptions.
-		if viper.GetBool("subscriptions.enabled") {
-			startSubscriptionGenerator()
-		}
-
-		// In-app reminders (overdue refunds, pending cashbacks, subscriptions, …).
-		if viper.GetBool("notifications.enabled") {
-			startReminders()
-		}
-
-		// Document inbox: read uploaded / e-mailed documents into purchase drafts,
-		// and poll the inbound mailbox when one is configured.
-		documents.Start()
-		mailin.Start()
-
-		// Multi-currency: backfill any un-projected purchases, then keep the current
-		// day's rates warm for the currency pairs in use.
-		if viper.GetBool("fx.enabled") {
-			startFXBackfill()
-			startExchangeRateRefresher()
-		}
+		onPostgresReady()
 	}
 
 	// Initialize the ephemeral key-value store (JWT revocation, SSO flow state,
 	// login throttle). In-memory by default; Redis when redis.enabled is true.
 	utils.RunInitWithTime(initKVStore, "Initializing key-value store")
+}
+
+// onPostgresReady runs at startup, or later when Postgres was not up yet, and after each reconnection.
+func onPostgresReady() {
+	utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
+	utils.RunInitWithTime(createSuperUser, "Create Postgres superuser")
+	jobsOnce.Do(startJobs)
+}
+
+var jobsOnce sync.Once
+
+// startJobs launches the background jobs, which need the database.
+func startJobs() {
+	startJanitor()
+
+	// Background extraction of text from uploaded documents for search.
+	if viper.GetBool("documents.extract_text") {
+		textextract.Start()
+	}
+
+	// Background generation of purchases from due subscriptions.
+	if viper.GetBool("subscriptions.enabled") {
+		startSubscriptionGenerator()
+	}
+
+	// In-app reminders (overdue refunds, pending cashbacks, subscriptions, …).
+	if viper.GetBool("notifications.enabled") {
+		startReminders()
+	}
+
+	// Document inbox: read uploaded / e-mailed documents into purchase drafts,
+	// and poll the inbound mailbox when one is configured.
+	documents.Start()
+	mailin.Start()
+
+	// Multi-currency: backfill any un-projected purchases, then keep the current
+	// day's rates warm for the currency pairs in use.
+	if viper.GetBool("fx.enabled") {
+		startFXBackfill()
+		startExchangeRateRefresher()
+	}
+}
+
+// runEvery launches a background job that runs at once, then at each interval. A panic only ends
+// the current run.
+func runEvery(name string, interval time.Duration, run func()) {
+	go func() {
+		utils.Safely(name, run)
+		for range time.Tick(interval) {
+			utils.Safely(name, run)
+		}
+	}()
 }
 
 // initKVStore selects the key-value backend. When redis.enabled is false (the
@@ -129,12 +151,10 @@ func initKVStore() {
 		return database.DB().Redis().Client
 	}))
 
-	database.StartHealthMonitoring("Redis", 30*time.Second, database.DB().Redis(), func() {
+	database.StartHealthMonitoring("Redis", 30*time.Second, func() bool { return database.DB().Redis().IsHealthy() }, func() {
 		InitRedis()
 	})
 }
-
-var janitorOnce sync.Once
 
 // cleanups are the retention rules. Sessions are kept 30 days after their expiry, the audit trail
 // until its expires_at (1 year), the changes of AI assistants 1 year, and a plain IP address 7 days
@@ -170,14 +190,7 @@ func startJanitor() {
 		}
 	}
 
-	go func() {
-		run()
-		ticker := time.NewTicker(24 * time.Hour)
-		defer ticker.Stop()
-		for range ticker.C {
-			run()
-		}
-	}()
+	runEvery("janitor", 24*time.Hour, run)
 }
 
 // startSubscriptionGenerator launches a background goroutine that generates
@@ -230,14 +243,7 @@ func startReminders() {
 		}
 	}
 
-	go func() {
-		run()
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		for range ticker.C {
-			run()
-		}
-	}()
+	runEvery("reminders", interval, run)
 }
 
 func startSubscriptionGenerator() {
@@ -252,21 +258,14 @@ func startSubscriptionGenerator() {
 		}
 	}
 
-	go func() {
-		run()
-		ticker := time.NewTicker(24 * time.Hour)
-		defer ticker.Stop()
-		for range ticker.C {
-			run()
-		}
-	}()
+	runEvery("subscription generator", 24*time.Hour, run)
 }
 
 // startFXBackfill projects, in the background, any purchases that have never been
 // converted into their user's base currency (base_currency IS NULL) — e.g. rows that
 // predate this feature. Runs once at startup in batches until the backlog is drained.
 func startFXBackfill() {
-	go func() {
+	go utils.Safely("fx backfill", func() {
 		const batch = 500
 		total := 0
 		for {
@@ -283,7 +282,7 @@ func startFXBackfill() {
 		if total > 0 {
 			zap.L().Info("fx backfill: projected purchases into base currency", zap.Int("count", total))
 		}
-	}()
+	})
 }
 
 // startExchangeRateRefresher keeps the current day's rates warm for the currency
@@ -336,14 +335,7 @@ func startExchangeRateRefresher() {
 		}
 	}
 
-	go func() {
-		run()
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		for range ticker.C {
-			run()
-		}
-	}()
+	runEvery("fx refresher", interval, run)
 }
 
 // initStorage wires the global file storage backend. Only a local disk backend

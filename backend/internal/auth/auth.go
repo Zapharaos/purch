@@ -19,6 +19,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/kvstore"
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/internal/utils/httputils"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -86,7 +87,14 @@ func NewAuth(checks int8) *Auth {
 
 // background runs what the answer of a request does not wait for. The tests wait for it before
 // they change the configuration it reads.
-var background sync.WaitGroup
+var background jobs
+
+// jobs is a WaitGroup that survives the panic of a job.
+type jobs struct{ sync.WaitGroup }
+
+func (j *jobs) Go(job func()) {
+	j.WaitGroup.Go(func() { utils.Safely("login", job) })
+}
 
 // Authenticate a user with a email and a password
 func (a *Auth) Authenticate(user users.UserFormSignIn) (JwtToken, error) {
