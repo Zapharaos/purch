@@ -1,8 +1,6 @@
 package auth
 
 import (
-	"fmt"
-
 	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
@@ -21,7 +19,7 @@ func LoadFullUser(userId uuid.UUID) (*users.UserWithRoles, bool, error) {
 		return nil, false, err
 	}
 	if !ok {
-		return nil, false, fmt.Errorf("user not found")
+		return nil, false, nil
 	}
 
 	fullRoles, err := LoadFullRoles(user.ID)

@@ -18,6 +18,12 @@ func (router *Router) buildAdmin() func(r chi.Router) {
 		r.Route("/references", func(r chi.Router) {
 			r.Group(router.buildAdminSharedReferences())
 		})
+
+		// Settings changed at runtime
+		r.Route("/settings", func(r chi.Router) {
+			r.Get("/sso", handlers.GetSSOSettings)
+			r.Put("/sso", handlers.UpdateSSOSettings)
+		})
 	}
 }
 
@@ -121,6 +127,10 @@ func (router *Router) buildAdminSpecificUser() func(r chi.Router) {
 
 		// Password reset
 		r.Put("/password", handlers.ResetUserPassword)
+
+		// Two-factor authentication (lost device: there is no recovery by email)
+		r.Get("/2fa", handlers.GetAdminUserTwoFactor)
+		r.Delete("/2fa", handlers.DisableAdminUserTwoFactor)
 
 		// Roles
 		r.Route("/roles", func(r chi.Router) {

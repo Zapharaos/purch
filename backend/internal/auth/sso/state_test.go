@@ -82,9 +82,9 @@ func TestStateExpiry(t *testing.T) {
 	if err := StoreState(ctx, "s", FlowState{Provider: "mock"}); err != nil {
 		t.Fatalf("StoreState: %v", err)
 	}
-	mr.FastForward(stateTTL + time.Second)
+	mr.FastForward(StateTTL + time.Second)
 	if _, ok, _ := PopState(ctx, "s"); ok {
-		t.Fatal("state must expire after stateTTL")
+		t.Fatal("state must expire after StateTTL")
 	}
 }
 

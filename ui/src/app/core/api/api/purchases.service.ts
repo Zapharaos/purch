@@ -4823,7 +4823,7 @@ export class PurchasesService extends BaseService {
      * Import purchases from a spreadsheet
      * Imports purchases from a CSV or XLSX file (multipart field \&quot;file\&quot;, max 5 MB / 2000 rows). Columns are matched by field key or by the export\&#39;s localized labels (an export can be re-imported as is); purchasedAt, label and price are required. Brand / platform / broker / payment-method names are found or created in the shared catalog, category / tag names in your references. With dryRun&#x3D;true nothing is created: the response previews every row (parsed values, errors, duplicates) and the references that would be created. Rows matching an existing purchase (same order number, or same label + date + price) are skipped unless skipDuplicates&#x3D;false.
      * @endpoint post /api/v1/user/purchases/import
-     * @param file CSV or XLSX file
+     * @param file logo file (svg/png/jpeg/gif)
      * @param dryRun preview only, create nothing (default false)
      * @param skipDuplicates skip rows that look like existing purchases (default true)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

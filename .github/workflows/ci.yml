@@ -32,7 +32,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          # Its own cache: the one of the browser flows has nothing compiled for -race
+          cache-dependency-path: |
+            backend/go.sum
+            .github/workflows/ci.yml
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go build ./...

@@ -40,6 +40,13 @@ func GetUserSelf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	isSSO, err := users.R().IsSSO(userCtx.ID)
+	if err != nil {
+		render.Error(w, r, err, "GetUserSelf")
+		return
+	}
+	userCtx.IsSSO = isSSO
+
 	render.JSON(w, r, userCtx)
 }
 
@@ -90,14 +97,14 @@ func SearchUsers(w http.ResponseWriter, r *http.Request) {
 //	@ID				UpdateUserSelf
 //
 //	@Summary		Update the currently authenticated user personal information
-//	@Description	Updates the personal information fields (firstName, lastName, email) for the currently authenticated user. SSO users cannot change their email address, which is owned by the identity provider.
+//	@Description	Updates the personal information fields (firstName, lastName, baseCurrency) of the currently authenticated user. The email is changed with PUT /user/me/email.
 //	@Tags			Users
 //	@Accept			json
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			body	body	users.UserUpdateSelf	true	"personal information payload"
 //	@Success		200		{object}	users.UserUpdateSelf	"updated personal information"
-//	@Failure		400		{object}	render.ErrorResponse	"Bad Request / sso-email-read-only"
+//	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401		{string}	string				"Permission denied"
 //	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/me [put]
@@ -125,29 +132,6 @@ func UpdateUserSelf(w http.ResponseWriter, r *http.Request) {
 
 	if ok, err := updateData.IsValid(); !ok {
 		render.BadRequest(w, r, err)
-		return
-	}
-
-	// SSO users cannot change their email — it is owned by the identity provider.
-	if updateData.Email != user.Email {
-		if isSSO, err := users.R().IsSSO(userID); err != nil {
-			render.Error(w, r, err, "")
-			return
-		} else if isSSO {
-			render.BadRequest(w, r, users.ErrSSOEmailReadOnly)
-			return
-		}
-	}
-
-	// Verify if the email is already taken by another user.
-	resultUser, emailFound, err := users.R().GetByEmail(updateData.Email)
-	if err != nil {
-		zap.L().Error("users.GetByEmail", zap.Error(err))
-		render.Error(w, r, err, "")
-		return
-	}
-	if emailFound && resultUser.ID != userID {
-		render.BadRequest(w, r, users.ErrEmailAlreadyExists)
 		return
 	}
 

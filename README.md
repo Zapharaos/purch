@@ -20,14 +20,12 @@ invoices and warranties that go with it, in one place. Your data stays on your s
 - **Wishlists**: private or shared by link, so guests can reserve a gift without an account.
 - **Household**: see the purchases the others share with you.
 - **AI agents**: an [MCP server](backend/docs/MCP.md) lets Claude and other clients read and write your purchases.
-- **Security**: single sign-on (OpenID Connect), sessions, roles and permissions, sign-in audit.
+- **Security**: two-factor authentication, single sign-on (OpenID Connect), sessions, roles and permissions, sign-in audit.
 - **Installable** on a phone (PWA), in English and French.
 
 ## Quick start (Docker)
 
-Requirements: Docker with Compose v2.24 or later, and a reverse proxy with HTTPS in front of the app. While the repository is
-private, so are its images: log in first with a GitHub token that has the `read:packages` scope
-(`docker login ghcr.io -u <github-user>`).
+Requirements: Docker with Compose v2.24 or later, and a reverse proxy with HTTPS in front of the app.
 
 ```sh
 git clone https://github.com/Zapharaos/purch.git

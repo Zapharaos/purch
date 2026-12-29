@@ -90,7 +90,7 @@ func TestValidateToken_RejectsNotYetValid(t *testing.T) {
 // expiry and a jti, and are accepted by ValidateToken.
 func TestGenerateToken_ExpiryWindow(t *testing.T) {
 	a := newTestAuth(t)
-	tok, err := a.GenerateToken(users.User{ID: uuid.New()})
+	tok, err := a.GenerateToken(users.User{ID: uuid.New()}, time.Now())
 	if err != nil {
 		t.Fatalf("GenerateToken: %v", err)
 	}
@@ -122,8 +122,8 @@ func TestGenerateToken_ExpiryWindow(t *testing.T) {
 // id, so sessions can be revoked individually.
 func TestGenerateToken_UniqueJTI(t *testing.T) {
 	a := newTestAuth(t)
-	t1, _ := a.GenerateToken(users.User{ID: uuid.New()})
-	t2, _ := a.GenerateToken(users.User{ID: uuid.New()})
+	t1, _ := a.GenerateToken(users.User{ID: uuid.New()}, time.Now())
+	t2, _ := a.GenerateToken(users.User{ID: uuid.New()}, time.Now())
 	c1, _ := a.ValidateToken(t1.Token)
 	c2, _ := a.ValidateToken(t2.Token)
 	if c1["jti"] == c2["jti"] {

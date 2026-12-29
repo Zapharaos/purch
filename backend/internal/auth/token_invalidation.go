@@ -2,15 +2,19 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
 
+	"github.com/Zapharaos/purch-backend/internal/auth/mcptokens"
+	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/kvstore"
+	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
 
-const tokenInvalidationTTL = 13 * time.Hour // slightly longer than JWT expiry (12h)
+const tokenInvalidationTTL = sessionTTL + time.Hour // must outlive every JWT it refuses
 
 func buildTokenInvalidationKey(userID string) string {
 	return fmt.Sprintf("token-invalidated:%s", userID)
@@ -21,12 +25,19 @@ func buildTokenInvalidationKey(userID string) string {
 // middleware.
 func InvalidateUserTokens(ctx context.Context, userID string) error {
 	key := buildTokenInvalidationKey(userID)
-	val := strconv.FormatInt(time.Now().Unix(), 10)
+	val := strconv.FormatInt(time.Now().UnixMilli(), 10)
 	err := kvstore.R().Set(ctx, key, val, tokenInvalidationTTL)
 	if err != nil {
 		zap.L().Error("failed to invalidate user tokens", zap.String("user_id", userID), zap.Error(err))
 	}
 	return err
+}
+
+// SignOutEverywhere removes every access opened before now: the sessions and the MCP tokens. The
+// sessions are also revoked in the database, because the key-value store may not outlive a restart.
+func SignOutEverywhere(ctx context.Context, userID uuid.UUID) error {
+	_, err := users.R().RevokeAllUserSessions(userID)
+	return errors.Join(InvalidateUserTokens(ctx, userID.String()), err, mcptokens.R().RevokeAll(userID))
 }
 
 // RevokeSession stores a key that causes the middleware to reject the specific JTI
@@ -51,7 +62,7 @@ func isSessionRevoked(ctx context.Context, jti string) bool {
 }
 
 // isTokenInvalidated returns true if the JWT was issued before the stored invalidation timestamp.
-func isTokenInvalidated(ctx context.Context, userID string, iat int64) bool {
+func isTokenInvalidated(ctx context.Context, userID string, issuedAt time.Time) bool {
 	key := buildTokenInvalidationKey(userID)
 	val, found, err := kvstore.R().Get(ctx, key)
 	if err != nil || !found {
@@ -62,5 +73,8 @@ func isTokenInvalidated(ctx context.Context, userID string, iat int64) bool {
 	if err != nil {
 		return false
 	}
-	return iat < invalidatedAt
+	if invalidatedAt < 1e12 { // written in seconds by an older version
+		invalidatedAt *= 1000
+	}
+	return issuedAt.UnixMilli() < invalidatedAt
 }

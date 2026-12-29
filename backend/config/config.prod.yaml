@@ -38,9 +38,10 @@ auth:
 
   superuser:
     # Created on first start with PURCH_AUTH_SUPERUSER_USERNAME (an e-mail) and
-    # PURCH_AUTH_SUPERUSER_PASSWORD; skipped once it exists.
+    # PURCH_AUTH_SUPERUSER_PASSWORD; skipped once there is a user.
     create_on_startup: true
 
   sso:
-    # Enable with PURCH_AUTH_SSO_ENABLED=true once a provider is configured.
+    # Providers of the configuration files only. The easiest way to add one is the
+    # administration (Single sign-on), which does not depend on this setting.
     enabled: false

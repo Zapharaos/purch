@@ -19,6 +19,7 @@ func TestNamesFromClaims(t *testing.T) {
 		{"full name three parts", sso.Claims{Name: "Jane Van Doe", Email: "jane@x.com"}, "Jane", "Van Doe"},
 		{"full name single", sso.Claims{Name: "Jane", Email: "jane@x.com"}, "Jane", ""},
 		{"email fallback", sso.Claims{Email: "jane@x.com"}, "jane", ""},
+		{"blank name", sso.Claims{Name: " ", Email: "jane@x.com"}, "jane", ""},
 		{"given only", sso.Claims{GivenName: "Jane", Email: "jane@x.com"}, "Jane", ""},
 	}
 	for _, c := range cases {
@@ -34,8 +35,8 @@ func TestNamesFromClaims(t *testing.T) {
 	}
 }
 
-func TestAppendCodeParam(t *testing.T) {
-	got := appendCodeParam("http://app.example.com/auth/callback", "abc123")
+func TestAppendParam(t *testing.T) {
+	got := appendParam("http://app.example.com/auth/callback", "code", "abc123")
 	u, err := url.Parse(got)
 	if err != nil {
 		t.Fatalf("result not a valid URL: %v", err)
@@ -45,7 +46,7 @@ func TestAppendCodeParam(t *testing.T) {
 	}
 
 	// Existing query params are preserved.
-	got = appendCodeParam("http://app.example.com/auth/callback?next=%2Fhome", "abc123")
+	got = appendParam("http://app.example.com/auth/callback?next=%2Fhome", "code", "abc123")
 	u, _ = url.Parse(got)
 	if u.Query().Get("code") != "abc123" || u.Query().Get("next") != "/home" {
 		t.Fatalf("expected code and next preserved, got %q", got)

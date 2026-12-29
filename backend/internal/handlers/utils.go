@@ -1,12 +1,15 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/app"
+	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
+	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/utils/httputils"
@@ -32,6 +35,52 @@ func CheckPermission(w http.ResponseWriter, r *http.Request, permission string) 
 		return false
 	}
 
+	return true
+}
+
+// ErrInsufficientPrivileges is returned to an administrator acting on more rights than their own.
+var ErrInsufficientPrivileges = errors.New("insufficient-privileges")
+
+// holdsPermissions answers 403 unless the caller has every given permission. Without it, someone
+// allowed to manage roles or passwords could make themselves super administrator.
+func holdsPermissions(w http.ResponseWriter, r *http.Request, perms []permissions.Permission) bool {
+	user, _ := GetUserFromContext(r)
+	for _, p := range perms {
+		if !user.HasPermission(p.Value) {
+			render.Forbidden(w, r, ErrInsufficientPrivileges)
+			return false
+		}
+	}
+	return true
+}
+
+// canManageRoles is holdsPermissions for all the permissions of the given roles.
+func canManageRoles(w http.ResponseWriter, r *http.Request, roleIDs ...uuid.UUID) bool {
+	for _, id := range roleIDs {
+		perms, err := permissions.R().GetAllByRoleId(id)
+		if err != nil {
+			render.Error(w, r, err, "canManageRoles")
+			return false
+		}
+		if !holdsPermissions(w, r, perms) {
+			return false
+		}
+	}
+	return true
+}
+
+// canManageUser is canManageRoles for the roles of the given user.
+func canManageUser(w http.ResponseWriter, r *http.Request, userID uuid.UUID) bool {
+	held, err := roles.R().GetRolesByUserId(userID)
+	if err != nil {
+		render.Error(w, r, err, "canManageUser")
+		return false
+	}
+	for _, role := range held {
+		if !canManageRoles(w, r, role.Id) {
+			return false
+		}
+	}
 	return true
 }
 

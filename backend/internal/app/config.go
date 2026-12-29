@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Zapharaos/purch-backend/internal/secrets"
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
 )
@@ -14,16 +16,6 @@ import (
 var devDefaults = map[string]string{
 	"auth.jwt_signing_key": "dev-auth-key-CHANGE-THIS-IN-PRODUCTION",
 	"mcp.token_secret":     "dev-mcp-key-CHANGE-THIS-IN-PRODUCTION",
-}
-
-// isProductionEnv reports whether the app runs in production. APP_ENV=prod is the
-// canonical signal — it is the OS env var that selects config.prod.yaml in the
-// first place — so we key off it directly. The viper app.env value is only a
-// secondary source that exists once that file is actually merged; relying on it
-// alone would silently downgrade a mis-mounted/absent config.prod.yaml to dev
-// secrets (letting the app boot with the public default HMAC key).
-func isProductionEnv() bool {
-	return os.Getenv("APP_ENV") == "prod" || viper.GetString("app.env") == "production"
 }
 
 // credentialKeys are the credentials checked in production. They need not be
@@ -62,7 +54,11 @@ func insecureProductionSettings() []string {
 // validateSecrets checks that sensitive secrets have been replaced with real values.
 // In production the app fatals on any weak secret; in development it only warns.
 func validateSecrets() {
-	if isProductionEnv() {
+	// Not fatal: deployments older than this key must still boot, without the features needing it.
+	if !secrets.Available() {
+		zap.L().Warn("auth.encryption_key is missing, invalid or the development default: two-factor authentication and the single sign-on settings are unavailable. Set PURCH_AUTH_ENCRYPTION_KEY (generate one with: openssl rand -base64 32)")
+	}
+	if utils.IsProduction() {
 		if keys := insecureProductionSettings(); len(keys) > 0 {
 			zap.L().Fatal("Insecure secret detected in production mode — please set a strong value via the corresponding PURCH_ environment variable",
 				zap.Strings("config_keys", keys))

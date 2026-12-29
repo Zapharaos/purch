@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -33,7 +34,7 @@ func TestTokenInvalidation(t *testing.T) {
 	ctx := context.Background()
 	userID := "11111111-1111-1111-1111-111111111111"
 
-	if isTokenInvalidated(ctx, userID, time.Now().Unix()) {
+	if isTokenInvalidated(ctx, userID, time.Now()) {
 		t.Fatal("token must not be invalidated before InvalidateUserTokens")
 	}
 
@@ -41,14 +42,20 @@ func TestTokenInvalidation(t *testing.T) {
 		t.Fatalf("InvalidateUserTokens: %v", err)
 	}
 
-	if !isTokenInvalidated(ctx, userID, time.Now().Add(-time.Hour).Unix()) {
+	if !isTokenInvalidated(ctx, userID, time.Now().Add(-time.Hour)) {
 		t.Fatal("token issued before invalidation must be rejected")
 	}
-	if isTokenInvalidated(ctx, userID, time.Now().Add(time.Hour).Unix()) {
+	if isTokenInvalidated(ctx, userID, time.Now().Add(time.Hour)) {
 		t.Fatal("token issued after invalidation must remain valid")
 	}
-	if isTokenInvalidated(ctx, "22222222-2222-2222-2222-222222222222", time.Now().Add(-time.Hour).Unix()) {
+	if isTokenInvalidated(ctx, "22222222-2222-2222-2222-222222222222", time.Now().Add(-time.Hour)) {
 		t.Fatal("invalidation must be scoped per user")
+	}
+
+	// Written in seconds by an older version, just before an upgrade.
+	_ = kvstore.R().Set(ctx, buildTokenInvalidationKey(userID), strconv.FormatInt(time.Now().Unix(), 10), time.Hour)
+	if !isTokenInvalidated(ctx, userID, time.Now().Add(-time.Hour)) || isTokenInvalidated(ctx, userID, time.Now().Add(time.Second)) {
+		t.Fatal("invalidation in seconds not read")
 	}
 }
 

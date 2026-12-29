@@ -62,7 +62,6 @@ export class SettingsComponent {
     this.savingCurrency.set(true);
     this.auth
       .updateProfile({
-        email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
         baseCurrency: code,

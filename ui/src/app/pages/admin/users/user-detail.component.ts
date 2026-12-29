@@ -11,6 +11,7 @@ import { TableModule } from 'primeng/table';
 import { RolesRole, UsersUser, UsersUserSession } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
+import { apiErrorMessage } from '@core/i18n/error-message';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 import { countryName, flagUrl } from '@shared/utils/country';
 import { parseUserAgent } from '@shared/utils/user-agent';
@@ -42,14 +43,21 @@ export class UserDetailComponent implements OnInit {
   protected readonly selectedRoleIds = signal<Set<string>>(new Set());
   protected readonly sessions = signal<UsersUserSession[]>([]);
 
+  /** Whether the user has a second factor. */
+  protected readonly twoFactor = signal(false);
+
   protected readonly savingInfo = signal(false);
   protected readonly savingRoles = signal(false);
   protected readonly resettingPw = signal(false);
   protected readonly revokingJti = signal<string | null>(null);
   protected readonly revokingAll = signal(false);
+  protected readonly disablingTwoFactor = signal(false);
   protected readonly deleting = signal(false);
 
   protected readonly isSelf = computed(() => this.auth.currentUser()?.id === this.id());
+
+  /** One's own password is changed from the profile, except with SSO: an administrator adds a local one here. */
+  protected readonly canResetPassword = computed(() => this.canPassword && (!this.isSelf() || this.auth.isSso()));
 
   protected readonly infoForm = new FormGroup({
     email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
@@ -65,6 +73,12 @@ export class UserDetailComponent implements OnInit {
     const id = this.id();
     this.api.getUser(id).subscribe((user) => this.patchInfo(user));
     this.loadSessions();
+    if (this.canPassword && !this.isSelf()) {
+      this.api.getUserTwoFactor(id).subscribe({
+        next: (status) => this.twoFactor.set(!!status.enabled),
+        error: () => undefined,
+      });
+    }
     if (this.canRolesList) {
       this.api.listRoles().subscribe((roles) => this.allRoles.set(roles));
       this.api.getUserRoles(id).subscribe((roles) =>
@@ -147,6 +161,31 @@ export class UserDetailComponent implements OnInit {
     });
   }
 
+  protected confirmDisableTwoFactor(): void {
+    this.confirmation.confirm({
+      header: this.translate.instant('admin.users.twoFactor.disable'),
+      message: this.translate.instant('admin.users.twoFactor.confirm'),
+      icon: 'pi pi-exclamation-triangle',
+      acceptButtonStyleClass: 'p-button-danger',
+      acceptLabel: this.translate.instant('admin.users.twoFactor.disable'),
+      rejectLabel: this.translate.instant('admin.common.cancel'),
+      accept: () => {
+        this.disablingTwoFactor.set(true);
+        this.api.disableUserTwoFactor(this.id()).subscribe({
+          next: () => {
+            this.disablingTwoFactor.set(false);
+            this.twoFactor.set(false);
+            this.toast('success', 'admin.users.twoFactor.disabled');
+          },
+          error: (err: ApiError) => {
+            this.disablingTwoFactor.set(false);
+            this.error(err);
+          },
+        });
+      },
+    });
+  }
+
   protected confirmDelete(): void {
     this.confirmation.confirm({
       header: this.translate.instant('admin.users.deleteConfirmHeader'),
@@ -180,6 +219,6 @@ export class UserDetailComponent implements OnInit {
   }
 
   private error(err: ApiError): void {
-    this.messages.add({ severity: 'error', summary: this.translate.instant('toast.error'), detail: err.code || this.translate.instant('errors.generic') });
+    this.messages.add({ severity: 'error', summary: this.translate.instant('toast.error'), detail: apiErrorMessage(this.translate, err) });
   }
 }

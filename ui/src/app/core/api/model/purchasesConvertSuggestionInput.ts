@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { PurchasesSubscriptionVersionInput } from './purchasesSubscriptionVersionInput';
 import { PurchasesPaymentSplit } from './purchasesPaymentSplit';
 
 
@@ -49,5 +50,9 @@ export interface PurchasesConvertSuggestionInput {
     startAt?: string;
     tagIds?: Array<string>;
     trialEndAt?: string;
+    /**
+     * Versions (create only): the later price/plan changes, each effective strictly after startAt. The base fields above describe the first version.
+     */
+    versions?: Array<PurchasesSubscriptionVersionInput>;
 }
 

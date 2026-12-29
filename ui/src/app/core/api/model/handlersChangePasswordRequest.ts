@@ -10,6 +10,10 @@
 
 
 export interface HandlersChangePasswordRequest { 
+    /**
+     * required with two-factor authentication
+     */
+    code?: string;
     confirmation?: string;
     currentPassword?: string;
     password?: string;

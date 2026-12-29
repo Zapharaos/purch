@@ -319,7 +319,16 @@ func (router *Router) buildUserAccount() func(r chi.Router) {
 
 		// Change password (authenticated).
 		r.Put("/password", handlers.ChangePassword)
+		r.Put("/email", handlers.ChangeEmail)
 
+		// Two-factor authentication (authenticator app + recovery codes).
+		r.Route("/2fa", func(r chi.Router) {
+			r.Get("/", handlers.GetTwoFactorStatus)
+			r.Post("/setup", handlers.BeginTwoFactorSetup)
+			r.Post("/setup/confirm", handlers.ConfirmTwoFactorSetup)
+			r.Post("/disable", handlers.DisableTwoFactor)
+			r.Post("/recovery-codes", handlers.RegenerateRecoveryCodes)
+		})
 		r.Route("/sessions", func(r chi.Router) {
 			r.Get("/", handlers.GetUserSessions)
 			r.Delete("/{jti}", handlers.RevokeUserSession)

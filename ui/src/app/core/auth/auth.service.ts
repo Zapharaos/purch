@@ -4,7 +4,10 @@ import { Observable, of, throwError } from 'rxjs';
 import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
 
 import {
+  AuthJwtToken,
   AuthService as AuthApiService,
+  HandlersAuthConfigResponse,
+  HandlersChangeEmailRequest,
   HandlersChangePasswordRequest,
   UsersService as UsersApiService,
   UsersUserFormRegister,
@@ -45,16 +48,13 @@ export class AuthService {
   readonly avatarVersion = this._avatarVersion.asReadonly();
   /** True once a user object has been resolved into memory. */
   readonly isAuthenticated = computed(() => this._currentUser() !== null);
+  /** Whether the account is linked to an external identity provider (SSO). */
+  readonly isSso = computed(() => !!this._currentUser()?.isSso);
   /**
-   * Whether the user authenticated via an external identity provider (SSO).
-   * Forward-compatible: reads an optional `identities` array if the backend
-   * exposes it on /user/me. Until then it stays false and the SSO-specific
-   * flows are driven by graceful backend error handling.
+   * Challenge of a login waiting for its second factor. Kept here because an SSO login
+   * gets it on the callback page and completes it on the login page.
    */
-  readonly isSso = computed(() => {
-    const user = this._currentUser() as (UsersUserWithRoles & { identities?: unknown[] }) | null;
-    return Array.isArray(user?.identities) && user.identities.length > 0;
-  });
+  readonly challenge = signal<string | null>(null);
   /** Whether an initial hydration attempt (loadMe) has completed. */
   readonly loaded = this._loaded.asReadonly();
 
@@ -102,11 +102,24 @@ export class AuthService {
     return !!this.tokenStorage.get();
   }
 
-  /** Password login: exchange credentials for a JWT then hydrate the user. */
-  login(email: string, password: string): Observable<UsersUserWithRoles> {
+  /** What the login and register pages offer: open signups, SSO providers. */
+  config(): Observable<HandlersAuthConfigResponse> {
+    return this.authApi.getAuthConfig();
+  }
+
+  /**
+   * Password login: open a session then hydrate the user.
+   * Emits false when the second factor is still required (see `challenge`).
+   */
+  login(email: string, password: string): Observable<boolean> {
+    return this.authApi.getToken({ email, password }).pipe(switchMap((res) => this.completeLogin(res)));
+  }
+
+  /** Second login step: a code of the authenticator app, or a recovery code. */
+  verifyTwoFactor(code: string): Observable<boolean> {
     return this.authApi
-      .apiV1AuthTokenPost({ email, password })
-      .pipe(switchMap((res) => this.completeLogin(res.token)));
+      .getTokenTwoFactor({ challengeToken: this.challenge() ?? '', code })
+      .pipe(switchMap((res) => this.completeLogin(res)));
   }
 
   /** Register a new account. Returns the raw backend response (201, no body). */
@@ -122,9 +135,12 @@ export class AuthService {
     window.location.href = `${environment.apiUrl}/api/v1/auth/sso/${encodeURIComponent(provider)}/login`;
   }
 
-  /** Exchange the one-time SSO handoff code for a JWT then hydrate the user. */
-  ssoExchange(code: string): Observable<UsersUserWithRoles> {
-    return this.authApi.sSOExchange({ code }).pipe(switchMap((res) => this.completeLogin(res.token)));
+  /**
+   * Exchange the one-time SSO handoff code for a session then hydrate the user.
+   * Emits false when the second factor is still required (see `challenge`).
+   */
+  ssoExchange(code: string): Observable<boolean> {
+    return this.authApi.sSOExchange({ code }).pipe(switchMap((res) => this.completeLogin(res)));
   }
 
   /** Fetch the current user from the API and store it in the signal. */
@@ -181,6 +197,18 @@ export class AuthService {
     return this.authApi.changePassword(body);
   }
 
+  /** Change the email, which requires the current password (and the second factor when enabled). */
+  changeEmail(body: HandlersChangeEmailRequest): Observable<unknown> {
+    return this.authApi.changeEmail(body).pipe(
+      tap(() => {
+        const current = this._currentUser();
+        if (current) {
+          this._currentUser.set({ ...current, email: body.email });
+        }
+      }),
+    );
+  }
+
   listSessions(): Observable<UsersUserSession[]> {
     return this.authApi.getUserSessions();
   }
@@ -210,12 +238,17 @@ export class AuthService {
     void this.router.navigate(['/login'], reason ? { queryParams: { reason } } : {});
   }
 
-  private completeLogin(token: string | undefined): Observable<UsersUserWithRoles> {
-    if (!token) {
+  private completeLogin(res: AuthJwtToken): Observable<boolean> {
+    if (res.twoFactorRequired && res.challengeToken) {
+      this.challenge.set(res.challengeToken);
+      return of(false);
+    }
+    if (!res.token) {
       return throwError(() => new Error('missing-token'));
     }
-    this.tokenStorage.set(token);
-    return this.loadMe();
+    this.challenge.set(null);
+    this.tokenStorage.set(res.token);
+    return this.loadMe().pipe(map(() => true));
   }
 
   private resetSession(): void {

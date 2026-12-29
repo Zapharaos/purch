@@ -21,17 +21,24 @@ type Repository interface {
 	// GetUserByIdentity returns the user linked to the given provider+subject.
 	GetUserByIdentity(provider, subject string) (User, bool, error)
 	// LinkIdentity attaches an external identity to an existing user (idempotent).
-	LinkIdentity(userID uuid.UUID, provider, subject, email string) error
+	// dropPassword also removes the password of the user, who can then only log in with SSO.
+	LinkIdentity(userID uuid.UUID, provider, subject, email string, dropPassword bool) error
 	// CreateSSOUser creates a password-less user and links the identity. Role
 	// assignment is left to the caller.
 	CreateSSOUser(u User, provider, subject string) (uuid.UUID, error)
 
 	UpdateSelf(userUUID uuid.UUID, updateData UserUpdateSelf) error
 
+	// UpdateEmail changes the email of a user, ErrEmailAlreadyExists when another account has it.
+	UpdateEmail(userID uuid.UUID, email string) error
+
 	UpdateWithPassword(user UserFormPasswords) error
 	GetAll() ([]User, error)
 	Authenticate(email string, password Password) (User, bool, error)
 	SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.UUID) error
+	// SyncUserRoles gives the granted roles and removes the other managed ones, by name. The
+	// last super_admin keeps the role; another one loses the password with it.
+	SyncUserRoles(userID uuid.UUID, managed, granted []string) error
 
 	GetUsersByRoleID(roleUUID uuid.UUID) ([]User, error)
 	AddUsersRole(userUUIDs []uuid.UUID, id uuid.UUID) error
@@ -46,8 +53,9 @@ type Repository interface {
 	// CASCADE / SET NULL constraints.
 	Delete(userID uuid.UUID) error
 
-	// UpdateLastLoginCountry stores the country from the current login.
-	UpdateLastLoginCountry(userID uuid.UUID, country string) error
+	// SwapLastLoginCountry stores the country of the current login and returns the
+	// previous one ("" when unknown).
+	SwapLastLoginCountry(userID uuid.UUID, country string) (previous string, err error)
 
 	// SetSoftLock sets a temporary account lock expiring at `until`.
 	SetSoftLock(userID uuid.UUID, until time.Time) error
@@ -66,14 +74,13 @@ type Repository interface {
 	// should only be logged.
 	TouchUserSession(jti uuid.UUID) error
 
+	// IsSessionRevoked reports whether a session was revoked (false when it is unknown).
+	IsSessionRevoked(jti uuid.UUID) (bool, error)
+
 	// RevokeUserSession marks a session as revoked scoped to userID. Returns
 	// the session's expires_at so the caller can set a Redis TTL.
 	// Returns sql.ErrNoRows if the session does not exist or is already revoked.
 	RevokeUserSession(jti, userID uuid.UUID) (expiresAt time.Time, err error)
-
-	// RevokeUserSessionAdmin revokes any session by JTI with no user scope.
-	// For admin use only. Returns expires_at for the Redis TTL.
-	RevokeUserSessionAdmin(jti uuid.UUID) (expiresAt time.Time, err error)
 
 	// RevokeAllUserSessions revokes every active session for userID. Returns
 	// the revoked sessions so the caller can evict them from the key-value store.

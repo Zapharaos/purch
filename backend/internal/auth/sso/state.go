@@ -13,8 +13,11 @@ import (
 const (
 	statePrefix  = "sso-state:"
 	ticketPrefix = "sso-ticket:"
-	stateTTL     = 10 * time.Minute
-	ticketTTL    = 60 * time.Second
+
+	// StateTTL is the time left to log in at the provider.
+	StateTTL = 10 * time.Minute
+	// TicketTTL is the time left to the front-end to exchange the handoff code.
+	TicketTTL = time.Minute
 )
 
 // FlowState is the per-login data bound to a CSRF state token and held in the
@@ -40,7 +43,7 @@ func StoreState(ctx context.Context, state string, fs FlowState) error {
 	if err != nil {
 		return err
 	}
-	return kvstore.R().Set(ctx, statePrefix+state, string(data), stateTTL)
+	return kvstore.R().Set(ctx, statePrefix+state, string(data), StateTTL)
 }
 
 // PopState atomically fetches and deletes the flow state for a CSRF state token.
@@ -60,7 +63,7 @@ func PopState(ctx context.Context, state string) (FlowState, bool, error) {
 // StoreTicket holds an issued JWT under a one-time handoff code so the front-end
 // can exchange it without exposing the token in a redirect URL.
 func StoreTicket(ctx context.Context, code, token string) error {
-	return kvstore.R().Set(ctx, ticketPrefix+code, token, ticketTTL)
+	return kvstore.R().Set(ctx, ticketPrefix+code, token, TicketTTL)
 }
 
 // PopTicket atomically fetches and deletes the JWT bound to a handoff code.

@@ -10,6 +10,8 @@
 
 
 export interface AuthJwtToken { 
+    challengeToken?: string;
     token?: string;
+    twoFactorRequired?: boolean;
 }
 

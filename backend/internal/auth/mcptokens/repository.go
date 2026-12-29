@@ -18,6 +18,8 @@ type Repository interface {
 	// Revoke marks a token revoked. Returns ErrTokenNotFound if it does not exist,
 	// is already revoked, or belongs to another user.
 	Revoke(userID, id uuid.UUID) error
+	// RevokeAll revokes every active token of a user.
+	RevokeAll(userID uuid.UUID) error
 	// TouchLastUsed updates last_used_at. Best-effort; errors should only be logged.
 	TouchLastUsed(id uuid.UUID) error
 }

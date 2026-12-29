@@ -46,6 +46,8 @@ const EVENT_SEVERITY: Record<EventsEventType, TagSeverity> = {
   password_change: 'info',
   logout: 'secondary',
   token_invalidated: 'secondary',
+  two_factor_enabled: 'info',
+  two_factor_disabled: 'warn',
 };
 
 interface UserOption {

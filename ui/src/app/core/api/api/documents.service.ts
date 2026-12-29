@@ -123,7 +123,7 @@ export class DocumentsService extends BaseService {
      * Add a document to the inbox
      * Uploads an invoice, receipt or order confirmation (PDF, JPEG, PNG, WebP, GIF; multipart field \&quot;file\&quot;) and creates a draft. The document is read in the background (merchant, items, amounts, dates, order number…); poll the draft until its status leaves \&quot;processing\&quot;, then open the purchase form prefilled with its suggestion.
      * @endpoint post /api/v1/user/drafts
-     * @param file document
+     * @param file logo file (svg/png/jpeg/gif)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

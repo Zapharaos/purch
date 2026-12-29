@@ -7,6 +7,9 @@ import (
 	"github.com/google/uuid"
 )
 
+// SuperAdmin is the role with every permission, created by the seeds.
+const SuperAdmin = "super_admin"
+
 type Role struct {
 	Id               uuid.UUID `json:"id" db:"id"`
 	Name             string    `json:"name" db:"name"`

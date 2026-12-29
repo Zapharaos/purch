@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/auth"
-	"github.com/Zapharaos/purch-backend/internal/auth/sso"
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/handlers"
 	"github.com/Zapharaos/purch-backend/internal/utils/httputils"
@@ -51,6 +50,10 @@ func (router *Router) buildPublicAuth(auth *auth.Auth) func(r chi.Router) {
 		// Rate-limited per IP to blunt credential-stuffing and brute-force
 		// attempts (the per-account soft-lock is a second, complementary layer).
 		r.With(loginRateLimit()).Post("/token", auth.GetToken)
+		r.With(loginRateLimit()).Post("/token/2fa", auth.GetTokenTwoFactor)
+
+		// What the login and register pages offer.
+		r.Get("/config", handlers.GetAuthConfig)
 
 		// User registration (can be disabled via auth.registration.enabled).
 		// Rate-limited per IP to prevent mass account creation.
@@ -61,15 +64,13 @@ func (router *Router) buildPublicAuth(auth *auth.Auth) func(r chi.Router) {
 			zap.L().Warn("User registration is disabled (auth.registration.enabled=false).")
 		}
 
-		// SSO (OIDC) — backend-driven Authorization Code + PKCE.
-		if sso.Enabled() {
-			r.Route("/sso", func(r chi.Router) {
-				r.With(limitByIP(20, time.Minute)).Get("/{provider}/login", auth.SSOLogin)
-				r.With(limitByIP(20, time.Minute)).Get("/{provider}/callback", auth.SSOCallback)
-				r.With(limitByIP(20, time.Minute)).Post("/exchange", auth.SSOExchange)
-			})
-			zap.L().Info("SSO login enabled")
-		}
+		// SSO (OIDC) — backend-driven Authorization Code + PKCE. Always mounted: the
+		// administrators can enable a provider at runtime.
+		r.Route("/sso", func(r chi.Router) {
+			r.With(limitByIP(20, time.Minute)).Get("/{provider}/login", auth.SSOLogin)
+			r.With(limitByIP(20, time.Minute)).Get("/{provider}/callback", auth.SSOCallback)
+			r.With(limitByIP(20, time.Minute)).Post("/exchange", auth.SSOExchange)
+		})
 	}
 }
 

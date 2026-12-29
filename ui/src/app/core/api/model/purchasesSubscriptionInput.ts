@@ -36,10 +36,6 @@ export interface PurchasesSubscriptionInput {
      */
     paymentSplits?: Array<PurchasesPaymentSplit>;
     planLabel?: string;
-    /**
-     * Versions (create only): the later price/plan changes, each effective strictly after startAt.
-     */
-    versions?: Array<PurchasesSubscriptionVersionInput>;
     platformId?: string;
     /**
      * RemindDaysBefore: days before each occurrence to remind (0 = off, default 3).
@@ -53,5 +49,9 @@ export interface PurchasesSubscriptionInput {
     startAt?: string;
     tagIds?: Array<string>;
     trialEndAt?: string;
+    /**
+     * Versions (create only): the later price/plan changes, each effective strictly after startAt. The base fields above describe the first version.
+     */
+    versions?: Array<PurchasesSubscriptionVersionInput>;
 }
 

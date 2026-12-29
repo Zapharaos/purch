@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"time"
 
 	"go.uber.org/zap"
 )
@@ -137,6 +138,29 @@ func UnsupportedMediaType(w http.ResponseWriter, r *http.Request, err error) {
 		resp.Message = err.Error()
 	}
 	w.WriteHeader(http.StatusUnsupportedMediaType)
+	JSON(w, r, resp)
+}
+
+// TooManyRequests returns HTTP 429 with a Retry-After header.
+func TooManyRequests(w http.ResponseWriter, r *http.Request, err error, retryAfter time.Duration) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
+	resp := ErrorResponse{Title: "Too Many Requests"}
+	if err != nil {
+		resp.Message = err.Error()
+	}
+	w.WriteHeader(http.StatusTooManyRequests)
+	JSON(w, r, resp)
+}
+
+// ServiceUnavailable returns HTTP 503 with a specific error message (e.g. a feature
+// the server is not configured for).
+func ServiceUnavailable(w http.ResponseWriter, r *http.Request, err error) {
+	resp := ErrorResponse{Title: "Service Unavailable"}
+	if err != nil {
+		zap.L().Warn("Service Unavailable", zap.Error(err))
+		resp.Message = err.Error()
+	}
+	w.WriteHeader(http.StatusServiceUnavailable)
 	JSON(w, r, resp)
 }
 

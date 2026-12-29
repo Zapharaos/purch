@@ -16,7 +16,9 @@ export const EventsEventType = {
     EventPasswordReset: 'password_reset',
     EventPasswordChange: 'password_change',
     EventLogout: 'logout',
-    EventTokenInvalidated: 'token_invalidated'
+    EventTokenInvalidated: 'token_invalidated',
+    EventTwoFactorOn: 'two_factor_enabled',
+    EventTwoFactorOff: 'two_factor_disabled'
 } as const;
 export type EventsEventType = typeof EventsEventType[keyof typeof EventsEventType];
 

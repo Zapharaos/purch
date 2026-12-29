@@ -1341,7 +1341,7 @@ export class WishlistsService extends BaseService {
      * @param id wishlist id
      * @param kind cover, section or item
      * @param refId wishlist, section or item id
-     * @param file image to upload
+     * @param file logo file (svg/png/jpeg/gif)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

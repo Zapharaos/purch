@@ -7,6 +7,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
+	"github.com/Zapharaos/purch-backend/internal/auth/twofactor"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/documents"
@@ -16,6 +17,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/notifications"
 	"github.com/Zapharaos/purch-backend/internal/payments"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
+	"github.com/Zapharaos/purch-backend/internal/settings"
 	"github.com/Zapharaos/purch-backend/internal/wishlists"
 	"github.com/Zapharaos/purch-backend/migrations"
 	"github.com/Zapharaos/purch-backend/migrations/seeds"
@@ -87,6 +89,8 @@ func initPostgresRepositories() {
 	roles.ReplaceGlobals(roles.NewPostgresRepository(db))
 	users.ReplaceGlobals(users.NewPostgresRepository(db))
 	events.ReplaceGlobals(events.NewPostgresRepository(db))
+	twofactor.ReplaceGlobals(twofactor.NewPostgresRepository(db))
+	settings.ReplaceGlobals(settings.NewPostgresRepository(db))
 	mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db))
 
 	// FX rate service (must be set before the purchases repo, which reads fx.S() on
@@ -116,7 +120,7 @@ func initPostgresRepositories() {
 
 func createSuperUser() {
 	if viper.GetBool("auth.superuser.create_on_startup") {
-		zap.L().Info("Creating superuser if not exists")
+		zap.L().Info("Creating superuser if there is no user yet")
 
 		username := viper.GetString("auth.superuser.username")
 
@@ -126,14 +130,15 @@ func createSuperUser() {
 			return
 		}
 
-		// Check if superuser exists before creating
-		exists, err := users.R().Exists(username)
+		// Only on an empty instance: looking for the username would bring the default
+		// credentials back once the administrator has changed their email.
+		count, err := users.R().GetCount()
 		if err != nil {
-			zap.L().Error("Error checking if superuser exists", zap.Error(err))
+			zap.L().Error("Error counting users", zap.Error(err))
 			return
 		}
-		if exists {
-			zap.L().Info("Superuser already exists, skipping creation", zap.String("username", username))
+		if count > 0 {
+			zap.L().Info("Users already exist, skipping superuser creation")
 			return
 		}
 

@@ -17,9 +17,9 @@ import { Observable }                                        from 'rxjs';
 import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
-import { AuthSsoExchangeRequest } from '../model/authSsoExchangeRequest';
+import { AuthJwtToken } from '../model/authJwtToken';
 // @ts-ignore
-import { AuthSsoExchangeResponse } from '../model/authSsoExchangeResponse';
+import { AuthSsoExchangeRequest } from '../model/authSsoExchangeRequest';
 // @ts-ignore
 import { RenderErrorResponse } from '../model/renderErrorResponse';
 
@@ -41,7 +41,7 @@ export class SSOService extends BaseService {
 
     /**
      * SSO (OIDC) callback
-     * Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code&#x3D;&lt;ticket&gt; handoff.
+     * Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code&#x3D;&lt;ticket&gt; handoff, or with ?error&#x3D;&lt;code&gt; (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable, signup-disabled).
      * @endpoint get /api/v1/auth/sso/{provider}/callback
      * @param provider SSO provider key
      * @param code authorization code from the IdP
@@ -50,18 +50,12 @@ export class SSOService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public sSOCallback(provider: string, code: string, state: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public sSOCallback(provider: string, code: string, state: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public sSOCallback(provider: string, code: string, state: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public sSOCallback(provider: string, code: string, state: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public sSOCallback(provider: string, code?: string, state?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public sSOCallback(provider: string, code?: string, state?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public sSOCallback(provider: string, code?: string, state?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public sSOCallback(provider: string, code?: string, state?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (provider === null || provider === undefined) {
             throw new Error('Required parameter provider was null or undefined when calling sSOCallback.');
-        }
-        if (code === null || code === undefined) {
-            throw new Error('Required parameter code was null or undefined when calling sSOCallback.');
-        }
-        if (state === null || state === undefined) {
-            throw new Error('Required parameter state was null or undefined when calling sSOCallback.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -127,16 +121,16 @@ export class SSOService extends BaseService {
 
     /**
      * Exchange an SSO handoff code for a JWT
-     * Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history).
+     * Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
      * @endpoint post /api/v1/auth/sso/exchange
      * @param request one-time handoff code
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<AuthSsoExchangeResponse>;
-    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<AuthSsoExchangeResponse>>;
-    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<AuthSsoExchangeResponse>>;
+    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<AuthJwtToken>;
+    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<AuthJwtToken>>;
+    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<AuthJwtToken>>;
     public sSOExchange(request: AuthSsoExchangeRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (request === null || request === undefined) {
             throw new Error('Required parameter request was null or undefined when calling sSOExchange.');
@@ -178,7 +172,7 @@ export class SSOService extends BaseService {
 
         let localVarPath = `/api/v1/auth/sso/exchange`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<AuthSsoExchangeResponse>('post', `${basePath}${localVarPath}`,
+        return this.httpClient.request<AuthJwtToken>('post', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 body: request,
@@ -196,7 +190,7 @@ export class SSOService extends BaseService {
      * Start an SSO (OIDC) login
      * Begins the backend-driven OIDC Authorization Code + PKCE flow for {provider}: generates the CSRF state, nonce and PKCE verifier, stores them, then redirects the browser to the identity provider.
      * @endpoint get /api/v1/auth/sso/{provider}/login
-     * @param provider SSO provider key (as configured under auth.sso.providers)
+     * @param provider SSO provider key (see GET /auth/config)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

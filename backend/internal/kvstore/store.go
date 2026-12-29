@@ -15,6 +15,7 @@ package kvstore
 
 import (
 	"context"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -68,4 +69,19 @@ func ReplaceGlobals(store Store) func() {
 	prev := _global
 	_global = store
 	return func() { ReplaceGlobals(prev) }
+}
+
+// AllowAttempt counts an attempt under key and reports whether it is within limit. The
+// window restarts at each counted attempt; clear the key (Del) after a success. The count
+// happens before the caller checks anything, so parallel guesses cannot exceed the limit,
+// and a store failure is an error: callers must refuse the attempt.
+func AllowAttempt(ctx context.Context, key string, limit int64, window time.Duration) (bool, error) {
+	// Refused attempts are not counted, or retrying would extend the lock forever.
+	if val, found, err := R().Get(ctx, key); err != nil {
+		return false, err
+	} else if n, _ := strconv.ParseInt(val, 10, 64); found && n >= limit {
+		return false, nil
+	}
+	n, err := R().Incr(ctx, key, window)
+	return err == nil && n <= limit, err
 }

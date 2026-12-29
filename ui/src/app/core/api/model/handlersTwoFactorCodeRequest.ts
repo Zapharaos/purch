@@ -9,7 +9,7 @@
  */
 
 
-export interface AuthSsoExchangeResponse { 
-    token?: string;
+export interface HandlersTwoFactorCodeRequest { 
+    code?: string;
 }
 

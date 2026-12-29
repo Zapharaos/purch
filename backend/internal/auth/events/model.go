@@ -17,6 +17,8 @@ const (
 	EventPasswordChange   EventType = "password_change"
 	EventLogout           EventType = "logout"
 	EventTokenInvalidated EventType = "token_invalidated"
+	EventTwoFactorOn      EventType = "two_factor_enabled"
+	EventTwoFactorOff     EventType = "two_factor_disabled"
 )
 
 // SuspiciousLoginRecord is a denormalised view of a login_suspicious auth event

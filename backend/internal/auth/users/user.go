@@ -12,10 +12,17 @@ import (
 	"github.com/google/uuid"
 )
 
+// emailMaxLength is the size of the users.email column.
+const emailMaxLength = 100
+
+// NameMaxLength is the size of the users.first_name and last_name columns, in characters.
+const NameMaxLength = 100
+
 // isEmailValid reports whether s is a syntactically valid email address.
 func isEmailValid(s string) bool {
-	_, err := mail.ParseAddress(s)
-	return err == nil
+	// The parser also accepts "Name <address>", which is not an address.
+	addr, err := mail.ParseAddress(s)
+	return err == nil && addr.Address == s && len(s) <= emailMaxLength
 }
 
 var (
@@ -28,6 +35,8 @@ var (
 	// ErrAccountLocked is returned by Authenticate when the account is under a
 	// temporary soft lock due to repeated failed login attempts.
 	ErrAccountLocked = errors.New("account-locked")
+	// ErrInvalidCredentials is returned by Authenticate for an unknown email or a wrong password.
+	ErrInvalidCredentials = errors.New("invalid-credentials")
 	// ErrSSOEmailReadOnly is returned when an SSO user attempts to change their
 	// email, which is owned by the identity provider.
 	ErrSSOEmailReadOnly = errors.New("sso-email-read-only")
@@ -72,11 +81,8 @@ func (u *User) FullName() string {
 // * FirstName must not be empty
 // * LastName must not be empty
 func (u *User) IsValid() (bool, error) {
-	if u.Email == "" {
-		return false, ErrEmailRequired
-	}
-	if !isEmailValid(u.Email) {
-		return false, ErrEmailInvalid
+	if err := ValidateEmail(u.Email); err != nil {
+		return false, err
 	}
 	if u.FirstName == "" {
 		return false, ErrFirstNameRequired
@@ -90,6 +96,9 @@ func (u *User) IsValid() (bool, error) {
 type UserWithRoles struct {
 	User
 	Roles []roles.RoleWithPermissions `json:"roles"`
+	// IsSSO is only set by GET /user/me: the email and the password of an account linked
+	// to an identity provider cannot be changed in Purch.
+	IsSSO bool `json:"isSso"`
 }
 
 // HasPermission returns true if the user has the given permission.
@@ -146,10 +155,10 @@ func (u UserFormPasswords) IsValid() (bool, error) {
 	return true, nil
 }
 
+// UserUpdateSelf has no email: changing it requires the current password (PUT /user/me/email).
 type UserUpdateSelf struct {
 	FirstName string `json:"firstName"`
 	LastName  string `json:"lastName"`
-	Email     string `json:"email"`
 	// BaseCurrency is the analytics base currency (ISO code). Empty defaults to EUR.
 	BaseCurrency string `json:"baseCurrency"`
 }
@@ -162,19 +171,22 @@ func (u *UserUpdateSelf) Normalize() {
 	}
 }
 
+// ValidateEmail checks an email address on its own.
+func ValidateEmail(email string) error {
+	if email == "" {
+		return ErrEmailRequired
+	}
+	if !isEmailValid(email) {
+		return ErrEmailInvalid
+	}
+	return nil
+}
+
 // IsValid checks if a UserUpdateSelf input is valid
-// * Email must not be empty
-// * Email must be valid
 // * FirstName must not be empty
 // * LastName must not be empty
 // * BaseCurrency must be a 3-letter ISO code
 func (u UserUpdateSelf) IsValid() (bool, error) {
-	if u.Email == "" {
-		return false, ErrEmailRequired
-	}
-	if !isEmailValid(u.Email) {
-		return false, ErrEmailInvalid
-	}
 	if u.FirstName == "" {
 		return false, ErrFirstNameRequired
 	}

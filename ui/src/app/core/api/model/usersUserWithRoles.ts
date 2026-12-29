@@ -23,6 +23,10 @@ export interface UsersUserWithRoles {
      */
     hasAvatar?: boolean;
     id?: string;
+    /**
+     * IsSSO is only set by GET /user/me: the email and the password of an account linked to an identity provider cannot be changed in Purch.
+     */
+    isSso?: boolean;
     lastName?: string;
     roles?: Array<RolesRoleWithPermissions>;
     updatedAt?: string;
