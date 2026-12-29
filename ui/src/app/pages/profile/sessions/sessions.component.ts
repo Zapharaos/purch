@@ -101,7 +101,14 @@ export class ProfileSessionsComponent implements OnInit {
     this.loggingOut.set(true);
     this.auth.logout().subscribe({
       next: () => this.afterLogout(),
-      error: () => this.afterLogout(),
+      error: (err: ApiError) => {
+        this.loggingOut.set(false);
+        this.messages.add({
+          severity: 'error',
+          summary: this.translate.instant('toast.error'),
+          detail: apiErrorMessage(this.translate, err),
+        });
+      },
     });
   }
 
