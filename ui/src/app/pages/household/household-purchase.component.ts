@@ -1,6 +1,6 @@
 import { BackLinkDirective } from '../../shared/utils/back-link.directive';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
-import { Router, RouterLink, UrlTree } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -23,7 +23,7 @@ import { VocabService } from '@shared/vocab/vocab.service';
   imports: [
     BackLinkDirective,
     DocumentViewerComponent,
-    RouterLink, TranslatePipe, ButtonModule, Tag, FormDetailSkeletonComponent, UserAvatarComponent, LocalDatePipe, MoneyPipe],
+    TranslatePipe, ButtonModule, Tag, FormDetailSkeletonComponent, UserAvatarComponent, LocalDatePipe, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './household-purchase.component.html',
 })

@@ -1,19 +1,20 @@
-# Build stage: the production bundle of the app (with its service worker)
-FROM node:22.21-alpine AS build
-
+FROM node:26-alpine AS build
 WORKDIR /app
-
-# Dependencies first, for better layer caching
 COPY package.json package-lock.json ./
 RUN npm ci
-
 COPY . .
-RUN npx ng build --configuration production
+RUN npm run build
 
-# Serve stage: static files and the /api forward, behind the reverse proxy that handles HTTPS
-FROM caddy:2.10-alpine
-
-COPY Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /app/dist/purch-ui/browser /srv
-
-EXPOSE 80
+FROM node:26-alpine
+# API_PROXY_TARGET: where server.mjs forwards /api
+ENV NODE_ENV=production PORT=4000 API_PROXY_TARGET=http://purch:3000
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+COPY --from=build /app/dist ./dist
+COPY server.mjs ./
+USER node
+EXPOSE 4000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
+    CMD wget -q -O /dev/null http://127.0.0.1:4000/ || exit 1
+CMD ["node", "server.mjs"]

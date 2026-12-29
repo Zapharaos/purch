@@ -1,48 +1,39 @@
-# purch-ui — conventions
+# UI conventions
 
-Angular 21 standalone / **zoneless** / signals SPA. PrimeNG 21 (preset `AppPreset` = Aura + palette émeraude, `@core/theme/app-preset`) + TailwindCSS 3 +
-`@ngx-translate`. Twin project: `../flav/flav-ui` — imite ses conventions. Le domaine métier
-"purchases" est décrit dans [`FRONTEND-HANDOFF.md`](FRONTEND-HANDOFF.md).
+Angular 21, standalone, **zoneless**, signals. PrimeNG 21 (`AppPreset` in `@core/theme/app-preset`: Aura with an emerald
+palette), Tailwind CSS 3, `@ngx-translate`.
 
-## UI / PrimeNG — taille des champs de formulaire (IMPORTANT)
+## Components
 
-**Tous les contrôles de formulaire, filtre et barre d'action sont en taille `small`.** Sois
-cohérent : un champ non-small à côté de champs small casse l'alignement. La taille `small`
-s'applique aussi au **contenu des panneaux ouverts** (options des `p-select` / `p-multiselect`).
+- Standalone, `ChangeDetectionStrategy.OnPush`, state in **signals**.
+- One component = one `.ts` and one `.html` (`templateUrl`), no inline template. PrimeNG-specific `styles` stay inline.
+- Import through the `@core`, `@shared`, `@pages` and `@environments` aliases.
+- Never edit `src/app/core/api/` by hand: it is the generated OpenAPI client.
+- No hard-coded text: every key goes in both `fr.json` (default language) and `en.json`.
+- Errors: `apiErrorMessage(translate, err)` (`@core/i18n/error-message`) and PrimeNG toasts. Deletions go through
+  `ConfirmationService`.
+- A new external script, font, image host or API needs a change to the Content-Security-Policy in `server.mjs`.
 
-Comment appliquer selon le composant :
-- `input` → `<input pInputText pSize="small" …>`
-- `textarea` → `<textarea pTextarea pSize="small" …>`
-- `p-select` → `size="small"`
-- `p-multiselect` → `size="small"`
-- `p-button` → `size="small"`
-- `p-inputnumber` → **pas de prop `size`** : passer `[inputStyleClass]="'w-full !py-1.5 !text-sm'"`
-- `p-datepicker` → `[inputStyleClass]="'!py-1.5 !text-sm'"` (+ `styleClass="w-full"`)
-- `app-combobox` (custom, `@shared/components/combobox`) → déjà en `text-sm` / `min-h-[2.1rem]`,
-  aligné sur small, rien à ajouter.
+## Form controls are always `small`
 
-Largeur : `styleClass="w-full"` (ou `class="w-full"` pour input/textarea) dans les grilles de
-formulaire. Labels de champ : `class="text-xs font-medium uppercase tracking-wide text-surface-500"`.
+Every form control, filter and action bar uses the `small` size, open panels (`p-select`, `p-multiselect`) included. One
+control of another size breaks the alignment.
 
-## Formulaires — disposition (comme flav)
-- En haut : lien retour + titre uniquement. **Pas de boutons dans l'en-tête.**
-- En bas : barre d'action `<div class="flex justify-end gap-2">` avec Annuler (secondary/text)
-  puis Enregistrer (submit).
-- Tout champ "référence" (catégorie, tags, marque, plateforme, cashbacker, moyens de paiement)
-  est un `app-combobox` (taper-pour-créer), **pas** un `p-select`/`p-multiselect`. Résolution
-  nom→id à la sauvegarde : privé via `createReference`, partagé via `resolveSharedReference`
-  (les noms déjà connus sont mappés depuis le `ReferenceStore` sans requête).
+| Control | How |
+|---|---|
+| `input`, `textarea` | `pInputText` / `pTextarea` with `pSize="small"` |
+| `p-select`, `p-multiselect`, `p-button` | `size="small"` |
+| `p-inputnumber` | no `size`: `[inputStyleClass]="'w-full !py-1.5 !text-sm'"` |
+| `p-datepicker` | `[inputStyleClass]="'!py-1.5 !text-sm'"` and `styleClass="w-full"` |
+| `app-combobox` | already small |
 
-## Autres conventions
-- Composants **standalone**, `ChangeDetectionStrategy.OnPush`, état en **signals**.
-- Un composant = un `.ts` + un `.html` séparé (`templateUrl`), **pas de template inline**
-  (comme flav). Les `styles` PrimeNG spécifiques restent inline (`styles: [...]`).
-- i18n **runtime** via ngx-translate : aucun texte en dur ; toute clé ajoutée va dans
-  `fr.json` (défaut) **et** `en.json` (parité stricte des clés).
-- Ne jamais éditer `src/app/core/api/` à la main (client OpenAPI généré).
-- Erreurs : `apiErrorMessage(translate, err)` (`@core/i18n/error-message`) + toasts PrimeNG ;
-  suppressions via `ConfirmationService`.
-- Page `/app/references` : gère **tous** les kinds (barre d'onglets unique) — privés
-  (catégories, tags : couleur + suppression) et partagés (marques, plateformes, cashbackers,
-  moyens de paiement : find-or-create + logo). Les partagés peuvent aussi être créés en ligne
-  depuis les formulaires (combobox).
+Field labels: `class="text-xs font-medium uppercase tracking-wide text-surface-500"`. In form grids, controls take the full
+width (`styleClass="w-full"`, or `class="w-full"` on native ones).
+
+## Form layout
+
+- Top: back link and title only, no buttons.
+- Bottom: `<div class="flex justify-end gap-2">` with Cancel (secondary, text) then Save (submit).
+- Every reference field (category, tags, brand, platform, cashbacker, payment methods) is an `app-combobox` (type to create),
+  never a `p-select`. Names become ids on save: `createReference` for the private ones, `resolveSharedReference` for the
+  shared ones.

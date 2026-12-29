@@ -1,53 +1,49 @@
-# purch-ui
+# Purch UI
 
-Authentication SPA for the Purch API — Angular 21 (standalone, zoneless, signals), PrimeNG (Aura preset), TailwindCSS, and `@ngx-translate` for runtime i18n.
+The Purch web app: Angular 21 (standalone, zoneless, signals), PrimeNG (Aura preset, emerald theme), Tailwind CSS and
+`@ngx-translate`. It is installable (PWA).
 
-## Scope
+## Run
 
-This project currently implements **authentication only**: login (password + SSO),
-registration, SSO callback, profile view/edit, account deletion, password change,
-and session listing/revocation. No admin / purchases / MCP features yet.
-
-## Requirements
-
-- Node 20+ / npm 10+
-- The Purch backend running on `http://localhost:3000` (see the proxy below).
-
-## Getting started
+Requires Node 24 or later, and the [backend](../backend/README.md) on `http://localhost:3000`.
 
 ```bash
-npm install
-npm start          # ng serve with proxy.conf.json, http://localhost:4200
+npm ci
+npm start       # http://localhost:4200, proxies /api to the backend (proxy.conf.json)
+npm run build   # production build in dist/
+npm test        # tests of server.mjs, after a build
+npm run e2e     # browser tests of the main flows, after a build
 ```
 
-`npm start` proxies every `/api` request to `http://localhost:3000` (see
-`proxy.conf.json`), so in development the app talks to a relative `/api/v1/...`
-base path. For production, set `apiUrl` (host only, no `/api/v1`) in
-`src/environments/environment.ts`.
-
-## Architecture
-
-- `src/app/core/api` — generated OpenAPI client (do not edit by hand).
-- `src/app/core/auth` — `AuthService` (signals source of truth), `TokenStorage`
-  (localStorage by default, swappable for in-memory), functional `authInterceptor`
-  (Bearer header + 401 → forceLogout + `ApiError` normalization), and the
-  `authGuard` / `guestGuard` functional guards.
-- `src/app/core/i18n` — `LanguageService` (persistent fr/en switch) and the
-  `errorMessage(code)` helper mapping backend codes to `errors.<code>`.
-- `src/app/pages` — standalone, `OnPush` pages (login, register, sso-callback,
-  shell, profile, security = change-password + sessions).
-- `src/assets/i18n/{fr,en}.json` — translations, including every backend error code.
-
-## Auth model
-
-Single HS256 JWT (12 h), no refresh token, sent as `Authorization: Bearer`.
-The token is injected by `authInterceptor` for API requests only. A `401` on an
-authenticated call, a password change, or an account deletion all trigger a local
-logout + redirect to `/login`.
-
-## Build
+The browser tests (`e2e/`, Playwright) start the backend and the built app themselves, on ports 3100 and 4100. Before the
+first run, install the browser and create their database, which is separate from yours:
 
 ```bash
-npm run build            # production
-npm run build -- -c development
+npx playwright install chromium
+docker compose -f ../backend/docker-compose.dev.yml exec postgres createdb -U postgres purch_e2e
 ```
+
+`apiUrl` in `src/environments` is empty in development and in production: the app calls `/api` on its own origin.
+
+## Layout
+
+| Folder | Content |
+|---|---|
+| `src/app/core/api` | Client generated from `backend/docs/swagger.yaml`, never edited by hand (steps in [CLAUDE.md](../CLAUDE.md)) |
+| `src/app/core` | Authentication, language, theme, command palette, notifications, PWA updates |
+| `src/app/shared` | Components and helpers used by several pages |
+| `src/app/pages` | One folder per screen: dashboard, purchases, subscriptions, documents, notebooks, wishlists, analytics, admin... |
+| `src/assets/i18n` | Translations, English and French, including every backend error code |
+
+The conventions are in [CLAUDE.md](CLAUDE.md).
+
+## Authentication
+
+The backend issues a 12-hour JWT, without refresh token. `TokenStorage` keeps it in `localStorage`, and the interceptor
+in `src/app/core/auth` adds it to API requests. A 401 logs the user out and returns to `/login`.
+
+## Docker image
+
+`Dockerfile` builds the app and serves it with `server.mjs`, a small Express server. It holds the `/api` proxy, the app
+route fallback, the cache rules and the security headers. `API_PROXY_TARGET` is the address of the backend. A new external
+script, font or API needs a change to its Content-Security-Policy. See [deploy/README.md](../deploy/README.md) to run it.

@@ -10,12 +10,13 @@
   @tailwind utilities;
 }
 
+@import '@fontsource-variable/inter/opsz.css';
 @import 'primeicons/primeicons.css';
 @import 'leaflet/dist/leaflet.css';
 
 /* Leaflet: app font, transparent frame, custom pin + themed popups. */
 .leaflet-container {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Inter Variable', system-ui, sans-serif;
   background: transparent;
 }
 
@@ -67,7 +68,7 @@ body {
 
 body {
   margin: 0;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   font-feature-settings: 'cv11', 'ss01';
   letter-spacing: -0.006em;
   -webkit-font-smoothing: antialiased;
@@ -81,7 +82,7 @@ html.dark body {
 
 /* Ensure PrimeNG components (incl. overlays appended to body) use the app font. */
 .p-component {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Inter Variable', system-ui, sans-serif;
   letter-spacing: -0.006em;
 }
 
