@@ -574,6 +574,11 @@ definitions:
       clientSecret:
         description: ClientSecret replaces the stored one, which is kept when empty.
         type: string
+      createAccounts:
+        description: |-
+          CreateAccounts gives an account to an unknown email at its first login. It does not depend
+          on auth.registration.enabled, which is about the public registration form.
+        type: boolean
       enabled:
         type: boolean
       iconUrl:
@@ -3262,6 +3267,11 @@ definitions:
         items:
           $ref: '#/definitions/sso.ProviderInfo'
         type: array
+      createAccounts:
+        description: |-
+          CreateAccounts gives an account to an unknown email at its first login. It does not depend
+          on auth.registration.enabled, which is about the public registration form.
+        type: boolean
       enabled:
         type: boolean
       iconUrl:
@@ -5491,10 +5501,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Permission denied
+        "403":
+          description: Permission denied / insufficient-privileges
           schema:
-            type: string
+            $ref: '#/definitions/render.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -5547,7 +5557,7 @@ paths:
       - Admin
   /api/v1/admin/users/{id}/sessions/{jti}:
     delete:
-      description: 'Admin revokes any user''s JWT session by JTI. (Permission: admin.users.update)'
+      description: 'Admin revokes a JWT session of the user by JTI. (Permission: admin.users.update)'
       operationId: RevokeAdminUserSession
       parameters:
       - description: user id
@@ -5569,10 +5579,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Unauthorized
+        "403":
+          description: Permission denied / insufficient-privileges
           schema:
-            type: string
+            $ref: '#/definitions/render.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -5705,7 +5715,7 @@ paths:
         exchanges the code, verifies the ID token, resolves (find/link/JIT) the local
         user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket>
         handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified,
-        sso-role-not-allowed).'
+        sso-role-not-allowed, sso-roles-unreadable, signup-disabled).'
       operationId: SSOCallback
       parameters:
       - description: SSO provider key
@@ -5730,10 +5740,6 @@ paths:
           description: SSO disabled
           schema:
             type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
       summary: SSO (OIDC) callback
       tags:
       - Auth

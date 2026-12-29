@@ -95,7 +95,7 @@ func newSSOTest(t *testing.T) (*Auth, *sqlx.DB, *fakeIDP) {
 }
 
 func (idp *fakeIDP) settings() sso.Settings {
-	return sso.Settings{Enabled: true, ProviderName: "Company", IssuerURL: idp.URL, ClientID: "purch",
+	return sso.Settings{Enabled: true, ProviderName: "Company", IssuerURL: idp.URL, ClientID: "purch", CreateAccounts: true,
 		RedirectURL: "https://purch.example.com/api/v1/auth/sso/panel/callback"}
 }
 
@@ -505,6 +505,65 @@ func TestConcurrentSSOLoginsKeepASuperAdmin(t *testing.T) {
 		}
 		if isSuperAdmin(t, one) == isSuperAdmin(t, two) {
 			t.Fatalf("super_admin: one=%v two=%v, want exactly one", isSuperAdmin(t, one), isSuperAdmin(t, two))
+		}
+	}
+}
+
+func TestSSOCreatesAccountsOnlyWhenAllowed(t *testing.T) {
+	a, db, idp := newSSOTest(t)
+	viper.Set("auth.registration.enabled", false)
+	// Settings saved before the switch existed: read as off.
+	if err := sso.SaveSettings(idp.settings(), panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	db.MustExec(`UPDATE app_settings SET value = value - 'createAccounts'`)
+	if view, err := sso.GetSettings(); err != nil || view.CreateAccounts {
+		t.Errorf("createAccounts=%v err=%v, want off", view.CreateAccounts, err)
+	}
+
+	c := jwt.MapClaims{"sub": uuid.NewString(), "email": uuid.NewString() + "@test.local"}
+	if got := idp.login(t, a, c).Get("error"); got != "signup-disabled" {
+		t.Errorf("off, unknown email: error=%q", got)
+	}
+	if n := count(t, db, `SELECT COUNT(*) FROM users WHERE email = $1`, c["email"]); n != 0 {
+		t.Error("off: account created")
+	}
+	existing := jwt.MapClaims{"sub": uuid.NewString(), "email": newPasswordUser(t).Email}
+	for _, step := range []string{"linking", "linked"} {
+		if got := idp.login(t, a, existing).Get("code"); got == "" {
+			t.Errorf("off, existing account, %s: refused", step)
+		}
+	}
+
+	if err := sso.SaveSettings(idp.settings(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := idp.login(t, a, c).Get("code"); got == "" {
+		t.Error("on, unknown email: refused")
+	}
+	if n := count(t, db, `SELECT COUNT(*) FROM users WHERE email = $1`, c["email"]); n != 1 {
+		t.Error("on: no account created")
+	}
+}
+
+// The providers of the configuration have the same switch, which the environment can set.
+func TestSSOConfigProviderCreatesAccountsOnlyWhenAllowed(t *testing.T) {
+	_, _, idp := newSSOTest(t)
+	viper.Set("auth.sso.enabled", true)
+	t.Cleanup(func() {
+		viper.Set("auth.sso.enabled", false)
+		viper.Set("auth.sso.providers", map[string]any{})
+		sso.Init()
+	})
+	for _, on := range []bool{false, true} {
+		settings := map[string]any{"issuer": idp.URL, "client_id": "purch"}
+		if on {
+			settings["create_accounts"] = "true"
+		}
+		viper.Set("auth.sso.providers", map[string]any{"company": settings})
+		sso.Init()
+		if p, err := sso.Get(context.Background(), "company"); err != nil || p.CreateAccounts != on {
+			t.Errorf("create_accounts=%v: provider=%+v err=%v", on, p, err)
 		}
 	}
 }

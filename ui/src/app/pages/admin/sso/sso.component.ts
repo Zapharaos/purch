@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
+import { map } from 'rxjs';
 
 import { SettingsService, SsoSettingsView } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
@@ -20,7 +23,7 @@ const lines = (value: string) => value.split('\n').map((v) => v.trim()).filter(B
 /** Single sign-on (OpenID Connect) provider of the instance. */
 @Component({
   selector: 'app-admin-sso',
-  imports: [ReactiveFormsModule, TranslatePipe, ButtonModule, InputText, Textarea, ToggleSwitch, FormDetailSkeletonComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, ButtonModule, InputText, Message, Textarea, ToggleSwitch, FormDetailSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sso.component.html',
 })
@@ -44,12 +47,24 @@ export class AdminSsoComponent implements OnInit {
     clientId: text(),
     clientSecret: text(), // write only: empty keeps the stored one
     redirectUrl: text(),
+    createAccounts: new FormControl(false, { nonNullable: true }),
     additionalScopes: text(),
     roleClaim: text(),
     allowedRoles: text(),
     adminRoles: text(),
     roleMapping: text(),
   });
+
+  /** Nothing restricts who gets an account. */
+  protected readonly openToAll = toSignal(
+    this.form.valueChanges.pipe(
+      map(() => {
+        const v = this.form.getRawValue();
+        return v.createAccounts && !lines(v.allowedRoles).length;
+      }),
+    ),
+    { initialValue: false },
+  );
 
   ngOnInit(): void {
     this.api.getSSOSettings().subscribe({
@@ -101,6 +116,7 @@ export class AdminSsoComponent implements OnInit {
       issuerUrl: s.issuerUrl ?? '',
       clientId: s.clientId ?? '',
       redirectUrl: s.redirectUrl || location.origin + CALLBACK_PATH,
+      createAccounts: !!s.createAccounts,
       additionalScopes: join(s.additionalScopes),
       roleClaim: s.roleClaim ?? '',
       allowedRoles: join(s.allowedRoles),

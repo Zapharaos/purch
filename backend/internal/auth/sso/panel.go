@@ -37,6 +37,9 @@ type Settings struct {
 	ClientID         string   `json:"clientId"`
 	RedirectURL      string   `json:"redirectUrl"`
 	AdditionalScopes []string `json:"additionalScopes"`
+	// CreateAccounts gives an account to an unknown email at its first login. It does not depend
+	// on auth.registration.enabled, which is about the public registration form.
+	CreateAccounts bool `json:"createAccounts"`
 	RoleRules
 }
 

@@ -310,6 +310,9 @@ auth:
       #   client_secret: ""
       #   redirect_url: "http://localhost:3000/api/v1/auth/sso/authelia/callback"
       #   scopes: ["openid", "profile", "email"]
+      #   # Give an account to an unknown email at its first login: anyone with an account at the
+      #   # provider can then join. Independent of auth.registration.enabled. Default value: false
+      #   create_accounts: false
 
 # MCP (Model Context Protocol) configuration
 #

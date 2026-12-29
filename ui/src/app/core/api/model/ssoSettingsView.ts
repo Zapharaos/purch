@@ -26,6 +26,10 @@ export interface SsoSettingsView {
      * ConfigProviders are the providers of the server configuration, not editable here.
      */
     configProviders?: Array<SsoProviderInfo>;
+    /**
+     * CreateAccounts gives an account to an unknown email at its first login. It does not depend on auth.registration.enabled, which is about the public registration form.
+     */
+    createAccounts?: boolean;
     enabled?: boolean;
     iconUrl?: string;
     issuerUrl?: string;

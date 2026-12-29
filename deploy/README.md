@@ -169,8 +169,15 @@ services:
 
 Put the client secret in `.env` as `PURCH_AUTH_SSO_PROVIDERS_AUTHELIA_CLIENT_SECRET`, then run `docker compose up -d`.
 
+By default, only people who already have a Purch account can sign in this way. To give one to everybody the provider lets in,
+turn on **Create an account on first sign-in** in the administration, or set
+`PURCH_AUTH_SSO_PROVIDERS_AUTHELIA_CREATE_ACCOUNTS=true` in `.env` for a provider of the server. The public registration
+form can stay closed (`PURCH_AUTH_REGISTRATION_ENABLED=false`): the two settings are independent. With a provider open to
+anyone, such as Google, leave it off, or restrict it with the allowed roles of the administration.
+
 At the first single sign-on of an existing account, its password stops working: the provider is then in charge of the login.
-Keep one administrator who logs in with a password, in case the provider is down.
+Accounts with the `super_admin` role are exempt: they keep their password, to get in when the provider is down. The role
+synchronization never removes the last `super_admin` either.
 
 Do not put a second login page (forward authentication) in front of Purch: it would block the MCP clients and the callback.
 

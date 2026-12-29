@@ -33,6 +33,8 @@ type Provider struct {
 	Roles RoleRules
 	// Identity is the provider name stored with the linked accounts.
 	Identity string
+	// CreateAccounts gives an account to an unknown email.
+	CreateAccounts bool
 }
 
 // ProviderInfo is what the login page shows of a provider.
@@ -72,6 +74,7 @@ type configProvider struct {
 	ProviderInfo
 	issuer, clientID, clientSecret, redirectURL string
 	scopes                                      []string
+	createAccounts                              bool
 }
 
 // Enabled reports whether at least one provider can be used.
@@ -127,8 +130,10 @@ func Get(ctx context.Context, key string) (*Provider, error) {
 		if err != nil {
 			return nil, err
 		}
-		return newProvider(configured.ProviderInfo, discovery, configured.clientID, configured.clientSecret,
-			configured.redirectURL, configured.scopes, RoleRules{}), nil
+		p := newProvider(configured.ProviderInfo, discovery, configured.clientID, configured.clientSecret,
+			configured.redirectURL, configured.scopes, RoleRules{})
+		p.CreateAccounts = configured.createAccounts
+		return p, nil
 	}
 	if key != PanelKey {
 		return nil, ErrUnknownProvider
@@ -153,6 +158,7 @@ func Get(ctx context.Context, key string) (*Provider, error) {
 	scopes := append([]string{oidc.ScopeOpenID, "profile", "email"}, stored.AdditionalScopes...)
 	slices.Sort(scopes)
 	p := newProvider(stored.info(), discovery, stored.ClientID, clientSecret, stored.RedirectURL, slices.Compact(scopes), stored.RoleRules)
+	p.CreateAccounts = stored.CreateAccounts
 	// Subjects are only unique per issuer: another issuer must not inherit the links.
 	p.Identity = fmt.Sprintf("%s:%x", PanelKey, sha256.Sum256([]byte(stored.IssuerURL)))[:32]
 	return p, nil
@@ -238,6 +244,8 @@ func Init() {
 			clientSecret: viper.GetString(base + "client_secret"),
 			redirectURL:  viper.GetString(base + "redirect_url"),
 			scopes:       scopes,
+			// Off by default: anyone with an account at the provider could join.
+			createAccounts: viper.GetBool(base + "create_accounts"),
 		}
 		zap.L().Info("SSO provider registered", zap.String("provider", key), zap.String("issuer", issuer))
 	}

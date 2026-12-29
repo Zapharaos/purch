@@ -212,8 +212,14 @@ test('offers the single sign-on set up in the administration', async ({ page, re
   await control(page, 'issuerUrl').fill('http://localhost:1'); // nothing answers there
   await control(page, 'clientId').fill('purch');
   await control(page, 'clientSecret').fill('e2e-secret');
-  const toggle = page.getByRole('switch');
+  const toggle = page.getByRole('switch', { name: 'Enable single sign-on' });
   if (!(await toggle.isChecked())) await toggle.click();
+  const openToAll = page.getByText('Anyone with an account at the provider can join');
+  await expect(openToAll).toBeHidden();
+  await page.getByRole('switch', { name: 'Create an account on first sign-in' }).click();
+  await expect(openToAll).toBeVisible();
+  await control(page, 'allowedRoles').fill('staff');
+  await expect(openToAll).toBeHidden();
   await page.getByRole('button', { name: /Save$/ }).click();
   await expect(page.getByText('Single sign-on settings saved.')).toBeVisible();
 
@@ -222,6 +228,8 @@ test('offers the single sign-on set up in the administration', async ({ page, re
     await page.goto('/login');
     await page.getByRole('button', { name: /Company/ }).click();
     await expect(page.getByRole('alert')).toContainText('Single sign-on failed');
+    await page.goto('/auth/callback?error=signup-disabled');
+    await expect(page.getByRole('alert')).toContainText('does not create accounts');
   } finally {
     const headers = await apiSession(request);
     const data = { enabled: false, issuerUrl: 'http://localhost:1' };

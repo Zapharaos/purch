@@ -24,6 +24,10 @@ export interface HandlersUpdateSSORequest {
      * ClientSecret replaces the stored one, which is kept when empty.
      */
     clientSecret?: string;
+    /**
+     * CreateAccounts gives an account to an unknown email at its first login. It does not depend on auth.registration.enabled, which is about the public registration form.
+     */
+    createAccounts?: boolean;
     enabled?: boolean;
     iconUrl?: string;
     issuerUrl?: string;

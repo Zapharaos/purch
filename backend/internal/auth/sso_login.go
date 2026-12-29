@@ -91,7 +91,7 @@ func (a *Auth) SSOLogin(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				SSOCallback
 //	@Summary		SSO (OIDC) callback
-//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable).
+//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff, or with ?error=<code> (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable, signup-disabled).
 //	@Tags			Auth, SSO
 //	@Param			provider	path		string	true	"SSO provider key"
 //	@Param			code		query		string	false	"authorization code from the IdP"
@@ -226,13 +226,14 @@ var (
 	errSSOAccessDenied   = errors.New("sso-access-denied")
 	errEmailNotVerified  = errors.New("email-not-verified")
 	errSSORoleNotAllowed = errors.New("sso-role-not-allowed")
+	errSignupDisabled    = errors.New("signup-disabled")
 )
 
 // ssoFailed sends the browser back to the front-end with an error code: it is on a
 // redirect here, not in a call of the application. An error without a code is logged.
 func ssoFailed(w http.ResponseWriter, r *http.Request, reason error) {
 	switch reason {
-	case errSSOFailed, errSSOAccessDenied, errEmailNotVerified, errSSORoleNotAllowed, sso.ErrRolesUnreadable:
+	case errSSOFailed, errSSOAccessDenied, errEmailNotVerified, errSSORoleNotAllowed, errSignupDisabled, sso.ErrRolesUnreadable:
 	default:
 		zap.L().Error("SSO callback", zap.Error(reason))
 		reason = errSSOFailed
@@ -344,13 +345,17 @@ func (a *Auth) SSOExchange(w http.ResponseWriter, r *http.Request) {
 
 // resolveSSOUser maps verified OIDC claims to a local user: an already-linked
 // identity, otherwise a same-email account (not linked yet: linked is false), otherwise
-// a freshly provisioned (JIT) user with the default roles.
+// a freshly provisioned (JIT) user with the default roles, when the provider may create accounts.
 func (a *Auth) resolveSSOUser(provider *sso.Provider, claims sso.Claims) (user users.User, linked bool, err error) {
 	if u, found, err := users.R().GetUserByIdentity(provider.Identity, claims.Subject); err != nil || found {
 		return u, found, err
 	}
 	if u, found, err := users.R().GetByEmail(claims.Email); err != nil || found {
 		return u, false, err
+	}
+
+	if !provider.CreateAccounts {
+		return users.User{}, false, errSignupDisabled
 	}
 
 	// JIT provisioning.

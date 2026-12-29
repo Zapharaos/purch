@@ -15,7 +15,7 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
   `auth/twofactor` and `totp`.
 - **SSO (OIDC)** — backend-driven Authorization Code + PKCE login against any
   OpenID Connect issuer (Authelia, Authentik, Keycloak…), with account linking
-  by email and JIT provisioning. Providers come from the config
+  by email and, when allowed (`create_accounts`), JIT provisioning. Providers come from the config
   (`auth.sso`) or from the administration. See `auth/sso`.
 - **RBAC** — users, roles and permissions with an admin management API.
 - **User account** — self profile read/update/delete, password change,
