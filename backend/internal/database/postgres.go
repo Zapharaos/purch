@@ -29,9 +29,9 @@ func NewPostgresDB(db SqlDatabase) PostgresDB {
 	zap.L().Info("Connected to Postgres")
 
 	// Finish up configuration
-	dbClient.SetMaxOpenConns(viper.GetInt("postgresql.conn_pool_max_open"))
-	dbClient.SetMaxIdleConns(viper.GetInt("postgresql.conn_pool_max_idle"))
-	dbClient.SetConnMaxLifetime(viper.GetDuration("postgresql.conn_max_lifetime"))
+	dbClient.SetMaxOpenConns(viper.GetInt("postgres.conn_pool_max_open"))
+	dbClient.SetMaxIdleConns(viper.GetInt("postgres.conn_pool_max_idle"))
+	dbClient.SetConnMaxLifetime(viper.GetDuration("postgres.conn_max_lifetime"))
 
 	return PostgresDB{
 		DB: dbClient,
