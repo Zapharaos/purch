@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/Zapharaos/purch-backend/internal/audit"
 	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
@@ -189,6 +191,7 @@ func GetRolesCount(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{object}	roles.Role				"role"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		409	{object}	render.ErrorResponse	"super-admin-role-protected"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/security/role/{id} [put]
 func UpdateRole(w http.ResponseWriter, r *http.Request) {
@@ -216,6 +219,12 @@ func UpdateRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !canManageRoles(w, r, roleID) {
+		return
+	}
+
+	if breaksSuperAdmin(w, r, func(stored roles.RoleWithPermissions) bool {
+		return stored.Id == roleID && stored.Name != role.Name
+	}) {
 		return
 	}
 
@@ -253,6 +262,7 @@ func UpdateRole(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{string}	string					"status OK"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		409	{object}	render.ErrorResponse	"super-admin-role-protected"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/security/role/{id} [delete]
 func DeleteRole(w http.ResponseWriter, r *http.Request) {
@@ -262,6 +272,10 @@ func DeleteRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !canManageRoles(w, r, roleID) {
+		return
+	}
+
+	if breaksSuperAdmin(w, r, func(role roles.RoleWithPermissions) bool { return role.Id == roleID }) {
 		return
 	}
 
@@ -289,6 +303,7 @@ func DeleteRole(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{object}	roles.RoleWithPermissions	"role"
 //	@Failure		400	{object}	render.ErrorResponse		"Bad Request"
 //	@Failure		401	{string}	string						"Permission denied"
+//	@Failure		409	{object}	render.ErrorResponse		"super-admin-role-protected"
 //	@Failure		500	{object}	render.ErrorResponse		"Internal Server Error"
 //	@Router			/api/v1/admin/security/role/{id}/permission [put]
 func SetRolePermissions(w http.ResponseWriter, r *http.Request) {
@@ -324,6 +339,14 @@ func SetRolePermissions(w http.ResponseWriter, r *http.Request) {
 		permissionUUIDs = append(permissionUUIDs, perm.Id)
 	}
 	if !canManageRoles(w, r, roleId) {
+		return
+	}
+
+	if breaksSuperAdmin(w, r, func(role roles.RoleWithPermissions) bool {
+		return role.Id == roleId && slices.ContainsFunc(role.Permissions, func(held permissions.Permission) bool {
+			return !slices.Contains(permissionUUIDs, held.Id)
+		})
+	}) {
 		return
 	}
 
@@ -460,6 +483,7 @@ func AddUsersToRole(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{string}	string					"status OK"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		409	{object}	render.ErrorResponse	"last-super-admin"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/security/role/{id}/user [delete]
 func RemoveUsersFromRole(w http.ResponseWriter, r *http.Request) {
@@ -486,6 +510,10 @@ func RemoveUsersFromRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = users.R().RemoveUsersRole(userUUIDs, roleId)
+	if errors.Is(err, users.ErrLastSuperAdmin) {
+		render.Conflict(w, r, err)
+		return
+	}
 	if err != nil {
 		render.Error(w, r, err, "Delete user roles")
 		return

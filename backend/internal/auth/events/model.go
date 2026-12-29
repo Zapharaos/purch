@@ -28,6 +28,8 @@ const (
 	EventUserRegister     EventType = "user_register"
 	EventUserUpdate       EventType = "user_update"
 	EventUserDelete       EventType = "user_delete"
+	EventUserBlock        EventType = "user_block"
+	EventUserUnblock      EventType = "user_unblock"
 	EventUserRolesChange  EventType = "user_roles_change"
 	EventRoleChange       EventType = "role_change"
 	EventPermissionChange EventType = "permission_change"

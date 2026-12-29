@@ -24,15 +24,12 @@ type BooleanResponse struct {
 	Value bool `json:"value"`
 }
 
-// Error returns an HTTP status 500 with a specific error message
+// Error logs err and returns an HTTP status 500 without any detail
 func Error(w http.ResponseWriter, r *http.Request, err error, message string) {
 	resp := ErrorResponse{Title: "Internal Server Error - Please contact the administrator."}
 	if err != nil {
-		if message != "" {
-			zap.L().Error(message, zap.Error(err))
-		} else {
-			resp.Message = err.Error()
-		}
+		// Logged only: the text of an internal error tells about the database.
+		zap.L().Error("Internal error", zap.String("op", message), zap.Error(err))
 	}
 	w.WriteHeader(http.StatusInternalServerError)
 	JSON(w, r, resp)

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -181,6 +182,7 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Permission denied"
 //	@Failure		404	{string}	string					"Not Found"
+//	@Failure		409	{object}	render.ErrorResponse	"last-super-admin"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/users/{id} [delete]
 func DeleteUser(w http.ResponseWriter, r *http.Request) {
@@ -215,7 +217,10 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := users.R().Delete(userID); err != nil {
+	if err := users.R().Delete(userID); errors.Is(err, users.ErrLastSuperAdmin) {
+		render.Conflict(w, r, err)
+		return
+	} else if err != nil {
 		zap.L().Error("DeleteUser", zap.Error(err))
 		render.Error(w, r, err, "")
 		return
@@ -239,6 +244,7 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{object}	users.UserWithRoles		"user"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		409	{object}	render.ErrorResponse	"last-super-admin"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/users/{id}/roles [put]
 func SetUserRoles(w http.ResponseWriter, r *http.Request) {
@@ -266,6 +272,10 @@ func SetUserRoles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = users.R().SetUserRoles(userId, roleUUIDs)
+	if errors.Is(err, users.ErrLastSuperAdmin) {
+		render.Conflict(w, r, err)
+		return
+	}
 	if err != nil {
 		zap.L().Error("PutUser.Update", zap.Error(err))
 		render.Error(w, r, err, "Set roles on user")

@@ -108,7 +108,7 @@ func TestMapColumns(t *testing.T) {
 
 func TestReadCSV(t *testing.T) {
 	data := []byte("\xEF\xBB\xBFDate d'achat;Libellé;Prix;Tags\r\n2026-10-28;Casque;279,00;\"Black Friday, Revente\"\r\n;;;\r\n")
-	s, err := Read(data, "achats.csv")
+	s, err := Read(t.Context(), data, "achats.csv")
 	if err != nil {
 		t.Fatalf("Read: %v", err)
 	}
@@ -121,7 +121,7 @@ func TestReadCSV(t *testing.T) {
 	if got := splitList(s.Rows[0][3]); len(got) != 2 || got[1] != "Revente" {
 		t.Errorf("tags = %q", got)
 	}
-	if _, err := Read(data, "achats.pdf"); err != ErrUnsupportedFormat {
+	if _, err := Read(t.Context(), data, "achats.pdf"); err != ErrUnsupportedFormat {
 		t.Errorf("Read(.pdf) error = %v, want ErrUnsupportedFormat", err)
 	}
 }

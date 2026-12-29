@@ -19,6 +19,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/database"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/kvstore"
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/internal/utils/httputils"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -34,6 +35,7 @@ const sessionTTL = 12 * time.Hour
 // JwtToken is the answer of a login: either the JWT, or a challenge to complete with
 // POST /auth/token/2fa when the account has two-factor authentication.
 type JwtToken struct {
+	// Token is left out for a browser, which gets it in an HttpOnly cookie
 	Token             string `json:"token,omitempty"`
 	TwoFactorRequired bool   `json:"twoFactorRequired,omitempty"`
 	ChallengeToken    string `json:"challengeToken,omitempty"`
@@ -86,7 +88,14 @@ func NewAuth(checks int8) *Auth {
 
 // background runs what the answer of a request does not wait for. The tests wait for it before
 // they change the configuration it reads.
-var background sync.WaitGroup
+var background jobs
+
+// jobs is a WaitGroup that survives the panic of a job.
+type jobs struct{ sync.WaitGroup }
+
+func (j *jobs) Go(job func()) {
+	j.WaitGroup.Go(func() { utils.Safely("login", job) })
+}
 
 // Authenticate a user with a email and a password
 func (a *Auth) Authenticate(user users.UserFormSignIn) (JwtToken, error) {
@@ -184,6 +193,11 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 			// Strip "Bearer " prefix per RFC 7235 — clients may send either format.
 			tokenString = strings.TrimPrefix(tokenString, "Bearer ")
 		}
+		if tokenString == "" {
+			if cookie, err := r.Cookie(sessionCookie); err == nil {
+				tokenString = cookie.Value
+			}
+		}
 
 		if tokenString == "" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -255,6 +269,9 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
+		// Without an Authorization header, a shared cache may otherwise keep the answer.
+		w.Header().Set("Cache-Control", "private")
+
 		background.Go(func() {
 			if err := users.R().UpdateLastActivity(userId); err != nil {
 				zap.L().Warn("failed to update last_activity_at", zap.String("userID", userId.String()), zap.Error(err))
@@ -281,7 +298,7 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 //
 //	@ID				GetToken
 //	@Summary		Get a JWT token (authenticate)
-//	@Description	Authenticates a user with email + password. The answer is a JWT, to send as "Authorization: Bearer".
+//	@Description	Authenticates a user with email + password. The JWT is set in the HttpOnly cookie purch_session, and returned in the body when the request does not come from a browser.
 //	@Description	When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa.
 //	@Description	After repeated failed attempts from one address, or many more from any, HTTP 429 is returned with a Retry-After header (seconds).
 //	@Tags			Auth
@@ -291,6 +308,7 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 //	@Success		200	{object}	auth.JwtToken			"JWT token issued, or second factor required"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Authentication failed"
+//	@Failure		403	{object}	render.ErrorResponse	"account-blocked"
 //	@Failure		429	{string}	string					"Account soft-locked — retry after Retry-After seconds"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/auth/token [post]
@@ -346,6 +364,10 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if refuseBlocked(w, r, found) {
+		return
+	}
+
 	// The password alone proves nothing yet: no session, no audit success, and the
 	// failed-attempt counter is kept until the second factor is verified.
 	challenge, required, err := newLoginChallenge(r.Context(), found.ID, start, nil)
@@ -368,7 +390,17 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	render.JSON(w, r, token)
+	renderLogin(w, r, token)
+}
+
+// refuseBlocked answers the login of a blocked account, once the password proved who asks.
+func refuseBlocked(w http.ResponseWriter, r *http.Request, user users.User) bool {
+	if user.BlockedAt == nil {
+		return false
+	}
+	background.Go(func() { events.LogFailure(r, user.Email, &user.ID) })
+	render.Forbidden(w, r, users.ErrAccountBlocked)
+	return true
 }
 
 // CompleteLogin performs the post-authentication steps shared by every login

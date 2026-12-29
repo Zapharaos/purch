@@ -3,18 +3,15 @@ package database
 import (
 	"time"
 
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"go.uber.org/zap"
 )
 
-// HealthCheckable represents any database connection that can be health-checked
-type HealthCheckable interface {
-	IsHealthy() bool
-}
-
 // HealthTarget represents a registered health target with its settings
 type HealthTarget struct {
-	Name    string
-	Checker HealthCheckable
+	Name string
+	// Healthy must look up the current connection: Recover replaces it.
+	Healthy func() bool
 	Recover func()
 }
 
@@ -40,10 +37,10 @@ func NewHealthMonitor(interval time.Duration) *HealthMonitor {
 }
 
 // AddTarget registers a new health target with the monitor
-func (m *HealthMonitor) AddTarget(name string, checker HealthCheckable, recover func()) {
+func (m *HealthMonitor) AddTarget(name string, healthy func() bool, recover func()) {
 	m.targets = append(m.targets, HealthTarget{
 		Name:    name,
-		Checker: checker,
+		Healthy: healthy,
 		Recover: recover,
 	})
 }
@@ -60,9 +57,9 @@ func (m *HealthMonitor) Start() func() {
 				return
 			case <-m.ticker.C:
 				for _, entry := range m.targets {
-					if !entry.Checker.IsHealthy() {
+					if !entry.Healthy() {
 						zap.L().Info("Attempting recovery for target", zap.String("target", entry.Name))
-						entry.Recover()
+						utils.Safely("recovery of "+entry.Name, entry.Recover)
 					}
 				}
 			}
@@ -76,8 +73,8 @@ func (m *HealthMonitor) Start() func() {
 }
 
 // StartHealthMonitoring is a convenience function to create a manager, add a target, and start monitoring
-func StartHealthMonitoring(name string, interval time.Duration, checker HealthCheckable, recover func()) func() {
+func StartHealthMonitoring(name string, interval time.Duration, healthy func() bool, recover func()) func() {
 	manager := NewHealthMonitor(interval)
-	manager.AddTarget(name, checker, recover)
+	manager.AddTarget(name, healthy, recover)
 	return manager.Start()
 }

@@ -26,6 +26,8 @@ export const EventsEventType = {
     EventUserRegister: 'user_register',
     EventUserUpdate: 'user_update',
     EventUserDelete: 'user_delete',
+    EventUserBlock: 'user_block',
+    EventUserUnblock: 'user_unblock',
     EventUserRolesChange: 'user_roles_change',
     EventRoleChange: 'role_change',
     EventPermissionChange: 'permission_change',

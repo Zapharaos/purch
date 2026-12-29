@@ -9,6 +9,7 @@ package textextract
 
 import (
 	"github.com/Zapharaos/purch-backend/internal/purchases"
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/google/uuid"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
@@ -53,7 +54,7 @@ func Start() {
 	for i := 0; i < concurrency; i++ {
 		go worker(queue)
 	}
-	go backfill(queue)
+	go utils.Safely("text extraction backfill", func() { backfill(queue) })
 
 	zap.L().Info("Text extraction worker started",
 		zap.Int("concurrency", concurrency),
@@ -79,7 +80,7 @@ func Enqueue(job Job) {
 // worker drains the queue, extracting and persisting text for each job.
 func worker(q <-chan Job) {
 	for job := range q {
-		process(job)
+		utils.Safely("text extraction", func() { process(job) })
 	}
 }
 

@@ -147,12 +147,12 @@ func UpdateUserSelf(w http.ResponseWriter, r *http.Request) {
 	// event date). Runs in the background: the profile update already succeeded and the
 	// re-projection may perform per-event network lookups.
 	if svc := fx.S(); svc != nil && svc.Enabled() && !strings.EqualFold(updateData.BaseCurrency, user.BaseCurrency) {
-		go func() {
+		go utils.Safely("fx re-projection", func() {
 			if err := purchases.R().ReprojectUser(userID); err != nil {
 				zap.L().Warn("fx: re-projecting purchases after base-currency change failed",
 					zap.String("user_id", userID.String()), zap.Error(err))
 			}
-		}()
+		})
 	}
 
 	render.JSON(w, r, updateData)
@@ -167,6 +167,7 @@ func UpdateUserSelf(w http.ResponseWriter, r *http.Request) {
 //	@Security	Bearer
 //	@Success	204
 //	@Failure	401	{string}	string
+//	@Failure	409	{object}	render.ErrorResponse	"last-super-admin"
 //	@Failure	500	{object}	render.ErrorResponse
 //	@Router		/api/v1/user/me [delete]
 func DeleteUserSelf(w http.ResponseWriter, r *http.Request) {
@@ -182,7 +183,10 @@ func DeleteUserSelf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := users.R().Delete(userID); err != nil {
+	if err := users.R().Delete(userID); errors.Is(err, users.ErrLastSuperAdmin) {
+		render.Conflict(w, r, err)
+		return
+	} else if err != nil {
 		zap.L().Error("DeleteUserSelf: delete", zap.Error(err))
 		render.Error(w, r, err, "")
 		return
@@ -202,7 +206,7 @@ func DeleteUserSelf(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID			LogoutUser
 //	@Summary	Logout the current user
-//	@Description	Terminates the current session only. Other active sessions (other devices) are not affected. The client must discard its local token after calling this endpoint.
+//	@Description	Terminates the current session only. Other active sessions (other devices) are not affected. The session cookie is removed; a client using the Authorization header must discard its token.
 //	@Tags		Auth
 //	@Security	Bearer
 //	@Success	200	{string}	string	"OK"
@@ -225,5 +229,6 @@ func LogoutUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	auth.ClearSessionCookie(w)
 	render.OK(w, r)
 }

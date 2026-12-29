@@ -79,9 +79,10 @@ func ImportPurchases(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sheet, err := purchaseimport.Read(data, header.Filename)
+	sheet, err := purchaseimport.Read(r.Context(), data, header.Filename)
 	if err != nil {
 		switch {
+		case r.Context().Err() != nil: // too many imports at once: the timeout middleware answers
 		case errors.Is(err, purchaseimport.ErrUnsupportedFormat):
 			render.UnsupportedMediaType(w, r, err)
 		case errors.Is(err, purchaseimport.ErrEmptyFile),

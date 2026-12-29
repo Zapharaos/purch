@@ -48,6 +48,7 @@ func InitPostgres() bool {
 		Password: viper.GetString("postgres.password"),
 		DbName:   viper.GetString("postgres.dbname"),
 		TimeZone: tz,
+		SslMode:  viper.GetString("postgres.sslmode"),
 	}))
 
 	// Verify connection

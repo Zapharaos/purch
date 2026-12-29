@@ -1,8 +1,11 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
+import { MessageService } from 'primeng/api';
 
 import { PERM } from '@core/admin';
-import { AuthService } from '@core/auth';
+import { ApiError, AuthService } from '@core/auth';
+import { apiErrorMessage } from '@core/i18n/error-message';
 import { LANGUAGES, LanguageService } from '@core/i18n/language.service';
 import { ThemeService } from '@core/theme/theme.service';
 import { AmountPrivacyService } from '@shared/money/amount-privacy.service';
@@ -23,6 +26,8 @@ export class CommandRegistryService {
   private readonly theme = inject(ThemeService);
   private readonly language = inject(LanguageService);
   private readonly privacy = inject(AmountPrivacyService);
+  private readonly translate = inject(TranslateService);
+  private readonly messages = inject(MessageService);
 
   private readonly all: readonly Command[] = this.build();
 
@@ -92,7 +97,16 @@ export class CommandRegistryService {
         icon: 'pi pi-sign-out',
         labelKey: 'cmd.logout.label',
         keywordsKey: 'cmd.logout.keywords',
-        run: () => this.auth.forceLogout(),
+        run: () =>
+          this.auth.logout().subscribe({
+            next: () => void this.router.navigate(['/login']),
+            error: (err: ApiError) =>
+              this.messages.add({
+                severity: 'error',
+                summary: this.translate.instant('toast.error'),
+                detail: apiErrorMessage(this.translate, err),
+              }),
+          }),
       },
       {
         id: 'theme-light',

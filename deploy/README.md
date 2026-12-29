@@ -100,6 +100,8 @@ is gone from the app, but stays in that last dump.
 
 - Everything in [`backend/config/config.yaml`](../backend/config/config.yaml) can be overridden from `.env` with the
   `PURCH_` prefix: `logger.level` becomes `PURCH_LOGGER_LEVEL`. Lists are separated by spaces.
+- Open the app at `PURCH_PUBLIC_URL` only. When it is `https`, signing in through a plain `http` address does not work: the
+  browser does not keep the session.
 - Sign-up is closed in `.env.example` (`PURCH_AUTH_REGISTRATION_ENABLED=false`). To let someone create an account, set it to
   `true`, run `docker compose up -d`, then set it back once they are in.
 - The administrator is only created while there is no account at all: changing `PURCH_AUTH_SUPERUSER_USERNAME` or
@@ -109,6 +111,7 @@ is gone from the app, but stays in that last dump.
   in: see [DOCUMENTS.md](../backend/docs/DOCUMENTS.md).
 - Exchange rates come from the public Frankfurter API (European Central Bank): the backend needs outbound access.
 - Session locations need a GeoLite2 country database: mount it on `purch` as `/app/data/geoip/ip-to-country.mmdb`.
+- A database outside this stack: set `PURCH_POSTGRES_SSLMODE=verify-full` to encrypt the connection to it.
 - Postgres is pinned to a major version. A new major needs a dump and a restore. If you run an image auto-updater, exclude
   this stack: the tag in `.env` is the source of truth.
 - Redis is not needed: a single backend keeps its short-lived state in memory.
@@ -179,7 +182,8 @@ anyone, such as Google, leave it off, or restrict it with the allowed roles of t
 
 At the first single sign-on of an existing account, its password stops working: the provider is then in charge of the login.
 Accounts with the `super_admin` role are exempt: they keep their password as long as they have the role, to get in when the provider
-is down. The role synchronization never removes the last `super_admin` either.
+is down. The role synchronization never removes the last `super_admin` either. When the provider sends no role claim
+at all, a sign-in that would remove a role is refused.
 
 Do not put a second login page (forward authentication) in front of Purch: it would block the MCP clients and the callback.
 

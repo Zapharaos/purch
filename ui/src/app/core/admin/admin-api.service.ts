@@ -84,6 +84,12 @@ export class AdminApiService {
   deleteUser(id: string): Observable<unknown> {
     return this.usersApi.deleteUser(id);
   }
+  blockUser(id: string): Observable<unknown> {
+    return this.usersApi.blockUser(id);
+  }
+  unblockUser(id: string): Observable<unknown> {
+    return this.usersApi.unblockUser(id);
+  }
   resetPassword(id: string, password: string): Observable<unknown> {
     return this.usersApi.resetUserPassword(id, { password });
   }

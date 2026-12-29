@@ -8,7 +8,8 @@ import (
 	"go.uber.org/zap"
 )
 
-// LoadFullUser loads the roles from the database
+// LoadFullUser loads a user with the roles. A blocked user is not found: every session and MCP token
+// goes through here.
 func LoadFullUser(userId uuid.UUID) (*users.UserWithRoles, bool, error) {
 	if users.R() == nil {
 		zap.L().Fatal("users repository is not initialized")
@@ -18,7 +19,7 @@ func LoadFullUser(userId uuid.UUID) (*users.UserWithRoles, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
-	if !ok {
+	if !ok || user.BlockedAt != nil {
 		return nil, false, nil
 	}
 

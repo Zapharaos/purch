@@ -41,7 +41,7 @@ export class SSOService extends BaseService {
 
     /**
      * SSO (OIDC) callback
-     * Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code&#x3D;&lt;ticket&gt; handoff, or with ?error&#x3D;&lt;code&gt; (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable, signup-disabled).
+     * Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code&#x3D;&lt;ticket&gt; handoff, or with ?error&#x3D;&lt;code&gt; (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed, sso-roles-unreadable, sso-roles-missing, signup-disabled, account-blocked).
      * @endpoint get /api/v1/auth/sso/{provider}/callback
      * @param provider SSO provider key
      * @param code authorization code from the IdP
@@ -121,7 +121,7 @@ export class SSOService extends BaseService {
 
     /**
      * Exchange an SSO handoff code for a JWT
-     * Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
+     * Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT, delivered as by POST /auth/token (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
      * @endpoint post /api/v1/auth/sso/exchange
      * @param request one-time handoff code
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

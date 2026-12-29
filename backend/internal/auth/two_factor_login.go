@@ -65,7 +65,7 @@ type twoFactorTokenRequest struct {
 //
 //	@ID				GetTokenTwoFactor
 //	@Summary		Complete a login with the second factor
-//	@Description	Exchanges the challengeToken of POST /auth/token (or of an SSO exchange) and a code for a JWT. The code comes from the authenticator app or is a recovery code; each is accepted once. A challenge lasts 5 minutes and 5 attempts.
+//	@Description	Exchanges the challengeToken of POST /auth/token (or of an SSO exchange) and a code for a JWT, delivered as by POST /auth/token. The code comes from the authenticator app or is a recovery code; each is accepted once. A challenge lasts 5 minutes and 5 attempts.
 //	@Tags			Auth
 //	@Accept			json
 //	@Produce		json
@@ -73,6 +73,7 @@ type twoFactorTokenRequest struct {
 //	@Success		200		{object}	auth.JwtToken				"JWT token issued"
 //	@Failure		400		{object}	render.ErrorResponse		"two-factor-code-invalid"
 //	@Failure		401		{object}	render.ErrorResponse		"two-factor-challenge-expired"
+//	@Failure		403		{object}	render.ErrorResponse		"account-blocked"
 //	@Failure		429		{object}	render.ErrorResponse		"two-factor-too-many-attempts"
 //	@Failure		500		{object}	render.ErrorResponse		"Internal Server Error"
 //	@Failure		503		{object}	render.ErrorResponse		"encryption-key-missing"
@@ -105,6 +106,9 @@ func (a *Auth) GetTokenTwoFactor(w http.ResponseWriter, r *http.Request) {
 	}
 	if !found {
 		challengeExpired(w, r)
+		return
+	}
+	if refuseBlocked(w, r, user) {
 		return
 	}
 
@@ -146,7 +150,7 @@ func (a *Auth) GetTokenTwoFactor(w http.ResponseWriter, r *http.Request) {
 		render.Error(w, r, err, "GetTokenTwoFactor")
 		return
 	}
-	render.JSON(w, r, token)
+	renderLogin(w, r, token)
 }
 
 func challengeExpired(w http.ResponseWriter, r *http.Request) {

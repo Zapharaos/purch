@@ -145,6 +145,9 @@ func exchange(t *testing.T, a *Auth, code string) JwtToken {
 	if err := json.Unmarshal(rec.Body.Bytes(), &token); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("exchange: %d %s", rec.Code, rec.Body)
 	}
+	if token.Token != "" && !strings.HasPrefix(rec.Header().Get("Set-Cookie"), sessionCookie+"="+token.Token) {
+		t.Errorf("no session cookie: %v", rec.Header())
+	}
 	return token
 }
 
@@ -480,6 +483,13 @@ func TestSSONeverLocksTheLastSuperAdminOut(t *testing.T) {
 	}
 
 	superAdmins(t, db, admin.ID, newPasswordUser(t).ID)
+	if got := idp.login(t, a, c).Get("error"); got != "sso-roles-missing" {
+		t.Errorf("no role claim: error=%q", got)
+	}
+	if !isSuperAdmin(t, admin.ID) {
+		t.Error("super_admin removed because the provider sent no role claim")
+	}
+	c["groups"] = []string{}
 	idp.login(t, a, c)
 	if isSuperAdmin(t, admin.ID) {
 		t.Error("super_admin kept without the provider role, although there is another one")

@@ -8,7 +8,7 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
   `PURCH_`-prefixed env overrides.
 - **App bootstrap** — logger, translations, Postgres + Redis init and health
   monitoring, GeoIP.
-- **Auth** — email/password login issuing a JWT, per-session tracking &
+- **Auth** — email/password login issuing a JWT (HttpOnly cookie in a browser), per-session tracking &
   revocation, bulk token invalidation, per-IP rate limiting, soft-lock on
   repeated failures, and an audit trail of the logins, account and administration changes
   (`auth/events`, `audit`), kept one year; plain IP addresses are cleared after 7 days.

@@ -9,6 +9,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/app"
 	"github.com/Zapharaos/purch-backend/internal/auth"
 	"github.com/Zapharaos/purch-backend/internal/auth/mcptokens"
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/internal/utils/httputils"
 	"github.com/go-chi/httprate"
 	"github.com/google/uuid"
@@ -79,12 +80,12 @@ func touchLastUsed(tokenID uuid.UUID) {
 	default:
 		return // too many updates in flight; skip this one
 	}
-	go func() {
+	go utils.Safely("mcp token use", func() {
 		defer func() { <-touchSem }()
 		if err := mcptokens.R().TouchLastUsed(tokenID); err != nil {
 			zap.L().Warn("mcp: TouchLastUsed failed", zap.Error(err))
 		}
-	}()
+	})
 }
 
 // Middleware authenticates an MCP request via a bearer MCP token, then injects

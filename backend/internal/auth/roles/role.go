@@ -1,6 +1,7 @@
 package roles
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
@@ -9,6 +10,9 @@ import (
 
 // SuperAdmin is the role with every permission, created by the seeds.
 const SuperAdmin = "super_admin"
+
+// ErrSuperAdminProtected is returned when a change would take the super_admin role apart.
+var ErrSuperAdminProtected = errors.New("super-admin-role-protected")
 
 type Role struct {
 	Id               uuid.UUID `json:"id" db:"id"`

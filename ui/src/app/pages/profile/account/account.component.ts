@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, WritableSignal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -110,14 +110,7 @@ export class AccountComponent {
           detail: this.translate.instant('profile.avatarUpdated'),
         });
       },
-      error: (err: ApiError) => {
-        this.uploadingAvatar.set(false);
-        this.messages.add({
-          severity: 'error',
-          summary: this.translate.instant('toast.error'),
-          detail: apiErrorMessage(this.translate, err),
-        });
-      },
+      error: (err: ApiError) => this.failed(this.uploadingAvatar, err),
     });
   }
 
@@ -135,14 +128,7 @@ export class AccountComponent {
           detail: this.translate.instant('profile.avatarRemoved'),
         });
       },
-      error: (err: ApiError) => {
-        this.uploadingAvatar.set(false);
-        this.messages.add({
-          severity: 'error',
-          summary: this.translate.instant('toast.error'),
-          detail: apiErrorMessage(this.translate, err),
-        });
-      },
+      error: (err: ApiError) => this.failed(this.uploadingAvatar, err),
     });
   }
 
@@ -153,7 +139,7 @@ export class AccountComponent {
     this.loggingOut.set(true);
     this.auth.logout().subscribe({
       next: () => this.leave('shell.loggedOut'),
-      error: () => this.leave('shell.loggedOut'),
+      error: (err: ApiError) => this.failed(this.loggingOut, err),
     });
   }
 
@@ -173,7 +159,16 @@ export class AccountComponent {
     this.deleting.set(true);
     this.auth.deleteAccount().subscribe({
       next: () => this.leave('profile.deleted'),
-      error: () => this.leave('profile.deleted'),
+      error: (err: ApiError) => this.failed(this.deleting, err),
+    });
+  }
+
+  private failed(busy: WritableSignal<boolean>, err: ApiError): void {
+    busy.set(false);
+    this.messages.add({
+      severity: 'error',
+      summary: this.translate.instant('toast.error'),
+      detail: apiErrorMessage(this.translate, err),
     });
   }
 

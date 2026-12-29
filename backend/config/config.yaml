@@ -117,6 +117,8 @@ cors:
   # Specify allowed origins for CORS
   # IMPORTANT: restrict this to your actual frontend domain(s) in production.
   # Using wildcards ("https://*") allows any origin and is equivalent to disabling CORS.
+  # An origin matched by a wildcard can only read: list it in full to let it write.
+  # The session cookie is only sent between subdomains of one domain (app.example.com and api.example.com).
   # Default value: ["http://localhost:4200"]
   allowed_origins:
     - "http://localhost:4200"
@@ -188,6 +190,11 @@ postgres:
   # Specify the postgresql user password
   # Default value: "postgres"
   password: postgres
+
+  # Encryption of the connection: disable, require, verify-ca or verify-full. Use verify-full for a
+  # database on another machine, with PGSSLROOTCERT when its certificate has a private authority.
+  # Default value: "disable" (the database is on the private network of the stack)
+  sslmode: disable
 
   # Specify the postgresql connection pool maximum open connection
   # Default value: "10"

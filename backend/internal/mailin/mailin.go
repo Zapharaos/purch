@@ -20,6 +20,7 @@ import (
 
 	"github.com/Zapharaos/purch-backend/internal/documents"
 	"github.com/Zapharaos/purch-backend/internal/invoiceai"
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	_ "github.com/emersion/go-message/charset" // decode non-UTF-8 parts (ISO-8859-1, Windows-1252…)
@@ -91,11 +92,13 @@ func Start() {
 		zap.Duration("interval", cfg.Interval))
 	go func() {
 		for {
-			if n, err := Poll(cfg); err != nil {
-				zap.L().Warn("mailin: poll failed", zap.Error(err))
-			} else if n > 0 {
-				zap.L().Info("mailin: messages processed", zap.Int("count", n))
-			}
+			utils.Safely("mailin", func() {
+				if n, err := Poll(cfg); err != nil {
+					zap.L().Warn("mailin: poll failed", zap.Error(err))
+				} else if n > 0 {
+					zap.L().Info("mailin: messages processed", zap.Int("count", n))
+				}
+			})
 			time.Sleep(cfg.Interval)
 		}
 	}()
@@ -147,7 +150,11 @@ func Poll(cfg Config) (int, error) {
 			continue
 		}
 		raw := msgs[0].FindBodySection(section)
-		if err := Handle(raw); err != nil {
+		// One that panics is left unread too, without holding back the next ones.
+		if !utils.Safely("mailin message", func() { err = Handle(raw) }) {
+			continue
+		}
+		if err != nil {
 			// Transient (storage / database): leave unread so the next poll retries.
 			zap.L().Warn("mailin: message not handled, will retry", zap.Uint32("uid", uint32(uid)), zap.Error(err))
 			continue

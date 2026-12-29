@@ -11,6 +11,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"github.com/Zapharaos/purch-backend/internal/linkpreview"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
+	"github.com/Zapharaos/purch-backend/internal/utils"
 	"github.com/Zapharaos/purch-backend/internal/wishlists"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -412,7 +413,7 @@ func CreateWishlistItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	adoptPreview(userID, id, itemID, in.PreviewImageID)
-	go ensureFavicon(in.Link, "")
+	go utils.Safely("favicon", func() { ensureFavicon(in.Link, "") })
 	renderWishlistDetail(w, r, userID, id, "CreateWishlistItem.Get")
 }
 
@@ -449,7 +450,7 @@ func UpdateWishlistItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	adoptPreview(userID, id, itemID, in.PreviewImageID)
-	go ensureFavicon(in.Link, "")
+	go utils.Safely("favicon", func() { ensureFavicon(in.Link, "") })
 	renderWishlistDetail(w, r, userID, id, "UpdateWishlistItem.Get")
 }
 

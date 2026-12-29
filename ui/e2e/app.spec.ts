@@ -61,6 +61,36 @@ test('logs in, without contacting another site', async ({ page, baseURL }) => {
   expect(external).toEqual([]);
 });
 
+test('keeps the session out of reach of the page, until the sign-out', async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem('purch_token', 'old')); // left by an older version
+  const answered = page.waitForResponse((r) => r.url().endsWith('/auth/token'));
+  await login(page);
+  expect(await (await answered).json()).toEqual({});
+  const session = (await context.cookies()).find((c) => c.name === 'purch_session')!;
+  expect(session).toMatchObject({ httpOnly: true, sameSite: 'Strict' });
+  expect(await page.evaluate(() => document.cookie + JSON.stringify(localStorage))).not.toMatch(/eyJ|purch_token|purch_session/);
+
+  await page.goto('/app/profile/account');
+  await page.reload();
+  const signOut = page.getByRole('main').getByRole('button', { name: 'Sign out' });
+  await context.route('**/me/logout', (route) => route.abort());
+  await signOut.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Error' })).toBeVisible(); // still signed in, and told so
+  await context.unroute('**/me/logout');
+  await signOut.click();
+  await expect(page).toHaveURL(/\/login/);
+  expect((await context.cookies()).map((c) => c.name)).not.toContain('purch_session');
+  const reused = await page.request.get('/api/v1/user/me', { headers: { Cookie: `purch_session=${session.value}` } });
+  expect(reused.status()).toBe(401);
+
+  await login(page);
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('sign out');
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  expect((await context.cookies()).map((c) => c.name)).not.toContain('purch_session');
+});
+
 test('records a purchase with its invoice', async ({ page }) => {
   const label = unique('Headphones');
   await login(page);
@@ -193,7 +223,7 @@ test('signs in with a second factor', async ({ page, request }) => {
   await page.keyboard.type(totp(secret)); // the last digit submits the form
   const code = await page.locator('app-recovery-codes li').first().innerText();
 
-  await page.evaluate(() => localStorage.removeItem('purch_token'));
+  await page.context().clearCookies();
   await signIn();
   await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeVisible();
   await page.getByRole('button', { name: 'Use a recovery code' }).click();
@@ -203,6 +233,33 @@ test('signs in with a second factor', async ({ page, request }) => {
   await page.getByLabel('Recovery code').fill(code);
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page).toHaveURL(/\/app\//);
+});
+
+test('blocks a user, then gives the access back', async ({ page, request }) => {
+  const user = { email: `blocked-${Date.now()}@example.com`, password: 'e2e-password' };
+  const created = await request.post('/api/v1/auth/register', {
+    data: { ...user, confirmation: user.password, firstName: 'Blocked', lastName: 'User' },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const signIn = () => request.post('/api/v1/auth/token', { data: user });
+  const { token } = await (await signIn()).json();
+  const read = () => request.get('/api/v1/user/me', { headers: { Authorization: `Bearer ${token}` } });
+  expect((await read()).ok()).toBeTruthy();
+
+  await login(page);
+  await page.goto('/admin/users');
+  await page.getByPlaceholder(/search/i).first().fill(user.email);
+  await page.getByRole('row').filter({ hasText: user.email }).click();
+  await page.getByRole('button', { name: /Block user$/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: /Block user$/ }).click();
+  await expect(page.getByText('User blocked.')).toBeVisible();
+  expect((await read()).status()).toBe(401);
+  expect((await signIn()).status()).toBe(403);
+
+  await page.reload();
+  await page.getByRole('button', { name: /Unblock user$/ }).click();
+  await expect(page.getByText('User unblocked.')).toBeVisible();
+  expect((await signIn()).ok()).toBeTruthy();
 });
 
 test('offers the single sign-on set up in the administration', async ({ page, request }) => {
@@ -224,7 +281,7 @@ test('offers the single sign-on set up in the administration', async ({ page, re
   await expect(page.getByText('Single sign-on settings saved.')).toBeVisible();
 
   try {
-    await page.evaluate(() => localStorage.removeItem('purch_token'));
+    await page.context().clearCookies();
     await page.goto('/login');
     await page.getByRole('button', { name: /Company/ }).click();
     await expect(page.getByRole('alert')).toContainText('Single sign-on failed');
@@ -266,8 +323,7 @@ test.describe(() => {
 
   test('lets an administrator signed in with SSO add a local password', async ({ page }) => {
     await login(page);
-    const token = await page.evaluate(() => localStorage.getItem('purch_token'));
-    const { id } = JSON.parse(Buffer.from(token!.split('.')[1], 'base64url').toString());
+    const { id } = await (await page.request.get('/api/v1/user/me')).json();
     const form = page.getByRole('heading', { name: 'Reset password' });
 
     await page.goto(`/admin/users/${id}`);

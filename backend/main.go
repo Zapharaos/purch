@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/app"
 	"github.com/Zapharaos/purch-backend/internal/auth"
@@ -53,6 +54,9 @@ func main() {
 	srv := &http.Server{
 		Addr:    serverAddr,
 		Handler: r.Router,
+		// No ReadTimeout: it would cut the uploads of slow connections.
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 
 	done := make(chan os.Signal, 1)
