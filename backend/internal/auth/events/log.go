@@ -72,6 +72,16 @@ func LogTokenInvalidated(r *http.Request, email string, userID uuid.UUID) {
 	logEvent(r, email, &userID, EventTokenInvalidated, "")
 }
 
+// LogTwoFactor records that two-factor authentication was turned on or off, by the user or
+// by an administrator.
+func LogTwoFactor(r *http.Request, email string, userID uuid.UUID, enabled bool) {
+	t := EventTwoFactorOff
+	if enabled {
+		t = EventTwoFactorOn
+	}
+	logEvent(r, email, &userID, t, "")
+}
+
 func logEvent(r *http.Request, email string, userID *uuid.UUID, t EventType, country string) {
 	if R() == nil {
 		return

@@ -1,0 +1,92 @@
+@if (loading()) {
+  <app-form-detail-skeleton [sections]="2" />
+} @else if (settings(); as current) {
+  <form [formGroup]="form" (ngSubmit)="save()" class="flex flex-col gap-6">
+    <h2 class="sr-only">{{ 'admin.sso.title' | translate }}</h2>
+    @if (current.configProviders?.length) {
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 sm:p-8 flex flex-col gap-2">
+        <h3 class="text-base font-semibold m-0">{{ 'admin.sso.configTitle' | translate }}</h3>
+        <p class="text-xs text-surface-500 m-0">{{ 'admin.sso.configHint' | translate }}</p>
+        <ul class="list-none m-0 p-0 flex flex-wrap gap-2">
+          @for (p of current.configProviders; track p.key) {
+            <li class="text-xs px-2 py-1 rounded-md bg-surface-100 dark:bg-surface-800">{{ p.name || p.key }}</li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 sm:p-8 flex flex-col gap-5">
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label for="sso-enabled" class="text-sm font-medium">{{ 'admin.sso.enabled' | translate }}</label>
+          <span class="text-xs text-surface-500">{{ 'admin.sso.enabledHint' | translate }}</span>
+        </div>
+        <p-toggleswitch class="shrink-0" inputId="sso-enabled" formControlName="enabled" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div class="flex flex-col gap-1.5">
+            <label for="sso-name" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.providerName' | translate }}</label>
+            <input pInputText pSize="small" class="w-full" id="sso-name" formControlName="providerName" placeholder="Authelia" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="sso-icon" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.iconUrl' | translate }}</label>
+            <input pInputText pSize="small" class="w-full" id="sso-icon" formControlName="iconUrl" placeholder="https://auth.example.com/logo.svg" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="sso-issuer" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.issuerUrl' | translate }}</label>
+            <input pInputText pSize="small" class="w-full" id="sso-issuer" formControlName="issuerUrl" type="url" placeholder="https://auth.example.com" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="sso-client-id" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.clientId' | translate }}</label>
+            <input pInputText pSize="small" class="w-full" id="sso-client-id" formControlName="clientId" autocomplete="off" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="sso-client-secret" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.clientSecret' | translate }}</label>
+            <input pInputText pSize="small" class="w-full" id="sso-client-secret" formControlName="clientSecret" type="password" autocomplete="new-password" [placeholder]="settings()?.clientSecretSet ? ('admin.sso.clientSecretSet' | translate) : ''" />
+          </div>
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <label for="sso-redirect" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.redirectUrl' | translate }}</label>
+            <input pInputText pSize="small" class="w-full" id="sso-redirect" formControlName="redirectUrl" aria-describedby="sso-redirect-hint" type="url" />
+            <span id="sso-redirect-hint" class="text-xs text-surface-500">{{ 'admin.sso.redirectUrlHint' | translate }}</span>
+          </div>
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <label for="sso-scopes" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.additionalScopes' | translate }}</label>
+            <textarea pTextarea pSize="small" class="w-full" id="sso-scopes" formControlName="additionalScopes" rows="2" aria-describedby="sso-scopes-hint"></textarea>
+            <span id="sso-scopes-hint" class="text-xs text-surface-500">{{ 'admin.sso.additionalScopesHint' | translate }}</span>
+          </div>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 sm:p-8 flex flex-col gap-5">
+      <h3 class="text-base font-semibold m-0">{{ 'admin.sso.rolesTitle' | translate }}</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <label for="sso-role-claim" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.roleClaim' | translate }}</label>
+            <input pInputText pSize="small" class="w-full" id="sso-role-claim" formControlName="roleClaim" aria-describedby="sso-role-claim-hint" placeholder="groups" />
+            <span id="sso-role-claim-hint" class="text-xs text-surface-500">{{ 'admin.sso.roleClaimHint' | translate }}</span>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="sso-allowed" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.allowedRoles' | translate }}</label>
+            <textarea pTextarea pSize="small" class="w-full" id="sso-allowed" formControlName="allowedRoles" rows="3" aria-describedby="sso-allowed-hint"></textarea>
+            <span id="sso-allowed-hint" class="text-xs text-surface-500">{{ 'admin.sso.allowedRolesHint' | translate }}</span>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="sso-admin" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.adminRoles' | translate }}</label>
+            <textarea pTextarea pSize="small" class="w-full" id="sso-admin" formControlName="adminRoles" rows="3" aria-describedby="sso-admin-hint"></textarea>
+            <span id="sso-admin-hint" class="text-xs text-surface-500">{{ 'admin.sso.adminRolesHint' | translate }}</span>
+          </div>
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <label for="sso-mapping" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.sso.roleMapping' | translate }}</label>
+            <textarea pTextarea pSize="small" class="w-full" id="sso-mapping" formControlName="roleMapping" rows="3" aria-describedby="sso-mapping-hint" placeholder="purch_users:user"></textarea>
+            <span id="sso-mapping-hint" class="text-xs text-surface-500">{{ 'admin.sso.roleMappingHint' | translate }}</span>
+          </div>
+      </div>
+    </section>
+
+    @if (canUpdate) {
+      <div class="flex justify-end">
+        <p-button type="submit" size="small" icon="pi pi-check" [label]="'admin.common.save' | translate" [loading]="saving()" />
+      </div>
+    }
+  </form>
+}

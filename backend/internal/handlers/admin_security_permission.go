@@ -167,13 +167,27 @@ func UpdatePermission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Every role holding the permission follows its new value.
+	stored, found, err := permissions.R().Get(permissionID)
+	if err != nil {
+		render.Error(w, r, err, "Update permission")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if !holdsPermissions(w, r, []permissions.Permission{stored, permission}) {
+		return
+	}
+
 	err = permissions.R().Update(permission)
 	if err != nil {
 		render.Error(w, r, err, "Update permission")
 		return
 	}
 
-	permission, found, err := permissions.R().Get(permissionID)
+	permission, found, err = permissions.R().Get(permissionID)
 	if err != nil {
 		zap.L().Error("Cannot get permission", zap.String("uuid", permissionID.String()), zap.Error(err))
 		render.Error(w, r, nil, "")
@@ -209,7 +223,20 @@ func DeletePermission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := permissions.R().Delete(permissionID)
+	stored, found, err := permissions.R().Get(permissionID)
+	if err != nil {
+		render.Error(w, r, err, "Cannot delete permission")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if !holdsPermissions(w, r, []permissions.Permission{stored}) {
+		return
+	}
+
+	err = permissions.R().Delete(permissionID)
 	if err != nil {
 		render.Error(w, r, err, "Cannot delete permission")
 		return

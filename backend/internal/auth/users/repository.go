@@ -22,11 +22,16 @@ type Repository interface {
 	GetUserByIdentity(provider, subject string) (User, bool, error)
 	// LinkIdentity attaches an external identity to an existing user (idempotent).
 	LinkIdentity(userID uuid.UUID, provider, subject, email string) error
+	// ClearPassword removes the password of a user, who can then only log in with SSO.
+	ClearPassword(userID uuid.UUID) error
 	// CreateSSOUser creates a password-less user and links the identity. Role
 	// assignment is left to the caller.
 	CreateSSOUser(u User, provider, subject string) (uuid.UUID, error)
 
 	UpdateSelf(userUUID uuid.UUID, updateData UserUpdateSelf) error
+
+	// UpdateEmail changes the email of a user, ErrEmailAlreadyExists when another account has it.
+	UpdateEmail(userID uuid.UUID, email string) error
 
 	UpdateWithPassword(user UserFormPasswords) error
 	GetAll() ([]User, error)
@@ -46,8 +51,9 @@ type Repository interface {
 	// CASCADE / SET NULL constraints.
 	Delete(userID uuid.UUID) error
 
-	// UpdateLastLoginCountry stores the country from the current login.
-	UpdateLastLoginCountry(userID uuid.UUID, country string) error
+	// SwapLastLoginCountry stores the country of the current login and returns the
+	// previous one ("" when unknown).
+	SwapLastLoginCountry(userID uuid.UUID, country string) (previous string, err error)
 
 	// SetSoftLock sets a temporary account lock expiring at `until`.
 	SetSoftLock(userID uuid.UUID, until time.Time) error
@@ -65,6 +71,9 @@ type Repository interface {
 	// TouchUserSession updates last_seen_at on a session. Best-effort; errors
 	// should only be logged.
 	TouchUserSession(jti uuid.UUID) error
+
+	// IsSessionRevoked reports whether a session was revoked (false when it is unknown).
+	IsSessionRevoked(jti uuid.UUID) (bool, error)
 
 	// RevokeUserSession marks a session as revoked scoped to userID. Returns
 	// the session's expires_at so the caller can set a Redis TTL.

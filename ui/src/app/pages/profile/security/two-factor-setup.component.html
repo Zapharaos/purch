@@ -1,0 +1,105 @@
+<div class="flex flex-col gap-6">
+  <app-security-page-header
+    title="profile.twoFactor.setup.pageTitle"
+    description="profile.twoFactor.description" />
+
+  <section
+    class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 sm:p-8 flex flex-col gap-8">
+    <p-stepper [value]="recoveryCodes() ? 2 : 1" [linear]="true" class="w-full max-w-[32rem] self-center">
+      <p-step-list>
+        <p-step [value]="1">{{ 'profile.twoFactor.setup.stepLink' | translate }}</p-step>
+        <p-step [value]="2">{{ 'profile.twoFactor.setup.stepRecovery' | translate }}</p-step>
+      </p-step-list>
+    </p-stepper>
+
+    <div class="w-full max-w-[32rem] self-center">
+      @if (recoveryCodes(); as codes) {
+        <app-recovery-codes [codes]="codes" />
+        <div class="flex justify-end pt-6">
+          <p-button
+            icon="pi pi-check"
+            [label]="'profile.twoFactor.recovery.saved' | translate"
+            (onClick)="leave()" />
+        </div>
+      } @else if (setup(); as s) {
+        <div class="flex flex-col gap-6">
+          <ol class="m-0 pl-5 list-decimal flex flex-col gap-1 text-sm text-surface-600 dark:text-surface-300">
+            <li>{{ 'profile.twoFactor.setup.install' | translate }}</li>
+            <li>{{ 'profile.twoFactor.setup.scan' | translate }}</li>
+            <li>{{ 'profile.twoFactor.setup.code' | translate }}</li>
+          </ol>
+
+          <div class="flex flex-col items-center gap-3">
+            <img
+              [src]="s.qrCode"
+              width="192"
+              height="192"
+              class="rounded-lg bg-white p-2"
+              [alt]="'profile.twoFactor.setup.qrAlt' | translate" />
+            <span class="text-xs text-surface-500 dark:text-surface-400">
+              {{ 'profile.twoFactor.setup.manual' | translate }}
+            </span>
+            <div class="flex items-center gap-2">
+              <code
+                class="rounded-md bg-surface-100 dark:bg-surface-800 px-3 py-2 font-mono text-xs break-words">
+                {{ groupSecret(s.secret) }}
+              </code>
+              <p-button
+                size="small"
+                severity="secondary"
+                [text]="true"
+                icon="pi pi-copy"
+                [ariaLabel]="'profile.twoFactor.setup.copySecret' | translate"
+                (onClick)="copySecret(s.secret)" />
+            </div>
+          </div>
+
+          <form class="flex flex-col gap-4" (ngSubmit)="confirm()">
+            <app-two-factor-code
+              #field
+              [(code)]="code"
+              [invalid]="codeError()"
+              [allowRecovery]="false"
+              (completed)="confirm()" />
+            <p-button
+              type="submit"
+              styleClass="w-full"
+              [loading]="busy()"
+              [disabled]="!field.complete()"
+              [label]="'profile.twoFactor.setup.confirm' | translate" />
+          </form>
+        </div>
+      } @else if (!isSso()) {
+        <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="begin()">
+          <div class="flex flex-col gap-1.5">
+            <label for="setupPassword" class="text-xs font-medium uppercase tracking-wide text-surface-500">
+              {{ 'password.current' | translate }}
+            </label>
+            <p-password
+              size="small"
+              inputId="setupPassword"
+              formControlName="currentPassword"
+              [feedback]="false"
+              [toggleMask]="true"
+              autocomplete="current-password"
+              styleClass="w-full"
+              [inputStyleClass]="'w-full'" />
+            @if (passwordError(); as message) {
+              <small role="alert" class="text-red-500">{{ message }}</small>
+            }
+          </div>
+          <p-button
+            type="submit"
+            styleClass="w-full"
+            [loading]="busy()"
+            [label]="'profile.twoFactor.setup.continue' | translate" />
+        </form>
+      } @else {
+        <div class="flex flex-col items-center gap-4">
+          <p-skeleton width="12rem" height="12rem" />
+          <p-skeleton width="100%" height="3rem" />
+        </div>
+      }
+    </div>
+  </section>
+</div>

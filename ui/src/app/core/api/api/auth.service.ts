@@ -21,7 +21,11 @@ import { AuthJwtToken } from '../model/authJwtToken';
 // @ts-ignore
 import { AuthSsoExchangeRequest } from '../model/authSsoExchangeRequest';
 // @ts-ignore
-import { AuthSsoExchangeResponse } from '../model/authSsoExchangeResponse';
+import { AuthTwoFactorTokenRequest } from '../model/authTwoFactorTokenRequest';
+// @ts-ignore
+import { HandlersAuthConfigResponse } from '../model/handlersAuthConfigResponse';
+// @ts-ignore
+import { HandlersChangeEmailRequest } from '../model/handlersChangeEmailRequest';
 // @ts-ignore
 import { HandlersChangePasswordRequest } from '../model/handlersChangePasswordRequest';
 // @ts-ignore
@@ -50,26 +54,29 @@ export class AuthService extends BaseService {
     }
 
     /**
-     * Get a JWT token (authenticate)
-     * Authenticates a user with email + password and returns a JWT token. After repeated failed attempts the account is soft-locked and HTTP 429 is returned with a Retry-After header (seconds).
-     * @endpoint post /api/v1/auth/token
-     * @param user email &amp; password (json)
+     * Change the authenticated user\&#39;s email
+     * Requires the current password, and a code (authenticator app or recovery code) when two-factor authentication is enabled. SSO users cannot use this endpoint: their identity provider owns their email.
+     * @endpoint put /api/v1/user/me/email
+     * @param body new email + current password + code
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1AuthTokenPost(user: UsersUserFormSignIn, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<AuthJwtToken>;
-    public apiV1AuthTokenPost(user: UsersUserFormSignIn, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<AuthJwtToken>>;
-    public apiV1AuthTokenPost(user: UsersUserFormSignIn, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<AuthJwtToken>>;
-    public apiV1AuthTokenPost(user: UsersUserFormSignIn, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
-        if (user === null || user === undefined) {
-            throw new Error('Required parameter user was null or undefined when calling apiV1AuthTokenPost.');
+    public changeEmail(body: HandlersChangeEmailRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public changeEmail(body: HandlersChangeEmailRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public changeEmail(body: HandlersChangeEmailRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public changeEmail(body: HandlersChangeEmailRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (body === null || body === undefined) {
+            throw new Error('Required parameter body was null or undefined when calling changeEmail.');
         }
 
         let localVarHeaders = this.defaultHeaders;
 
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json'
+            '*/*'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -100,12 +107,12 @@ export class AuthService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/auth/token`;
+        let localVarPath = `/api/v1/user/me/email`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<AuthJwtToken>('post', `${basePath}${localVarPath}`,
+        return this.httpClient.request<any>('put', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
-                body: user,
+                body: body,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
@@ -118,7 +125,7 @@ export class AuthService extends BaseService {
 
     /**
      * Change the authenticated user\&#39;s password
-     * Updates the password of the currently authenticated user. The current password must be supplied along with the new password and its confirmation. All existing sessions are invalidated on success. SSO users cannot use this endpoint.
+     * Updates the password of the currently authenticated user. The current password must be supplied along with the new password and its confirmation, plus a code (authenticator app or recovery code) when two-factor authentication is enabled. All existing sessions and MCP tokens are revoked on success. SSO users cannot use this endpoint.
      * @endpoint put /api/v1/user/me/password
      * @param body current password + new password + confirmation
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -176,6 +183,193 @@ export class AuthService extends BaseService {
             {
                 context: localVarHttpContext,
                 body: body,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Login and registration options
+     * Public: whether anyone can create an account, and the SSO providers to offer on the login page.
+     * @endpoint get /api/v1/auth/config
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getAuthConfig(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersAuthConfigResponse>;
+    public getAuthConfig(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersAuthConfigResponse>>;
+    public getAuthConfig(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersAuthConfigResponse>>;
+    public getAuthConfig(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/auth/config`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<HandlersAuthConfigResponse>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Get a JWT token (authenticate)
+     * Authenticates a user with email + password. The answer is a JWT, to send as \&quot;Authorization: Bearer\&quot;. When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa. After repeated failed attempts from one address, or many more from any, HTTP 429 is returned with a Retry-After header (seconds).
+     * @endpoint post /api/v1/auth/token
+     * @param user email &amp; password (json)
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getToken(user: UsersUserFormSignIn, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<AuthJwtToken>;
+    public getToken(user: UsersUserFormSignIn, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<AuthJwtToken>>;
+    public getToken(user: UsersUserFormSignIn, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<AuthJwtToken>>;
+    public getToken(user: UsersUserFormSignIn, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (user === null || user === undefined) {
+            throw new Error('Required parameter user was null or undefined when calling getToken.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/auth/token`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<AuthJwtToken>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: user,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Complete a login with the second factor
+     * Exchanges the challengeToken of POST /auth/token (or of an SSO exchange) and a code for a JWT. The code comes from the authenticator app or is a recovery code; each is accepted once. A challenge lasts 5 minutes and 5 attempts.
+     * @endpoint post /api/v1/auth/token/2fa
+     * @param request challenge token and code
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getTokenTwoFactor(request: AuthTwoFactorTokenRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<AuthJwtToken>;
+    public getTokenTwoFactor(request: AuthTwoFactorTokenRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<AuthJwtToken>>;
+    public getTokenTwoFactor(request: AuthTwoFactorTokenRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<AuthJwtToken>>;
+    public getTokenTwoFactor(request: AuthTwoFactorTokenRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (request === null || request === undefined) {
+            throw new Error('Required parameter request was null or undefined when calling getTokenTwoFactor.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/auth/token/2fa`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<AuthJwtToken>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: request,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
@@ -427,7 +621,7 @@ export class AuthService extends BaseService {
 
     /**
      * SSO (OIDC) callback
-     * Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code&#x3D;&lt;ticket&gt; handoff.
+     * Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code&#x3D;&lt;ticket&gt; handoff, or with ?error&#x3D;&lt;code&gt; (sso-failed, sso-access-denied, email-not-verified, sso-role-not-allowed).
      * @endpoint get /api/v1/auth/sso/{provider}/callback
      * @param provider SSO provider key
      * @param code authorization code from the IdP
@@ -436,18 +630,12 @@ export class AuthService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public sSOCallback(provider: string, code: string, state: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public sSOCallback(provider: string, code: string, state: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public sSOCallback(provider: string, code: string, state: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public sSOCallback(provider: string, code: string, state: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public sSOCallback(provider: string, code?: string, state?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public sSOCallback(provider: string, code?: string, state?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public sSOCallback(provider: string, code?: string, state?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public sSOCallback(provider: string, code?: string, state?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (provider === null || provider === undefined) {
             throw new Error('Required parameter provider was null or undefined when calling sSOCallback.');
-        }
-        if (code === null || code === undefined) {
-            throw new Error('Required parameter code was null or undefined when calling sSOCallback.');
-        }
-        if (state === null || state === undefined) {
-            throw new Error('Required parameter state was null or undefined when calling sSOCallback.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -513,16 +701,16 @@ export class AuthService extends BaseService {
 
     /**
      * Exchange an SSO handoff code for a JWT
-     * Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history).
+     * Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
      * @endpoint post /api/v1/auth/sso/exchange
      * @param request one-time handoff code
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<AuthSsoExchangeResponse>;
-    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<AuthSsoExchangeResponse>>;
-    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<AuthSsoExchangeResponse>>;
+    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<AuthJwtToken>;
+    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<AuthJwtToken>>;
+    public sSOExchange(request: AuthSsoExchangeRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<AuthJwtToken>>;
     public sSOExchange(request: AuthSsoExchangeRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (request === null || request === undefined) {
             throw new Error('Required parameter request was null or undefined when calling sSOExchange.');
@@ -564,7 +752,7 @@ export class AuthService extends BaseService {
 
         let localVarPath = `/api/v1/auth/sso/exchange`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<AuthSsoExchangeResponse>('post', `${basePath}${localVarPath}`,
+        return this.httpClient.request<AuthJwtToken>('post', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 body: request,
@@ -582,7 +770,7 @@ export class AuthService extends BaseService {
      * Start an SSO (OIDC) login
      * Begins the backend-driven OIDC Authorization Code + PKCE flow for {provider}: generates the CSRF state, nonce and PKCE verifier, stores them, then redirects the browser to the identity provider.
      * @endpoint get /api/v1/auth/sso/{provider}/login
-     * @param provider SSO provider key (as configured under auth.sso.providers)
+     * @param provider SSO provider key (see GET /auth/config)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

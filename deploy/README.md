@@ -14,14 +14,7 @@ Both images carry the same tags. They are built for `linux/amd64`.
 
 Requirements: Docker with Compose v2.24 or later, bash, and a reverse proxy with HTTPS in front of the app.
 
-**1. Log in to GHCR.** The repository is private, so its images are too. Create a GitHub token (classic) with the
-`read:packages` scope only, then:
-
-```sh
-docker login ghcr.io -u <github-user>   # the token is the password
-```
-
-**2. Get the `deploy` folder and fill in `.env`.**
+**1. Get the `deploy` folder and fill in `.env`.**
 
 ```sh
 git clone https://github.com/Zapharaos/purch.git
@@ -29,12 +22,13 @@ cd purch/deploy
 cp .env.example .env && chmod 600 .env
 openssl rand -hex 32      # for POSTGRES_PASSWORD
 openssl rand -base64 48   # for PURCH_AUTH_JWT_SIGNING_KEY and PURCH_MCP_TOKEN_SECRET (one each)
+openssl rand -base64 32   # for PURCH_AUTH_ENCRYPTION_KEY
 openssl rand -hex 12      # for PURCH_AUTH_SUPERUSER_PASSWORD
 ```
 
 Compose refuses to start while a required secret is empty, and the backend while one is too short.
 
-**3. Start.**
+**2. Start.**
 
 ```sh
 ./deploy.sh <version>   # a release tag, or sha-<commit>
@@ -43,6 +37,9 @@ Compose refuses to start while a required secret is empty, and the backend while
 The app listens on `127.0.0.1`, port `PURCH_PORT` (default `8080`): only the server itself can reach it. From your computer,
 open a tunnel with `ssh -L 8080:127.0.0.1:8080 <server>`, then go to `http://localhost:8080`. Log in with
 `PURCH_AUTH_SUPERUSER_USERNAME` and `PURCH_AUTH_SUPERUSER_PASSWORD`, then point your reverse proxy to the app.
+
+**Back up `PURCH_AUTH_ENCRYPTION_KEY` outside the server.** It encrypts the two-factor secrets and the SSO client secret:
+without it, users with two-factor can only log in with a recovery code, or once an administrator turns it off for them.
 
 Check: `curl https://purch.example.com/api/v1/health` answers 200 (503 when the database does not answer).
 
@@ -146,18 +143,19 @@ this redirect URI, where `authelia` is the key you choose below:
 https://purch.example.com/api/v1/auth/sso/authelia/callback
 ```
 
-Copy [`backend/config/config.prod.yaml`](../backend/config/config.prod.yaml) next to `compose.yml`, and replace its `sso` block:
+Then either fill in **Administration > Single sign-on** in the app (its redirect URI ends with `/sso/panel/callback`), or keep
+the settings on the server: copy [`backend/config/config.prod.yaml`](../backend/config/config.prod.yaml) next to `compose.yml`,
+and replace its `sso` block:
 
 ```yaml
   sso:
     enabled: true
     providers:
       authelia:
+        name: "Authelia"   # button of the login page
         issuer: "https://auth.example.com"
         client_id: "purch"
-        client_secret: ""   # from .env
         redirect_url: "https://purch.example.com/api/v1/auth/sso/authelia/callback"
-        scopes: ["openid", "profile", "email"]
 ```
 
 Mount it in `compose.override.yml`:
@@ -170,7 +168,9 @@ services:
 ```
 
 Put the client secret in `.env` as `PURCH_AUTH_SSO_PROVIDERS_AUTHELIA_CLIENT_SECRET`, then run `docker compose up -d`.
-The backend contacts the provider at startup: if it is down at that moment, restart `purch` once it is back.
+
+At the first single sign-on of an existing account, its password stops working: the provider is then in charge of the login.
+Keep one administrator who logs in with a password, in case the provider is down.
 
 Do not put a second login page (forward authentication) in front of Purch: it would block the MCP clients and the callback.
 

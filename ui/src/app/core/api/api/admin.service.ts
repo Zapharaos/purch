@@ -99,7 +99,7 @@ export class AdminService extends BaseService {
 
     /**
      * Revoke a specific user session (admin)
-     * Admin revokes any user\&#39;s JWT session by JTI. (Permission: admin.users.read)
+     * Admin revokes any user\&#39;s JWT session by JTI. (Permission: admin.users.update)
      * @endpoint delete /api/v1/admin/users/{id}/sessions/{jti}
      * @param id user id
      * @param jti session JTI

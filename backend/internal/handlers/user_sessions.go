@@ -129,7 +129,7 @@ func GetAdminUserSessions(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID			RevokeAdminUserSession
 //	@Summary	Revoke a specific user session (admin)
-//	@Description	Admin revokes any user's JWT session by JTI. (Permission: admin.users.read)
+//	@Description	Admin revokes any user's JWT session by JTI. (Permission: admin.users.update)
 //	@Tags		Admin
 //	@Security	Bearer
 //	@Param		id	path	string	true	"user id"	format(uuid)
@@ -141,7 +141,7 @@ func GetAdminUserSessions(w http.ResponseWriter, r *http.Request) {
 //	@Failure	500	{object}	render.ErrorResponse
 //	@Router		/api/v1/admin/users/{id}/sessions/{jti} [delete]
 func RevokeAdminUserSession(w http.ResponseWriter, r *http.Request) {
-	if !CheckPermission(w, r, "admin.users.read") {
+	if !CheckPermission(w, r, "admin.users.update") {
 		return
 	}
 	jti, err := uuid.Parse(chi.URLParam(r, "jti"))

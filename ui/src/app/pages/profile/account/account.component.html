@@ -72,17 +72,18 @@
               pInputText
               id="email"
               type="email"
-              formControlName="email"
-              class="w-full"
-              [readonly]="emailReadonly()"
-              [class.opacity-60]="emailReadonly()" />
-            @if (emailReadonly()) {
-              <small class="text-surface-500 dark:text-surface-400">
+              class="w-full opacity-60"
+              readonly
+              [value]="user()?.email" />
+            <small class="text-surface-500 dark:text-surface-400">
+              @if (isSso()) {
                 {{ 'profile.emailSsoReadonly' | translate }}
-              </small>
-            } @else if (isInvalid('email')) {
-              <small class="text-red-500">{{ emailError() }}</small>
-            }
+              } @else {
+                <a routerLink="/app/profile/security/email" class="text-primary-500 hover:underline">
+                  {{ 'profile.emailManaged' | translate }}
+                </a>
+              }
+            </small>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">

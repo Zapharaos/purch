@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { catchError, EMPTY } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { InputText } from 'primeng/inputtext';
 import { Password } from 'primeng/password';
@@ -36,6 +38,7 @@ export class RegisterComponent {
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
 
+  protected readonly config = toSignal(this.auth.config().pipe(catchError(() => EMPTY)));
   protected readonly loading = signal(false);
   protected readonly formError = signal<string | null>(null);
 

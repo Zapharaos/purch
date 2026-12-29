@@ -1,8 +1,10 @@
 package auth
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
@@ -99,4 +101,52 @@ func TestMiddlewareRejectsUnauthenticated(t *testing.T) {
 			}
 		})
 	}
+}
+
+// stubUsers answers every lookup with err, or "not found" without one.
+type stubUsers struct {
+	users.Repository
+	err error
+}
+
+func (s stubUsers) Get(uuid.UUID) (users.User, bool, error) { return users.User{}, false, s.err }
+
+func (s stubUsers) IsSessionRevoked(uuid.UUID) (bool, error) { return false, s.err }
+
+func (s stubUsers) Authenticate(string, users.Password) (users.User, bool, error) {
+	return users.User{}, false, s.err
+}
+
+func TestDatabaseDownIsNotUnauthorized(t *testing.T) {
+	a := newTestAuth(t)
+	setupMiniredis(t)
+	down := errors.New("connection refused")
+
+	for name, tc := range map[string]struct {
+		err  error
+		want int
+	}{
+		"unknown user":  {nil, http.StatusUnauthorized},
+		"database down": {down, http.StatusServiceUnavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Cleanup(users.ReplaceGlobals(stubUsers{err: tc.err}))
+			req := httptest.NewRequest(http.MethodGet, "/user/me", nil)
+			req.Header.Set("Authorization", "Bearer "+mustToken(t, a))
+			rec := httptest.NewRecorder()
+			a.Middleware(http.NotFoundHandler()).ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Errorf("status = %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+
+	t.Run("login", func(t *testing.T) {
+		t.Cleanup(users.ReplaceGlobals(stubUsers{err: down}))
+		rec := httptest.NewRecorder()
+		a.GetToken(rec, httptest.NewRequest(http.MethodPost, "/auth/token", strings.NewReader(`{"email":"a@b.c","password":"x"}`)))
+		if rec.Code != http.StatusInternalServerError {
+			t.Errorf("status = %d, want 500", rec.Code)
+		}
+	})
 }

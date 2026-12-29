@@ -23,6 +23,14 @@
             {{ 'admin.tabs.security' | translate }}
           </a>
         }
+        @if (auth.hasPermission(settingsRead)) {
+          <a
+            routerLink="/admin/sso"
+            routerLinkActive="!border-primary-500 !text-primary-500 font-medium"
+            class="px-4 py-2.5 text-sm border-b-2 border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200 transition-colors whitespace-nowrap">
+            {{ 'admin.sso.title' | translate }}
+          </a>
+        }
         @if (auth.hasAnyPermission(referencesPerms)) {
           <a
             routerLink="/admin/references"

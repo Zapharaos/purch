@@ -259,11 +259,19 @@ auth:
   # Default value: "dev-auth-key-CHANGE-THIS-IN-PRODUCTION"
   jwt_signing_key: "dev-auth-key-CHANGE-THIS-IN-PRODUCTION"
 
+  # Key encrypting the secrets stored in the database (two-factor secrets, SSO client secret):
+  # 32 random bytes, base64 encoded. Without a real key in production, two-factor
+  # authentication cannot be enabled and the SSO settings page cannot store a secret.
+  # Keep it: changing it makes the stored secrets unreadable (users then log in with a
+  # recovery code, or an administrator disables their two-factor authentication).
+  # Env override: PURCH_AUTH_ENCRYPTION_KEY. Generate one with: openssl rand -base64 32
+  encryption_key: "cHVyY2gtZGV2LWtleS1SRVBMQUNFLUlOLVBST0RFTlY="
+
   # The superuser configuration, which is used to create the first user in the system
   # This user will have all permissions and can manage other users
   superuser:
 
-    # Specify whether the superuser should be created automatically on startup
+    # Specify whether the superuser should be created on startup, when there is no user yet
     # Default value: true
     create_on_startup: true
 
@@ -278,13 +286,16 @@ auth:
   # Single Sign-On via OpenID Connect (backend-driven Authorization Code + PKCE).
   sso:
 
-    # Enable or disable SSO login. When disabled, /auth/sso/* routes are not mounted.
+    # Enable or disable the SSO providers listed below. One more provider can be
+    # configured at runtime (Administration > Single sign-on): it is offered next to
+    # these ones, with "panel" as {provider}, and does not depend on this setting.
     # Default value: false
-    enabled: true
+    enabled: false
 
     # Front-end URL the callback redirects to with a one-time ?code= handoff.
     # The SPA then POSTs that code to /auth/sso/exchange to obtain the JWT.
-    post_login_redirect: "http://localhost:4200/auth/callback"
+    # Default value: "" (app.base_url + "/auth/callback")
+    post_login_redirect: ""
 
     # OIDC providers keyed by the {provider} used in the URL path.
     # Add one block per issuer. The issuer must expose OIDC discovery
@@ -292,6 +303,7 @@ auth:
     # Authentik, Keycloak, etc. in front of it.
     providers: {}
       # authelia:
+      #   name: "Authelia" # button of the login page, the key by default
       #   issuer: "https://auth.example.com"
       #   client_id: "purch-backend"
       #   # Override in production via PURCH_AUTH_SSO_PROVIDERS_AUTHELIA_CLIENT_SECRET
@@ -537,6 +549,10 @@ security:
     # Number of failed login attempts within the window before the account is locked.
     # Default value: 5
     failed_attempts: 5
+
+    # Failed login attempts on one account, whatever the address, before it is locked.
+    # Default value: 50
+    account_failed_attempts: 50
 
     # Rolling window (in minutes) during which failures are counted.
     # Default value: 15

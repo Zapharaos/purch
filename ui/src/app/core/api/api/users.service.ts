@@ -23,6 +23,8 @@ import { RenderErrorResponse } from '../model/renderErrorResponse';
 // @ts-ignore
 import { RolesRoleWithPermissions } from '../model/rolesRoleWithPermissions';
 // @ts-ignore
+import { TwofactorStatus } from '../model/twofactorStatus';
+// @ts-ignore
 import { UsersUser } from '../model/usersUser';
 // @ts-ignore
 import { UsersUserAdminPassword } from '../model/usersUserAdminPassword';
@@ -294,6 +296,66 @@ export class UsersService extends BaseService {
     }
 
     /**
+     * Disable the two-factor authentication of a user (admin)
+     * For a user who lost both their device and their recovery codes. Refused on one\&#39;s own account. (Permission: &lt;b&gt;admin.users.password&lt;/b&gt;)
+     * @endpoint delete /api/v1/admin/users/{id}/2fa
+     * @param id user ID
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public disableAdminUserTwoFactor(id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public disableAdminUserTwoFactor(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public disableAdminUserTwoFactor(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public disableAdminUserTwoFactor(id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling disableAdminUserTwoFactor.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            '*/*'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/admin/users/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/2fa`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<any>('delete', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * Download the current user\&#39;s profile picture
      * Streams the bytes of the authenticated user\&#39;s profile picture.
      * @endpoint get /api/v1/user/me/avatar
@@ -378,6 +440,66 @@ export class UsersService extends BaseService {
             {
                 context: localVarHttpContext,
                 responseType: "blob",
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Two-factor authentication status of a user (admin)
+     * (Permission: &lt;b&gt;admin.users.read&lt;/b&gt;)
+     * @endpoint get /api/v1/admin/users/{id}/2fa
+     * @param id user ID
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getAdminUserTwoFactor(id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<TwofactorStatus>;
+    public getAdminUserTwoFactor(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<TwofactorStatus>>;
+    public getAdminUserTwoFactor(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<TwofactorStatus>>;
+    public getAdminUserTwoFactor(id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling getAdminUserTwoFactor.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/admin/users/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/2fa`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<TwofactorStatus>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
                 observe: observe,
@@ -811,7 +933,7 @@ export class UsersService extends BaseService {
 
     /**
      * Reset a user\&#39;s password (admin)
-     * Sets a new password for the target user without requiring the current one. All active sessions are revoked and tokens are bulk-invalidated. Works for SSO users too (adds a local credential). (Permission: &lt;b&gt;admin.users.password&lt;/b&gt;)
+     * Sets a new password for the target user without requiring the current one. Refused on one\&#39;s own account, unless it is an SSO one. All active sessions and MCP tokens are revoked. Works for SSO users too (adds a local credential). (Permission: &lt;b&gt;admin.users.password&lt;/b&gt;)
      * @endpoint put /api/v1/admin/users/{id}/password
      * @param id user ID
      * @param body new password
@@ -885,7 +1007,7 @@ export class UsersService extends BaseService {
 
     /**
      * Revoke all sessions for a user (admin)
-     * Revokes every active session for the target user, immediately invalidating all their tokens. (Permission: &lt;b&gt;admin.users.read&lt;/b&gt;)
+     * Revokes every active session for the target user, immediately invalidating all their tokens. (Permission: &lt;b&gt;admin.users.update&lt;/b&gt;)
      * @endpoint delete /api/v1/admin/users/{id}/sessions
      * @param id user ID
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -1165,7 +1287,7 @@ export class UsersService extends BaseService {
 
     /**
      * Update the currently authenticated user personal information
-     * Updates the personal information fields (firstName, lastName, email) for the currently authenticated user. SSO users cannot change their email address, which is owned by the identity provider.
+     * Updates the personal information fields (firstName, lastName, baseCurrency) of the currently authenticated user. The email is changed with PUT /user/me/email.
      * @endpoint put /api/v1/user/me
      * @param body personal information payload
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -1237,7 +1359,7 @@ export class UsersService extends BaseService {
      * Upload the current user\&#39;s profile picture
      * Uploads (or replaces) the authenticated user\&#39;s profile picture. Single-image model: a new upload replaces any previous avatar. Multipart form: \&quot;file\&quot; (JPEG, PNG, WebP or GIF).
      * @endpoint post /api/v1/user/me/avatar
-     * @param file image to upload
+     * @param file logo file (svg/png/jpeg/gif)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

@@ -352,7 +352,27 @@
     "purchase-quantity-invalid": "La quantité doit être d'au moins 1.",
     "purchase-quantity-exceeded": "Les unités remboursées et revendues dépassent la quantité de l'article.",
     "reimbursement-item-invalid": "La dette référence un article invalide.",
-    "reimbursement-quantity-invalid": "La quantité doit être d'au moins 1."
+    "reimbursement-quantity-invalid": "La quantité doit être d'au moins 1.",
+    "email-not-verified": "Votre e-mail est absent ou n'est pas vérifié par le fournisseur d'identité.",
+    "encryption-key-missing": "Cette fonctionnalité n'est pas disponible : le serveur n'a pas de clé de chiffrement (PURCH_AUTH_ENCRYPTION_KEY).",
+    "insufficient-privileges": "Cette action touche à des permissions que vous n'avez pas vous-même.",
+    "own-account-use-profile": "Pour votre propre compte, utilisez la page Sécurité de votre profil.",
+    "sso-client-secret-required": "Saisissez à nouveau le secret client quand vous changez d'émetteur.",
+    "sso-failed": "La connexion unique a échoué. Veuillez réessayer.",
+    "sso-icon-url-invalid": "L'icône doit être une URL https ou data:image.",
+    "sso-role-mapping-invalid": "Chaque ligne de correspondance doit être « rôle fournisseur:rôle Purch ».",
+    "sso-role-not-allowed": "Votre compte n'a aucun des rôles autorisés à se connecter.",
+    "sso-role-unknown": "La correspondance des rôles cite un rôle Purch qui n'existe pas.",
+    "sso-settings-incomplete": "URL de l'émetteur, ID client et URL de redirection sont requis pour activer l'authentification unique.",
+    "sso-url-invalid": "Les URL de l'émetteur et de redirection doivent être en https (http accepté pour localhost uniquement).",
+    "too-many-attempts": "Trop de tentatives. Réessayez dans 15 minutes.",
+    "two-factor-already-enabled": "L'authentification à deux facteurs est déjà activée.",
+    "two-factor-challenge-expired": "Votre vérification a expiré. Veuillez vous reconnecter.",
+    "two-factor-code-invalid": "Code invalide. Veuillez réessayer.",
+    "two-factor-code-required": "Saisissez votre code d'authentification.",
+    "two-factor-not-enabled": "L'authentification à deux facteurs n'est pas activée.",
+    "two-factor-too-many-attempts": "Trop de codes invalides. Réessayez dans 15 minutes.",
+    "sso-access-denied": "Vous avez refusé la connexion auprès du fournisseur d'identité."
   },
   "auth": {
     "login": {
@@ -387,6 +407,17 @@
       "loading": "Connexion en cours…",
       "error": "La connexion SSO a échoué.",
       "retry": "Retour à la connexion"
+    },
+    "twoFactor": {
+      "title": "Authentification à deux facteurs",
+      "description": "Saisissez le code à 6 chiffres de votre application d'authentification.",
+      "recoveryDescription": "Saisissez l'un des codes de récupération enregistrés lors de l'activation. Chaque code n'est utilisable qu'une fois.",
+      "codeLabel": "Code d'authentification",
+      "recoveryLabel": "Code de récupération",
+      "submit": "Vérifier",
+      "useRecovery": "Utiliser un code de récupération",
+      "useApp": "Utiliser l'application d'authentification",
+      "back": "Retour à la connexion"
     }
   },
   "settings": {
@@ -443,18 +474,85 @@
     "avatarDesc": "Affichée à côté de votre nom dans l’application. JPEG, PNG, WebP ou GIF, 5 Mo maximum.",
     "avatarUpload": "Importer une photo",
     "avatarUpdated": "Photo de profil mise à jour.",
-    "avatarRemoved": "Photo de profil supprimée."
+    "avatarRemoved": "Photo de profil supprimée.",
+    "security": {
+      "change": "Modifier",
+      "email": {
+        "title": "Adresse e-mail",
+        "pageTitle": "Changer votre adresse e-mail",
+        "pageDescription": "Confirmez votre identité avec votre mot de passe, puis saisissez la nouvelle adresse. Elle servira à vous connecter.",
+        "current": "Adresse actuelle : {{ email }}",
+        "new": "Nouvelle adresse e-mail",
+        "submit": "Changer l'e-mail",
+        "changed": "Votre adresse e-mail a été modifiée."
+      },
+      "password": {
+        "title": "Mot de passe",
+        "description": "Modifiez le mot de passe utilisé pour vous connecter."
+      },
+      "recovery": {
+        "title": "Codes de récupération",
+        "action": "Régénérer",
+        "description": "Codes à usage unique pour vous connecter si vous n'avez plus votre application d'authentification (téléphone perdu ou changé). Conservez-les en lieu sûr."
+      },
+      "ssoManaged": "Géré par votre fournisseur d'identité (SSO)."
+    },
+    "twoFactor": {
+      "title": "Authentification à deux facteurs",
+      "description": "Protégez votre compte avec un code issu d'une application d'authentification (Google Authenticator, Microsoft Authenticator, Aegis, 1Password...) en plus de votre mot de passe.",
+      "ssoNote": "Lorsque vous vous connectez via votre fournisseur d'identité, c'est lui qui gère le second facteur.",
+      "enabled": "Activée",
+      "disabled": "Désactivée",
+      "enable": "Activer",
+      "disable": "Désactiver",
+      "enabledSince": "Activée depuis le {{ date }}",
+      "disableTitle": "Désactiver l'authentification à deux facteurs",
+      "setup": {
+        "pageTitle": "Activer l'authentification à deux facteurs",
+        "continue": "Continuer",
+        "stepLink": "Associer votre application",
+        "stepRecovery": "Codes de récupération",
+        "install": "Installez une application d'authentification sur votre téléphone.",
+        "scan": "Scannez ce QR code avec l'application.",
+        "code": "Saisissez le code à 6 chiffres affiché par l'application.",
+        "qrAlt": "QR code d'authentification à deux facteurs",
+        "manual": "Impossible de scanner ? Saisissez cette clé manuellement :",
+        "copySecret": "Copier la clé",
+        "confirm": "Activer"
+      },
+      "recovery": {
+        "saveWarning": "Conservez ces codes de récupération en lieu sûr. Chacun permet de vous connecter une fois si vous perdez l'accès à votre application. Ils ne seront plus affichés.",
+        "copy": "Copier",
+        "download": "Télécharger",
+        "saved": "Je les ai enregistrés",
+        "remaining": "{{ count }} code de récupération restant || {{ count }} codes de récupération restants",
+        "low": "Il reste peu de codes de récupération : générez-en de nouveaux.",
+        "regenerate": "Régénérer les codes de récupération"
+      },
+      "prompt": {
+        "disable": "Saisissez un code de votre application d'authentification, ou un code de récupération, pour désactiver l'authentification à deux facteurs.",
+        "regenerate": "Saisissez un code de votre application d'authentification. Vos codes de récupération actuels ne fonctionneront plus."
+      },
+      "messages": {
+        "enabled": "Authentification à deux facteurs activée.",
+        "disabled": "Authentification à deux facteurs désactivée.",
+        "copied": "Copié dans le presse-papiers.",
+        "copyFailed": "La copie a échoué. Sélectionnez le texte et copiez-le vous-même."
+      }
+    },
+    "emailManaged": "Modifiable depuis la page Sécurité."
   },
   "password": {
     "title": "Mot de passe",
-    "subtitle": "Après modification, vous serez déconnecté de toutes vos sessions.",
+    "subtitle": "Après modification, vous serez déconnecté de toutes vos sessions et vos jetons MCP seront révoqués.",
     "current": "Mot de passe actuel",
     "new": "Nouveau mot de passe",
     "confirmation": "Confirmer le nouveau mot de passe",
     "submit": "Mettre à jour",
     "success": "Mot de passe modifié. Veuillez vous reconnecter.",
     "ssoBlockedTitle": "Connexion via SSO",
-    "ssoBlockedDesc": "Votre mot de passe est géré par votre fournisseur d'identité. Il n'y a rien à modifier ici."
+    "ssoBlockedDesc": "Votre mot de passe est géré par votre fournisseur d'identité. Il n'y a rien à modifier ici.",
+    "pageTitle": "Changer votre mot de passe"
   },
   "sessions": {
     "title": "Sessions actives",
@@ -532,7 +630,7 @@
       "deleted": "Utilisateur supprimé.",
       "cannotDeleteSelf": "Vous ne pouvez pas supprimer votre propre compte ici.",
       "resetPassword": "Réinitialiser le mot de passe",
-      "resetPasswordDesc": "Définit un nouveau mot de passe et déconnecte l'utilisateur de toutes ses sessions.",
+      "resetPasswordDesc": "Définit un nouveau mot de passe, déconnecte l'utilisateur de toutes ses sessions et révoque ses jetons MCP.",
       "newPassword": "Nouveau mot de passe",
       "passwordReset": "Mot de passe réinitialisé.",
       "roles": "Rôles",
@@ -552,7 +650,14 @@
       "allSessionsRevoked": "Toutes les sessions ont été révoquées.",
       "revokeAllConfirm": "Révoquer toutes les sessions de cet utilisateur ?",
       "noSessions": "Aucune session active.",
-      "unknown": "Inconnu"
+      "unknown": "Inconnu",
+      "twoFactor": {
+        "title": "Authentification à deux facteurs",
+        "desc": "Activée. À désactiver si l'utilisateur a perdu son application d'authentification et ses codes de secours.",
+        "disable": "Désactiver l'authentification à deux facteurs",
+        "confirm": "L'utilisateur se connectera avec son seul mot de passe jusqu'à ce qu'il la réactive. Vérifiez d'abord qui fait la demande.",
+        "disabled": "Authentification à deux facteurs désactivée."
+      }
     },
     "roles": {
       "title": "Rôles",
@@ -675,8 +780,37 @@
         "password_reset": "Mot de passe réinitialisé",
         "password_change": "Mot de passe modifié",
         "logout": "Déconnexion",
-        "token_invalidated": "Sessions invalidées"
+        "token_invalidated": "Sessions invalidées",
+        "two_factor_enabled": "Double authentification activée",
+        "two_factor_disabled": "Double authentification désactivée"
       }
+    },
+    "sso": {
+      "title": "Authentification unique",
+      "configTitle": "Fournisseurs de la configuration du serveur",
+      "configHint": "Définis dans config.yaml ou l'environnement, en lecture seule ici. Le fournisseur ci-dessous s'ajoute à eux sur la page de connexion.",
+      "enabled": "Activer l'authentification unique",
+      "enabledHint": "Affiche un bouton de connexion pour le fournisseur OpenID Connect ci-dessous.",
+      "providerName": "Nom du fournisseur (bouton de connexion)",
+      "iconUrl": "URL de l'icône (bouton de connexion)",
+      "issuerUrl": "URL de l'émetteur",
+      "clientId": "ID client",
+      "clientSecret": "Secret client",
+      "clientSecretSet": "Enregistré : laisser vide pour le garder",
+      "redirectUrl": "URL de redirection",
+      "redirectUrlHint": "Le callback de l'API (…/api/v1/auth/sso/panel/callback), à déclarer aussi chez le fournisseur.",
+      "additionalScopes": "Scopes supplémentaires",
+      "additionalScopesHint": "Un par ligne, demandés avec openid, email et profile (ex. groups).",
+      "rolesTitle": "Rôles",
+      "roleClaim": "Claim des rôles",
+      "roleClaimHint": "Chemin des rôles dans la réponse du fournisseur : groups (Authelia, tinyauth), realm_access.roles (Keycloak). \\. pour un point littéral. Par défaut : groups.",
+      "allowedRoles": "Rôles autorisés",
+      "allowedRolesHint": "Un par ligne. Il en faut un pour se connecter. Vide : aucune vérification.",
+      "adminRoles": "Rôles administrateur",
+      "adminRolesHint": "Un par ligne. L'un d'eux donne le rôle super_admin, retiré sinon. Vide : les droits admin ne sont pas gérés.",
+      "roleMapping": "Correspondance des rôles",
+      "roleMappingHint": "Un « rôle fournisseur:rôle Purch » par ligne, synchronisé à chaque connexion. Les autres rôles ne sont pas modifiés.",
+      "saved": "Réglages de l'authentification unique enregistrés."
     }
   },
   "vocab": {

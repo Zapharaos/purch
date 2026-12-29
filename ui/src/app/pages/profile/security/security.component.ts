@@ -1,94 +1,143 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
-import { Password } from 'primeng/password';
 import { ButtonModule } from 'primeng/button';
+import { Dialog } from 'primeng/dialog';
+import { Skeleton } from 'primeng/skeleton';
 
-import { HandlersChangePasswordRequest } from '@core/api';
+import { TwofactorStatus, TwoFactorService } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
-import { passwordMatch } from '@shared/validators/auth-validators';
-import { applyServerFieldError } from '@shared/utils/server-errors';
+import { TwoFactorCodeComponent } from '@shared/components/two-factor-code/two-factor-code.component';
+import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
 
+import { RecoveryCodesComponent } from './recovery-codes.component';
+
+/** Below this number of unused recovery codes, the user is invited to regenerate them. */
+const LOW_RECOVERY_CODES = 3;
+
+/**
+ * Security tab: one row per setting. Changing the email or the password and enabling
+ * two-factor authentication open their own page; disabling it and regenerating the
+ * recovery codes only ask for a code, in a dialog.
+ */
 @Component({
   selector: 'app-profile-security',
-  imports: [ReactiveFormsModule, TranslatePipe, Password, ButtonModule],
+  imports: [
+    LocalDatePipe,
+    FormsModule,
+    RouterLink,
+    TranslatePipe,
+    ButtonModule,
+    Dialog,
+    Skeleton,
+    RecoveryCodesComponent,
+    TwoFactorCodeComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './security.component.html',
 })
-export class ProfileSecurityComponent {
+export class ProfileSecurityComponent implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly api = inject(TwoFactorService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
 
-  protected readonly loading = signal(false);
-  protected readonly formError = signal<string | null>(null);
-  /** SSO users cannot set a password: hide the form (proactively via isSso, or after the backend rejects it). */
-  protected readonly ssoBlocked = signal(this.auth.isSso());
+  protected readonly rowIcon =
+    'hidden sm:inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-lg ' +
+    'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300';
 
-  protected readonly form = new FormGroup(
-    {
-      currentPassword: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required],
-      }),
-      password: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required, Validators.minLength(8), Validators.maxLength(64)],
-      }),
-      confirmation: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    },
-    { validators: passwordMatch('password', 'confirmation') },
+  protected readonly user = this.auth.currentUser;
+  protected readonly isSso = this.auth.isSso;
+  protected readonly loading = signal(true);
+  protected readonly busy = signal(false);
+  protected readonly status = signal<TwofactorStatus | null>(null);
+  protected readonly recoveryCodes = signal<string[] | null>(null);
+  protected readonly prompt = signal<'disable' | 'regenerate' | null>(null);
+  protected readonly code = signal('');
+  protected readonly codeError = signal(false);
+  protected readonly lowRecoveryCodes = computed(
+    () => (this.status()?.recoveryCodesRemaining ?? 0) <= LOW_RECOVERY_CODES,
   );
 
-  protected isInvalid(control: 'currentPassword' | 'password'): boolean {
-    const c = this.form.controls[control];
-    return c.invalid && (c.touched || c.dirty);
+  ngOnInit(): void {
+    this.load();
   }
 
-  protected confirmationInvalid(): boolean {
-    const c = this.form.controls.confirmation;
-    return (c.touched || c.dirty) && (c.invalid || this.form.hasError('passwordMismatch'));
+  protected openPrompt(action: 'disable' | 'regenerate'): void {
+    this.code.set('');
+    this.codeError.set(false);
+    this.prompt.set(action);
   }
 
-  protected currentError(): string {
-    const c = this.form.controls.currentPassword;
-    if (c.hasError('server')) {
-      return c.getError('server') as string;
-    }
-    return this.translate.instant('validation.required');
-  }
-
-  protected submit(): void {
-    if (this.form.invalid || this.loading()) {
-      this.form.markAllAsTouched();
+  protected submitPrompt(): void {
+    const code = this.code();
+    if (!code || this.busy()) {
       return;
     }
-    this.loading.set(true);
-    this.formError.set(null);
-    const body: HandlersChangePasswordRequest = this.form.getRawValue();
+    this.busy.set(true);
+    this.codeError.set(false);
+    const error = (err: ApiError) => {
+      this.busy.set(false);
+      this.code.set('');
+      if (err.code === 'two-factor-code-invalid') {
+        this.codeError.set(true);
+      } else {
+        this.toastError(err);
+      }
+    };
 
-    this.auth.changePassword(body).subscribe({
-      next: () => {
-        this.messages.add({
-          severity: 'success',
-          summary: this.translate.instant('toast.success'),
-          detail: this.translate.instant('password.success'),
-        });
-        this.auth.forceLogout();
+    if (this.prompt() === 'disable') {
+      this.api.disableTwoFactor({ code }).subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.prompt.set(null);
+          this.messages.add({
+            severity: 'success',
+            summary: this.translate.instant('toast.success'),
+            detail: this.translate.instant('profile.twoFactor.messages.disabled'),
+          });
+          this.load();
+        },
+        error,
+      });
+    } else {
+      this.api.regenerateRecoveryCodes({ code }).subscribe({
+        next: (res) => {
+          this.busy.set(false);
+          this.prompt.set(null);
+          this.recoveryCodes.set(res.recoveryCodes ?? []);
+        },
+        error,
+      });
+    }
+  }
+
+  protected closeRecoveryCodes(): void {
+    this.recoveryCodes.set(null);
+    this.load();
+  }
+
+  private load(): void {
+    this.api.getTwoFactorStatus().subscribe({
+      next: (status) => {
+        this.status.set(status);
+        this.loading.set(false);
       },
       error: (err: ApiError) => {
         this.loading.set(false);
-        // SSO users have no local password: switch to the informational state.
-        if (err.code === 'sso-password-not-allowed') {
-          this.ssoBlocked.set(true);
-          return;
-        }
-        if (!applyServerFieldError(this.form, err, this.translate)) {
-          this.formError.set(apiErrorMessage(this.translate, err));
-        }
+        this.toastError(err);
       },
+    });
+  }
+
+  private toastError(err: ApiError): void {
+    this.messages.add({
+      severity: 'error',
+      summary: this.translate.instant('toast.error'),
+      detail: apiErrorMessage(this.translate, err),
     });
   }
 }

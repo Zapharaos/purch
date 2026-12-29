@@ -212,6 +212,10 @@ func UpdateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !canManageRoles(w, r, roleID) {
+		return
+	}
+
 	err = roles.R().Update(role)
 	if err != nil {
 		render.Error(w, r, err, "Update role")
@@ -251,6 +255,10 @@ func UpdateRole(w http.ResponseWriter, r *http.Request) {
 func DeleteRole(w http.ResponseWriter, r *http.Request) {
 	roleID, ok := ParseParamUUID(w, r, "id")
 	if !ok || !CheckPermission(w, r, "admin.roles.delete") {
+		return
+	}
+
+	if !canManageRoles(w, r, roleID) {
 		return
 	}
 
@@ -301,7 +309,19 @@ func SetRolePermissions(w http.ResponseWriter, r *http.Request) {
 
 	permissionUUIDs := make([]uuid.UUID, 0)
 	for _, perm := range perms {
+		// The value of the body is not trusted: only the id is stored.
+		stored, found, err := permissions.R().Get(perm.Id)
+		if err != nil {
+			render.Error(w, r, err, "Set role permissions")
+			return
+		}
+		if found && !holdsPermissions(w, r, []permissions.Permission{stored}) {
+			return
+		}
 		permissionUUIDs = append(permissionUUIDs, perm.Id)
+	}
+	if !canManageRoles(w, r, roleId) {
+		return
 	}
 
 	err = roles.R().SetRolePermissions(roleId, permissionUUIDs)
@@ -409,6 +429,10 @@ func AddUsersToRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !canManageRoles(w, r, roleId) {
+		return
+	}
+
 	err = users.R().AddUsersRole(userUUIDs, roleId)
 	if err != nil {
 		render.Error(w, r, err, "Set user roles")
@@ -451,6 +475,10 @@ func RemoveUsersFromRole(w http.ResponseWriter, r *http.Request) {
 
 	if len(userUUIDs) == 0 {
 		render.BadRequest(w, r, fmt.Errorf("empty user list"))
+		return
+	}
+
+	if !canManageRoles(w, r, roleId) {
 		return
 	}
 

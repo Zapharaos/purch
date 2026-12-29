@@ -11,9 +11,12 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
 - **Auth** — email/password login issuing a JWT, per-session tracking &
   revocation, bulk token invalidation, per-IP rate limiting, soft-lock on
   repeated failures, and a login audit trail (`auth/events`).
+- **Two-factor** — TOTP codes (authenticator app) and single-use recovery codes. See
+  `auth/twofactor` and `totp`.
 - **SSO (OIDC)** — backend-driven Authorization Code + PKCE login against any
   OpenID Connect issuer (Authelia, Authentik, Keycloak…), with account linking
-  by email and JIT provisioning. See `auth/sso` and `auth.sso` in config.
+  by email and JIT provisioning. Providers come from the config
+  (`auth.sso`) or from the administration. See `auth/sso`.
 - **RBAC** — users, roles and permissions with an admin management API.
 - **User account** — self profile read/update/delete, password change,
   session listing/revocation, direct registration.
@@ -85,13 +88,15 @@ To self-host Purch, see [deploy/README.md](../deploy/README.md).
 
 ```
 GET    /api/v1/health
-POST   /api/v1/auth/token                    # login → JWT
+POST   /api/v1/auth/token                    # login → JWT, or a challenge with two-factor
+POST   /api/v1/auth/token/2fa                # {challengeToken, code} → JWT
+GET    /api/v1/auth/config                   # signup open? SSO providers
 POST   /api/v1/auth/register                 # if auth.registration.enabled
 
-# SSO / OIDC (if auth.sso.enabled)
+# SSO / OIDC
 GET    /api/v1/auth/sso/{provider}/login     # → redirect to the IdP
 GET    /api/v1/auth/sso/{provider}/callback  # IdP redirect → front (?code=ticket)
-POST   /api/v1/auth/sso/exchange             # {code} → {token}
+POST   /api/v1/auth/sso/exchange             # {code} → {token}, or a challenge with two-factor
 
 # authenticated (Bearer)
 GET    /api/v1/user/me
@@ -99,6 +104,8 @@ PUT    /api/v1/user/me
 DELETE /api/v1/user/me
 POST   /api/v1/user/me/logout
 PUT    /api/v1/user/me/password
+PUT    /api/v1/user/me/email
+GET    /api/v1/user/me/2fa                   # + setup, disable, recovery-codes
 GET    /api/v1/user/me/sessions
 DELETE /api/v1/user/me/sessions/{jti}
 

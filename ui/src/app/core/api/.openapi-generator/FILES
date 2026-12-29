@@ -1,5 +1,4 @@
 .gitignore
-.openapi-generator-ignore
 README.md
 api.base.service.ts
 api.module.ts
@@ -24,7 +23,9 @@ api/resales.service.ts
 api/role.service.ts
 api/sSO.service.ts
 api/security.service.ts
+api/settings.service.ts
 api/subscriptions.service.ts
+api/twoFactor.service.ts
 api/users.service.ts
 api/wishlists.service.ts
 configuration.ts
@@ -33,7 +34,7 @@ git_push.sh
 index.ts
 model/authJwtToken.ts
 model/authSsoExchangeRequest.ts
-model/authSsoExchangeResponse.ts
+model/authTwoFactorTokenRequest.ts
 model/documentsDocument.ts
 model/documentsDocumentPage.ts
 model/documentsDraft.ts
@@ -46,7 +47,9 @@ model/eventsEventType.ts
 model/eventsLoginCountryStats.ts
 model/eventsSuspiciousLoginPage.ts
 model/eventsSuspiciousLoginRecord.ts
+model/handlersAuthConfigResponse.ts
 model/handlersCatchUpResponse.ts
+model/handlersChangeEmailRequest.ts
 model/handlersChangePasswordRequest.ts
 model/handlersCompleteDraftRequest.ts
 model/handlersCreateMCPTokenRequest.ts
@@ -63,12 +66,16 @@ model/handlersHouseholdPurchaseDetail.ts
 model/handlersHouseholdRoleRequest.ts
 model/handlersInactiveResponse.ts
 model/handlersPurchaseHouseholdsRequest.ts
+model/handlersRecoveryCodesResponse.ts
 model/handlersSharedReferenceLockInput.ts
 model/handlersSharedReferenceMergeInput.ts
 model/handlersSharedReferenceNameInput.ts
 model/handlersSubscriptionCancelInput.ts
 model/handlersSubscriptionDateInput.ts
+model/handlersTwoFactorCodeRequest.ts
+model/handlersTwoFactorSetupRequest.ts
 model/handlersUnreadCountResponse.ts
+model/handlersUpdateSSORequest.ts
 model/handlersWishlistLinkPreview.ts
 model/handlersWishlistLinkPreviewInput.ts
 model/householdDetail.ts
@@ -169,6 +176,10 @@ model/renderCountResponse.ts
 model/renderErrorResponse.ts
 model/rolesRole.ts
 model/rolesRoleWithPermissions.ts
+model/ssoProviderInfo.ts
+model/ssoSettingsView.ts
+model/twofactorSetup.ts
+model/twofactorStatus.ts
 model/usersUser.ts
 model/usersUserAdminPassword.ts
 model/usersUserFormRegister.ts

@@ -1169,7 +1169,7 @@ export class NotebooksService extends BaseService {
      * Multipart form: \&quot;file\&quot; (SVG, PNG, JPEG or GIF).
      * @endpoint post /api/v1/user/notebooks/{id}/image
      * @param id notebook id
-     * @param file image file (svg/png/jpeg/gif)
+     * @param file logo file (svg/png/jpeg/gif)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

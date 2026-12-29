@@ -26,6 +26,7 @@ export default defineConfig({
       env: {
         PURCH_SERVER_HOST: '127.0.0.1',
         PURCH_SERVER_PORT: String(apiPort),
+        PURCH_APP_BASE_URL: baseURL, // where a single sign-on ends
         PURCH_POSTGRES_DBNAME: 'purch_e2e',
         PURCH_LOGGER_LEVEL: 'warn',
         PURCH_FX_ENABLED: 'false', // no call to the public exchange rate API

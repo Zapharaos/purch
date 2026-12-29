@@ -84,6 +84,12 @@ func (r *PostgresRepository) Revoke(userID, id uuid.UUID) error {
 	return nil
 }
 
+// RevokeAll revokes every active token of a user.
+func (r *PostgresRepository) RevokeAll(userID uuid.UUID) error {
+	_, err := r.conn.Exec(`UPDATE `+table+` SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`, userID)
+	return err
+}
+
 // TouchLastUsed updates last_used_at to now.
 func (r *PostgresRepository) TouchLastUsed(id uuid.UUID) error {
 	_, err := r.conn.Exec(`UPDATE `+table+` SET last_used_at = NOW() WHERE id = $1`, id)

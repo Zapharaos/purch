@@ -1,0 +1,45 @@
+<div class="flex flex-col gap-2">
+  @if (recovery()) {
+    <label for="recovery-code" class="text-sm font-medium">
+      {{ 'auth.twoFactor.recoveryLabel' | translate }}
+    </label>
+    <input
+      pInputText pSize="small"
+      id="recovery-code"
+      name="recovery-code"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      maxlength="11"
+      placeholder="xxxxx-xxxxx"
+      class="w-full"
+      [attr.aria-invalid]="invalid()"
+      [ngModel]="code()"
+      (ngModelChange)="code.set($event.trim())" />
+  } @else {
+    <span id="two-factor-code-label" class="text-sm font-medium">
+      {{ 'auth.twoFactor.codeLabel' | translate }}
+    </span>
+    <div role="group" aria-labelledby="two-factor-code-label">
+      <p-inputotp
+        name="two-factor-code"
+        class="flex justify-between"
+        [integerOnly]="true"
+        [length]="6"
+        [autofocus]="autofocus()"
+        [ngModel]="code()"
+        (ngModelChange)="onDigits($event)" />
+    </div>
+  }
+  @if (invalid()) {
+    <small role="alert" class="text-red-500">{{ 'errors.two-factor-code-invalid' | translate }}</small>
+  }
+  @if (allowRecovery()) {
+    <button
+      type="button"
+      class="self-start text-sm text-primary-500 hover:underline"
+      (click)="toggle()">
+      {{ (recovery() ? 'auth.twoFactor.useApp' : 'auth.twoFactor.useRecovery') | translate }}
+    </button>
+  }
+</div>

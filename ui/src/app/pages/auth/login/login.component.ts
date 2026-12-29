@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { catchError, EMPTY } from 'rxjs';
 import { InputText } from 'primeng/inputtext';
 import { Password } from 'primeng/password';
 import { ButtonModule } from 'primeng/button';
@@ -10,17 +12,12 @@ import { Card } from 'primeng/card';
 import { ApiError, AuthService, safeReturnUrl } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageSelectorComponent } from '@shared/components/language-selector/language-selector.component';
-
-interface SsoProvider {
-  id: string;
-  label: string;
-}
-
-const SSO_PROVIDERS: readonly SsoProvider[] = [{ id: 'authelia', label: 'Authelia' }];
+import { TwoFactorCodeComponent } from '@shared/components/two-factor-code/two-factor-code.component';
 
 @Component({
   selector: 'app-login',
   imports: [
+    FormsModule,
     ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
@@ -29,6 +26,7 @@ const SSO_PROVIDERS: readonly SsoProvider[] = [{ id: 'authelia', label: 'Autheli
     ButtonModule,
     Card,
     LanguageSelectorComponent,
+    TwoFactorCodeComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.component.html',
@@ -44,7 +42,19 @@ export class LoginComponent {
   /** `?returnUrl=` set by the auth guard: where to go once logged in. */
   readonly returnUrl = input<string>();
 
-  protected readonly providers = SSO_PROVIDERS;
+  /** Without an answer, only the password login is offered. */
+  protected readonly config = toSignal(this.auth.config().pipe(catchError(() => EMPTY)));
+  /** Set while the second factor is required. */
+  protected readonly challenge = this.auth.challenge;
+  protected readonly field = viewChild(TwoFactorCodeComponent);
+  protected readonly code = signal('');
+  protected readonly codeError = signal(false);
+  protected readonly subtitle = computed(() => {
+    if (!this.challenge()) {
+      return 'auth.login.subtitle';
+    }
+    return this.field()?.recovery() ? 'auth.twoFactor.recoveryDescription' : 'auth.twoFactor.description';
+  });
   protected readonly loading = signal(false);
   protected readonly formError = signal<string | null>(null);
 
@@ -78,12 +88,52 @@ export class LoginComponent {
     const { email, password } = this.form.getRawValue();
 
     this.auth.login(email, password).subscribe({
-      next: () => void this.router.navigateByUrl(safeReturnUrl(this.returnUrl())),
+      next: (done) => this.onLogin(done),
       error: (err: ApiError) => {
         this.loading.set(false);
         this.formError.set(this.mapLoginError(err));
       },
     });
+  }
+
+  protected verify(): void {
+    const code = this.code();
+    if (!code || this.loading()) {
+      return;
+    }
+    this.loading.set(true);
+    this.formError.set(null);
+    this.codeError.set(false);
+    this.auth.verifyTwoFactor(code).subscribe({
+      next: (done) => this.onLogin(done),
+      error: (err: ApiError) => {
+        this.loading.set(false);
+        this.code.set('');
+        if (err.code === 'two-factor-code-invalid') {
+          this.codeError.set(true);
+          return;
+        }
+        if (err.status === 401) {
+          this.backToLogin();
+        }
+        this.formError.set(apiErrorMessage(this.translate, err));
+      },
+    });
+  }
+
+  protected backToLogin(): void {
+    this.challenge.set(null);
+    this.code.set('');
+    this.codeError.set(false);
+    this.formError.set(null);
+    this.form.controls.password.reset();
+  }
+
+  private onLogin(done: boolean): void {
+    this.loading.set(false);
+    if (done) {
+      void this.router.navigateByUrl(safeReturnUrl(this.returnUrl()));
+    }
   }
 
   protected startSso(provider: string): void {

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -26,6 +27,17 @@ async function login(page: Page): Promise<void> {
 async function apiSession(request: APIRequestContext): Promise<Record<string, string>> {
   const { token } = await (await request.post('/api/v1/auth/token', { data: admin })).json();
   return { Authorization: `Bearer ${token}` };
+}
+
+/** Current code of an authenticator app (RFC 6238). */
+function totp(secret: string): string {
+  const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const hash = createHmac('sha1', key).update(counter).digest();
+  const value = hash.readUInt32BE(hash[19] & 15) & 0x7fffffff;
+  return String(value % 1_000_000).padStart(6, '0');
 }
 
 test('logs in, without contacting another site', async ({ page, baseURL }) => {
@@ -155,4 +167,65 @@ test('a guest reserves a gift from a shared wishlist', async ({ page, request, b
   await expect(page.getByText(gift).first()).toBeVisible();
   await expect(page.getByText('Lea', { exact: true })).toHaveCount(0);
   await request.delete(`/api/v1/user/wishlists/${list.id}`, { headers });
+});
+
+test('signs in with a second factor', async ({ page, request }) => {
+  const user = { email: `two-factor-${Date.now()}@example.com`, password: 'e2e-password' };
+  const created = await request.post('/api/v1/auth/register', {
+    data: { ...user, confirmation: user.password, firstName: 'Two', lastName: 'Factor' },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const signIn = async () => {
+    await page.goto('/login');
+    await page.getByLabel('Email address').fill(user.email);
+    await page.locator('#password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  };
+
+  await signIn();
+  await expect(page).toHaveURL(/\/app\//);
+  await page.goto('/app/profile/security/two-factor');
+  await page.locator('#setupPassword').fill(user.password);
+  const setup = page.waitForResponse((r) => r.url().endsWith('/2fa/setup'));
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const { secret } = await (await setup).json();
+  await page.locator('p-inputotp input').first().click();
+  await page.keyboard.type(totp(secret)); // the last digit submits the form
+  const code = await page.locator('app-recovery-codes li').first().innerText();
+
+  await page.evaluate(() => localStorage.removeItem('purch_token'));
+  await signIn();
+  await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use a recovery code' }).click();
+  await page.getByLabel('Recovery code').fill('aaaaa-aaaaa');
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByRole('alert')).toContainText('Invalid code');
+  await page.getByLabel('Recovery code').fill(code);
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page).toHaveURL(/\/app\//);
+});
+
+test('offers the single sign-on set up in the administration', async ({ page, request }) => {
+  await login(page);
+  await page.goto('/admin/sso');
+  await control(page, 'providerName').fill('Company');
+  await control(page, 'issuerUrl').fill('http://localhost:1'); // nothing answers there
+  await control(page, 'clientId').fill('purch');
+  await control(page, 'clientSecret').fill('e2e-secret');
+  const toggle = page.getByRole('switch');
+  if (!(await toggle.isChecked())) await toggle.click();
+  await page.getByRole('button', { name: /Save$/ }).click();
+  await expect(page.getByText('Single sign-on settings saved.')).toBeVisible();
+
+  try {
+    await page.evaluate(() => localStorage.removeItem('purch_token'));
+    await page.goto('/login');
+    await page.getByRole('button', { name: /Company/ }).click();
+    await expect(page.getByRole('alert')).toContainText('Single sign-on failed');
+  } finally {
+    const headers = await apiSession(request);
+    const data = { enabled: false, issuerUrl: 'http://localhost:1' };
+    const reset = await request.put('/api/v1/admin/settings/sso', { headers, data });
+    expect(reset.ok(), await reset.text()).toBeTruthy();
+  }
 });

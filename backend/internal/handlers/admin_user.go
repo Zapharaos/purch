@@ -97,23 +97,13 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 //	@Param			user	body	users.User	true	"user (json)"
 //	@Security		Bearer
 //	@Success		200	{object}	users.User				"user"
-//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request / own-account-use-profile"
+//	@Failure		403	{string}	string					"Permission denied"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/users/{id} [put]
 func UpdateUser(w http.ResponseWriter, r *http.Request) {
 	userId, ok := ParseParamUUID(w, r, "id")
-	if !ok {
-		return
-	}
-
-	// Allow the request if the caller is updating their own profile.
-	// Otherwise enforce the admin permission.
-	ctxUser, ok := GetUserFromContext(r)
-	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	if ctxUser.ID != userId && !CheckPermission(w, r, "admin.users.update") {
+	if !ok || !CheckPermission(w, r, "admin.users.update") {
 		return
 	}
 
@@ -131,6 +121,12 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Changing one's own email requires the current password (PUT /user/me/email).
+	if self, _ := GetUserFromContext(r); self.ID == userId && self.Email != user.Email {
+		render.BadRequest(w, r, ErrOwnAccount)
+		return
+	}
+
 	// Verify if the user exists
 	resultUser, emailFound, err := users.R().GetByEmail(user.Email)
 	if err != nil {
@@ -142,6 +138,10 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 	// If the email already exists, return an error
 	if emailFound && resultUser.ID != userId {
 		render.BadRequest(w, r, users.ErrEmailAlreadyExists)
+		return
+	}
+
+	if !canManageUser(w, r, userId) {
 		return
 	}
 
@@ -211,6 +211,10 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !canManageUser(w, r, userID) {
+		return
+	}
+
 	if err := users.R().Delete(userID); err != nil {
 		zap.L().Error("DeleteUser", zap.Error(err))
 		render.Error(w, r, err, "")
@@ -255,6 +259,10 @@ func SetUserRoles(w http.ResponseWriter, r *http.Request) {
 
 	for _, role := range user.Roles {
 		roleUUIDs = append(roleUUIDs, role.Id)
+	}
+
+	if !canManageUser(w, r, userId) || !canManageRoles(w, r, roleUUIDs...) {
+		return
 	}
 
 	err = users.R().SetUserRoles(userId, roleUUIDs)

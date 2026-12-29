@@ -12,6 +12,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 	"go.uber.org/zap"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -120,6 +121,12 @@ func (r *PostgresRepository) LinkIdentity(userID uuid.UUID, provider, subject, e
 	return err
 }
 
+// ClearPassword removes the password of a user, who can then only log in with SSO.
+func (r *PostgresRepository) ClearPassword(userID uuid.UUID) error {
+	_, err := r.conn.Exec(`UPDATE users SET password = NULL, updated_at = $1 WHERE id = $2`, utils.GetNowTZ(), userID)
+	return err
+}
+
 // CreateSSOUser creates a password-less user from an OIDC identity and links the
 // identity in a single transaction. Role assignment is left to the caller.
 func (r *PostgresRepository) CreateSSOUser(u User, provider, subject string) (uuid.UUID, error) {
@@ -191,11 +198,23 @@ func (r *PostgresRepository) UpdateSelf(userUUID uuid.UUID, updateData UserUpdat
 		Update(PGTable).
 		Set("first_name", updateData.FirstName).
 		Set("last_name", updateData.LastName).
-		Set("email", updateData.Email).
 		Set("base_currency", updateData.BaseCurrency).
 		Set("updated_at", utils.GetNowTZ()).
 		Where("id = ?", userUUID).
 		Exec()
+	if err != nil {
+		return err
+	}
+	return dbutils.CheckRowAffected(result, 1)
+}
+
+// UpdateEmail changes the email of a user, ErrEmailAlreadyExists when another account has it.
+func (r *PostgresRepository) UpdateEmail(userID uuid.UUID, email string) error {
+	result, err := r.conn.Exec(`UPDATE users SET email = $2, updated_at = NOW() WHERE id = $1`, userID, email)
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23505" { // unique_violation
+		return ErrEmailAlreadyExists
+	}
 	if err != nil {
 		return err
 	}
@@ -237,6 +256,9 @@ func (r *PostgresRepository) GetAll() ([]User, error) {
 func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.UUID) error {
 	ctx := context.Background()
 	tx, err := r.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
 	result, err := dbutils.NewTransactionStatement(tx).Delete("user_roles").Where("user_id = ?", userUUID).Exec()
 	if err != nil {
 		tx.Rollback()
@@ -245,8 +267,7 @@ func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.U
 
 	// If no roles are provided, we can commit and return
 	if len(roleUUIDs) == 0 {
-		tx.Commit()
-		return nil
+		return tx.Commit()
 	}
 
 	stmt := dbutils.NewTransactionStatement(tx).Insert("user_roles").Columns("user_id", "role_id")
@@ -262,9 +283,12 @@ func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.U
 		tx.Rollback()
 		return err
 	}
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
+
+// noPasswordHash is compared when there is no password to check, so that the time of the answer
+// does not tell whether the account exists. Same cost as the real ones.
+const noPasswordHash = "$2a$12$gbJqFGKjvpoqMQ/2A5KlV.Wg5spxF.R2JdHYQKtUs4Gl7Nv3pqYlm"
 
 // Authenticate returns a User from the repository by its email and password
 func (r *PostgresRepository) Authenticate(email string, password Password) (User, bool, error) {
@@ -279,9 +303,9 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 	}
 	defer rows.Close()
 	var user User
+	var currentPass sql.NullString // NULL for an account that only logs in with SSO
 
 	if rows.Next() {
-		var currentPass string
 		err = rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &user.BaseCurrency, &user.AvatarKey, &user.AvatarMime, &currentPass)
 
 		if err != nil {
@@ -294,14 +318,17 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 		if user.LockedUntil != nil && user.LockedUntil.After(time.Now()) {
 			return user, false, ErrAccountLocked
 		}
-
-		err = bcrypt.CompareHashAndPassword([]byte(currentPass), []byte(password))
-		if err == nil {
-			return user, true, nil
-		}
 	}
 
-	return user, false, errors.New("no user found, invalid credentials")
+	hash := noPasswordHash
+	if currentPass.Valid {
+		hash = currentPass.String
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err == nil && currentPass.Valid {
+		return user, true, nil
+	}
+
+	return user, false, ErrInvalidCredentials
 }
 
 // GetUsersByRoleID returns all the users of a role in the repository
@@ -450,13 +477,16 @@ func (r *PostgresRepository) SetSoftLock(userID uuid.UUID, until time.Time) erro
 	return err
 }
 
-// UpdateLastLoginCountry stores the country from the most recent successful login.
-func (r *PostgresRepository) UpdateLastLoginCountry(userID uuid.UUID, country string) error {
-	_, err := r.conn.Exec(
-		`UPDATE users SET last_login_country = $1 WHERE id = $2`, country, userID,
-	)
-	return err
+// SwapLastLoginCountry stores the country of the current login and returns the previous one.
+func (r *PostgresRepository) SwapLastLoginCountry(userID uuid.UUID, country string) (previous string, err error) {
+	err = r.conn.Get(&previous, `
+		UPDATE users u SET last_login_country = $2
+		FROM (SELECT id, last_login_country FROM users WHERE id = $1 FOR UPDATE) old
+		WHERE u.id = old.id
+		RETURNING COALESCE(old.last_login_country, '')`, userID, country)
+	return previous, err
 }
+
 func (r *PostgresRepository) CreateUserSession(session UserSession) error {
 	_, err := r.conn.Exec(`
 		INSERT INTO user_sessions (jti, user_id, ip_raw, ip_hash, country_code, user_agent, created_at, last_seen_at, expires_at)
@@ -499,6 +529,13 @@ func (r *PostgresRepository) TouchUserSession(jti uuid.UUID) error {
 		jti,
 	)
 	return err
+}
+
+func (r *PostgresRepository) IsSessionRevoked(jti uuid.UUID) (bool, error) {
+	var revoked bool
+	err := r.conn.Get(&revoked,
+		`SELECT EXISTS(SELECT 1 FROM user_sessions WHERE jti = $1 AND revoked_at IS NOT NULL)`, jti)
+	return revoked, err
 }
 
 func (r *PostgresRepository) RevokeUserSession(jti, userID uuid.UUID) (time.Time, error) {

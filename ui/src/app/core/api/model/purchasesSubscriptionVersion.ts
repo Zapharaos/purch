@@ -22,11 +22,11 @@ export interface PurchasesSubscriptionVersion {
     intervalCount?: number;
     intervalUnit?: string;
     note?: string;
+    planLabel?: string;
     /**
-     * ReplacesRenewal: this version's date replaces the renewal scheduled just before it (the renewal moved) instead of coming in addition to it.
+     * ReplacesRenewal: this version\'s date replaces the renewal scheduled just before it (the renewal moved) instead of coming in addition to it.
      */
     replacesRenewal?: boolean;
-    planLabel?: string;
     retailPriceCents?: number;
     updatedAt?: string;
 }

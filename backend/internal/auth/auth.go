@@ -24,13 +24,18 @@ import (
 	"go.uber.org/zap"
 )
 
-const (
-	CheckHeader = 1 << iota
-	CheckQuery
-)
+const CheckHeader = 1
 
+// sessionTTL is the lifetime of a JWT.
+const sessionTTL = 12 * time.Hour
+
+// JwtToken is the answer of a login: either the JWT, or a challenge to complete with
+// POST /auth/token/2fa when the account has two-factor authentication.
 type JwtToken struct {
-	Token     string    `json:"token"`
+	Token             string `json:"token,omitempty"`
+	TwoFactorRequired bool   `json:"twoFactorRequired,omitempty"`
+	ChallengeToken    string `json:"challengeToken,omitempty"`
+
 	jti       uuid.UUID // not serialized — used internally to record the session
 	expiresAt time.Time // not serialized — used internally for Redis TTL on revoke
 }
@@ -65,7 +70,7 @@ func NewAuth(checks int8) *Auth {
 		}
 		zap.L().Info("JWT signing key loaded from configuration (production mode)")
 	} else {
-		if signingKey == "dev-auth-key-CHANGE-THIS-IN-PRODUCTION" {
+		if signingKey == "dev-signing-key-CHANGE-THIS-IN-PRODUCTION" {
 			zap.L().Warn("Using default development JWT signing key. This is INSECURE for production!")
 		}
 		zap.L().Info("JWT signing key loaded from configuration (development mode)")
@@ -93,7 +98,7 @@ func (a *Auth) Authenticate(user users.UserFormSignIn) (JwtToken, error) {
 // (JWT ID) claim so individual sessions can be tracked and revoked.
 func (a *Auth) GenerateToken(user users.User) (JwtToken, error) {
 	jti := uuid.New()
-	exp := time.Now().Add(time.Hour * 12)
+	exp := time.Now().Add(sessionTTL)
 	claims := &jwt.MapClaims{
 		"exp": jwt.NewNumericDate(exp),
 		"iat": jwt.NewNumericDate(time.Now()),
@@ -163,9 +168,7 @@ func (a *Auth) ValidateToken(tokenString string) (jwt.MapClaims, error) {
 // Middleware is a middleware to authenticate and validate JWT tokens
 func (a *Auth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Only accept token from Authorization header (Bearer scheme).
-		// Query-string tokens are intentionally not supported: they appear in
-		// server logs, browser history and HTTP Referer headers.
+		// Never from the URL, which ends up in the logs and the browser history.
 		var tokenString string
 		if a.checks&CheckHeader != 0 {
 			tokenString = r.Header.Get("Authorization")
@@ -222,13 +225,27 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
+			// The key-value store may have lost it: in memory, it does not outlive a restart.
+			if id, err := uuid.Parse(jti); err == nil {
+				revoked, err := users.R().IsSessionRevoked(id)
+				if err != nil {
+					zap.L().Error("Cannot check the session", zap.Error(err))
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				if revoked {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+			}
 		}
 
 		// get the user from the repository
 		user, found, err := LoadFullUser(userId)
 		if err != nil {
+			// Not a 401: the UI logs out on it, and the token may be valid.
 			zap.L().Error("Cannot load full user", zap.Error(err))
-			w.WriteHeader(http.StatusUnauthorized)
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
 		if !found {
@@ -260,14 +277,16 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 
 // GetToken godoc
 //
+//	@ID				GetToken
 //	@Summary		Get a JWT token (authenticate)
-//	@Description	Authenticates a user with email + password and returns a JWT token.
-//	@Description	After repeated failed attempts the account is soft-locked and HTTP 429 is returned with a Retry-After header (seconds).
+//	@Description	Authenticates a user with email + password. The answer is a JWT, to send as "Authorization: Bearer".
+//	@Description	When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa.
+//	@Description	After repeated failed attempts from one address, or many more from any, HTTP 429 is returned with a Retry-After header (seconds).
 //	@Tags			Auth
 //	@Accept			json
 //	@Produce		json
 //	@Param			user	body	users.UserFormSignIn	true	"email & password (json)"
-//	@Success		200	{object}	auth.JwtToken			"JWT token issued"
+//	@Success		200	{object}	auth.JwtToken			"JWT token issued, or second factor required"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Authentication failed"
 //	@Failure		429	{string}	string					"Account soft-locked — retry after Retry-After seconds"
@@ -290,7 +309,13 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	found, ok, err := users.R().Authenticate(credentials.Email, credentials.Password)
+	var found users.User
+	var ok bool
+	if loginLocked(r, credentials.Email) {
+		err = users.ErrAccountLocked
+	} else {
+		found, ok, err = users.R().Authenticate(credentials.Email, credentials.Password)
+	}
 	if err != nil || !ok {
 		if errors.Is(err, users.ErrAccountLocked) {
 			// Account is soft-locked — return 429 with a Retry-After hint.
@@ -300,6 +325,11 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 			}
 			w.Header().Set("Retry-After", fmt.Sprintf("%d", lockMinutes*60))
 			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		if err != nil && !errors.Is(err, users.ErrInvalidCredentials) {
+			// Not a wrong password: it must not count towards the lock of the account.
+			render.Error(w, r, err, "GetToken.Authenticate")
 			return
 		}
 		zap.L().Warn("Authentication failed", zap.Error(err))
@@ -312,8 +342,21 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
+
+	// The password alone proves nothing yet: no session, no audit success, and the
+	// failed-attempt counter is kept until the second factor is verified.
+	challenge, required, err := newLoginChallenge(r.Context(), found.ID, nil)
+	if err != nil {
+		render.Error(w, r, err, "GetToken.newLoginChallenge")
+		return
+	}
+	if required {
+		render.JSON(w, r, challenge)
+		return
+	}
+
 	// Successful login: clear the failed-attempt counter.
-	go clearFailedLoginCounter(context.WithoutCancel(r.Context()), credentials.Email)
+	go clearFailedLoginCounter(r, credentials.Email)
 
 	token, err := a.CompleteLogin(r, found)
 	if err != nil {
@@ -332,10 +375,7 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 func (a *Auth) CompleteLogin(r *http.Request, user users.User) (JwtToken, error) {
 	// Geo-IP: look up country for audit / last-login baseline.
 	country := database.DB().GeoIP().CountryForIP(httputils.ClientIP(r))
-	go events.LogSuccess(r, user.Email, user.ID, country)
-	if country != "" {
-		go users.R().UpdateLastLoginCountry(user.ID, country)
-	}
+	go recordLogin(r, user, country)
 
 	token, err := a.GenerateToken(user)
 	if err != nil {
@@ -345,7 +385,26 @@ func (a *Auth) CompleteLogin(r *http.Request, user users.User) (JwtToken, error)
 	return token, nil
 }
 
-const failedLoginKeyPrefix = "failed-login:"
+// recordLogin audits a login, flagged as suspicious when its country is not the one of the
+// previous login. Must be called as a goroutine.
+func recordLogin(r *http.Request, user users.User, country string) {
+	if country != "" {
+		previous, err := users.R().SwapLastLoginCountry(user.ID, country)
+		if err != nil {
+			zap.L().Warn("recordLogin: last login country", zap.Error(err))
+		}
+		if previous != "" && previous != country {
+			events.LogSuspicious(r, user.Email, user.ID, country)
+			return
+		}
+	}
+	events.LogSuccess(r, user.Email, user.ID, country)
+}
+
+const (
+	failedLoginKeyPrefix = "failed-login:"
+	loginLockPrefix      = "login-locked:"
+)
 
 // hashKey returns a plain SHA-256 hex of s for use as a key suffix. Not
 // security-sensitive — used only for key namespacing, not token storage.
@@ -354,46 +413,61 @@ func hashKey(s string) string {
 	return fmt.Sprintf("%x", h)
 }
 
-// handleFailedLoginAttempt increments the per-account failure counter and soft-locks
-// the account once the threshold is reached.
+// fromAddress is the key of an email tried from the address of the request.
+func fromAddress(r *http.Request, email string) string {
+	ip, _ := httputils.RateLimitKey(r)
+	return hashKey(email + "|" + ip)
+}
+
+// loginLocked reports whether the email is locked for this address, or for all when it has no
+// account. The lock of a real account is in the database, see users.Authenticate.
+func loginLocked(r *http.Request, email string) bool {
+	for _, key := range []string{fromAddress(r, email), hashKey(email)} {
+		if locked, _ := kvstore.R().Exists(r.Context(), loginLockPrefix+key); locked {
+			return true
+		}
+	}
+	return false
+}
+
+// handleFailedLoginAttempt counts the failures of an email, per address and in total. The address
+// is locked first: with a low limit on the account itself, anyone could lock someone else out.
 func handleFailedLoginAttempt(r *http.Request, email string) {
 	ctx := context.WithoutCancel(r.Context())
-	attempts := viper.GetInt("security.soft_lock.failed_attempts")
-	if attempts <= 0 {
-		attempts = 5
+	setting := func(name string, fallback int) int {
+		if n := viper.GetInt("security.soft_lock." + name); n > 0 {
+			return n
+		}
+		return fallback
 	}
-	windowMinutes := viper.GetInt("security.soft_lock.window_minutes")
-	if windowMinutes <= 0 {
-		windowMinutes = 15
-	}
-	lockMinutes := viper.GetInt("security.soft_lock.lock_duration_minutes")
-	if lockMinutes <= 0 {
-		lockMinutes = 30
+	window := time.Duration(setting("window_minutes", 15)) * time.Minute
+	lock := time.Duration(setting("lock_duration_minutes", 30)) * time.Minute
+
+	address := fromAddress(r, email)
+	if n, err := kvstore.R().Incr(ctx, failedLoginKeyPrefix+address, window); err == nil && int(n) >= setting("failed_attempts", 5) {
+		_ = kvstore.R().Set(ctx, loginLockPrefix+address, "1", lock)
 	}
 
-	key := failedLoginKeyPrefix + hashKey(email)
-	count, err := kvstore.R().Incr(ctx, key, time.Duration(windowMinutes)*time.Minute)
+	n, err := kvstore.R().Incr(ctx, failedLoginKeyPrefix+hashKey(email), window)
+	if err != nil || int(n) < setting("account_failed_attempts", 50) {
+		return
+	}
+	u, found, err := users.R().GetByEmail(email)
 	if err != nil {
 		return
 	}
-	if int(count) < attempts {
+	if !found {
+		// Like a real account: the answers of the login must not tell which emails have one.
+		_ = kvstore.R().Set(ctx, loginLockPrefix+hashKey(email), "1", lock)
 		return
 	}
-
-	// Threshold reached — look up user to get the ID.
-	u, found, err := users.R().GetByEmail(email)
-	if err != nil || !found {
-		return
-	}
-
-	until := time.Now().Add(time.Duration(lockMinutes) * time.Minute)
-	if err := users.R().SetSoftLock(u.ID, until); err != nil {
+	if err := users.R().SetSoftLock(u.ID, time.Now().Add(lock)); err != nil {
 		zap.L().Error("auth: SetSoftLock failed", zap.Error(err))
-		return
 	}
 }
 
-func clearFailedLoginCounter(ctx context.Context, email string) {
-	key := failedLoginKeyPrefix + hashKey(email)
-	_ = kvstore.R().Del(ctx, key)
+func clearFailedLoginCounter(r *http.Request, email string) {
+	ctx := context.WithoutCancel(r.Context())
+	_ = kvstore.R().Del(ctx, failedLoginKeyPrefix+fromAddress(r, email))
+	_ = kvstore.R().Del(ctx, failedLoginKeyPrefix+hashKey(email))
 }
