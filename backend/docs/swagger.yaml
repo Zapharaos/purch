@@ -4751,6 +4751,10 @@ paths:
           description: Permission denied
           schema:
             type: string
+        "409":
+          description: super-admin-role-protected
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -4832,6 +4836,10 @@ paths:
           description: Permission denied
           schema:
             type: string
+        "409":
+          description: super-admin-role-protected
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -4936,6 +4944,10 @@ paths:
           description: Permission denied
           schema:
             type: string
+        "409":
+          description: super-admin-role-protected
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -5017,6 +5029,10 @@ paths:
           description: Permission denied
           schema:
             type: string
+        "409":
+          description: super-admin-role-protected
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -5100,6 +5116,10 @@ paths:
           description: Permission denied
           schema:
             type: string
+        "409":
+          description: super-admin-role-protected
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:

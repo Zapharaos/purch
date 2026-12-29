@@ -3,9 +3,11 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 
 	"github.com/Zapharaos/purch-backend/internal/audit"
 	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
+	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/handlers/render"
 	"go.uber.org/zap"
 )
@@ -148,6 +150,7 @@ func ListPermissions(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{object}	permissions.Permission	"permission"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		409	{object}	render.ErrorResponse	"super-admin-role-protected"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/security/permission/{id} [put]
 func UpdatePermission(w http.ResponseWriter, r *http.Request) {
@@ -181,6 +184,12 @@ func UpdatePermission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !holdsPermissions(w, r, []permissions.Permission{stored, permission}) {
+		return
+	}
+
+	if breaksSuperAdmin(w, r, func(role roles.RoleWithPermissions) bool {
+		return permission.Value != stored.Value && slices.ContainsFunc(role.Permissions, func(held permissions.Permission) bool { return held.Id == permissionID })
+	}) {
 		return
 	}
 
@@ -218,6 +227,7 @@ func UpdatePermission(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{string}	string					"status OK"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		409	{object}	render.ErrorResponse	"super-admin-role-protected"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/security/permission/{id} [delete]
 func DeletePermission(w http.ResponseWriter, r *http.Request) {
@@ -236,6 +246,12 @@ func DeletePermission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !holdsPermissions(w, r, []permissions.Permission{stored}) {
+		return
+	}
+
+	if breaksSuperAdmin(w, r, func(role roles.RoleWithPermissions) bool {
+		return slices.ContainsFunc(role.Permissions, func(held permissions.Permission) bool { return held.Id == permissionID })
+	}) {
 		return
 	}
 

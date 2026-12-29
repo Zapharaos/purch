@@ -69,6 +69,29 @@ func canManageRoles(w http.ResponseWriter, r *http.Request, roleIDs ...uuid.UUID
 	return true
 }
 
+// breaksSuperAdmin answers 409 when the change would take apart the super_admin role, without which
+// nobody can administer the instance. Even its holders cannot do it.
+func breaksSuperAdmin(w http.ResponseWriter, r *http.Request, breaks func(role roles.RoleWithPermissions) bool) bool {
+	role, found, err := roles.R().GetByName(roles.SuperAdmin)
+	if err != nil {
+		render.Error(w, r, err, "breaksSuperAdmin")
+		return true
+	}
+	if !found {
+		return false
+	}
+	held, err := permissions.R().GetAllByRoleId(role.Id)
+	if err != nil {
+		render.Error(w, r, err, "breaksSuperAdmin")
+		return true
+	}
+	if !breaks(roles.RoleWithPermissions{Role: role, Permissions: held}) {
+		return false
+	}
+	render.Conflict(w, r, roles.ErrSuperAdminProtected)
+	return true
+}
+
 // canManageUser is canManageRoles for the roles of the given user.
 func canManageUser(w http.ResponseWriter, r *http.Request, userID uuid.UUID) bool {
 	held, err := roles.R().GetRolesByUserId(userID)

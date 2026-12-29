@@ -371,6 +371,7 @@
     "sso-roles-unreadable": "The provider sent your roles in a form Purch cannot read. Ask your administrator to check the role claim.",
     "sso-settings-incomplete": "Issuer URL, client ID and redirect URL are required to enable single sign-on.",
     "sso-url-invalid": "The issuer and redirect URLs must use https (http is accepted for localhost only).",
+    "super-admin-role-protected": "The super_admin role cannot be deleted, renamed or lose a permission: it is needed to administer Purch.",
     "too-many-attempts": "Too many attempts. Please try again in 15 minutes.",
     "two-factor-already-enabled": "Two-factor authentication is already enabled.",
     "two-factor-challenge-expired": "Your verification expired. Please sign in again.",
