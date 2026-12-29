@@ -6,8 +6,14 @@ import (
 	"testing"
 
 	"github.com/Zapharaos/purch-backend/internal/app"
+	"github.com/Zapharaos/purch-backend/internal/auth/mcptokens"
+	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
+	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
+	"github.com/Zapharaos/purch-backend/internal/notebooks"
+	"github.com/Zapharaos/purch-backend/internal/payments"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
+	"github.com/Zapharaos/purch-backend/internal/wishlists"
 	"github.com/Zapharaos/purch-backend/migrations"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -41,6 +47,14 @@ func setupMCP(t *testing.T) context.Context {
 	}
 
 	t.Cleanup(purchases.ReplaceGlobals(purchases.NewPostgresRepository(db)))
+	t.Cleanup(payments.ReplaceGlobals(payments.NewPostgresRepository(db)))
+	t.Cleanup(notebooks.ReplaceGlobals(notebooks.NewPostgresRepository(db)))
+	t.Cleanup(wishlists.ReplaceGlobals(wishlists.NewPostgresRepository(db)))
+	t.Cleanup(users.ReplaceGlobals(users.NewPostgresRepository(db)))
+	t.Cleanup(roles.ReplaceGlobals(roles.NewPostgresRepository(db)))
+	t.Cleanup(permissions.ReplaceGlobals(permissions.NewPostgresRepository(db)))
+	// Not restored: the middleware still uses it in the background after the answer.
+	mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db))
 
 	// An isolated user per run — purchases reference it (FK ON DELETE CASCADE), so
 	// deleting the user at teardown also cleans up everything created here.

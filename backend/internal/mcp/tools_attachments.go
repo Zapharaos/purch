@@ -7,12 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
 
 	"github.com/Zapharaos/purch-backend/internal/attachmentsvc"
+	"github.com/Zapharaos/purch-backend/internal/documents"
+	"github.com/Zapharaos/purch-backend/internal/linkpreview"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
 	"github.com/Zapharaos/purch-backend/internal/storage"
 	"github.com/google/uuid"
@@ -42,7 +45,8 @@ type attachmentUploadInput struct {
 	FileName      string `json:"fileName" jsonschema:"Original file name, e.g. invoice.pdf"`
 	Type          string `json:"type,omitempty" jsonschema:"Attachment type: invoice, payment_proof, cashback_proof or other (default invoice)"`
 	MimeType      string `json:"mimeType,omitempty" jsonschema:"MIME type, e.g. application/pdf"`
-	ContentBase64 string `json:"contentBase64" jsonschema:"Base64-encoded file bytes"`
+	ContentBase64 string `json:"contentBase64,omitempty" jsonschema:"Base64-encoded file bytes. Give either this or url"`
+	URL           string `json:"url,omitempty" jsonschema:"Public http(s) address of the file, which the server downloads. Give either this or contentBase64"`
 }
 
 type attachmentOutput struct {
@@ -123,15 +127,12 @@ func toolAttachmentUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in att
 		return nil, attachmentOutput{}, fmt.Errorf("invalid attachment type %q", attType)
 	}
 
-	data, err := base64.StdEncoding.DecodeString(in.ContentBase64)
+	data, mimeType, err := in.file(ctx)
 	if err != nil {
-		return nil, attachmentOutput{}, fmt.Errorf("invalid base64 content: %w", err)
-	}
-	if int64(len(data)) > maxUploadBytes() {
-		return nil, attachmentOutput{}, fmt.Errorf("file too large (max %d bytes)", maxUploadBytes())
+		return nil, attachmentOutput{}, err
 	}
 
-	att, err := attachmentsvc.Upload(user.ID, purchaseID, attType, in.FileName, in.MimeType, bytes.NewReader(data))
+	att, err := attachmentsvc.Upload(user.ID, purchaseID, attType, in.FileName, mimeType, bytes.NewReader(data))
 	if err != nil {
 		if errors.Is(err, purchases.ErrNotFound) {
 			return nil, attachmentOutput{}, errors.New("purchase not found")
@@ -139,6 +140,44 @@ func toolAttachmentUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in att
 		return nil, attachmentOutput{}, toolErr(err, "attachment_upload")
 	}
 	return nil, attachmentOutput{Attachment: toAttachmentDTO(att)}, nil
+}
+
+// fileFetcher downloads documents, never from the private network. The time allows for a file
+// of the maximum size, within the 60 seconds of a request.
+var fileFetcher = linkpreview.New(linkpreview.Options{Timeout: 30 * time.Second})
+
+// file returns the bytes to attach and their type.
+func (in attachmentUploadInput) file(ctx context.Context) ([]byte, string, error) {
+	if (in.ContentBase64 == "") == (in.URL == "") {
+		return nil, "", errors.New("give either url or contentBase64")
+	}
+	tooLarge := fmt.Errorf("file too large (max %d bytes)", maxUploadBytes())
+	if in.URL == "" {
+		data, err := base64.StdEncoding.DecodeString(in.ContentBase64)
+		if err != nil {
+			return nil, "", fmt.Errorf("invalid base64 content: %w", err)
+		}
+		if int64(len(data)) > maxUploadBytes() {
+			return nil, "", tooLarge
+		}
+		return data, in.MimeType, nil
+	}
+	data, err := fileFetcher.Download(ctx, in.URL, "application/pdf,image/*,*/*;q=0.5", maxUploadBytes())
+	switch {
+	case errors.Is(err, linkpreview.ErrInvalidURL):
+		return nil, "", errors.New("invalid url: a public http or https address is expected")
+	case errors.Is(err, linkpreview.ErrTooLarge):
+		return nil, "", tooLarge
+	case err != nil:
+		// The reason would tell what answers on the private network.
+		zap.L().Info("mcp: document not downloaded", zap.Error(err))
+		return nil, "", errors.New("the file could not be downloaded: check that the address is public and needs no login")
+	}
+	mimeType := documents.SniffMime(data, in.MimeType)
+	if mimeType == "text/html" {
+		return nil, "", errors.New("the address returned a web page, not a file: it may need a login")
+	}
+	return data, mimeType, nil
 }
 
 func toolAttachmentDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in attachmentIDInput) (*mcpsdk.CallToolResult, deleteOutput, error) {

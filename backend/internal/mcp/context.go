@@ -18,6 +18,9 @@ import (
 // In practice the Middleware guarantees one, so this is a defensive guard.
 var errUnauthenticated = errors.New("unauthenticated")
 
+// tokenKey holds in the context the mcptokens.MCPToken that authenticated the request.
+type tokenKey struct{}
+
 // userFromCtx extracts the authenticated user injected by Middleware.
 func userFromCtx(ctx context.Context) (users.UserWithRoles, bool) {
 	v := ctx.Value(app.ContextKeyUser)

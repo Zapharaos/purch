@@ -15,6 +15,7 @@ export interface McptokensMCPToken {
     id?: string;
     lastUsedAt?: string;
     name?: string;
+    readOnly?: boolean;
     revokedAt?: string;
     userId?: string;
 }

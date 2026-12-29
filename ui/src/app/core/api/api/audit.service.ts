@@ -23,6 +23,8 @@ import { EventsLoginCountryStats } from '../model/eventsLoginCountryStats';
 // @ts-ignore
 import { EventsSuspiciousLoginPage } from '../model/eventsSuspiciousLoginPage';
 // @ts-ignore
+import { McptokensActionPage } from '../model/mcptokensActionPage';
+// @ts-ignore
 import { RenderErrorResponse } from '../model/renderErrorResponse';
 
 // @ts-ignore
@@ -97,6 +99,115 @@ export class AuditService extends BaseService {
         let localVarPath = `/api/v1/admin/security/audit/logins-by-country`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<Array<EventsLoginCountryStats>>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * List the changes made by AI assistants (admin)
+     * Returns a paginated, filterable list of the changes AI assistants made with the MCP tokens of every user. Neither what they read nor what they sent is recorded. (Permission: &lt;b&gt;admin.audit.read&lt;/b&gt;)
+     * @endpoint get /api/v1/admin/security/audit/assistant-changes
+     * @param search part of the user email, the token name or the tool, or an exact resource id
+     * @param from inclusive lower bound (RFC3339 or YYYY-MM-DD)
+     * @param to inclusive upper bound (RFC3339 or YYYY-MM-DD)
+     * @param page 1-based page number
+     * @param pageSize page size
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public listAssistantChangesAdmin(search?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<McptokensActionPage>;
+    public listAssistantChangesAdmin(search?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<McptokensActionPage>>;
+    public listAssistantChangesAdmin(search?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<McptokensActionPage>>;
+    public listAssistantChangesAdmin(search?: string, from?: string, to?: string, page?: number, pageSize?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'search',
+            <any>search,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'from',
+            <any>from,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'to',
+            <any>to,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'page',
+            <any>page,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'pageSize',
+            <any>pageSize,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/admin/security/audit/assistant-changes`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<McptokensActionPage>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 params: localVarQueryParameters.toHttpParams(),

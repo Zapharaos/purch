@@ -17,7 +17,7 @@
               ">
               <i
                 class="text-xs"
-                [class]="v === 'suspicious' ? 'pi pi-exclamation-triangle' : v === 'user' ? 'pi pi-user' : 'pi pi-globe'"></i>
+                [class]="viewIcons[v]"></i>
               {{ 'admin.audit.views.' + v | translate }}
             </button>
           }
@@ -279,6 +279,78 @@
                 </ng-template>
               </p-table>
             </div>
+          }
+        </section>
+      }
+
+      <!-- ── AI assistants ──────────────────────────────────────────────── -->
+      @if (activeView() === 'assistants') {
+        <section class="flex flex-col gap-4">
+          <p class="text-xs text-surface-500 dark:text-surface-400 m-0">{{ 'admin.audit.assistantsDesc' | translate }}</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="flex flex-col gap-1.5 sm:col-span-2">
+              <label for="asSearch" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.search' | translate }}</label>
+              <input
+                #q
+                id="asSearch"
+                type="search"
+                pInputText
+                pSize="small"
+                class="w-full"
+                [value]="asSearch()"
+                (change)="asSearch.set(q.value.trim()); onAsFilter()"
+                [placeholder]="'admin.audit.assistantsSearchPlaceholder' | translate" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label for="asFrom" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.from' | translate }}</label>
+              <p-datepicker inputId="asFrom" appendTo="body" [ngModel]="asFrom()" (ngModelChange)="asFrom.set($event); onAsFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label for="asTo" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.to' | translate }}</label>
+              <p-datepicker inputId="asTo" appendTo="body" [ngModel]="asTo()" (ngModelChange)="asTo.set($event); onAsFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+            <p-table [value]="asItems()" [loading]="asLoading()" [tableStyle]="{ 'min-width': '56rem' }">
+              <ng-template pTemplate="header">
+                <tr>
+                  <th>{{ 'admin.audit.date' | translate }}</th>
+                  <th>{{ 'admin.audit.event' | translate }}</th>
+                  <th>{{ 'admin.audit.user' | translate }}</th>
+                  <th>{{ 'admin.audit.token' | translate }}</th>
+                  <th>{{ 'admin.audit.resource' | translate }}</th>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="body" let-a>
+                <tr>
+                  <td class="whitespace-nowrap text-surface-500">{{ a.occurredAt | localDate: 'short' }}</td>
+                  <td>
+                    {{ 'mcp.tools.' + a.tool | translate }}
+                    @if (a.failed) {
+                      <span class="text-red-600 dark:text-red-400">· {{ 'mcp.activityFailed' | translate }}</span>
+                    }
+                  </td>
+                  <td>
+                    <a [routerLink]="['/admin/users', a.userId]" class="flex flex-col hover:text-primary-500">
+                      <span class="font-medium">{{ a.userName || a.userEmail }}</span>
+                      @if (a.userName) {
+                        <span class="text-xs text-surface-500">{{ a.userEmail }}</span>
+                      }
+                    </a>
+                  </td>
+                  <td class="text-surface-600 dark:text-surface-300">{{ a.tokenName }}</td>
+                  <td class="font-mono text-xs text-surface-500">{{ a.resourceId || '—' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="emptymessage">
+                <tr><td colspan="5" class="text-center text-surface-500 py-8">{{ 'admin.audit.assistantsEmpty' | translate }}</td></tr>
+              </ng-template>
+            </p-table>
+          </div>
+          @if (asTotal() > pageSize) {
+            <p-paginator [rows]="pageSize" [totalRecords]="asTotal()" [first]="(asPage() - 1) * pageSize" (onPageChange)="onAsPage($event)" />
           }
         </section>
       }

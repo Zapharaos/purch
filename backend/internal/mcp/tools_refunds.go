@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -19,6 +21,16 @@ type refundAddInput struct {
 	ItemID      string `json:"itemId,omitempty" jsonschema:"Optional item id (UUID) this refund applies to; omit for a whole-purchase refund"`
 	Quantity    *int   `json:"quantity,omitempty" jsonschema:"Optional number of units of the item refunded (needs itemId; omit = every unit still held). The amount stays the amount entered."`
 	Note        string `json:"note,omitempty" jsonschema:"Optional note / reason"`
+}
+
+type refundUpdateInput struct {
+	PurchaseID  string  `json:"purchaseId" jsonschema:"The purchase id (UUID) the refund is recorded on"`
+	RefundID    string  `json:"refundId" jsonschema:"The refund id (UUID) to update"`
+	AmountCents *int64  `json:"amountCents,omitempty" jsonschema:"Refunded amount in cents (must be > 0)"`
+	RefundedAt  *string `json:"refundedAt,omitempty" jsonschema:"Refund date, YYYY-MM-DD"`
+	ItemID      *string `json:"itemId,omitempty" jsonschema:"Item id (UUID) this refund applies to; empty string = the whole purchase"`
+	Quantity    *int    `json:"quantity,omitempty" jsonschema:"Number of units of the item refunded (needs an item)"`
+	Note        *string `json:"note,omitempty" jsonschema:"New note"`
 }
 
 type refundListInput struct {
@@ -97,6 +109,45 @@ func toolRefundAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in refundAddI
 		default:
 			return nil, refundOutput{}, toolErr(err, "refund_add")
 		}
+	}
+	return nil, refundOutput{Refund: toRefundDTO(refund)}, nil
+}
+
+func toolRefundUpdate(ctx context.Context, _ *mcpsdk.CallToolRequest, in refundUpdateInput) (*mcpsdk.CallToolResult, refundOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, refundOutput{}, errUnauthenticated
+	}
+	purchaseID, err := uuid.Parse(in.PurchaseID)
+	if err != nil {
+		return nil, refundOutput{}, fmt.Errorf("invalid purchaseId %q", in.PurchaseID)
+	}
+	list, err := purchases.R().ListRefunds(user.ID, purchaseID)
+	if err != nil {
+		return nil, refundOutput{}, toolErr(err, "refund_update")
+	}
+	i := slices.IndexFunc(list, func(rf purchases.PurchaseRefund) bool { return rf.ID.String() == strings.ToLower(in.RefundID) })
+	if i < 0 {
+		return nil, refundOutput{}, errors.New("refund not found")
+	}
+	refund := list[i]
+	refund.UserID, refund.PurchaseID = user.ID, purchaseID
+	set(&refund.AmountCents, in.AmountCents)
+	set(&refund.Note, in.Note)
+	if err := errors.Join(setDate(&refund.RefundedAt, in.RefundedAt), setItem(&refund.ItemID, in.ItemID)); err != nil {
+		return nil, refundOutput{}, err
+	}
+	if in.Quantity != nil {
+		refund.Quantity = in.Quantity
+	}
+	if refund.ItemID == nil {
+		refund.Quantity = nil
+	}
+	if ok, err := (purchases.PurchaseRefundInput{AmountCents: refund.AmountCents, Quantity: refund.Quantity}).IsValid(); !ok {
+		return nil, refundOutput{}, err
+	}
+	if err := purchases.R().UpdateRefund(refund); err != nil {
+		return nil, refundOutput{}, toolErr(err, "refund_update")
 	}
 	return nil, refundOutput{Refund: toRefundDTO(refund)}, nil
 }

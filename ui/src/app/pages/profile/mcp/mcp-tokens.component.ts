@@ -7,8 +7,9 @@ import { Dialog } from 'primeng/dialog';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { ProgressSpinner } from 'primeng/progressspinner';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 
-import { HandlersCreateMCPTokenRequest, McptokensMCPToken, MCPService } from '@core/api';
+import { HandlersCreateMCPTokenRequest, McptokensAction, McptokensMCPToken, MCPService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
@@ -19,6 +20,7 @@ interface TokenView {
   id: string;
   name: string;
   status: TokenStatus;
+  readOnly: boolean;
   createdAt?: string;
   lastUsedAt?: string;
   expiresAt?: string;
@@ -35,6 +37,7 @@ interface TokenView {
     InputText,
     InputNumber,
     ProgressSpinner,
+    ToggleSwitch,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mcp-tokens.component.html',
@@ -54,9 +57,15 @@ export class ProfileMcpTokensComponent implements OnInit {
   protected readonly createdToken = signal<string | null>(null);
   protected readonly copied = signal(false);
 
+  /** Token whose activity is open, and its last changes (undefined while loading). */
+  protected readonly activityOf = signal<TokenView | null>(null);
+  protected readonly activity = signal<McptokensAction[] | undefined>(undefined);
+
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    expiresDays: new FormControl<number | null>(null),
+    // Emptied by the user = a token that never expires
+    expiresDays: new FormControl<number | null>(90, { nonNullable: true }),
+    readOnly: new FormControl(false, { nonNullable: true }),
   });
 
   protected readonly view = computed<TokenView[]>(() =>
@@ -64,6 +73,7 @@ export class ProfileMcpTokensComponent implements OnInit {
       id: t.id ?? '',
       name: t.name ?? '',
       status: this.statusOf(t),
+      readOnly: t.readOnly ?? false,
       createdAt: t.createdAt,
       lastUsedAt: t.lastUsedAt,
       expiresAt: t.expiresAt,
@@ -75,7 +85,7 @@ export class ProfileMcpTokensComponent implements OnInit {
   }
 
   protected openCreate(): void {
-    this.form.reset({ name: '', expiresDays: null });
+    this.form.reset();
     this.dialogOpen.set(true);
   }
 
@@ -85,11 +95,8 @@ export class ProfileMcpTokensComponent implements OnInit {
       return;
     }
     this.saving.set(true);
-    const { name, expiresDays } = this.form.getRawValue();
-    const body: HandlersCreateMCPTokenRequest = { name };
-    if (expiresDays != null) {
-      body.expiresDays = expiresDays;
-    }
+    const { name, expiresDays, readOnly } = this.form.getRawValue();
+    const body: HandlersCreateMCPTokenRequest = { name, expiresDays: expiresDays ?? 0, readOnly };
 
     this.mcp.createMCPToken(body).subscribe({
       next: (res) => {
@@ -102,6 +109,21 @@ export class ProfileMcpTokensComponent implements OnInit {
       },
       error: (err: ApiError) => {
         this.saving.set(false);
+        this.error(err);
+      },
+    });
+  }
+
+  protected openActivity(token: TokenView): void {
+    this.activity.set(undefined);
+    this.activityOf.set(token);
+    this.mcp.listMCPTokenActivity(token.id).subscribe({
+      next: (actions) => {
+        // a slow answer must not show under another token
+        if (this.activityOf() === token) this.activity.set(actions);
+      },
+      error: (err: ApiError) => {
+        this.activityOf.set(null);
         this.error(err);
       },
     });

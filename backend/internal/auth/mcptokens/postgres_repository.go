@@ -10,7 +10,7 @@ import (
 
 const table = "mcp_tokens"
 
-var fields = []string{"id", "user_id", "name", "token_hash", "created_at", "expires_at", "last_used_at", "revoked_at"}
+var fields = []string{"id", "user_id", "name", "read_only", "token_hash", "created_at", "expires_at", "last_used_at", "revoked_at"}
 
 // PostgresRepository implements Repository against a PostgreSQL database.
 type PostgresRepository struct {
@@ -29,8 +29,8 @@ func (r *PostgresRepository) Create(token MCPToken) error {
 	}
 	_, err := dbutils.NewStatement(r.conn).
 		Insert(table).
-		Columns("id", "user_id", "name", "token_hash", "created_at", "expires_at").
-		Values(token.ID, token.UserID, token.Name, token.TokenHash, token.CreatedAt, token.ExpiresAt).
+		Columns("id", "user_id", "name", "read_only", "token_hash", "created_at", "expires_at").
+		Values(token.ID, token.UserID, token.Name, token.ReadOnly, token.TokenHash, token.CreatedAt, token.ExpiresAt).
 		Exec()
 	return err
 }
@@ -94,4 +94,44 @@ func (r *PostgresRepository) RevokeAll(userID uuid.UUID) error {
 func (r *PostgresRepository) TouchLastUsed(id uuid.UUID) error {
 	_, err := r.conn.Exec(`UPDATE `+table+` SET last_used_at = NOW() WHERE id = $1`, id)
 	return err
+}
+
+// RecordAction adds a change made with a token to its history.
+func (r *PostgresRepository) RecordAction(tokenID uuid.UUID, a Action) error {
+	_, err := r.conn.Exec(`INSERT INTO mcp_token_actions (token_id, tool, resource_id, failed) VALUES ($1, $2, $3, $4)`,
+		tokenID, a.Tool, a.ResourceID, a.Failed)
+	return err
+}
+
+// ListActions returns the last changes made with a token of the user, newest first.
+func (r *PostgresRepository) ListActions(userID, tokenID uuid.UUID, limit int) ([]Action, error) {
+	actions := []Action{}
+	err := r.conn.Select(&actions, `
+		SELECT a.tool, a.resource_id, a.failed, a.occurred_at
+		FROM mcp_token_actions a JOIN mcp_tokens t ON t.id = a.token_id
+		WHERE a.token_id = $1 AND t.user_id = $2
+		ORDER BY a.occurred_at DESC, a.id DESC LIMIT $3`, tokenID, userID, limit)
+	return actions, err
+}
+
+// ListAllActions returns the changes made with the tokens of every user, newest first.
+func (r *PostgresRepository) ListAllActions(f ActionFilter) (ActionPage, error) {
+	page := ActionPage{Items: []UserAction{}, Page: max(f.Page, 1), PageSize: min(f.PageSize, 100)}
+	if page.PageSize < 1 {
+		page.PageSize = 20
+	}
+	const from = `
+		FROM mcp_token_actions a JOIN mcp_tokens t ON t.id = a.token_id JOIN users u ON u.id = t.user_id
+		WHERE ($1 = '' OR u.email ILIKE '%' || $1 || '%' OR t.name ILIKE '%' || $1 || '%'
+				OR a.tool ILIKE '%' || $1 || '%' OR a.resource_id::text = $1)
+			AND ($2::timestamptz IS NULL OR a.occurred_at >= $2) AND ($3::timestamptz IS NULL OR a.occurred_at <= $3)`
+	if err := r.conn.Get(&page.Total, `SELECT COUNT(*)`+from, f.Search, f.From, f.To); err != nil {
+		return ActionPage{}, err
+	}
+	err := r.conn.Select(&page.Items, `
+		SELECT a.tool, a.resource_id, a.failed, a.occurred_at, t.user_id, t.name AS token_name,
+			u.email AS user_email, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS user_name`+from+`
+		ORDER BY a.occurred_at DESC, a.id DESC LIMIT $4 OFFSET $5`,
+		f.Search, f.From, f.To, page.PageSize, (page.Page-1)*page.PageSize)
+	return page, err
 }

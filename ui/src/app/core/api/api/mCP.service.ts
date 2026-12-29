@@ -21,6 +21,8 @@ import { HandlersCreateMCPTokenRequest } from '../model/handlersCreateMCPTokenRe
 // @ts-ignore
 import { HandlersCreateMCPTokenResponse } from '../model/handlersCreateMCPTokenResponse';
 // @ts-ignore
+import { McptokensAction } from '../model/mcptokensAction';
+// @ts-ignore
 import { McptokensMCPToken } from '../model/mcptokensMCPToken';
 // @ts-ignore
 import { RenderErrorResponse } from '../model/renderErrorResponse';
@@ -45,7 +47,7 @@ export class MCPService extends BaseService {
      * Create an MCP token
      * Creates a personal access token for the MCP endpoint. The plaintext token is returned once and cannot be retrieved later.
      * @endpoint post /api/v1/user/mcp/tokens
-     * @param request token name and optional expiry (days)
+     * @param request token name, optional expiry (days) and read-only restriction
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
@@ -101,6 +103,66 @@ export class MCPService extends BaseService {
             {
                 context: localVarHttpContext,
                 body: request,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * List the last changes made with an MCP token
+     * Lists the last 50 changes made with one of the authenticated user\&#39;s MCP tokens, newest first. What the assistant only read is not recorded.
+     * @endpoint get /api/v1/user/mcp/tokens/{id}/activity
+     * @param id token id
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public listMCPTokenActivity(id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<McptokensAction>>;
+    public listMCPTokenActivity(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<McptokensAction>>>;
+    public listMCPTokenActivity(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<McptokensAction>>>;
+    public listMCPTokenActivity(id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling listMCPTokenActivity.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/mcp/tokens/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/activity`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<McptokensAction>>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
