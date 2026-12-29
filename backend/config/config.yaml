@@ -191,6 +191,11 @@ postgres:
   # Default value: "postgres"
   password: postgres
 
+  # Encryption of the connection: disable, require, verify-ca or verify-full. Use verify-full for a
+  # database on another machine, with PGSSLROOTCERT when its certificate has a private authority.
+  # Default value: "disable" (the database is on the private network of the stack)
+  sslmode: disable
+
   # Specify the postgresql connection pool maximum open connection
   # Default value: "10"
   conn_pool_max_open: 10

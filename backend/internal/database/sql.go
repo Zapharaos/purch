@@ -2,6 +2,7 @@ package database
 
 // _ "github.com/lib/pq" // is used to register the PostgreSQL driver with the sqlx package.
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/jmoiron/sqlx"
@@ -23,6 +24,8 @@ type SqlCredentials struct {
 	// TimeZone optionally sets the connection timezone (e.g. "Europe/Paris").
 	// If empty, no TimeZone parameter is added to the DSN.
 	TimeZone string `json:"timezone,omitempty"`
+	// SslMode is the sslmode of the connection, "disable" when empty.
+	SslMode string `json:"sslmode,omitempty"`
 }
 
 // Sql is a struct that holds the credentials for a SQL database.
@@ -41,10 +44,10 @@ func NewSqlDatabase(credentials SqlCredentials) SqlDatabase {
 
 // Connect creates a new SQL connection.
 func (s Sql) Connect() (*sqlx.DB, error) {
-
+	sslMode := cmp.Or(s.SslMode, "disable")
 	psqlInfo := fmt.Sprintf("host=%s port=%s user=%s "+
-		"password=%s dbname=%s sslmode=disable",
-		s.Host, s.Port, s.User, s.Password, s.DbName)
+		"password=%s dbname=%s sslmode=%s",
+		s.Host, s.Port, s.User, s.Password, s.DbName, sslMode)
 
 	// Append optional TimeZone if provided
 	if s.TimeZone != "" {
