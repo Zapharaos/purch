@@ -67,34 +67,7 @@
       </aside>
 
       <main class="flex-1 min-w-0">
-        <!-- Mobile topbar: logo left, profile avatar + burger menu right (sidebar hidden < md) -->
-        <header
-          class="md:hidden sticky top-0 z-30 h-14 flex items-center gap-2 px-4 border-b border-surface-200 dark:border-surface-800 bg-surface-0/90 dark:bg-surface-900/90 backdrop-blur">
-          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-primary-500">
-            <img src="logo-mark.svg" alt="" class="w-[18px] h-[18px]">
-          </span>
-          <span class="font-semibold tracking-tight truncate">
-            {{ 'common.appName' | translate }}
-          </span>
-          <div class="ml-auto flex items-center gap-1">
-            <app-notification-nav variant="icon" />
-            @if (user(); as u) {
-              <a
-                routerLink="/app/profile"
-                [attr.aria-label]="'nav.profile' | translate"
-                class="flex items-center rounded-full">
-                <app-user-avatar
-                  [userId]="u.id"
-                  [name]="u.firstName + ' ' + u.lastName"
-                  [hasAvatar]="u.hasAvatar"
-                  [version]="avatarVersion()" />
-              </a>
-            }
-            <app-mobile-menu />
-          </div>
-        </header>
-
-        <div class="w-full max-w-6xl mx-auto px-4 sm:px-10 py-6 md:py-10 pb-24 md:pb-10">
+        <div class="w-full max-w-6xl mx-auto px-4 sm:px-10 py-4 md:py-10 max-md:pt-[calc(1rem+env(safe-area-inset-top))] max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
           <router-outlet />
         </div>
       </main>

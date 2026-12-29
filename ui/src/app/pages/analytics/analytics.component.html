@@ -1,15 +1,16 @@
 <div class="flex flex-col gap-6">
-  <header class="flex flex-wrap items-end justify-between gap-3">
+  <header class="flex flex-wrap items-center md:items-end justify-between gap-3">
     <div class="flex flex-col gap-1">
       <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'analytics.title' | translate }}</h1>
-      <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'analytics.subtitle' | translate }}</p>
+      <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'analytics.subtitle' | translate }}</p>
     </div>
     <div class="flex flex-wrap items-end gap-3">
     <div class="flex flex-col gap-1.5">
-      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'analytics.period.label' | translate }}</label>
+      <label class="max-md:hidden text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'analytics.period.label' | translate }}</label>
       <p-select
         size="small"
         appendTo="body"
+        [ariaLabel]="'analytics.period.label' | translate"
         [options]="periodOptions()"
         optionLabel="label"
         optionValue="value"

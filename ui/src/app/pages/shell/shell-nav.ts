@@ -17,7 +17,7 @@ export interface NavGroup {
 
 /**
  * Quick capture: not in the sidebar (rarely used on desktop) but surfaced in the
- * mobile tab bar, the command palette and the Documents page.
+ * phone tab bar, the command palette and the Documents page.
  */
 export const CAPTURE_ITEM: NavItem = {
   path: '/app/capture',
@@ -90,7 +90,7 @@ export const BOTTOM_NAV: readonly NavItem[] = [
 
 /**
  * The four features surfaced directly in the mobile bottom tab bar. Everything
- * else is reachable through the burger menu.
+ * else is reachable through its menu button.
  */
 export const MOBILE_PRIMARY_PATHS: readonly string[] = [
   '/app/dashboard',
@@ -104,6 +104,6 @@ export const ALL_NAV_ITEMS: readonly NavItem[] = [CAPTURE_ITEM, ...MAIN_GROUPS.f
 
 /** Shared Tailwind classes so every nav link has the same look and active state. */
 export const NAV_LINK_CLASS =
-  'relative flex items-center gap-3 h-9 px-3 rounded-lg text-sm text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 hover:text-surface-900 dark:hover:text-surface-100 transition-colors';
+  'relative flex items-center gap-3 h-9 max-md:h-11 px-3 rounded-lg text-sm text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 hover:text-surface-900 dark:hover:text-surface-100 transition-colors';
 export const NAV_LINK_ACTIVE_CLASS =
   'nav-active !bg-primary-500/10 !text-primary-600 dark:!text-primary-400 font-medium';

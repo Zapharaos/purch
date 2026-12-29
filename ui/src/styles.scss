@@ -68,6 +68,8 @@ body {
 
 body {
   margin: 0;
+  /* viewport-fit=cover: keep the content beside the notch when the phone is sideways */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   font-feature-settings: 'cv11', 'ss01';
   letter-spacing: -0.006em;
@@ -207,13 +209,168 @@ html.dark body {
   flex: 0 0 auto;
 }
 
-/* ── Mobile: denser & smaller ────────────────────────────────────────────────
-   Phones should feel more compact than desktop, not larger. Everything here is
-   rem-based, so shrinking the root font size scales the whole UI down together —
-   fonts, control heights, paddings and Tailwind gaps — in one lever. */
+/* ── Phones: readable and easy to tap ────────────────────────────────────────
+   Bigger than on desktop: read at arm's length and used with a thumb (as in flav and fihub). */
+@layer tailwind-base {
+  @media (max-width: 767.98px) {
+    /* Under 16px, iOS zooms the page when a field gets the focus. !important in the first layer also wins over the
+       `!text-sm` of the number and date fields. */
+    input:not([type='checkbox'], [type='radio']),
+    textarea,
+    select {
+      font-size: 1rem !important;
+    }
+  }
+}
+
 @media (max-width: 767.98px) {
   :root {
-    font-size: 13px;
+    font-size: 16px;
+  }
+
+  /* PrimeNG controls */
+  .p-select-label,
+  .p-multiselect-label {
+    font-size: 1rem !important;
+  }
+  .p-button {
+    font-size: 0.875rem !important;
+  }
+  .p-inputtext,
+  .p-select,
+  .p-multiselect,
+  .p-button,
+  .p-datepicker-dropdown {
+    min-height: 2.5rem;
+  }
+  .p-multiselect-label-container {
+    align-self: center;
+  }
+  .p-button-label {
+    white-space: nowrap;
+  }
+  .p-button.p-button-icon-only,
+  .p-drawer-close-button .p-button,
+  .p-dialog-close-button {
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+  }
+  .p-select-option,
+  .p-multiselect-option,
+  .p-menu-item-link {
+    font-size: 0.9375rem !important;
+    min-height: 2.75rem;
+  }
+  .p-paginator-first,
+  .p-paginator-last {
+    display: none;
+  }
+  /* The box keeps its size: only the area that reacts grows. */
+  .p-checkbox .p-checkbox-input {
+    inset: -0.75rem !important;
+    width: calc(100% + 1.5rem) !important;
+    height: calc(100% + 1.5rem) !important;
+  }
+  /* Segmented buttons: the full width, scrolled sideways when there are too many choices */
+  p-selectbutton {
+    display: flex !important;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  p-selectbutton > p-togglebutton {
+    flex: 1 0 auto;
+  }
+
+  /* Native buttons: `px-1` ones are lone icons, `py-1` ones are segments */
+  :is(button, label).px-1 {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+  :is(button, label, a.inline-flex).py-1,
+  button.w-6.h-6 {
+    min-height: 2.25rem;
+    min-width: 2.25rem;
+  }
+  /* Chips keep their size: only the area that reacts grows */
+  :is(button, label).py-0\.5 {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -0.5rem 0;
+    }
+  }
+  /* Text links beside a title: a taller area, the layout unchanged */
+  a:has(> .pi-arrow-left:first-child),
+  a.text-xs.hover\:underline {
+    padding-block: 0.75rem;
+    margin-block: -0.75rem;
+  }
+
+  /* Secondary actions of a page header: their icon alone, the name stays for screen readers */
+  .page-actions .p-button-outlined:not(.p-button-icon-only) {
+    width: 2.5rem;
+    padding-inline: 0 !important;
+
+    .p-button-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  /* Rows of tabs: edge to edge, scrolled sideways without a scrollbar */
+  .page-tabs {
+    margin-inline: -1rem;
+    padding-inline: 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    > * {
+      flex-shrink: 0;
+    }
+  }
+
+  /* Denser pages, cards and tiles. The outlet draws nothing: it must not add a gap. */
+  router-outlet {
+    display: none;
+  }
+  router-outlet + * > :is(.gap-6, .gap-8) {
+    gap: 1.25rem;
+  }
+  .rounded-xl.border:is(.p-5, .p-6, .p-8) {
+    padding: 1rem;
+  }
+  .grid-cols-2:has(> .rounded-xl.p-4) {
+    gap: 0.5rem;
+
+    > .rounded-xl.p-4 {
+      padding: 0.75rem;
+    }
+    .text-2xl {
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+    }
+  }
+
+  .p-drawer-header {
+    padding-top: max(1.25rem, env(safe-area-inset-top));
+  }
+  .p-drawer-content {
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+  .p-toast.p-component {
+    width: auto;
+    top: calc(1rem + env(safe-area-inset-top)) !important;
+    left: 1rem !important;
+    right: 1rem !important;
   }
 
   /* Dialogs pin a fixed rem width without per-dialog `[breakpoints]`. Cap every
@@ -221,13 +378,73 @@ html.dark body {
      vertically instead. */
   .p-dialog {
     max-width: 96vw !important;
-    max-height: 90vh !important;
+    max-height: 90dvh !important;
+  }
+}
+
+/* Tables read as a list on phones: `list-main` and `list-end` (amount, actions) on the first line, the `list-sub`
+   cells below; the others are `max-md:hidden`. In the utilities layer and without specificity, for `max-md:hidden`. */
+@layer tailwind-utilities {
+  @media (max-width: 767.98px) {
+    :where(.table-list) {
+      display: block;
+      min-width: 0 !important;
+    }
+    :where(.table-list > :is(tbody, tfoot)) {
+      display: block;
+    }
+    :where(.table-list > thead) {
+      display: none;
+    }
+    :where(.table-list > * > tr) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.125rem 0.625rem;
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--p-datatable-body-cell-border-color);
+    }
+    /* Line break before the `list-sub` cells */
+    :where(.table-list > * > tr)::before {
+      content: '';
+      order: 3;
+      flex: 0 0 100%;
+    }
+    :where(.table-list > *:last-child > tr:last-child) {
+      border-bottom: 0;
+    }
+    :where(.table-list > * > tr > td) {
+      display: block;
+      min-width: 0;
+      padding: 0 !important;
+      border: 0 !important;
+    }
+    :where(.table-list) .list-main {
+      order: 1;
+      flex: 1 1 55%;
+      overflow-wrap: anywhere;
+      width: auto;
+      max-width: none;
+      min-width: 0;
+    }
+    :where(.table-list) .list-end {
+      order: 2;
+    }
+    :where(.table-list) .list-sub {
+      order: 4;
+      max-width: 100%;
+      font-size: 0.8125rem;
+    }
+    :where(.table-list) .list-full,
+    :where(.table-list > * > tr) > td:only-child {
+      flex: 1 0 100%;
+    }
   }
 }
 
 /* Text action buttons in wishlist item footers. */
 .wl-action {
-  @apply px-3 py-1.5 rounded-md bg-transparent border-0 cursor-pointer font-medium text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 hover:text-primary-500 disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent;
+  @apply px-3 max-md:px-1.5 whitespace-nowrap py-1.5 rounded-md bg-transparent border-0 cursor-pointer font-medium text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 hover:text-primary-500 disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent;
 }
 
 /* Quiet chip linking a record to its parent (e.g. a purchase to its subscription). */
@@ -237,7 +454,7 @@ html.dark body {
   }
 }
 
-/* Sidebar / burger menu: accent bar on the active nav entry. */
+/* Sidebar / mobile menu: accent bar on the active nav entry. */
 .nav-active::before {
   content: '';
   position: absolute;

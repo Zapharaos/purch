@@ -29,7 +29,7 @@
         <section class="flex flex-col gap-4">
           <p class="text-xs text-surface-500 dark:text-surface-400 m-0">{{ 'admin.audit.suspiciousDesc' | translate }}</p>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="flex flex-col gap-1.5">
               <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.from' | translate }}</label>
               <p-datepicker appendTo="body" [ngModel]="suspFrom()" (ngModelChange)="suspFrom.set($event); onSuspFilter()" [dateFormat]="dateFormat.pickerFormat()" [showButtonBar]="true" styleClass="w-full" [inputStyleClass]="'!py-1.5 !text-sm'" />
@@ -41,7 +41,7 @@
           </div>
 
           <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
-            <p-table [value]="suspItems()" [loading]="suspLoading()" [tableStyle]="{ 'min-width': '48rem' }">
+            <p-table [value]="suspItems()" [loading]="suspLoading()" tableStyleClass="table-list" [tableStyle]="{ 'min-width': '48rem' }">
               <ng-template pTemplate="header">
                 <tr>
                   <th>{{ 'admin.audit.date' | translate }}</th>
@@ -53,8 +53,8 @@
               </ng-template>
               <ng-template pTemplate="body" let-r>
                 <tr>
-                  <td class="whitespace-nowrap text-surface-500">{{ r.occurredAt | localDate: 'short' }}</td>
-                  <td>
+                  <td class="list-end whitespace-nowrap text-surface-500">{{ r.occurredAt | localDate: 'short' }}</td>
+                  <td class="list-main">
                     @if (r.userId) {
                       <a [routerLink]="['/admin/users', r.userId]" class="flex flex-col hover:text-primary-500">
                         <span class="font-medium">{{ userName(r) }}</span>
@@ -64,14 +64,14 @@
                       <span class="text-surface-400">{{ 'admin.audit.deletedUser' | translate }}</span>
                     }
                   </td>
-                  <td>
+                  <td class="list-sub">
                     <span class="flex items-center gap-2">
                       @if (flag(r.countryCode); as f) { <img [src]="f" width="20" height="15" alt="" class="rounded-sm" /> }
                       {{ country(r.countryCode) }}
                     </span>
                   </td>
-                  <td class="text-surface-600 dark:text-surface-300">{{ device(r.userAgent) }}</td>
-                  <td class="text-right whitespace-nowrap">
+                  <td class="list-sub text-surface-600 dark:text-surface-300">{{ device(r.userAgent) }}</td>
+                  <td class="list-sub text-right whitespace-nowrap">
                     @if (r.userId) {
                       <p-button size="small" [text]="true" severity="secondary" icon="pi pi-history" [label]="'admin.audit.viewHistory' | translate" (onClick)="openUserHistory(r.userId)" />
                     }
@@ -94,8 +94,8 @@
         <section class="flex flex-col gap-4">
           <p class="text-xs text-surface-500 dark:text-surface-400 m-0">{{ 'admin.audit.historyDesc' | translate }}</p>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div class="flex flex-col gap-1.5">
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="flex flex-col gap-1.5 max-md:col-span-2">
               <label for="evSearch" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.search' | translate }}</label>
               <input
                 #q
@@ -176,7 +176,7 @@
           </div>
 
           <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
-            <p-table [value]="evItems()" [loading]="evLoading()" [tableStyle]="{ 'min-width': '64rem' }">
+            <p-table [value]="evItems()" [loading]="evLoading()" tableStyleClass="table-list" [tableStyle]="{ 'min-width': '64rem' }">
               <ng-template pTemplate="header">
                 <tr>
                   <th>{{ 'admin.audit.date' | translate }}</th>
@@ -190,8 +190,8 @@
               </ng-template>
               <ng-template pTemplate="body" let-e>
                 <tr>
-                  <td class="whitespace-nowrap text-surface-500">{{ e.occurredAt | localDate: 'short' }}</td>
-                  <td>
+                  <td class="list-end whitespace-nowrap text-surface-500">{{ e.occurredAt | localDate: 'short' }}</td>
+                  <td class="list-main">
                     <span class="inline-flex items-center gap-2 whitespace-nowrap" [title]="e.metadata?.route ?? ''">
                       <p-tag [value]="'admin.audit.types.' + e.eventType | translate" [severity]="severity(e.eventType)" />
                       @if (failed(e)) {
@@ -199,7 +199,7 @@
                       }
                     </span>
                   </td>
-                  <td>
+                  <td class="list-sub">
                     @if (e.userID) {
                       <a [routerLink]="['/admin/users', e.userID]" class="flex flex-col hover:text-primary-500">
                         <span class="font-medium">{{ e.userName || e.userEmail }}</span>
@@ -211,14 +211,14 @@
                       <span class="text-surface-400">{{ 'admin.audit.noAccount' | translate }}</span>
                     }
                   </td>
-                  <td>
+                  <td class="list-sub break-all">
                     @if (e.targetEmail) {
                       <a [routerLink]="['/admin/users', e.resourceId]" class="text-sm hover:text-primary-500">{{ e.targetEmail }}</a>
                     } @else {
                       <span class="font-mono text-xs text-surface-500">{{ e.resourceId || '—' }}</span>
                     }
                   </td>
-                  <td>
+                  <td class="list-sub">
                     @if (e.countryCode) {
                       <span class="flex items-center gap-2">
                         @if (flag(e.countryCode); as f) { <img [src]="f" width="20" height="15" alt="" class="rounded-sm" /> }
@@ -228,8 +228,8 @@
                       <span class="text-surface-400">—</span>
                     }
                   </td>
-                  <td class="text-surface-600 dark:text-surface-300">{{ device(e.userAgent) }}</td>
-                  <td class="font-mono text-xs text-surface-500">{{ e.ipraw || '—' }}</td>
+                  <td class="list-sub text-surface-600 dark:text-surface-300">{{ device(e.userAgent) }}</td>
+                  <td class="list-sub font-mono text-xs text-surface-500">{{ e.ipraw || '—' }}</td>
                 </tr>
               </ng-template>
               <ng-template pTemplate="emptymessage">
@@ -305,7 +305,7 @@
             <app-world-map [countries]="countryCodes()" [lang]="lang()" />
 
             <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
-              <p-table [value]="countries()" [tableStyle]="{ 'min-width': '36rem' }">
+              <p-table [value]="countries()" [tableStyle]="{ 'min-width': '20rem' }">
                 <ng-template pTemplate="header">
                   <tr>
                     <th>{{ 'admin.users.country' | translate }}</th>
@@ -342,8 +342,8 @@
         <section class="flex flex-col gap-4">
           <p class="text-xs text-surface-500 dark:text-surface-400 m-0">{{ 'admin.audit.assistantsDesc' | translate }}</p>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div class="flex flex-col gap-1.5 sm:col-span-2">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="flex flex-col gap-1.5 col-span-2">
               <label for="asSearch" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.search' | translate }}</label>
               <input
                 #q
@@ -367,7 +367,7 @@
           </div>
 
           <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
-            <p-table [value]="asItems()" [loading]="asLoading()" [tableStyle]="{ 'min-width': '56rem' }">
+            <p-table [value]="asItems()" [loading]="asLoading()" tableStyleClass="table-list" [tableStyle]="{ 'min-width': '56rem' }">
               <ng-template pTemplate="header">
                 <tr>
                   <th>{{ 'admin.audit.date' | translate }}</th>
@@ -379,14 +379,14 @@
               </ng-template>
               <ng-template pTemplate="body" let-a>
                 <tr>
-                  <td class="whitespace-nowrap text-surface-500">{{ a.occurredAt | localDate: 'short' }}</td>
-                  <td>
+                  <td class="list-end whitespace-nowrap text-surface-500">{{ a.occurredAt | localDate: 'short' }}</td>
+                  <td class="list-main">
                     {{ 'mcp.tools.' + a.tool | translate }}
                     @if (a.failed) {
                       <span class="text-red-600 dark:text-red-400">· {{ 'mcp.activityFailed' | translate }}</span>
                     }
                   </td>
-                  <td>
+                  <td class="list-sub">
                     <a [routerLink]="['/admin/users', a.userId]" class="flex flex-col hover:text-primary-500">
                       <span class="font-medium">{{ a.userName || a.userEmail }}</span>
                       @if (a.userName) {
@@ -394,8 +394,8 @@
                       }
                     </a>
                   </td>
-                  <td class="text-surface-600 dark:text-surface-300">{{ a.tokenName }}</td>
-                  <td class="font-mono text-xs text-surface-500">{{ a.resourceId || '—' }}</td>
+                  <td class="list-sub text-surface-600 dark:text-surface-300">{{ a.tokenName }}</td>
+                  <td class="list-sub break-all font-mono text-xs text-surface-500">{{ a.resourceId || '—' }}</td>
                 </tr>
               </ng-template>
               <ng-template pTemplate="emptymessage">

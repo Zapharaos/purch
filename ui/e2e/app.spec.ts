@@ -139,6 +139,35 @@ test('finds a purchase in the list and exports it', async ({ page, request }) =>
   expect(csv).toMatch(/45[.,]5/);
 });
 
+test('fits a phone, with the whole menu in the bottom bar', async ({ page, request }) => {
+  const label = unique('Phone purchase with a name too long for the width of the screen');
+  const created = await request.post('/api/v1/user/purchases', {
+    headers: await apiSession(request),
+    data: { label, priceCents: 123456, currency: 'EUR', status: 'received', purchasedAt: '2026-01-15T00:00:00Z' },
+  });
+  expect(created.ok()).toBeTruthy();
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await login(page);
+  const bar = page.locator('app-bottom-nav > nav');
+  await bar.getByRole('link', { name: 'Purchases' }).click();
+  await page.getByPlaceholder(/search/i).first().fill(label);
+
+  // The list needs no sideways scroll, and the filters of the desktop toolbar are in the drawer
+  const table = page.locator('.table-list');
+  await expect(table.getByText(label)).toBeVisible();
+  expect(await table.evaluate((el) => el.scrollWidth <= el.parentElement!.clientWidth)).toBe(true);
+  await page.locator('app-purchase-filters').getByRole('button', { name: 'Filters' }).click();
+  await expect(page.locator('.p-drawer').getByText('Status', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.p-drawer')).toHaveCount(0);
+
+  await bar.getByRole('button', { name: 'Menu' }).click();
+  await page.locator('.p-drawer').getByRole('link', { name: 'Subscriptions' }).click();
+  await expect(page).toHaveURL(/\/app\/subscriptions/);
+  await expect(page.locator('.p-drawer, .p-drawer-mask')).toHaveCount(0);
+});
+
 test('a subscription creates its past purchases', async ({ page, request }) => {
   const label = unique('Streaming');
   await login(page);

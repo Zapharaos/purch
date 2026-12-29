@@ -1,10 +1,10 @@
 <div class="flex flex-col gap-6">
-  <header class="flex flex-wrap items-end justify-between gap-3">
+  <header class="flex flex-wrap items-center md:items-end justify-between gap-3">
     <div class="flex flex-col gap-1">
       <h1 class="text-xl font-semibold tracking-tight m-0">
         {{ (firstName() ? 'dashboard.greeting' : 'dashboard.title') | translate: { name: firstName() } }}
       </h1>
-      <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'dashboard.subtitle' | translate }}</p>
+      <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'dashboard.subtitle' | translate }}</p>
     </div>
     <p-button size="small" icon="pi pi-plus" [label]="'purchases.create' | translate" routerLink="/app/purchases/new" />
   </header>

@@ -1,24 +1,28 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { NotificationBadgeService } from '@core/notifications';
 import { CommandPaletteService } from '@core/search';
 
+import { MobileMenuComponent } from './mobile-menu.component';
 import { ALL_NAV_ITEMS, MOBILE_PRIMARY_PATHS, NavItem } from './shell-nav';
 
 /**
- * Mobile-only bottom tab bar: the four primary features plus a search action,
- * icon + tiny label. Secondary navigation and profile live in the topbar burger
- * menu ({@link MobileMenuComponent}). Hidden at `md`+ where the sidebar takes over.
+ * The only navigation bar on a phone: the four primary features, the search and
+ * the menu ({@link MobileMenuComponent}) holding everything else, with a dot for the
+ * unread notifications. Hidden at `md`+ where the sidebar takes over.
  */
 @Component({
   selector: 'app-bottom-nav',
-  imports: [RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [MobileMenuComponent, RouterLink, RouterLinkActive, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './bottom-nav.component.html',
 })
 export class BottomNavComponent {
   protected readonly palette = inject(CommandPaletteService);
+  protected readonly unread = inject(NotificationBadgeService).unread;
+  protected readonly menuOpen = signal(false);
 
   /** The four primary tabs, in the order declared by MOBILE_PRIMARY_PATHS. */
   protected readonly primary: readonly NavItem[] = MOBILE_PRIMARY_PATHS.map(

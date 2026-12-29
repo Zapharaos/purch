@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ScrollActiveTabDirective } from '@shared/utils/scroll-active-tab.directive';
 
 interface ProfileTab {
   path: string;
@@ -16,7 +17,7 @@ const TABS: readonly ProfileTab[] = [
 
 @Component({
   selector: 'app-profile-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [ScrollActiveTabDirective, RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-layout.component.html',
 })
