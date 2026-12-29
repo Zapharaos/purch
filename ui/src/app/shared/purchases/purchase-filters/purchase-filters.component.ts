@@ -94,6 +94,11 @@ export class PurchaseFiltersComponent {
 
   protected readonly showDrawer = signal(false);
   protected readonly activeCount = computed(() => advancedFilterCount(this.state()));
+  /** On a phone the drawer also holds the status, cashback and kind filters. */
+  protected readonly phoneCount = computed(() => {
+    const s = this.state();
+    return this.activeCount() + s.status.length + s.cashbackStatus.length + (s.kind ? 1 : 0);
+  });
 
   private readonly search$ = new Subject<string>();
 

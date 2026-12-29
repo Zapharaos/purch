@@ -96,7 +96,7 @@
             <h2 class="text-base font-semibold m-0">{{ 'admin.users.sessions' | translate }}</h2>
             <p class="text-xs text-surface-500 m-0">{{ 'admin.users.sessionsDesc' | translate }}</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             @if (canAudit) {
               <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-history" [label]="'admin.audit.viewHistory' | translate" [routerLink]="['/admin/security/audit']" [queryParams]="{ view: 'history', userId: id() }" />
             }
@@ -105,7 +105,7 @@
             }
           </div>
         </div>
-        <p-table [value]="sessions()" [tableStyle]="{ 'min-width': '40rem' }">
+        <p-table [value]="sessions()" tableStyleClass="table-list" [tableStyle]="{ 'min-width': '40rem' }">
           <ng-template pTemplate="header">
             <tr>
               <th>{{ 'admin.users.country' | translate }}</th>
@@ -117,13 +117,13 @@
           </ng-template>
           <ng-template pTemplate="body" let-s>
             <tr [class.opacity-50]="!!s.revokedAt">
-              <td class="flex items-center gap-2">
+              <td class="list-main flex items-center gap-2">
                 @if (flag(s)) { <img [src]="flag(s)" width="20" height="15" alt="" class="rounded-sm" /> }
                 {{ country(s) }}
               </td>
-              <td class="text-surface-600 dark:text-surface-300">{{ device(s) }}</td>
-              <td class="text-surface-500">{{ s.lastSeenAt | localDate: 'short' }}</td>
-              <td>
+              <td class="list-sub text-surface-600 dark:text-surface-300">{{ device(s) }}</td>
+              <td class="list-sub text-surface-500">{{ s.lastSeenAt | localDate: 'short' }}</td>
+              <td class="list-sub">
                 @if (s.revokedAt) {
                   <span class="text-xs px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-500">{{ 'admin.users.revoked' | translate }}</span>
                 } @else if (s.isCurrent) {
@@ -132,7 +132,7 @@
                   <span class="text-xs text-surface-400">{{ 'admin.users.active' | translate }}</span>
                 }
               </td>
-              <td class="text-right">
+              <td class="list-end text-right">
                 @if (canUpdate && !s.revokedAt) {
                   <p-button size="small" severity="danger" [text]="true" icon="pi pi-times" [label]="'admin.users.revoke' | translate" [loading]="revokingJti() === s.jti" (onClick)="revokeSession(s.jti)" />
                 }

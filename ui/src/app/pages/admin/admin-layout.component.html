@@ -7,12 +7,13 @@
   <div class="grid grid-cols-1 lg:grid-cols-[13rem_minmax(0,1fr)] gap-6 lg:gap-10 items-start">
     <nav
       [attr.aria-label]="'admin.title' | translate"
-      class="flex lg:flex-col gap-1 lg:gap-5 min-w-0 overflow-x-auto lg:sticky lg:top-6 pb-1 lg:pb-0 border-b lg:border-b-0 border-surface-200 dark:border-surface-800">
+      class="page-tabs flex lg:flex-col gap-1 lg:gap-5 min-w-0 overflow-x-auto lg:sticky lg:top-6 pb-1 lg:pb-0 border-b lg:border-b-0 border-surface-200 dark:border-surface-800">
       @for (group of groups(); track group.label) {
         <div class="flex lg:flex-col gap-1 lg:gap-0.5">
           <span class="hidden lg:block px-3 pb-1 text-xs font-medium uppercase tracking-wide text-surface-400">{{ group.label | translate }}</span>
           @for (link of group.links; track link.path) {
             <a
+              appScrollActiveTab
               [routerLink]="link.path"
               routerLinkActive="!bg-primary-500/10 !text-primary-600 dark:!text-primary-400 font-medium"
               [routerLinkActiveOptions]="{ exact: link.path === '/admin' }"

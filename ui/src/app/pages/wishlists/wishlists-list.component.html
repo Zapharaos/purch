@@ -2,7 +2,7 @@
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex flex-col gap-1">
       <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'wishlists.title' | translate }}</h1>
-      <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'wishlists.subtitle' | translate }}</p>
+      <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'wishlists.subtitle' | translate }}</p>
     </div>
     <p-button size="small" icon="pi pi-plus" [label]="'wishlists.create' | translate" (onClick)="showForm.set(true)" />
   </header>

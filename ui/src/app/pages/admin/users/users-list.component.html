@@ -24,7 +24,7 @@
             <p-progressspinner strokeWidth="4" [style]="{ width: '2.25rem', height: '2.25rem' }" />
           </div>
         } @else {
-          <p-table [value]="users()" [rowHover]="true" [tableStyle]="{ 'min-width': '44rem' }">
+          <p-table [value]="users()" [rowHover]="true" tableStyleClass="table-list" [tableStyle]="{ 'min-width': '44rem' }">
             <ng-template pTemplate="header">
               <tr>
                 <th>{{ 'admin.users.name' | translate }}</th>
@@ -35,15 +35,15 @@
             </ng-template>
             <ng-template pTemplate="body" let-user>
               <tr class="cursor-pointer" (click)="open(user)">
-                <td>
+                <td class="list-main">
                   <div class="flex items-center gap-3 min-w-0">
                     <app-user-avatar [userId]="user.id" [hasAvatar]="user.hasAvatar" [name]="user.firstName + ' ' + user.lastName" sizeClass="w-8 h-8 text-xs" />
                     <span class="font-medium truncate">{{ user.firstName }} {{ user.lastName }}</span>
                   </div>
                 </td>
-                <td class="text-surface-600 dark:text-surface-300">{{ user.email }}</td>
-                <td class="text-surface-500">{{ user.createdAt | localDate: 'mediumDate' }}</td>
-                <td>
+                <td class="list-sub truncate text-surface-600 dark:text-surface-300">{{ user.email }}</td>
+                <td class="max-md:hidden text-surface-500">{{ user.createdAt | localDate: 'mediumDate' }}</td>
+                <td class="list-end">
                   @if (user.blockedAt) {
                     <span
                       class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400">

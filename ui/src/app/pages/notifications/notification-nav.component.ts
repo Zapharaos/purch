@@ -1,13 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { NotificationBadgeService } from '@core/notifications';
 
 /**
- * Link to the notifications page with the unread badge. `variant="nav"` is a
- * full-width sidebar / burger-menu item; `variant="icon"` a compact bell for the
- * mobile topbar. Both read the shared NotificationBadgeService count.
+ * Sidebar and phone menu link to the notifications page, with the unread badge.
  */
 @Component({
   selector: 'app-notification-nav',
@@ -17,6 +15,4 @@ import { NotificationBadgeService } from '@core/notifications';
 })
 export class NotificationNavComponent {
   protected readonly unread = inject(NotificationBadgeService).unread;
-
-  readonly variant = input<'nav' | 'icon'>('nav');
 }

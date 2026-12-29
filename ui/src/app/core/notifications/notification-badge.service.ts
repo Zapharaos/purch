@@ -10,7 +10,7 @@ const POLL_MS = 60_000;
 
 /**
  * Single source of truth for the unread-notification badge. Every badge (sidebar,
- * mobile topbar, burger menu) reads the same signal, so the count is fetched once:
+ * bottom bar, mobile menu) reads the same signal, so the count is fetched once:
  * on each navigation, every minute while the tab is visible, and on demand after
  * the notifications page changes something.
  */

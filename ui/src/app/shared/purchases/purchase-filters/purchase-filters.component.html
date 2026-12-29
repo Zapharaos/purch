@@ -10,6 +10,7 @@
       class="w-full !pl-9" />
   </span>
   <p-multiselect
+    class="max-md:!hidden"
     size="small"
     [options]="vocab.statusOptions()"
     optionLabel="label"
@@ -19,6 +20,7 @@
     [placeholder]="'vocab.field.status' | translate"
     styleClass="w-44" />
   <p-multiselect
+    class="max-md:!hidden"
     size="small"
     [options]="vocab.cashbackStatusOptions()"
     optionLabel="label"
@@ -28,6 +30,7 @@
     [placeholder]="'vocab.field.cashbackStatus' | translate"
     styleClass="w-44" />
   <p-select
+    class="max-md:!hidden"
     size="small"
     [options]="kindOptions()"
     optionLabel="label"
@@ -39,12 +42,22 @@
     styleClass="w-40" />
   <ng-content select="[filtersToolbar]" />
   <p-button
+    class="max-md:hidden"
     [outlined]="true"
     severity="secondary"
     size="small"
     icon="pi pi-filter"
     [label]="'purchases.filters.title' | translate"
     [badge]="activeCount() > 0 ? (activeCount() + '') : undefined"
+    (onClick)="showDrawer.set(true)" />
+  <p-button
+    class="md:hidden"
+    [outlined]="true"
+    severity="secondary"
+    size="small"
+    icon="pi pi-filter"
+    [label]="'purchases.filters.title' | translate"
+    [badge]="phoneCount() > 0 ? (phoneCount() + '') : undefined"
     (onClick)="showDrawer.set(true)" />
   @if (listExtras() && state().refundOverdue) {
     <button
@@ -68,6 +81,19 @@
   [header]="'purchases.filters.title' | translate"
   styleClass="!w-[24rem] !max-w-full">
   <div class="flex flex-col gap-4">
+    <!-- In the toolbar on larger screens -->
+    <div class="md:hidden flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.status' | translate }}</label>
+      <p-multiselect size="small" appendTo="body" [options]="vocab.statusOptions()" optionLabel="label" optionValue="value" [ngModel]="state().status" (ngModelChange)="set('status', $event)" [placeholder]="'common.all' | translate" styleClass="w-full" />
+    </div>
+    <div class="md:hidden flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.cashbackStatus' | translate }}</label>
+      <p-multiselect size="small" appendTo="body" [options]="vocab.cashbackStatusOptions()" optionLabel="label" optionValue="value" [ngModel]="state().cashbackStatus" (ngModelChange)="set('cashbackStatus', $event)" [placeholder]="'common.all' | translate" styleClass="w-full" />
+    </div>
+    <div class="md:hidden flex flex-col gap-1.5">
+      <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'purchases.filters.kind' | translate }}</label>
+      <p-select size="small" appendTo="body" [options]="kindOptions()" optionLabel="label" optionValue="value" [ngModel]="state().kind" (ngModelChange)="set('kind', $event)" [showClear]="true" [placeholder]="'common.all' | translate" styleClass="w-full" />
+    </div>
     <div class="flex flex-col gap-1.5">
       <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.category' | translate }}</label>
       <p-multiselect size="small" appendTo="body" [options]="refs.categories()" optionLabel="name" optionValue="id" [ngModel]="state().categoryIds" (ngModelChange)="set('categoryIds', $event)" [placeholder]="'common.all' | translate" styleClass="w-full" />

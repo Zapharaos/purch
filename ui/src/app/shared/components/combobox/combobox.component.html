@@ -1,7 +1,7 @@
 <div class="relative">
   <div
     (click)="focusInput()"
-    class="flex flex-wrap items-center gap-1.5 min-h-[2.1rem] rounded-md border border-surface-300 dark:border-surface-700 bg-transparent pl-2 pr-8 py-1 cursor-text"
+    class="flex flex-wrap items-center gap-1.5 min-h-[2.1rem] max-md:min-h-10 rounded-md border border-surface-300 dark:border-surface-700 bg-transparent pl-2 pr-8 py-1 cursor-text"
     [class.!border-primary-400]="open()">
     @if (multiple()) {
       @for (v of values(); track v; let i = $index) {

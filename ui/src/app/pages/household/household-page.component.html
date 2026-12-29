@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-6">
   <header class="flex flex-col gap-1">
     <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'household.title' | translate }}</h1>
-    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'household.subtitle' | translate }}</p>
+    <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'household.subtitle' | translate }}</p>
   </header>
 
   <!-- Invitations addressed to me -->
@@ -35,7 +35,7 @@
     </section>
   } @else {
     <!-- Household switcher -->
-    <nav class="flex flex-wrap items-center gap-1 border-b border-surface-200 dark:border-surface-800 -mb-px">
+    <nav class="page-tabs flex md:flex-wrap items-center gap-1 border-b border-surface-200 dark:border-surface-800 -mb-px">
       @for (h of households(); track h.id) {
         <button
           type="button"

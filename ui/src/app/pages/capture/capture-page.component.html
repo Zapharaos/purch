@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-5 max-w-md mx-auto w-full">
   <header class="flex flex-col gap-1">
     <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'capture.title' | translate }}</h1>
-    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'capture.subtitle' | translate }}</p>
+    <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'capture.subtitle' | translate }}</p>
   </header>
 
   @if (!online()) {

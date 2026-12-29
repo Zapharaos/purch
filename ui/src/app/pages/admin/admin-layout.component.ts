@@ -4,6 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { PERM } from '@core/admin';
 import { AuthService } from '@core/auth';
+import { ScrollActiveTabDirective } from '@shared/utils/scroll-active-tab.directive';
 
 interface AdminLink {
   path: string;
@@ -40,7 +41,7 @@ const GROUPS: { label: string; links: AdminLink[] }[] = [
 /** Admin shell: page header, grouped side navigation (a scrollable row on small screens) and the outlet. */
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [ScrollActiveTabDirective, RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-layout.component.html',
 })

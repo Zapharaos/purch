@@ -9,7 +9,6 @@ import { CommandPaletteComponent } from '@shared/components/command-palette/comm
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
 import { BottomNavComponent } from './bottom-nav.component';
-import { MobileMenuComponent } from './mobile-menu.component';
 import {
   BOTTOM_NAV,
   MAIN_GROUPS,
@@ -28,7 +27,6 @@ import {
     NotificationNavComponent,
     UserAvatarComponent,
     BottomNavComponent,
-    MobileMenuComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.component.html',
