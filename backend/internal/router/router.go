@@ -3,6 +3,8 @@ package router
 import (
 	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/audit"
@@ -58,6 +60,7 @@ func New(auth *auth.Auth) *Router {
 	}
 
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(limitBody)
 
 		// Public routes
 		r.Group(router.buildPublic(auth))
@@ -85,6 +88,25 @@ func New(auth *auth.Auth) *Router {
 	})
 
 	return router
+}
+
+// maxBodyBytes is plenty for any JSON body of the API.
+const maxBodyBytes = 1 << 20
+
+// uploads are the ends of the paths that take files.
+var uploads = []string{"/mcp", "/attachments", "/avatar", "/drafts", "/image", "/import", "/logo"}
+
+// limitBody caps the request bodies: the login reads one before knowing who sends it. The MCP
+// endpoint and the uploads take files, so they set their own limit, after authentication.
+func limitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimSuffix(r.URL.Path, "/")
+		isUpload := func(end string) bool { return strings.HasSuffix(path, end) }
+		if !slices.ContainsFunc(uploads, isUpload) && !strings.Contains(path, "/wishlists/images/") {
+			r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // PrintAllRoutes prints all routes to the console
