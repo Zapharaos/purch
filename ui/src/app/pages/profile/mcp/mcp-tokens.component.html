@@ -76,6 +76,12 @@
                       </span>
                     }
                   }
+                  @if (t.readOnly) {
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300">
+                      {{ 'mcp.readOnly' | translate }}
+                    </span>
+                  }
                 </div>
                 <span class="text-xs text-surface-500 dark:text-surface-400 truncate">
                   {{ 'mcp.created' | translate }}: {{ t.createdAt | localDate: 'short' }}
@@ -136,6 +142,13 @@
             styleClass="w-full"
             [inputStyleClass]="'w-full'" />
           <small class="text-surface-500">{{ 'mcp.expiresHint' | translate }}</small>
+        </div>
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex flex-col gap-0.5">
+            <label for="tokenReadOnly" class="text-sm font-medium">{{ 'mcp.readOnly' | translate }}</label>
+            <small class="text-surface-500">{{ 'mcp.readOnlyHint' | translate }}</small>
+          </div>
+          <p-toggleswitch class="shrink-0" inputId="tokenReadOnly" formControlName="readOnly" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <p-button

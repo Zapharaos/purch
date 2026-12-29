@@ -574,6 +574,8 @@
     "expiresDays": "Expiration (jours)",
     "expiresNever": "Sans expiration",
     "expiresHint": "Videz le champ pour un jeton sans expiration.",
+    "readOnly": "Lecture seule",
+    "readOnlyHint": "L'assistant peut lire, mais ne peut rien ajouter, modifier ni supprimer.",
     "created": "Jeton créé",
     "createdDesc": "Copiez-le maintenant — pour des raisons de sécurité, il ne sera plus affiché.",
     "createdToast": "Jeton créé.",

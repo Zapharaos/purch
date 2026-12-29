@@ -45,7 +45,7 @@ export class MCPService extends BaseService {
      * Create an MCP token
      * Creates a personal access token for the MCP endpoint. The plaintext token is returned once and cannot be retrieved later.
      * @endpoint post /api/v1/user/mcp/tokens
-     * @param request token name and optional expiry (days)
+     * @param request token name, optional expiry (days) and read-only restriction
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

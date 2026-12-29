@@ -12,5 +12,9 @@
 export interface HandlersCreateMCPTokenRequest { 
     expiresDays?: number;
     name?: string;
+    /**
+     * ReadOnly restricts the token to the tools that change nothing.
+     */
+    readOnly?: boolean;
 }
 

@@ -41,12 +41,15 @@ Management endpoints (JWT-authenticated):
 
 | Method & path | Purpose |
 |---|---|
-| `POST /api/v1/user/mcp/tokens` | Create a token. Body: `{ "name": string, "expiresDays"?: number }`. Returns the plaintext once. |
+| `POST /api/v1/user/mcp/tokens` | Create a token. Body: `{ "name": string, "expiresDays"?: number, "readOnly"?: boolean }`. Returns the plaintext once. |
 | `GET /api/v1/user/mcp/tokens` | List your tokens (metadata only). |
 | `DELETE /api/v1/user/mcp/tokens/{id}` | Revoke a token. |
 
 `expiresDays` defaults to `mcp.default_expiry_days` (90) and is clamped to
 `mcp.max_expiry_days` (365, see `config/config.yaml`). `0` means no expiry.
+
+A token created with `readOnly: true` is only offered the tools that change nothing. The others do
+not exist for it.
 
 ---
 

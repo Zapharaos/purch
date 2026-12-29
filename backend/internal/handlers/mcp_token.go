@@ -17,12 +17,15 @@ import (
 type createMCPTokenRequest struct {
 	Name        string `json:"name"`
 	ExpiresDays *int   `json:"expiresDays"`
+	// ReadOnly restricts the token to the tools that change nothing.
+	ReadOnly bool `json:"readOnly"`
 }
 
 // createMCPTokenResponse carries the plaintext token, which is shown exactly once.
 type createMCPTokenResponse struct {
 	ID        uuid.UUID  `json:"id"`
 	Name      string     `json:"name"`
+	ReadOnly  bool       `json:"readOnly"`
 	Token     string     `json:"token"`
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
@@ -37,7 +40,7 @@ type createMCPTokenResponse struct {
 //	@Accept			json
 //	@Produce		json
 //	@Security		Bearer
-//	@Param			request	body		createMCPTokenRequest	true	"token name and optional expiry (days)"
+//	@Param			request	body		createMCPTokenRequest	true	"token name, optional expiry (days) and read-only restriction"
 //	@Success		200		{object}	createMCPTokenResponse	"created token (plaintext shown once)"
 //	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401		{string}	string					"Unauthorized"
@@ -71,6 +74,7 @@ func CreateMCPToken(w http.ResponseWriter, r *http.Request) {
 		ID:        uuid.New(),
 		UserID:    userID,
 		Name:      name,
+		ReadOnly:  req.ReadOnly,
 		TokenHash: mcptokens.HashToken(plaintext),
 		CreatedAt: utils.GetNowTZ(),
 		ExpiresAt: expiresAt,
@@ -85,6 +89,7 @@ func CreateMCPToken(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, createMCPTokenResponse{
 		ID:        token.ID,
 		Name:      token.Name,
+		ReadOnly:  token.ReadOnly,
 		Token:     plaintext,
 		ExpiresAt: token.ExpiresAt,
 		CreatedAt: token.CreatedAt,

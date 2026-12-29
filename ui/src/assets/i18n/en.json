@@ -574,6 +574,8 @@
     "expiresDays": "Expiration (days)",
     "expiresNever": "Never expires",
     "expiresHint": "Empty the field for a token that never expires.",
+    "readOnly": "Read-only",
+    "readOnlyHint": "The assistant can read, but cannot add, edit or delete anything.",
     "created": "Token created",
     "createdDesc": "Copy it now — for security reasons it will not be shown again.",
     "createdToast": "Token created.",

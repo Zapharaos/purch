@@ -10,7 +10,7 @@ import (
 
 const table = "mcp_tokens"
 
-var fields = []string{"id", "user_id", "name", "token_hash", "created_at", "expires_at", "last_used_at", "revoked_at"}
+var fields = []string{"id", "user_id", "name", "read_only", "token_hash", "created_at", "expires_at", "last_used_at", "revoked_at"}
 
 // PostgresRepository implements Repository against a PostgreSQL database.
 type PostgresRepository struct {
@@ -29,8 +29,8 @@ func (r *PostgresRepository) Create(token MCPToken) error {
 	}
 	_, err := dbutils.NewStatement(r.conn).
 		Insert(table).
-		Columns("id", "user_id", "name", "token_hash", "created_at", "expires_at").
-		Values(token.ID, token.UserID, token.Name, token.TokenHash, token.CreatedAt, token.ExpiresAt).
+		Columns("id", "user_id", "name", "read_only", "token_hash", "created_at", "expires_at").
+		Values(token.ID, token.UserID, token.Name, token.ReadOnly, token.TokenHash, token.CreatedAt, token.ExpiresAt).
 		Exec()
 	return err
 }

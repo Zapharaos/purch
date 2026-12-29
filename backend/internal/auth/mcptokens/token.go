@@ -28,6 +28,7 @@ type MCPToken struct {
 	ID         uuid.UUID  `json:"id" db:"id"`
 	UserID     uuid.UUID  `json:"userId" db:"user_id"`
 	Name       string     `json:"name" db:"name"`
+	ReadOnly   bool       `json:"readOnly" db:"read_only"`
 	TokenHash  string     `json:"-" db:"token_hash"`
 	CreatedAt  time.Time  `json:"createdAt" db:"created_at"`
 	ExpiresAt  *time.Time `json:"expiresAt,omitempty" db:"expires_at"`

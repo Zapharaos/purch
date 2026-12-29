@@ -14,6 +14,7 @@ export interface HandlersCreateMCPTokenResponse {
     expiresAt?: string;
     id?: string;
     name?: string;
+    readOnly?: boolean;
     token?: string;
 }
 
