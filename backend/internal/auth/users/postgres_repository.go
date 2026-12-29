@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"testing"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -20,6 +21,17 @@ import (
 )
 
 const PGTable = "users"
+
+// passwordCost is the bcrypt cost of the passwords.
+var passwordCost = 12
+
+func init() {
+	// The tests hash many passwords, and -race makes each one take seconds.
+	if testing.Testing() {
+		passwordCost = bcrypt.MinCost
+		noPasswordHash = strings.Replace(noPasswordHash, "$12$", "$04$", 1)
+	}
+}
 
 var PGFields = []string{"id", "email", "first_name", "last_name", "locked_until", "updated_at", "created_at", "base_currency", "avatar_key", "avatar_mime"}
 
@@ -67,7 +79,7 @@ func (r *PostgresRepository) GetByEmail(email string) (User, bool, error) {
 // Create creates a new User in the repository.
 func (r *PostgresRepository) Create(user UserFormRegister) (uuid.UUID, error) {
 	newUUID := uuid.New()
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), 12)
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), passwordCost)
 	if err != nil {
 		return uuid.UUID{}, err
 	}
@@ -223,7 +235,7 @@ func (r *PostgresRepository) UpdateEmail(userID uuid.UUID, email string) error {
 
 // UpdateWithPassword updates a UserWithPassword in the repository
 func (r *PostgresRepository) UpdateWithPassword(user UserFormPasswords) error {
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), 12)
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), passwordCost)
 	if err != nil {
 		return err
 	}
@@ -324,7 +336,7 @@ func (r *PostgresRepository) SyncUserRoles(userID uuid.UUID, managed, granted []
 
 // noPasswordHash is compared when there is no password to check, so that the time of the answer
 // does not tell whether the account exists. Same cost as the real ones.
-const noPasswordHash = "$2a$12$gbJqFGKjvpoqMQ/2A5KlV.Wg5spxF.R2JdHYQKtUs4Gl7Nv3pqYlm"
+var noPasswordHash = "$2a$12$gbJqFGKjvpoqMQ/2A5KlV.Wg5spxF.R2JdHYQKtUs4Gl7Nv3pqYlm"
 
 // Authenticate returns a User from the repository by its email and password
 func (r *PostgresRepository) Authenticate(email string, password Password) (User, bool, error) {
@@ -619,7 +631,7 @@ func (r *PostgresRepository) IsSSO(userID uuid.UUID) (bool, error) {
 
 // SetPassword replaces the stored password hash for a user (admin operation).
 func (r *PostgresRepository) SetPassword(userID uuid.UUID, password Password) error {
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), 12)
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), passwordCost)
 	if err != nil {
 		return err
 	}

@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/app"
@@ -82,6 +83,10 @@ func NewAuth(checks int8) *Auth {
 		checks:     checks,
 	}
 }
+
+// background runs what the answer of a request does not wait for. The tests wait for it before
+// they change the configuration it reads.
+var background sync.WaitGroup
 
 // Authenticate a user with a email and a password
 func (a *Auth) Authenticate(user users.UserFormSignIn) (JwtToken, error) {
@@ -250,7 +255,7 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		go func() {
+		background.Go(func() {
 			if err := users.R().UpdateLastActivity(userId); err != nil {
 				zap.L().Warn("failed to update last_activity_at", zap.String("userID", userId.String()), zap.Error(err))
 			}
@@ -262,7 +267,7 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 					}
 				}
 			}
-		}()
+		})
 
 		ctx := context.WithValue(r.Context(), app.ContextKeyUser, *user)
 		if jti != "" {
@@ -335,8 +340,8 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 		if found.ID != uuid.Nil {
 			failedUserID = &found.ID
 		}
-		go events.LogFailure(r, credentials.Email, failedUserID)
-		go handleFailedLoginAttempt(r, credentials.Email)
+		background.Go(func() { events.LogFailure(r, credentials.Email, failedUserID) })
+		background.Go(func() { handleFailedLoginAttempt(r, credentials.Email) })
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
@@ -354,7 +359,7 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Successful login: clear the failed-attempt counter.
-	go clearFailedLoginCounter(r, credentials.Email)
+	background.Go(func() { clearFailedLoginCounter(r, credentials.Email) })
 
 	token, err := a.CompleteLogin(r, found, start)
 	if err != nil {
@@ -373,13 +378,13 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 func (a *Auth) CompleteLogin(r *http.Request, user users.User, start time.Time) (JwtToken, error) {
 	// Geo-IP: look up country for audit / last-login baseline.
 	country := database.DB().GeoIP().CountryForIP(httputils.ClientIP(r))
-	go recordLogin(r, user, country)
+	background.Go(func() { recordLogin(r, user, country) })
 
 	token, err := a.GenerateToken(user, start)
 	if err != nil {
 		return JwtToken{}, err
 	}
-	go recordUserSession(r, token, user.ID, country)
+	background.Go(func() { recordUserSession(r, token, user.ID, country) })
 	return token, nil
 }
 

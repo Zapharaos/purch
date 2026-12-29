@@ -14,7 +14,6 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
 	"github.com/Zapharaos/purch-backend/internal/kvstore"
 	"github.com/google/uuid"
-	"github.com/spf13/viper"
 )
 
 func newPasswordUser(t *testing.T) users.User {
@@ -68,8 +67,8 @@ func TestSignOutEverywhereOutlivesARestart(t *testing.T) {
 // Someone who types wrong passwords for an account must not lock its owner out.
 func TestFailuresLockTheirAddressFirst(t *testing.T) {
 	a, _ := newTestDB(t)
-	viper.Set("security.soft_lock.account_failed_attempts", 12)
-	t.Cleanup(func() { viper.Set("security.soft_lock.account_failed_attempts", nil) })
+	setConfig("security.soft_lock.account_failed_attempts", 12)
+	t.Cleanup(func() { setConfig("security.soft_lock.account_failed_attempts", nil) })
 	for name, u := range map[string]string{"account": newPasswordUser(t).Email, "no account": uuid.NewString() + "@test.local"} {
 		login := func(ip, password string) int {
 			req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"email":"`+u+`","password":"`+password+`"}`))

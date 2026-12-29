@@ -13,10 +13,16 @@ import (
 	"github.com/spf13/viper"
 )
 
+// setConfig changes the configuration once nothing reads it in the background anymore.
+func setConfig(key string, value any) {
+	background.Wait()
+	viper.Set(key, value)
+}
+
 func newTestAuth(t *testing.T) *Auth {
 	t.Helper()
-	viper.Set("auth.jwt_signing_key", "test-signing-key-that-is-long-enough-32+")
-	viper.Set("app.env", "test")
+	setConfig("auth.jwt_signing_key", "test-signing-key-that-is-long-enough-32+")
+	setConfig("app.env", "test")
 	return NewAuth(CheckHeader)
 }
 
@@ -109,10 +115,6 @@ type stubUsers struct {
 	users.Repository
 	err error
 }
-
-// The middleware of an earlier test may still be recording its activity.
-func (stubUsers) UpdateLastActivity(uuid.UUID) error { return nil }
-func (stubUsers) TouchUserSession(uuid.UUID) error   { return nil }
 
 func (s stubUsers) Get(uuid.UUID) (users.User, bool, error) { return users.User{}, false, s.err }
 

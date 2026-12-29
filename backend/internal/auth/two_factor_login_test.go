@@ -24,7 +24,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
-	"github.com/spf13/viper"
 )
 
 const testPassword = "correct-horse"
@@ -45,7 +44,7 @@ func newTestDB(t *testing.T) (*Auth, *sqlx.DB) {
 		t.Fatalf("migrate: %v", err)
 	}
 	a := newTestAuth(t)
-	viper.Set("auth.encryption_key", secrets.DevKey)
+	setConfig("auth.encryption_key", secrets.DevKey)
 	// Not restored: the login goroutines may outlive the test.
 	users.ReplaceGlobals(users.NewPostgresRepository(db))
 	roles.ReplaceGlobals(roles.NewPostgresRepository(db))
@@ -294,9 +293,9 @@ func waitFor(t *testing.T, ok func() bool) {
 func TestLoginFromAnotherCountryIsSuspicious(t *testing.T) {
 	a, db := newTestDB(t)
 	u := newTwoFactorUser(t)
-	t.Cleanup(func() { viper.Set("geoip.dev_country", "") })
+	t.Cleanup(func() { setConfig("geoip.dev_country", "") })
 	for i, want := range []string{"login_success", "login_success", "login_suspicious"} {
-		viper.Set("geoip.dev_country", []string{"FR", "FR", "BR"}[i])
+		setConfig("geoip.dev_country", []string{"FR", "FR", "BR"}[i])
 		req := httptest.NewRequest(http.MethodPost, "/", nil)
 		req.RemoteAddr = "127.0.0.1:1"
 		if _, err := a.CompleteLogin(req, u.User, time.Now()); err != nil {

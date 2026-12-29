@@ -121,8 +121,8 @@ func (a *Auth) GetTokenTwoFactor(w http.ResponseWriter, r *http.Request) {
 
 	if err := twofactor.Verify(ctx, user.ID, req.Code, true); err != nil {
 		if errors.Is(err, twofactor.ErrCodeInvalid) {
-			go events.LogFailure(r, user.Email, &user.ID)
-			go handleFailedLoginAttempt(r, user.Email)
+			background.Go(func() { events.LogFailure(r, user.Email, &user.ID) })
+			background.Go(func() { handleFailedLoginAttempt(r, user.Email) })
 		}
 		twofactor.RenderError(w, r, err)
 		return
@@ -140,7 +140,7 @@ func (a *Auth) GetTokenTwoFactor(w http.ResponseWriter, r *http.Request) {
 		}
 		start = time.Now() // the link signed everyone out
 	}
-	go clearFailedLoginCounter(r, user.Email)
+	background.Go(func() { clearFailedLoginCounter(r, user.Email) })
 	token, err := a.CompleteLogin(r, user, start)
 	if err != nil {
 		render.Error(w, r, err, "GetTokenTwoFactor")

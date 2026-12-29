@@ -26,7 +26,6 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
-	"github.com/spf13/viper"
 )
 
 const panelSecret = "panel-client-secret"
@@ -90,7 +89,7 @@ func newSSOTest(t *testing.T) (*Auth, *sqlx.DB, *fakeIDP) {
 	settings.ReplaceGlobals(settings.NewPostgresRepository(db))
 	db.MustExec(`DELETE FROM app_settings`)
 	t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM app_settings`) })
-	viper.Set("auth.registration.enabled", true)
+	setConfig("auth.registration.enabled", true)
 	return a, db, newFakeIDP(t)
 }
 
@@ -413,11 +412,11 @@ func TestSSOConfigProviderIsDiscoveredOnUse(t *testing.T) {
 	})
 	front.Start()
 	t.Cleanup(front.Close)
-	viper.Set("auth.sso.enabled", true)
-	viper.Set("auth.sso.providers", map[string]any{"company": map[string]any{"issuer": front.URL, "client_id": "purch"}})
+	setConfig("auth.sso.enabled", true)
+	setConfig("auth.sso.providers", map[string]any{"company": map[string]any{"issuer": front.URL, "client_id": "purch"}})
 	t.Cleanup(func() {
-		viper.Set("auth.sso.enabled", false)
-		viper.Set("auth.sso.providers", map[string]any{})
+		setConfig("auth.sso.enabled", false)
+		setConfig("auth.sso.providers", map[string]any{})
 		sso.Init()
 	})
 	sso.Init()
@@ -514,7 +513,7 @@ func TestConcurrentSSOLoginsKeepASuperAdmin(t *testing.T) {
 
 func TestSSOCreatesAccountsOnlyWhenAllowed(t *testing.T) {
 	a, db, idp := newSSOTest(t)
-	viper.Set("auth.registration.enabled", false)
+	setConfig("auth.registration.enabled", false)
 	// Settings saved before the switch existed: read as off.
 	if err := sso.SaveSettings(idp.settings(), panelSecret); err != nil {
 		t.Fatal(err)
@@ -552,10 +551,10 @@ func TestSSOCreatesAccountsOnlyWhenAllowed(t *testing.T) {
 // The providers of the configuration have the same switch, which the environment can set.
 func TestSSOConfigProviderCreatesAccountsOnlyWhenAllowed(t *testing.T) {
 	_, _, idp := newSSOTest(t)
-	viper.Set("auth.sso.enabled", true)
+	setConfig("auth.sso.enabled", true)
 	t.Cleanup(func() {
-		viper.Set("auth.sso.enabled", false)
-		viper.Set("auth.sso.providers", map[string]any{})
+		setConfig("auth.sso.enabled", false)
+		setConfig("auth.sso.providers", map[string]any{})
 		sso.Init()
 	})
 	for _, on := range []bool{false, true} {
@@ -563,7 +562,7 @@ func TestSSOConfigProviderCreatesAccountsOnlyWhenAllowed(t *testing.T) {
 		if on {
 			settings["create_accounts"] = "true"
 		}
-		viper.Set("auth.sso.providers", map[string]any{"company": settings})
+		setConfig("auth.sso.providers", map[string]any{"company": settings})
 		sso.Init()
 		if p, err := sso.Get(context.Background(), "company"); err != nil || p.CreateAccounts != on {
 			t.Errorf("create_accounts=%v: provider=%+v err=%v", on, p, err)
