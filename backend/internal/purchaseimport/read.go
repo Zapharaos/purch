@@ -9,6 +9,7 @@ package purchaseimport
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
 	"errors"
 	"io"
@@ -22,7 +23,13 @@ import (
 const (
 	MaxFileBytes = 5 << 20 // 5 MB
 	MaxRows      = 2000
+	// maxUnzippedBytes is far above MaxRows full rows: a small XLSX can unzip to gigabytes.
+	maxUnzippedBytes = 32 << 20
 )
+
+// xlsxSlots bounds the spreadsheets read at the same time: each one takes several times its
+// unzipped size in memory.
+var xlsxSlots = make(chan struct{}, 2)
 
 var (
 	// ErrUnsupportedFormat is returned for anything that is neither CSV nor XLSX.
@@ -44,12 +51,18 @@ type Sheet struct {
 
 // Read parses an uploaded file. The format is taken from the file name extension
 // (.csv / .xlsx); for CSV the separator (',', ';' or tab) is sniffed from the
-// header line and a UTF-8 BOM is tolerated.
-func Read(data []byte, fileName string) (Sheet, error) {
+// header line and a UTF-8 BOM is tolerated. An XLSX waits for its turn until ctx ends.
+func Read(ctx context.Context, data []byte, fileName string) (Sheet, error) {
 	name := strings.ToLower(fileName)
 	switch {
 	case strings.HasSuffix(name, ".xlsx"):
-		return readXLSX(data)
+		select {
+		case xlsxSlots <- struct{}{}:
+			defer func() { <-xlsxSlots }()
+			return readXLSX(data)
+		case <-ctx.Done():
+			return Sheet{}, ctx.Err()
+		}
 	case strings.HasSuffix(name, ".csv"), strings.HasSuffix(name, ".txt"):
 		return readCSV(data)
 	default:
@@ -98,7 +111,7 @@ func sniffSeparator(header string) rune {
 }
 
 func readXLSX(data []byte) (Sheet, error) {
-	f, err := excelize.OpenReader(bytes.NewReader(data))
+	f, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{UnzipSizeLimit: maxUnzippedBytes})
 	if err != nil {
 		return Sheet{}, ErrUnsupportedFormat
 	}
