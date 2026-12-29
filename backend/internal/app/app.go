@@ -132,7 +132,7 @@ func initKVStore() {
 }
 
 // startSessionJanitor launches a background goroutine that periodically removes
-// expired rows from user_sessions. Sessions are retained for 30 days after their
+// expired rows from user_sessions, and the changes of AI assistants older than a year. Sessions are retained for 30 days after their
 // expiry to preserve a short audit trail; anything older is purged. The first
 // pass runs immediately so the table is cleaned on every restart.
 func startSessionJanitor() {
@@ -150,6 +150,9 @@ func startSessionJanitor() {
 		}
 		if n, _ := result.RowsAffected(); n > 0 {
 			zap.L().Info("session janitor: purged expired sessions", zap.Int64("count", n))
+		}
+		if _, err := db.DB.Exec(`DELETE FROM mcp_token_actions WHERE occurred_at < NOW() - INTERVAL '1 year'`); err != nil {
+			zap.L().Warn("session janitor: MCP actions cleanup failed", zap.Error(err))
 		}
 	}
 

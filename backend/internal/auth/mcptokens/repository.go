@@ -22,6 +22,11 @@ type Repository interface {
 	RevokeAll(userID uuid.UUID) error
 	// TouchLastUsed updates last_used_at. Best-effort; errors should only be logged.
 	TouchLastUsed(id uuid.UUID) error
+	// RecordAction adds a change made with a token to its history.
+	RecordAction(tokenID uuid.UUID, action Action) error
+	// ListActions returns the last changes made with a token of the user, newest first.
+	// Empty when the token belongs to another user.
+	ListActions(userID, tokenID uuid.UUID, limit int) ([]Action, error)
 }
 
 var (

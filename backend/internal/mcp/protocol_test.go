@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,7 +37,10 @@ func newUser(t *testing.T) uuid.UUID {
 func connect(t *testing.T, token mcptokens.MCPToken) *mcpsdk.ClientSession {
 	t.Helper()
 	plaintext := mcptokens.NewPlaintextToken()
-	token.ID, token.Name, token.TokenHash = uuid.New(), "test", mcptokens.HashToken(plaintext)
+	if token.ID == uuid.Nil {
+		token.ID = uuid.New()
+	}
+	token.Name, token.TokenHash = "test", mcptokens.HashToken(plaintext)
 	if err := mcptokens.R().Create(token); err != nil {
 		t.Fatalf("create token: %v", err)
 	}
@@ -108,6 +113,20 @@ func TestProtocolToolHints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	labels := map[string]map[string]string{} // of the activity of a token, by language
+	for _, lang := range []string{"en", "fr"} {
+		var file struct {
+			MCP struct{ Tools map[string]string }
+		}
+		data, err := os.ReadFile("../../../ui/src/assets/i18n/" + lang + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, &file); err != nil {
+			t.Fatal(err)
+		}
+		labels[lang] = file.MCP.Tools
+	}
 	for _, tool := range list.Tools {
 		if tool.Annotations == nil {
 			t.Errorf("%s has no hints", tool.Name)
@@ -118,6 +137,11 @@ func TestProtocolToolHints(t *testing.T) {
 		}
 		if strings.HasSuffix(tool.Name, "_delete") && tool.Annotations.DestructiveHint != nil {
 			t.Errorf("%s is not marked destructive", tool.Name)
+		}
+		for lang, tools := range labels {
+			if !tool.Annotations.ReadOnlyHint && tools[tool.Name] == "" {
+				t.Errorf("%s has no label mcp.tools.%s in %s.json", tool.Name, tool.Name, lang)
+			}
 		}
 		if tool.OutputSchema != nil {
 			t.Errorf("%s publishes the schema of its answer", tool.Name)
@@ -194,5 +218,48 @@ func TestProtocolOtherUserIsRefused(t *testing.T) {
 		if _, got := call[args](t, stranger, tc.tool, tc.in); !strings.Contains(got, "not found") {
 			t.Errorf("%s: error = %q, want a not found", tc.tool, got)
 		}
+	}
+}
+
+func TestProtocolChangesAreRecorded(t *testing.T) {
+	userID, tokenID := newUser(t), uuid.New()
+	s := connect(t, mcptokens.MCPToken{ID: tokenID, UserID: userID})
+	purchase := createPurchase(t, s, args{"label": "Mouse"}).ID
+	mustCall[purchaseOutput](t, s, "purchase_get", args{"id": purchase}) // reading leaves nothing
+	refund := mustCall[refundOutput](t, s, "refund_add", args{"purchaseId": purchase, "amountCents": 100}).Refund.ID
+	mustCall[deleteOutput](t, s, "refund_delete", args{"refundId": refund})
+	notebook := mustCall[notebookOutput](t, s, "notebook_create", args{"name": "PC"}).Notebook.ID
+	mustCall[args](t, s, "notebook_add_purchase", args{"notebook": notebook, "purchaseId": purchase})
+	mustCall[deleteOutput](t, s, "purchase_delete", args{"id": purchase})
+	call[args](t, s, "purchase_delete", args{"id": purchase})
+	call[args](t, s, "purchase_delete", args{"id": "my secret"})
+
+	actions, err := mcptokens.R().ListActions(userID, tokenID, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, a := range actions {
+		line := a.Tool
+		if a.ResourceID != nil {
+			line += " " + a.ResourceID.String()
+		}
+		if a.Failed {
+			line += " failed"
+		}
+		got = append(got, line)
+	}
+	want := []string{ // newest first
+		"purchase_delete failed",
+		"purchase_delete " + purchase + " failed",
+		"purchase_delete " + purchase,
+		"notebook_add_purchase " + notebook,
+		"notebook_create " + notebook,
+		"refund_delete " + refund,
+		"refund_add " + refund,
+		"purchase_create " + purchase,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("history:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

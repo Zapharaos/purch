@@ -51,6 +51,10 @@ Management endpoints (JWT-authenticated):
 A token created with `readOnly: true` is only offered the tools that change nothing. The others do
 not exist for it.
 
+Every change made with a token is recorded for one year: the tool, what it acted on, the date and
+whether it worked, never what was sent. The user reads the last ones in the profile, or with
+`GET /api/v1/user/mcp/tokens/{id}/activity`.
+
 ---
 
 ## 2. Connect a client

@@ -52,6 +52,7 @@ export * from './householdPurchasePage';
 export * from './householdRef';
 export * from './householdSharedPurchase';
 export * from './householdSummary';
+export * from './mcptokensAction';
 export * from './mcptokensMCPToken';
 export * from './notebooksAmounts';
 export * from './notebooksDetail';

@@ -86,6 +86,7 @@ model/householdPurchasePage.ts
 model/householdRef.ts
 model/householdSharedPurchase.ts
 model/householdSummary.ts
+model/mcptokensAction.ts
 model/mcptokensMCPToken.ts
 model/models.ts
 model/notebooksAmounts.ts

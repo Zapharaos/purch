@@ -9,7 +9,7 @@ import { InputText } from 'primeng/inputtext';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 
-import { HandlersCreateMCPTokenRequest, McptokensMCPToken, MCPService } from '@core/api';
+import { HandlersCreateMCPTokenRequest, McptokensAction, McptokensMCPToken, MCPService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LocalDatePipe } from '@shared/i18n/local-date.pipe';
@@ -56,6 +56,10 @@ export class ProfileMcpTokensComponent implements OnInit {
   /** Plaintext of the most recently created token — shown once, never retrievable again. */
   protected readonly createdToken = signal<string | null>(null);
   protected readonly copied = signal(false);
+
+  /** Token whose activity is open, and its last changes (undefined while loading). */
+  protected readonly activityOf = signal<TokenView | null>(null);
+  protected readonly activity = signal<McptokensAction[] | undefined>(undefined);
 
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -105,6 +109,21 @@ export class ProfileMcpTokensComponent implements OnInit {
       },
       error: (err: ApiError) => {
         this.saving.set(false);
+        this.error(err);
+      },
+    });
+  }
+
+  protected openActivity(token: TokenView): void {
+    this.activity.set(undefined);
+    this.activityOf.set(token);
+    this.mcp.listMCPTokenActivity(token.id).subscribe({
+      next: (actions) => {
+        // a slow answer must not show under another token
+        if (this.activityOf() === token) this.activity.set(actions);
+      },
+      error: (err: ApiError) => {
+        this.activityOf.set(null);
         this.error(err);
       },
     });

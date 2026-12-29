@@ -1,9 +1,12 @@
 package handlers
 
 import (
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/Zapharaos/purch-backend/internal/auth/mcptokens"
+	"github.com/google/uuid"
 	"github.com/spf13/viper"
 )
 
@@ -33,5 +36,22 @@ func TestResolveTokenExpiry(t *testing.T) {
 		if got == nil || got.Sub(time.Now().AddDate(0, 0, tc.want)).Abs() > time.Minute {
 			t.Errorf("%s: expires at %v, want in %d days", name, got, tc.want)
 		}
+	}
+}
+
+func TestTokenActivityIsForItsOwner(t *testing.T) {
+	newTestDB(t)
+	owner, other := newTestUser(t), newTestUser(t)
+	token := mcptokens.MCPToken{ID: uuid.New(), UserID: owner.ID, Name: "Claude", TokenHash: uuid.NewString()}
+	if err := mcptokens.R().Create(token); err != nil {
+		t.Fatal(err)
+	}
+	if err := mcptokens.R().RecordAction(token.ID, mcptokens.Action{Tool: "purchase_delete"}); err != nil {
+		t.Fatal(err)
+	}
+
+	wantAnswer(t, call(ListMCPTokenActivity, owner, token.ID.String(), ""), 200, `"tool":"purchase_delete","failed":false`)
+	if rec := call(ListMCPTokenActivity, other, token.ID.String(), ""); strings.TrimSpace(rec.Body.String()) != "[]" {
+		t.Errorf("someone else reads %s", rec.Body)
 	}
 }

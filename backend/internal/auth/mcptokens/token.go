@@ -36,6 +36,15 @@ type MCPToken struct {
 	RevokedAt  *time.Time `json:"revokedAt,omitempty" db:"revoked_at"`
 }
 
+// Action is a change made by an assistant with a token. ResourceID is what the tool acted on,
+// when known. What was sent is never recorded.
+type Action struct {
+	Tool       string     `json:"tool" db:"tool"`
+	ResourceID *uuid.UUID `json:"resourceId,omitempty" db:"resource_id"`
+	Failed     bool       `json:"failed" db:"failed"`
+	OccurredAt time.Time  `json:"occurredAt" db:"occurred_at"`
+}
+
 // IsValid reports whether the token has the mandatory fields set.
 func (t MCPToken) IsValid() (bool, error) {
 	if t.Name == "" {

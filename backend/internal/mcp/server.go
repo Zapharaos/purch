@@ -81,6 +81,9 @@ func addTool[In, Out any](s toolRegistry, t *mcpsdk.Tool, h mcpsdk.ToolHandlerFo
 	if s.onlyReads && !t.Annotations.ReadOnlyHint {
 		return
 	}
+	if !t.Annotations.ReadOnlyHint {
+		h = audited(t.Name, h)
+	}
 	mcpsdk.AddTool(s.server, t, func(ctx context.Context, req *mcpsdk.CallToolRequest, in In) (*mcpsdk.CallToolResult, any, error) {
 		return h(ctx, req, in)
 	})

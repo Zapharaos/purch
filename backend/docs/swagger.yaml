@@ -758,6 +758,17 @@ definitions:
           $ref: '#/definitions/household.MemberTotal'
         type: array
     type: object
+  mcptokens.Action:
+    properties:
+      failed:
+        type: boolean
+      occurredAt:
+        type: string
+      resourceId:
+        type: string
+      tool:
+        type: string
+    type: object
   mcptokens.MCPToken:
     properties:
       createdAt:
@@ -7154,6 +7165,44 @@ paths:
       security:
       - Bearer: []
       summary: Revoke an MCP token
+      tags:
+      - MCP
+  /api/v1/user/mcp/tokens/{id}/activity:
+    get:
+      description: Lists the last 50 changes made with one of the authenticated user's
+        MCP tokens, newest first. What the assistant only read is not recorded.
+      operationId: ListMCPTokenActivity
+      parameters:
+      - description: token id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: changes, empty for the token of someone else
+          schema:
+            items:
+              $ref: '#/definitions/mcptokens.Action'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List the last changes made with an MCP token
       tags:
       - MCP
   /api/v1/user/me:

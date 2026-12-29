@@ -95,3 +95,21 @@ func (r *PostgresRepository) TouchLastUsed(id uuid.UUID) error {
 	_, err := r.conn.Exec(`UPDATE `+table+` SET last_used_at = NOW() WHERE id = $1`, id)
 	return err
 }
+
+// RecordAction adds a change made with a token to its history.
+func (r *PostgresRepository) RecordAction(tokenID uuid.UUID, a Action) error {
+	_, err := r.conn.Exec(`INSERT INTO mcp_token_actions (token_id, tool, resource_id, failed) VALUES ($1, $2, $3, $4)`,
+		tokenID, a.Tool, a.ResourceID, a.Failed)
+	return err
+}
+
+// ListActions returns the last changes made with a token of the user, newest first.
+func (r *PostgresRepository) ListActions(userID, tokenID uuid.UUID, limit int) ([]Action, error) {
+	actions := []Action{}
+	err := r.conn.Select(&actions, `
+		SELECT a.tool, a.resource_id, a.failed, a.occurred_at
+		FROM mcp_token_actions a JOIN mcp_tokens t ON t.id = a.token_id
+		WHERE a.token_id = $1 AND t.user_id = $2
+		ORDER BY a.occurred_at DESC, a.id DESC LIMIT $3`, tokenID, userID, limit)
+	return actions, err
+}
