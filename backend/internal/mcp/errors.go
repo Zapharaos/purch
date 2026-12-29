@@ -7,6 +7,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/notebooks"
 	"github.com/Zapharaos/purch-backend/internal/payments"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
+	"github.com/Zapharaos/purch-backend/internal/wishlists"
 	"go.uber.org/zap"
 )
 
@@ -53,6 +54,10 @@ var agentErrors = []error{
 	notebooks.ErrStatusInvalid,
 	notebooks.ErrSubscriptionNotFound,
 	notebooks.ErrTargetInvalid,
+	wishlists.ErrNotFound,
+	wishlists.ErrItemNotFound,
+	wishlists.ErrSectionNotFound,
+	wishlists.ErrAlreadyPurchased,
 }
 
 // toolErr returns one of the agentErrors as-is, so that the agent can correct itself.

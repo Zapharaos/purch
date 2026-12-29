@@ -33,6 +33,7 @@ var (
 	ErrInvalidURL = errors.New("link-preview-url-invalid")
 	ErrBlocked    = errors.New("link-preview-address-blocked")
 	ErrFetch      = errors.New("link-preview-fetch-failed")
+	ErrTooLarge   = errors.New("link-preview-too-large")
 	ErrNotHTML    = errors.New("link-preview-not-html")
 )
 
@@ -218,21 +219,27 @@ func (f *Fetcher) Fetch(ctx context.Context, raw string) (Result, error) {
 // FetchImage downloads an image (same protections, size-capped). The caller
 // still validates the bytes (type sniffing).
 func (f *Fetcher) FetchImage(ctx context.Context, raw string) ([]byte, error) {
+	return f.Download(ctx, raw, "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", f.maxImage)
+}
+
+// Download returns the file at raw (same protections), or ErrTooLarge over maxBytes. The
+// caller still validates the bytes.
+func (f *Fetcher) Download(ctx context.Context, raw, accept string, maxBytes int64) ([]byte, error) {
 	u, err := ValidateURL(raw)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := f.get(ctx, u.String(), "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8")
+	resp, err := f.get(ctx, u.String(), accept)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, f.maxImage+1))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrFetch, err)
 	}
-	if int64(len(data)) > f.maxImage {
-		return nil, fmt.Errorf("%w: image too large", ErrFetch)
+	if int64(len(data)) > maxBytes {
+		return nil, ErrTooLarge
 	}
 	return data, nil
 }

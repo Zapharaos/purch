@@ -13,6 +13,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/notebooks"
 	"github.com/Zapharaos/purch-backend/internal/payments"
 	"github.com/Zapharaos/purch-backend/internal/purchases"
+	"github.com/Zapharaos/purch-backend/internal/wishlists"
 	"github.com/Zapharaos/purch-backend/migrations"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -48,6 +49,7 @@ func setupMCP(t *testing.T) context.Context {
 	t.Cleanup(purchases.ReplaceGlobals(purchases.NewPostgresRepository(db)))
 	t.Cleanup(payments.ReplaceGlobals(payments.NewPostgresRepository(db)))
 	t.Cleanup(notebooks.ReplaceGlobals(notebooks.NewPostgresRepository(db)))
+	t.Cleanup(wishlists.ReplaceGlobals(wishlists.NewPostgresRepository(db)))
 	t.Cleanup(users.ReplaceGlobals(users.NewPostgresRepository(db)))
 	t.Cleanup(roles.ReplaceGlobals(roles.NewPostgresRepository(db)))
 	t.Cleanup(permissions.ReplaceGlobals(permissions.NewPostgresRepository(db)))

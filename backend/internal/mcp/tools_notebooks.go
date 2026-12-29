@@ -182,6 +182,15 @@ type notebookCreateInput struct {
 	Sections    []string `json:"sections,omitempty" jsonschema:"Section names to create, in order, e.g. CPU, GPU, RAM"`
 }
 
+type notebookUpdateInput struct {
+	Notebook    string  `json:"notebook" jsonschema:"The notebook name (case-insensitive) or id"`
+	Name        *string `json:"name,omitempty" jsonschema:"New name"`
+	Description *string `json:"description,omitempty" jsonschema:"New description"`
+	Currency    *string `json:"currency,omitempty" jsonschema:"ISO 4217 currency of the budget"`
+	BudgetCents *int64  `json:"budgetCents,omitempty" jsonschema:"New budget, in cents; 0 removes it"`
+	Archived    *bool   `json:"archived,omitempty" jsonschema:"true archives the notebook, false restores it"`
+}
+
 type notebookAddInput struct {
 	Notebook   string   `json:"notebook" jsonschema:"The notebook name (case-insensitive) or id"`
 	PurchaseID string   `json:"purchaseId" jsonschema:"The purchase id (UUID)"`
@@ -275,6 +284,56 @@ func toolNotebookCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in noteb
 		}
 	}
 	return notebookDetailOutput(user.ID, id)
+}
+
+func toolNotebookUpdate(ctx context.Context, _ *mcpsdk.CallToolRequest, in notebookUpdateInput) (*mcpsdk.CallToolResult, notebookOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, notebookOutput{}, errUnauthenticated
+	}
+	id, err := resolveNotebook(user.ID, in.Notebook)
+	if err != nil {
+		return nil, notebookOutput{}, err
+	}
+	nb, found, err := notebooks.R().Get(user.ID, id)
+	if err != nil {
+		return nil, notebookOutput{}, toolErr(err, "notebook_update")
+	}
+	if !found {
+		return nil, notebookOutput{}, errors.New("notebook not found")
+	}
+	input := notebooks.Input{
+		Name: nb.Name, Description: nb.Description, Color: nb.Color, Icon: nb.Icon,
+		BudgetCents: nb.BudgetCents, Currency: nb.Currency, Archived: nb.ArchivedAt != nil,
+	}
+	set(&input.Name, in.Name)
+	set(&input.Description, in.Description)
+	set(&input.Currency, in.Currency)
+	set(&input.Archived, in.Archived)
+	setBudget(&input.BudgetCents, in.BudgetCents)
+	input.Normalize()
+	if ok, err := input.IsValid(); !ok {
+		return nil, notebookOutput{}, err
+	}
+	if err := notebooks.R().Update(user.ID, id, input); err != nil {
+		return nil, notebookOutput{}, toolErr(err, "notebook_update")
+	}
+	return notebookDetailOutput(user.ID, id)
+}
+
+func toolNotebookDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in notebookRefInput) (*mcpsdk.CallToolResult, deleteOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, deleteOutput{}, errUnauthenticated
+	}
+	id, err := resolveNotebook(user.ID, in.Notebook)
+	if err != nil {
+		return nil, deleteOutput{}, err
+	}
+	if err := notebooks.R().Delete(user.ID, id); err != nil {
+		return nil, deleteOutput{}, toolErr(err, "notebook_delete")
+	}
+	return nil, deleteOutput{Deleted: true}, nil
 }
 
 func toolNotebookAddPurchase(ctx context.Context, _ *mcpsdk.CallToolRequest, in notebookAddInput) (*mcpsdk.CallToolResult, notebookOutput, error) {
@@ -404,23 +463,18 @@ func notebookDetailOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, noteboo
 	return nil, notebookOutput{Notebook: toNotebookDetailDTO(d)}, nil
 }
 
-// resolveNotebook finds one of the user's notebooks by id or name (case-insensitive).
+// resolveNotebook finds one of the user's notebooks by id or name (case-insensitive). Two
+// notebooks may have the same name: the id is then required.
 func resolveNotebook(userID uuid.UUID, ref string) (uuid.UUID, error) {
-	ref = strings.TrimSpace(ref)
-	if ref == "" {
-		return uuid.Nil, errors.New("notebook is required")
-	}
 	list, err := notebooks.R().List(userID)
 	if err != nil {
 		return uuid.Nil, toolErr(err, "resolve_notebook")
 	}
-	id, parseErr := uuid.Parse(ref)
-	for _, nb := range list {
-		if (parseErr == nil && nb.ID == id) || strings.EqualFold(nb.Name, ref) {
-			return nb.ID, nil
-		}
+	i, err := findByRef("notebook", ref, len(list), func(i int) (uuid.UUID, string) { return list[i].ID, list[i].Name })
+	if err != nil {
+		return uuid.Nil, err
 	}
-	return uuid.Nil, fmt.Errorf("notebook %q not found", ref)
+	return list[i].ID, nil
 }
 
 // resolveExistingNotebooks maps notebook names/ids to the ids of the user's

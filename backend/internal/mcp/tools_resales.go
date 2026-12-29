@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -22,6 +24,19 @@ type resaleAddInput struct {
 	Buyer           string   `json:"buyer,omitempty" jsonschema:"Who bought or received the item, or the platform it was sold on"`
 	Quantity        *int     `json:"quantity,omitempty" jsonschema:"Optional number of units of the item sold (needs itemId with exactly one item; omit = every unit still held). The amount stays the amount entered."`
 	Note            string   `json:"note,omitempty" jsonschema:"Optional note"`
+}
+
+type resaleUpdateInput struct {
+	PurchaseID      string    `json:"purchaseId" jsonschema:"The purchase id (UUID) the resale is recorded on"`
+	ResaleID        string    `json:"resaleId" jsonschema:"The resale id (UUID) to update"`
+	AmountCents     *int64    `json:"amountCents,omitempty" jsonschema:"Gross sale price in cents (>= 0)"`
+	CommissionCents *int64    `json:"commissionCents,omitempty" jsonschema:"Marketplace commission in cents (>= 0)"`
+	FeesCents       *int64    `json:"feesCents,omitempty" jsonschema:"Other fees such as shipping, in cents (>= 0)"`
+	SoldAt          *string   `json:"soldAt,omitempty" jsonschema:"Sale date, YYYY-MM-DD"`
+	ItemIDs         *[]string `json:"itemIds,omitempty" jsonschema:"Replaces the item ids (UUIDs) this resale covers; empty array = the whole purchase"`
+	Buyer           *string   `json:"buyer,omitempty" jsonschema:"Who bought or received the item, or the platform it was sold on"`
+	Quantity        *int      `json:"quantity,omitempty" jsonschema:"Number of units of the item sold (needs exactly one item)"`
+	Note            *string   `json:"note,omitempty" jsonschema:"New note"`
 }
 
 type resaleListInput struct {
@@ -104,6 +119,61 @@ func toolResaleAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleAddI
 		default:
 			return nil, resaleOutput{}, toolErr(err, "resale_add")
 		}
+	}
+	return nil, resaleOutput{Resale: toResaleDTO(resale)}, nil
+}
+
+func toolResaleUpdate(ctx context.Context, _ *mcpsdk.CallToolRequest, in resaleUpdateInput) (*mcpsdk.CallToolResult, resaleOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, resaleOutput{}, errUnauthenticated
+	}
+	purchaseID, err := uuid.Parse(in.PurchaseID)
+	if err != nil {
+		return nil, resaleOutput{}, fmt.Errorf("invalid purchaseId %q", in.PurchaseID)
+	}
+	list, err := purchases.R().ListResales(user.ID, purchaseID)
+	if err != nil {
+		return nil, resaleOutput{}, toolErr(err, "resale_update")
+	}
+	i := slices.IndexFunc(list, func(rs purchases.PurchaseResale) bool { return rs.ID.String() == strings.ToLower(in.ResaleID) })
+	if i < 0 {
+		return nil, resaleOutput{}, errors.New("resale not found")
+	}
+	resale := list[i]
+	resale.UserID, resale.PurchaseID = user.ID, purchaseID
+	set(&resale.AmountCents, in.AmountCents)
+	set(&resale.CommissionCents, in.CommissionCents)
+	set(&resale.FeesCents, in.FeesCents)
+	set(&resale.Buyer, in.Buyer)
+	set(&resale.Note, in.Note)
+	if err := setDate(&resale.SoldAt, in.SoldAt); err != nil {
+		return nil, resaleOutput{}, err
+	}
+	if in.ItemIDs != nil {
+		resale.ItemIDs = nil
+		for _, raw := range *in.ItemIDs {
+			itemID, err := uuid.Parse(raw)
+			if err != nil {
+				return nil, resaleOutput{}, fmt.Errorf("invalid itemId %q", raw)
+			}
+			resale.ItemIDs = append(resale.ItemIDs, itemID)
+		}
+	}
+	if in.Quantity != nil {
+		resale.Quantity = in.Quantity
+	}
+	if len(resale.ItemIDs) != 1 {
+		resale.Quantity = nil
+	}
+	if ok, err := (purchases.PurchaseResaleInput{
+		AmountCents: resale.AmountCents, CommissionCents: resale.CommissionCents, FeesCents: resale.FeesCents,
+		Buyer: resale.Buyer, Quantity: resale.Quantity,
+	}).IsValid(); !ok {
+		return nil, resaleOutput{}, err
+	}
+	if err := purchases.R().UpdateResale(resale); err != nil {
+		return nil, resaleOutput{}, toolErr(err, "resale_update")
 	}
 	return nil, resaleOutput{Resale: toResaleDTO(resale)}, nil
 }

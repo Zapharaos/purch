@@ -12,7 +12,7 @@ import (
 const serverVersion = "1.0.0"
 
 // instructions are given to the assistant when it connects.
-const instructions = `Purchases of the user: what was bought, its cashback, refunds, resales, debts, subscriptions, documents and notebooks.
+const instructions = `Purchases of the user: what was bought, its cashback, refunds, resales, debts, subscriptions, documents, notebooks and wishlists.
 - Amounts are integer cents (1999 = 19.99), in the currency stated next to them. Never add up amounts of different currencies.
 - Days are YYYY-MM-DD.
 - Brands, platforms, brokers, payment methods, categories and tags are passed by name, and created when new: check reference_list first to reuse the existing spelling.
@@ -121,7 +121,7 @@ func registerTools(s toolRegistry) {
 	}, toolPurchaseDelete)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "purchase_stats",
-		Description: "Aggregate financial totals (spent, retail, cashback, refunded, net cost, margin) over the purchases matching the same filters as purchase_list, broken down by currency (amounts of different currencies are never summed together). Pagination and sorting are ignored.",
+		Description: "Aggregate financial totals (spent, retail, cashback, refunded, net cost, margin) over the purchases matching the same filters as purchase_list, broken down by currency (amounts of different currencies are never summed together). groupBy adds the same totals per month, category, brand, platform, broker or cashback status. Pagination and sorting are ignored.",
 		Annotations: readOnly,
 	}, toolPurchaseStats)
 	addTool(s, &mcpsdk.Tool{
@@ -165,8 +165,9 @@ func registerTools(s toolRegistry) {
 	}, toolAttachmentRead)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "attachment_upload",
-		Description: "Attach a document to a purchase by uploading base64-encoded bytes. type defaults to 'invoice'.",
-		Annotations: additive,
+		Description: "Attach a document to a purchase, from its public web address (url, prefer it for large files) or from base64-encoded bytes. type defaults to 'invoice'.",
+		// Reaches the web, unlike every other tool.
+		Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: &no},
 	}, toolAttachmentUpload)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "attachment_delete",
@@ -186,6 +187,11 @@ func registerTools(s toolRegistry) {
 		Annotations: readOnly,
 	}, toolRefundList)
 	addTool(s, &mcpsdk.Tool{
+		Name:        "refund_update",
+		Description: "Update a refund (amount, date, item, quantity, note); the purchase's refundedCents is recomputed.",
+		Annotations: destructive,
+	}, toolRefundUpdate)
+	addTool(s, &mcpsdk.Tool{
 		Name:        "refund_delete",
 		Description: "Delete a refund by id; the purchase's refundedCents is recomputed.",
 		Annotations: destructive,
@@ -199,9 +205,14 @@ func registerTools(s toolRegistry) {
 	}, toolDebtAdd)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "debt_list",
-		Description: "List what people owe the user for a purchase: debtor, amount, expected / received dates, optional item and quantity.",
+		Description: "List what people owe the user: debtor, amount, expected / received dates, optional item and quantity. For one purchase, or without purchaseId every debt not repaid yet, with its purchase and currency.",
 		Annotations: readOnly,
 	}, toolDebtList)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "debt_update",
+		Description: "Update a debt (debtor, amount, dates, item, quantity, note). Set receivedAt to mark it repaid, or to an empty string to make it pending again.",
+		Annotations: destructive,
+	}, toolDebtUpdate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "debt_delete",
 		Description: "Delete a debt by id.",
@@ -219,6 +230,11 @@ func registerTools(s toolRegistry) {
 		Description: "List the resales recorded on a purchase, with gross amount, commission, fees, net proceeds, date and optional item scope.",
 		Annotations: readOnly,
 	}, toolResaleList)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "resale_update",
+		Description: "Update a resale (amount, commission, fees, date, buyer, items, quantity, note); the purchase's resaleProceedsCents is recomputed.",
+		Annotations: destructive,
+	}, toolResaleUpdate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "resale_delete",
 		Description: "Delete a resale by id; the purchase's resaleProceedsCents is recomputed.",
@@ -274,6 +290,16 @@ func registerTools(s toolRegistry) {
 		Annotations: additive,
 	}, toolNotebookCreate)
 	addTool(s, &mcpsdk.Tool{
+		Name:        "notebook_update",
+		Description: "Rename a notebook, change its description, currency or budget, or archive it.",
+		Annotations: destructive,
+	}, toolNotebookUpdate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "notebook_delete",
+		Description: "Delete a notebook with its sections and entries. The purchases and subscriptions are untouched.",
+		Annotations: destructive,
+	}, toolNotebookDelete)
+	addTool(s, &mcpsdk.Tool{
 		Name:        "notebook_add_purchase",
 		Description: "File an existing purchase in a notebook: the whole purchase, or only some of its items (itemIds from purchase_get), optionally under a section (by name, created if new) and with a status (default in_use). A purchase is filed either whole or item by item in a given notebook, never both.",
 		Annotations: additive,
@@ -293,6 +319,53 @@ func registerTools(s toolRegistry) {
 		Description: "Remove an entry from a notebook. The purchase itself is untouched.",
 		Annotations: destructive,
 	}, toolNotebookRemoveEntry)
+
+	// Wishlists
+	addTool(s, &mcpsdk.Tool{
+		Name:        "wishlist_list",
+		Description: "List the wishlists of the user: name, visibility, event date, budget and number of items.",
+		Annotations: readOnly,
+	}, toolWishlistList)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "wishlist_get",
+		Description: "Get a wishlist with its sections and items. Reservations made by visitors are never shown, to keep the surprise.",
+		Annotations: readOnly,
+	}, toolWishlistGet)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "wishlist_create",
+		Description: "Create a private wishlist. The user shares it from the app.",
+		Annotations: additive,
+	}, toolWishlistCreate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "wishlist_update",
+		Description: "Update a wishlist (name, description, currency, budget, event date) or archive it.",
+		Annotations: destructive,
+	}, toolWishlistUpdate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "wishlist_delete",
+		Description: "Delete a wishlist with its items and the reservations made by visitors.",
+		Annotations: destructive,
+	}, toolWishlistDelete)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "wishlist_item_add",
+		Description: "Add an item to a wishlist. It is visible to visitors at once when the wishlist is public.",
+		Annotations: additive,
+	}, toolWishlistItemAdd)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "wishlist_item_update",
+		Description: "Update an item of a wishlist.",
+		Annotations: destructive,
+	}, toolWishlistItemUpdate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "wishlist_item_delete",
+		Description: "Remove an item from a wishlist.",
+		Annotations: destructive,
+	}, toolWishlistItemDelete)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "wishlist_item_purchase",
+		Description: "Record the purchase of an item of a wishlist, dated today, with its label, price and link, and mark the item as bought.",
+		Annotations: additive,
+	}, toolWishlistItemPurchase)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "subscription_catch_up",
 		Description: "Generate purchases for every due occurrence (on or before today) of an active subscription. Idempotent per occurrence. Returns how many were created.",

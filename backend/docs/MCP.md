@@ -135,7 +135,7 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 | `purchase_create` | Create a purchase | `purchasedAt` (required), `label`, `brand`, `platform`, `broker`, `category`, `tags[]`, `currency`, `items[]`, `adjustments[]`, `priceCents`, `retailPriceCents`, `cashbackCents`, `refundedCents`, `status`, `cashbackStatus`, `expectedRefundAt`, `orderNumber`, `link`, `paymentMethods[]`, `note` |
 | `purchase_patch` | Partial update (only sent fields change) | `id` + any create field **except prices** (computed). Empty string clears a brand/platform/broker/category; `tags`, `paymentMethods`, `items` and `adjustments` replace the whole set (empty array clears); `items` without `adjustments` keeps the existing adjustments, and an item sent with its `id` keeps its links |
 | `purchase_delete` | Soft-delete | `id` |
-| `purchase_stats` | Aggregate totals over the same filters as list, **broken down by currency** | same filter args as `purchase_list` (pagination/sort ignored) |
+| `purchase_stats` | Aggregate totals over the same filters as list, **broken down by currency** | same filter args as `purchase_list` (pagination/sort ignored), `groupBy?` |
 | `purchase_vocabulary` | List valid statuses / cashback statuses / reference kinds / attachment & adjustment types / sort fields | — |
 
 **Free-text `query`:** a single broad search across the label, order number, note,
@@ -164,7 +164,9 @@ payment), `paid` (received), `rejected` (denied). Filter a list with `cashbackSt
 
 **`purchase_stats` output:** a currency-agnostic `count` plus a `byCurrency` array; each entry
 has its own totals (spent, retail, cashback, refunded, resale proceeds, net cost, potential
-margin and realized margin). Amounts in different currencies are never summed together.
+margin and realized margin). Amounts in different currencies are never summed together. With
+`groupBy` (`month`, `category`, `brand`, `platform`, `broker` or `cashbackStatus`), `groups` holds
+the same totals for each group.
 
 ### References
 
@@ -183,6 +185,7 @@ margin and realized margin). Amounts in different currencies are never summed to
 |---|---|---|
 | `refund_add` | Record a refund on a purchase | `purchaseId`, `amountCents`, `refundedAt?`, `itemId?`, `note?` |
 | `refund_list` | List a purchase's refunds | `purchaseId` |
+| `refund_update` | Partial update of a refund | `purchaseId`, `refundId` + any `refund_add` field |
 | `refund_delete` | Delete a refund | `refundId` |
 
 Refunds are recorded as they happen and **accumulate**: several per purchase, possibly
@@ -195,21 +198,23 @@ directly — add/remove refunds instead.
 | Tool | Description | Key arguments |
 |---|---|---|
 | `debt_add` | Record what a person owes for a purchase | `purchaseId`, `debtor`, `amountCents`, `expectedAt?`, `receivedAt?`, `itemId?`, `quantity?`, `note?` |
-| `debt_list` | List the debts of a purchase | `purchaseId` |
+| `debt_list` | List the debts of a purchase, or every pending debt when `purchaseId` is omitted | `purchaseId?` |
+| `debt_update` | Partial update of a debt | `purchaseId`, `debtId` + any `debt_add` field |
 | `debt_delete` | Delete a debt | `purchaseId`, `debtId` |
 
 Debts are distinct from merchant refunds and do not change the cost of the purchase.
-`receivedAt` marks a debt as repaid.
+`receivedAt` marks a debt as repaid; `debt_update` with `receivedAt: ""` makes it pending again.
 
 ### Resales (sale events)
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `resale_add` | Record a resale on a purchase | `purchaseId`, `amountCents`, `commissionCents?`, `feesCents?`, `soldAt?`, `itemId?`, `buyer?`, `note?` |
+| `resale_add` | Record a resale on a purchase | `purchaseId`, `amountCents`, `commissionCents?`, `feesCents?`, `soldAt?`, `itemIds?`, `quantity?`, `buyer?`, `note?` |
 | `resale_list` | List a purchase's resales | `purchaseId` |
+| `resale_update` | Partial update of a resale | `purchaseId`, `resaleId` + any `resale_add` field |
 | `resale_delete` | Delete a resale | `resaleId` |
 
-Resales track selling a purchase on (fully, or per item via `itemId`). `amountCents` is the
+Resales track selling a purchase on (fully, or per item via `itemIds`). `amountCents` is the
 gross sale price (>= 0, `0` for an item given away); `buyer` records who bought it or the
 platform it was sold on; `commissionCents` (marketplace) and `feesCents` (shipping/other) are
 deducted to get **net proceeds**. Resales **accumulate**: a purchase's `resaleProceedsCents` is
@@ -249,6 +254,8 @@ occurrences are backfilled), advancing `nextOccurrenceAt`; each generated purcha
 | `notebook_list` | Notebooks with sections, totals and budget | — |
 | `notebook_get` | One notebook with its entries and totals | `notebook` (name or id) |
 | `notebook_create` | Create a notebook | `name`, `description?`, `currency?`, `budgetCents?`, `sections?` |
+| `notebook_update` | Partial update. `budgetCents: 0` removes the budget | `notebook`, `name?`, `description?`, `currency?`, `budgetCents?`, `archived?` |
+| `notebook_delete` | Delete a notebook, its sections and entries (purchases untouched) | `notebook` |
 | `notebook_add_purchase` | File a purchase (whole or some items) | `notebook`, `purchaseId`, `itemIds?`, `section?`, `status?`, `note?` |
 | `notebook_add_subscription` | File a subscription: all its charges count, plus its monthly/yearly running cost | `notebook`, `subscriptionId`, `section?`, `status?`, `note?` |
 | `notebook_update_entry` | Move an entry / set its status or note | `notebook`, `entryId`, `section?` (`""` = none), `status?`, `note?` |
@@ -264,16 +271,36 @@ or item by item in a given notebook, never both, and always stays in the global 
 cashback and refunds. To keep item links when editing a purchase's breakdown with
 `purchase_patch`, pass each existing item's `id` in `items[]`.
 
+### Wishlists
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `wishlist_list` | List the wishlists | — |
+| `wishlist_get` | One wishlist with its sections and items | `wishlist` (name or id) |
+| `wishlist_create` | Create a private wishlist | `name`, `description?`, `currency?`, `budgetCents?`, `eventDate?` |
+| `wishlist_update` | Partial update. `budgetCents: 0` removes the budget | `wishlist` + any create field, `archived?` |
+| `wishlist_delete` | Delete a wishlist, its items and reservations | `wishlist` |
+| `wishlist_item_add` | Add an item | `wishlist`, `label`, `section?`, `link?`, `note?`, `priceCents?`, `currency?`, `priority?`, `quantity?`, `tags?` |
+| `wishlist_item_update` | Partial update of an item | `wishlist`, `itemId` + any add field, `purchased?` |
+| `wishlist_item_delete` | Remove an item | `wishlist`, `itemId` |
+| `wishlist_item_purchase` | Record the purchase of an item and mark it as bought | `wishlist`, `itemId` |
+
+Sharing a wishlist, its pictures and the reservations of the visitors stay in the app: reservations
+are a surprise for the owner. When two wishlists (or notebooks) have the same name, pass the id.
+
 ### Documents (attachments)
 
 | Tool | Description | Key arguments |
 |---|---|---|
 | `attachment_list` | List a purchase's documents | `purchaseId` |
 | `attachment_read` | Read bytes (base64) + metadata | `attachmentId` |
-| `attachment_upload` | Attach a base64 document | `purchaseId`, `fileName`, `contentBase64`, `type?`, `mimeType?` |
+| `attachment_upload` | Attach a document, from its bytes or its web address | `purchaseId`, `fileName`, `contentBase64` or `url`, `type?`, `mimeType?` |
 | `attachment_delete` | Delete a document | `attachmentId` |
 
 `type` ∈ `invoice`, `payment_proof`, `cashback_proof`, `other` (default `invoice`).
+
+With `url`, the server downloads the file itself. The address must be public: private networks are
+refused, redirects included, and so is a web page returned instead of the file (a login, usually).
 
 **Searchable document content:** when a document is uploaded, the server extracts its
 text in the background (text-based PDFs via `pdftotext`; scanned PDFs and images via OCR

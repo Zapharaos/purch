@@ -278,21 +278,11 @@ func (in subscriptionUpdateInput) applyTo(userID uuid.UUID, current purchases.Su
 	if in.IntervalUnit != nil || in.IntervalCount != nil || in.StartAt != nil {
 		out.NextOccurrenceAt = utils.Date{}
 	}
-	for _, f := range []struct {
-		dst *utils.Date
-		in  *string
-	}{{&out.NextOccurrenceAt, in.NextOccurrenceAt}, {&out.EndAt, in.EndAt}, {&out.StartAt, in.StartAt}, {&out.TrialEndAt, in.TrialEndAt}} {
-		if f.in == nil {
-			continue
-		}
-		d, err := parseDate(*f.in)
-		if err != nil {
-			return out, err
-		}
-		*f.dst = d
+	err := errors.Join(setDate(&out.NextOccurrenceAt, in.NextOccurrenceAt), setDate(&out.EndAt, in.EndAt),
+		setDate(&out.StartAt, in.StartAt), setDate(&out.TrialEndAt, in.TrialEndAt))
+	if err != nil {
+		return out, err
 	}
-
-	var err error
 	for _, f := range []struct {
 		dst  **uuid.UUID
 		kind string
@@ -327,6 +317,46 @@ func (in subscriptionUpdateInput) applyTo(userID uuid.UUID, current purchases.Su
 func set[T any](dst, value *T) {
 	if value != nil {
 		*dst = *value
+	}
+}
+
+// setDate is set for a date; an empty string removes it.
+func setDate(dst *utils.Date, value *string) error {
+	if value == nil {
+		return nil
+	}
+	d, err := parseDate(*value)
+	if err == nil {
+		*dst = d
+	}
+	return err
+}
+
+// setItem is set for the id of an item; an empty string removes it.
+func setItem(dst **uuid.UUID, value *string) error {
+	if value == nil {
+		return nil
+	}
+	if *value == "" {
+		*dst = nil
+		return nil
+	}
+	id, err := uuid.Parse(*value)
+	if err != nil {
+		return fmt.Errorf("invalid itemId %q", *value)
+	}
+	*dst = &id
+	return nil
+}
+
+// setBudget is set for a budget; 0 removes it.
+func setBudget(dst **int64, value *int64) {
+	if value == nil {
+		return
+	}
+	*dst = value
+	if *value == 0 {
+		*dst = nil
 	}
 }
 

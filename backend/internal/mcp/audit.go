@@ -32,15 +32,21 @@ func audited[In, Out any](tool string, h mcpsdk.ToolHandlerFor[In, Out]) mcpsdk.
 // something that is not an id.
 func resourceID(tool string, in, out any) *uuid.UUID {
 	input := reflect.ValueOf(in)
+	var answer reflect.Value
+	if v := reflect.ValueOf(out).Field(0); v.Kind() == reflect.Struct {
+		answer = v.FieldByName("ID") // e.g. refundOutput.Refund.ID
+	}
 	var candidates []reflect.Value
 	for _, suffix := range []string{"_create", "_add", "_upload"} {
 		if strings.HasSuffix(tool, suffix) {
-			candidates = append(candidates, reflect.ValueOf(out).Field(0).FieldByName("ID")) // e.g. refundOutput.Refund.ID
+			candidates = append(candidates, answer)
 		}
 	}
-	for _, field := range []string{"VersionID", "EntryID", "AttachmentID", "RefundID", "DebtID", "ResaleID", "ID", "Notebook", "PurchaseID"} {
+	for _, field := range []string{"VersionID", "EntryID", "AttachmentID", "RefundID", "DebtID", "ResaleID", "ItemID", "ID", "Notebook", "Wishlist"} {
 		candidates = append(candidates, input.FieldByName(field))
 	}
+	// The answer when a list was given by name, the purchase when adding something to it failed.
+	candidates = append(candidates, answer, input.FieldByName("PurchaseID"))
 	for _, v := range candidates {
 		if v.IsValid() && v.Kind() == reflect.String {
 			if id, err := uuid.Parse(v.String()); err == nil {

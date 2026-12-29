@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -42,6 +43,16 @@ type purchaseListInput struct {
 	SortDir          string   `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
 	Limit            uint64   `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
 	Offset           uint64   `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
+}
+
+type purchaseStatsInput struct {
+	purchaseListInput
+	GroupBy string `json:"groupBy,omitempty" jsonschema:"Also return the totals per group: month, category, brand, platform, broker or cashbackStatus"`
+}
+
+type purchaseStatsOutput struct {
+	purchases.Stats
+	Groups []purchases.BreakdownBucket `json:"groups,omitempty"`
 }
 
 type purchaseListOutput struct {
@@ -408,23 +419,39 @@ func toolPurchaseDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in purch
 	return nil, deleteOutput{Deleted: true}, nil
 }
 
-func toolPurchaseStats(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchaseListInput) (*mcpsdk.CallToolResult, purchases.Stats, error) {
+func toolPurchaseStats(ctx context.Context, _ *mcpsdk.CallToolRequest, in purchaseStatsInput) (*mcpsdk.CallToolResult, purchaseStatsOutput, error) {
 	user, ok := userFromCtx(ctx)
 	if !ok {
-		return nil, purchases.Stats{}, errUnauthenticated
+		return nil, purchaseStatsOutput{}, errUnauthenticated
+	}
+	dimensions := []purchases.BreakdownDimension{
+		purchases.BreakdownByMonth, purchases.BreakdownByCategory, purchases.BreakdownByBrand,
+		purchases.BreakdownByPlatform, purchases.BreakdownByBroker, purchases.BreakdownByCashbackStatus,
+	}
+	dimension := purchases.BreakdownDimension(in.GroupBy)
+	if in.GroupBy != "" && !slices.Contains(dimensions, dimension) {
+		return nil, purchaseStatsOutput{}, fmt.Errorf("invalid groupBy %q, accepted: %v", in.GroupBy, dimensions)
 	}
 	filter, matchable, err := in.toFilter(user.ID)
 	if err != nil {
-		return nil, purchases.Stats{}, err
+		return nil, purchaseStatsOutput{}, err
 	}
 	if !matchable {
-		return nil, purchases.Stats{}, nil
+		return nil, purchaseStatsOutput{}, nil
 	}
 	stats, err := purchases.R().Stats(user.ID, filter)
 	if err != nil {
-		return nil, purchases.Stats{}, toolErr(err, "purchase_stats")
+		return nil, purchaseStatsOutput{}, toolErr(err, "purchase_stats")
 	}
-	return nil, stats, nil
+	out := purchaseStatsOutput{Stats: stats}
+	if in.GroupBy != "" {
+		breakdown, err := purchases.R().Breakdown(user.ID, filter, dimension)
+		if err != nil {
+			return nil, purchaseStatsOutput{}, toolErr(err, "purchase_stats")
+		}
+		out.Groups = breakdown.Buckets
+	}
+	return nil, out, nil
 }
 
 func toolPurchaseVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ struct{}) (*mcpsdk.CallToolResult, vocabularyOutput, error) {
