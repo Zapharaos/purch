@@ -9,7 +9,10 @@
 *.dylib
 /bin
 /tmp
+# Ignore a stray generated swagger.yaml anywhere, but keep the committed API
+# contract under docs/ so it is published with the repo.
 swagger.yaml
+!docs/swagger.yaml
 
 # Test binary, built with `go test -c`
 *.test
@@ -28,6 +31,7 @@ go.work
 go.work.sum
 
 data/
+/logs/
 
 # env file
 .env

@@ -5,7 +5,6 @@ import (
 
 	"github.com/Zapharaos/purch-backend/internal/handlers"
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/httprate"
 )
 
 func (router *Router) buildUser() func(r chi.Router) {
@@ -149,7 +148,7 @@ func (router *Router) buildWishlists() func(r chi.Router) {
 		r.Get("/", handlers.ListWishlists)
 		r.Post("/", handlers.CreateWishlist)
 		// Fetches third-party pages server-side: rate-limited per IP.
-		r.With(httprate.LimitByIP(20, time.Minute)).Post("/link-preview", handlers.PreviewWishlistLink)
+		r.With(limitByIP(20, time.Minute)).Post("/link-preview", handlers.PreviewWishlistLink)
 		r.Route("/{id}", func(r chi.Router) {
 			r.Get("/", handlers.GetWishlist)
 			r.Put("/", handlers.UpdateWishlist)

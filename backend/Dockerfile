@@ -19,7 +19,7 @@ ARG TAG=v1.0.0
 ARG BUILD=0
 RUN make build TAG=${TAG} BUILD=${BUILD}
 
-FROM alpine:3.22
+FROM alpine:3.25
 # Use alpine for a lightweight base with shell utilities
 
 WORKDIR /app
@@ -48,6 +48,9 @@ VOLUME /app/data
 
 # Expose the port the app runs on
 EXPOSE 3000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
+    CMD wget -q -O /dev/null http://127.0.0.1:3000/api/v1/health || exit 1
 
 # Command to run
 USER app

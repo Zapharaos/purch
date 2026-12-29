@@ -7,8 +7,7 @@
 
 app:
   env: "production"
-  # Overridden by PURCH_APP_BASE_URL (the public https URL of the app).
-  base_url: "https://purch.freits.fr"
+  # The public URL of the app comes from PURCH_APP_BASE_URL.
 
 logger:
   production: true
@@ -19,14 +18,12 @@ geoip:
   dev_country: ""
 
 cors:
-  # The app and the API share one origin (the frontend container forwards /api),
-  # so browsers never make cross-origin calls. Overridden by
-  # PURCH_CORS_ALLOWED_ORIGINS (space-separated) if the API is exposed elsewhere.
-  allowed_origins:
-    - "https://purch.freits.fr"
+  # The app and the API share one origin: the UI server forwards /api. If you expose the API elsewhere, set
+  # PURCH_CORS_ENABLED=true and PURCH_CORS_ALLOWED_ORIGINS (space-separated).
+  enabled: false
 
 postgres:
-  # The database service of the stack (deploy/compose.yaml).
+  # The database service of the stack (deploy/compose.yml).
   hostname: postgres
   migrate_on_startup: true
   # Base permissions and roles only (migrations/seeds), no demo data.

@@ -4,7 +4,7 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
 
 ## What's included
 
-- **Config** — Viper-based config (`config/config.yaml`, `config.prod.yml`) with
+- **Config** — Viper-based config (`config/config.yaml`, `config.prod.yaml`) with
   `PURCH_`-prefixed env overrides.
 - **App bootstrap** — logger, translations, Postgres + Redis init and health
   monitoring, GeoIP.
@@ -35,8 +35,7 @@ Go backend for the **purch** app — purchase tracking with auth, SSO and MCP.
   (`pdftotext` / OCR) feeding full-text search, and an inbox where dropped or
   e-mailed invoices are read by Claude into pre-filled purchase drafts. See
   [docs/DOCUMENTS.md](docs/DOCUMENTS.md) (API key, IMAP, OCR setup).
-- **Households** — users supervising their purchases together (ported from flav's
-  family groups): owner/admin/member roles, invitations by e-mail with in-app
+- **Households** — users supervising their purchases together: owner/admin/member roles, invitations by e-mail with in-app
   notifications, per-purchase sharing (new purchases auto-shared through a DB
   trigger unless the member opts out), a read-only shared feed with per-member
   totals, and access to the shared purchases' documents.
@@ -73,14 +72,14 @@ internal/
 ## Run
 
 ```bash
-go build ./...
-make run        # or: go run .
+cp .env.example .env
+docker compose -f docker-compose.dev.yml up -d postgres   # host port 5435
+go run .                                                  # http://localhost:3000
 ```
 
-Requires Postgres (see `docker-compose.dev.yml`; Redis is optional). Migrations and seeds
-run on startup when enabled in config.
+Redis is optional. Migrations and seeds run on startup when enabled in config.
 
-Production (VPS, Komodo stack, secrets, backups and restore): [deploy/README.md](deploy/README.md).
+To self-host Purch, see [deploy/README.md](../deploy/README.md).
 
 ## HTTP surface
 

@@ -187,19 +187,19 @@ type PublicItem struct {
 
 // PublicWishlist is the visitor's view of a public wishlist.
 type PublicWishlist struct {
-	Name        string       `json:"name"`
-	Description string       `json:"description"`
-	OwnerName   string       `json:"ownerName"`
-	ThemeColor  string       `json:"themeColor"`
-	EventDate   utils.Date   `json:"eventDate" swaggertype:"string" format:"date"`
-	HasCover    bool         `json:"hasCover"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	OwnerName   string     `json:"ownerName"`
+	ThemeColor  string     `json:"themeColor"`
+	EventDate   utils.Date `json:"eventDate" swaggertype:"string" format:"date"`
+	HasCover    bool       `json:"hasCover"`
 	// ShowReservations mirrors the owner's setting: when true, items carry
 	// the names of who reserved them.
-	ShowReservations bool `json:"showReservations"`
-	Ended       bool         `json:"ended"`
-	Sections    []Section    `json:"sections"`
-	Items       []PublicItem `json:"items"`
-	Tags        []string     `json:"tags"`
+	ShowReservations bool         `json:"showReservations"`
+	Ended            bool         `json:"ended"`
+	Sections         []Section    `json:"sections"`
+	Items            []PublicItem `json:"items"`
+	Tags             []string     `json:"tags"`
 }
 
 // Reservation is returned to the visitor who reserved: keep ReleaseToken to

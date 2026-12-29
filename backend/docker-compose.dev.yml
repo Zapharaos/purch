@@ -1,19 +1,24 @@
+name: purch
+
 services:
 
   app:
     build:
       context: .
-    container_name: purch-backend
     restart: unless-stopped
     ports:
       - "${BACKEND_PORT:-3000}:3000"
     volumes:
       - ./logs:/app/logs
       - ./config:/app/config
+      # Uploaded files: without this they are lost when the container is recreated.
+      - data:/app/data
     env_file:
       - .env
     environment:
       - APP_ENV=${APP_ENV:-}
+      - PURCH_POSTGRES_HOSTNAME=postgres
+      - PURCH_POSTGRES_PORT=5432
     depends_on:
       postgres:
         condition: service_healthy
@@ -23,11 +28,11 @@ services:
       - purch-network
 
   postgres:
-    image: postgres:latest
-    container_name: purch-postgres
+    # Same image as production (deploy/compose.yml)
+    image: postgres:19-trixie
     restart: unless-stopped
     ports:
-      - "${PURCH_POSTGRES_PORT:-5432}:5432"
+      - "${PURCH_POSTGRES_PORT:-5435}:5432"
     env_file:
       - .env
     environment:
@@ -35,7 +40,7 @@ services:
       - POSTGRES_USER=${PURCH_POSTGRES_USERNAME:-postgres}
       - POSTGRES_PASSWORD=${PURCH_POSTGRES_PASSWORD:-postgres}
     volumes:
-      - ./data/postgres:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
     networks:
       - purch-network
     healthcheck:
@@ -44,9 +49,10 @@ services:
       timeout: 5s
       retries: 5
 
+  # Optional: only needed when redis.enabled=true in config (multi-instance setups).
+  # By default the backend uses an in-process key-value store and this can be removed.
   redis:
-    image: redis:latest
-    container_name: purch-redis
+    image: redis:8-alpine
     restart: unless-stopped
     ports:
       - "${REDIS_PORT:-6379}:6379"
@@ -63,6 +69,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+volumes:
+  db-data:
+  data:
 
 networks:
   purch-network:

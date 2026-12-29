@@ -9,6 +9,7 @@ import (
 	"github.com/Zapharaos/purch-backend/internal/app"
 	"github.com/Zapharaos/purch-backend/internal/auth"
 	"github.com/Zapharaos/purch-backend/internal/auth/mcptokens"
+	"github.com/Zapharaos/purch-backend/internal/utils/httputils"
 	"github.com/go-chi/httprate"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -32,12 +33,12 @@ func RateLimiter() func(http.Handler) http.Handler {
 
 // rateLimitKey buckets the rate limit per MCP token — hashed, never the raw
 // secret, and namespaced with a "tok:" prefix so a token hash can never collide
-// with the keyByIP fallback bucket. It falls back to the client IP when the
+// with the client IP fallback bucket. It falls back to the client IP when the
 // Authorization header carries no bearer token.
 func rateLimitKey(r *http.Request) (string, error) {
 	raw := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 	if raw == "" {
-		return httprate.KeyByIP(r)
+		return httputils.RateLimitKey(r)
 	}
 	return "tok:" + mcptokens.HashToken(raw), nil
 }

@@ -16,7 +16,7 @@ GO_OPT=GOPROXY=$(GOPROXY) GOINSECURE=$(GOINSECURE) GONOSUMDB=$(GONOSUMDB) GOSUMD
 
 # Docker
 DOCKER_COMPOSE = docker compose
-DOCKER_FILE = docker-compose.yml
+DOCKER_FILE = docker-compose.dev.yml
 DOCKER_IMAGE ?= $(APP):$(TAG)
 
 # Swagger
@@ -69,7 +69,7 @@ swagger-ui:
 	@echo "Swagger UI is available at http://localhost:$(SWAGGER_UI_PORT)"
 
 swagger-gen:
-	docker run --rm -v `pwd`:/local openapitools/openapi-generator-cli:latest generate -i /local/docs/swagger.yaml -g typescript-angular -o /local/docs/angular
+	docker run --rm -v $(CURDIR)/..:/local openapitools/openapi-generator-cli:v7.23.0 generate -i /local/backend/docs/swagger.yaml -g typescript-angular -o /local/ui/src/app/core/api
 
 # Help command to display usage
 help:
@@ -84,10 +84,6 @@ help:
 	@echo "  make docker-logs         \- View logs"
 	@echo "  make docker-restart      \- Restart services"
 	@echo "  make docker-ps           \- List services"
-	@echo ""
-	@echo "Configuration:"
-	@echo "  Set COMPOSE_FILE in .env (docker-compose.dev.yml or docker-compose.prod.yml)"
-	@echo "  Or override: DOCKER_FILE=docker-compose.prod.yml make docker-up"
 	@echo ""
 	@echo "Swagger Commands:"
 	@echo "  make swagger             \- Generate and serve Swagger documentation"

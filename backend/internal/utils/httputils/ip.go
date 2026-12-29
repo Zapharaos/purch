@@ -3,23 +3,34 @@ package httputils
 import (
 	"net"
 	"net/http"
-	"strings"
+
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/httprate"
 )
 
-// ClientIP returns the client address of a request, for logs, sessions and the
-// sign-in audit (country, unusual-location alerts).
-//
-// It trusts X-Real-IP, which the reverse proxy in front of the API sets to the
-// address it received the connection from, replacing any value sent by the
-// client (see the frontend Caddyfile). X-Forwarded-For is deliberately ignored:
-// a proxy appends to it, so its leftmost entry is whatever the client chose to
-// send. Without X-Real-IP, the connection's own address (RemoteAddr) is used.
+// ResolveClientIP stores the client IP in the request context for ClientIP. It reads the
+// X-Forwarded-For entry added by the outermost of the trustedProxies proxies in front of the
+// API, so a client cannot forge its address. With none, the peer address is used.
+func ResolveClientIP(trustedProxies int) func(http.Handler) http.Handler {
+	if trustedProxies < 1 {
+		return middleware.ClientIPFromRemoteAddr
+	}
+	return middleware.ClientIPFromXFFTrustedProxies(trustedProxies)
+}
+
+// ClientIP returns the IP resolved by ResolveClientIP, or the peer address (port
+// stripped) when X-Forwarded-For has fewer entries than trusted proxies.
 func ClientIP(r *http.Request) string {
-	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
-		return xri
+	if ip := middleware.GetClientIP(r.Context()); ip != "" {
+		return ip
 	}
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		return host
 	}
 	return r.RemoteAddr
+}
+
+// RateLimitKey is an httprate key function that buckets requests by client IP.
+func RateLimitKey(r *http.Request) (string, error) {
+	return httprate.CanonicalizeIP(ClientIP(r)), nil
 }

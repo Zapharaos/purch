@@ -20,6 +20,12 @@ server:
   # Default value: 3000
   port: 3000
 
+  # Number of reverse proxies in front of the API, the UI server included. The client IP is read
+  # from X-Forwarded-For accordingly. It feeds the rate limits, the sessions and the sign-in audit.
+  # Too low: every user shares a proxy's IP. Too high: clients can forge their IP.
+  # Default value: 0 (use the TCP remote address)
+  trusted_proxies: 0
+
 # Geo-IP configuration (MaxMind GeoLite2)
 geoip:
   # Path to the MaxMind GeoLite2-Country.mmdb database file.
@@ -168,8 +174,8 @@ postgres:
   hostname: localhost
 
   # Specify the postgresql port
-  # Default value: "5432"
-  port: 5432
+  # Default value: "5435" (host port of docker-compose.dev.yml)
+  port: 5435
 
   # Specify the postgresql database name
   # Default value: "postgres"

@@ -130,7 +130,7 @@ type Document struct {
 // DocumentFilter selects documents of the library.
 type DocumentFilter struct {
 	// Query is a free-text search over the document text, file name and purchase label.
-	Query  string
+	Query string
 	// Types restricts the results to these attachment types (any of them); empty = all.
 	Types  []string
 	Limit  uint64

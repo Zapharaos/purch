@@ -12,7 +12,7 @@ type Analytics struct {
 	Stats Stats `json:"stats"`
 	// Previous holds the totals of the period of the same length right before
 	// [dateFrom, dateTo], with the same other filters. Set only when both dates are.
-	Previous *Stats `json:"previous,omitempty"`
+	Previous         *Stats    `json:"previous,omitempty"`
 	ByMonth          Breakdown `json:"byMonth"`
 	ByBrand          Breakdown `json:"byBrand"`
 	ByPlatform       Breakdown `json:"byPlatform"`
