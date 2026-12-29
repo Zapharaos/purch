@@ -548,16 +548,6 @@ func (r *PostgresRepository) RevokeUserSession(jti, userID uuid.UUID) (time.Time
 	return expiresAt, err
 }
 
-func (r *PostgresRepository) RevokeUserSessionAdmin(jti uuid.UUID) (time.Time, error) {
-	var expiresAt time.Time
-	err := r.conn.QueryRow(`
-		UPDATE user_sessions SET revoked_at = NOW()
-		WHERE jti = $1 AND revoked_at IS NULL
-		RETURNING expires_at`, jti,
-	).Scan(&expiresAt)
-	return expiresAt, err
-}
-
 // RevokeAllUserSessions revokes every active (non-expired, non-revoked) session
 // for userID and returns the revoked entries so the caller can evict them from
 // the key-value store.

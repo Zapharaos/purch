@@ -129,19 +129,20 @@ func GetAdminUserSessions(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID			RevokeAdminUserSession
 //	@Summary	Revoke a specific user session (admin)
-//	@Description	Admin revokes any user's JWT session by JTI. (Permission: admin.users.update)
+//	@Description	Admin revokes a JWT session of the user by JTI. (Permission: admin.users.update)
 //	@Tags		Admin
 //	@Security	Bearer
 //	@Param		id	path	string	true	"user id"	format(uuid)
 //	@Param		jti	path	string	true	"session JTI"	format(uuid)
 //	@Success	204
 //	@Failure	400	{object}	render.ErrorResponse
-//	@Failure	401	{string}	string
+//	@Failure	403	{object}	render.ErrorResponse	"Permission denied / insufficient-privileges"
 //	@Failure	404	{string}	string
 //	@Failure	500	{object}	render.ErrorResponse
 //	@Router		/api/v1/admin/users/{id}/sessions/{jti} [delete]
 func RevokeAdminUserSession(w http.ResponseWriter, r *http.Request) {
-	if !CheckPermission(w, r, "admin.users.update") {
+	userID, ok := ParseParamUUID(w, r, "id")
+	if !ok || !CheckPermission(w, r, "admin.users.update") {
 		return
 	}
 	jti, err := uuid.Parse(chi.URLParam(r, "jti"))
@@ -149,7 +150,10 @@ func RevokeAdminUserSession(w http.ResponseWriter, r *http.Request) {
 		render.BadRequest(w, r, fmt.Errorf("invalid jti"))
 		return
 	}
-	expiresAt, err := users.R().RevokeUserSessionAdmin(jti)
+	if !canManageUser(w, r, userID) {
+		return
+	}
+	expiresAt, err := users.R().RevokeUserSession(jti, userID)
 	if err == sql.ErrNoRows {
 		w.WriteHeader(http.StatusNotFound)
 		return

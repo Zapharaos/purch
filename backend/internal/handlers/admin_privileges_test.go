@@ -2,11 +2,14 @@ package handlers
 
 import (
 	"encoding/json"
+	"net/http"
 	"testing"
+	"time"
 
 	"github.com/Zapharaos/purch-backend/internal/auth/permissions"
 	"github.com/Zapharaos/purch-backend/internal/auth/roles"
 	"github.com/Zapharaos/purch-backend/internal/auth/users"
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
 
@@ -60,6 +63,24 @@ func TestAdminsCannotExceedTheirOwnRights(t *testing.T) {
 	wantAnswer(t, call(SetUserRoles, admin, user.ID.String(), rolesBody(smallRole)), 200, "")
 	wantAnswer(t, call(SetRolePermissions, admin, smallRole.String(), body([]permissions.Permission{small})), 200, "")
 	wantAnswer(t, call(ResetUserPassword, admin, user.ID.String(), `{"password":"newpass12"}`), 204, "")
+
+	// The session of the boss, under the id of the boss or of someone the admin may manage.
+	jti := uuid.New()
+	if err := users.R().CreateUserSession(users.UserSession{JTI: jti, UserID: &boss.ID, ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	revokeOne := func(w http.ResponseWriter, r *http.Request) {
+		chi.RouteContext(r.Context()).URLParams.Add("jti", jti.String())
+		RevokeAdminUserSession(w, r)
+	}
+	wantAnswer(t, call(RevokeAdminUserSessions, admin, boss.ID.String(), ""), 403, refused)
+	wantAnswer(t, call(revokeOne, admin, boss.ID.String(), ""), 403, refused)
+	wantAnswer(t, call(revokeOne, admin, user.ID.String(), ""), 404, "")
+	if revoked, err := users.R().IsSessionRevoked(jti); err != nil || revoked {
+		t.Errorf("session of the boss: revoked=%v err=%v", revoked, err)
+	}
+	everyRight := newTestUser(t, "*")
+	wantAnswer(t, call(revokeOne, everyRight, boss.ID.String(), ""), 204, "")
 
 	reader := newTestUser(t, "admin.users.read")
 	wantAnswer(t, call(RevokeAdminUserSessions, reader, user.ID.String(), ""), 403, "")

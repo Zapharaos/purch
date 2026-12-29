@@ -80,10 +80,6 @@ type Repository interface {
 	// Returns sql.ErrNoRows if the session does not exist or is already revoked.
 	RevokeUserSession(jti, userID uuid.UUID) (expiresAt time.Time, err error)
 
-	// RevokeUserSessionAdmin revokes any session by JTI with no user scope.
-	// For admin use only. Returns expires_at for the Redis TTL.
-	RevokeUserSessionAdmin(jti uuid.UUID) (expiresAt time.Time, err error)
-
 	// RevokeAllUserSessions revokes every active session for userID. Returns
 	// the revoked sessions so the caller can evict them from the key-value store.
 	RevokeAllUserSessions(userID uuid.UUID) ([]UserSession, error)

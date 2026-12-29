@@ -90,7 +90,7 @@ func ResetUserPassword(w http.ResponseWriter, r *http.Request) {
 //	@Security	Bearer
 //	@Success	204
 //	@Failure	400	{object}	render.ErrorResponse	"Bad Request"
-//	@Failure	401	{string}	string					"Permission denied"
+//	@Failure	403	{object}	render.ErrorResponse	"Permission denied / insufficient-privileges"
 //	@Failure	404	{string}	string					"Not Found"
 //	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router		/api/v1/admin/users/{id}/sessions [delete]
@@ -105,6 +105,10 @@ func RevokeAdminUserSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	} else if !found {
 		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	if !canManageUser(w, r, userID) {
 		return
 	}
 
