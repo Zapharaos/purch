@@ -15,8 +15,8 @@ github.com/Zapharaos/go-spit v1.2.1 h1:ZaQTog1aPbJxOSaFVZ6U5/A9XxBrvfCapFjaJ4SDE
 github.com/Zapharaos/go-spit v1.2.1/go.mod h1:0oRx068CqQedw+sdxrBG17PbYzPCUpeUY5BhW4J6N5E=
 github.com/Zapharaos/lingo v1.0.0 h1:LFwpjrj34ASOsjYD2gubkvQGWHq57fwpKswH435ba74=
 github.com/Zapharaos/lingo v1.0.0/go.mod h1:5bJikWHJrXZ0eqZaoDlWhkbr5Uo3uWxuY5XdNQxM6nU=
-github.com/alicebob/miniredis/v2 v2.38.0 h1:nZAzCR+Lj+Vxk4ZXzm2NuKq2O33RXj1XxJ2e2uP9jiw=
-github.com/alicebob/miniredis/v2 v2.38.0/go.mod h1:TcL7YfarKPGDAthEtl5NBeHZfeUQj6OXMm/+iu5cLMM=
+github.com/alicebob/miniredis/v2 v2.41.0 h1:LnpAh9DPc7EVkpykUnub2L+yPnZF1INHaNvdCMJSmqI=
+github.com/alicebob/miniredis/v2 v2.41.0/go.mod h1:TcL7YfarKPGDAthEtl5NBeHZfeUQj6OXMm/+iu5cLMM=
 github.com/anthropics/anthropic-sdk-go v1.84.0 h1:mnAhggc5H5A98JYmhQELT+j4J89PYBFKnnSvUTNwNd8=
 github.com/anthropics/anthropic-sdk-go v1.84.0/go.mod h1:GThfYqPJoaQ/6pmibCI98Cr4y5su2FXMUHn3NrSSnIc=
 github.com/aws/aws-sdk-go-v2 v1.38.0 h1:UCRQ5mlqcFk9HJDIqENSLR3wiG1VTWlyUfLDEvY7RxU=
